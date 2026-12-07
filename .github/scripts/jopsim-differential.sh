@@ -39,11 +39,13 @@ js_log="build/sim-logs/$app.jopsim.log"
 js="build/sim-logs/$app.jopsim.txt"
 mkdir -p build/sim-logs
 
-java -cp "$jopsim_jar" com.jopdesign.tools.JopSim "$image" "$budget" > "$js_log" 2>&1
+# CLK_HZ: the clock both sides count microseconds from (default 100 MHz).
+clk="${CLK_HZ:-100000000}"
+java -Dclkfreq="$clk" -cp "$jopsim_jar" com.jopdesign.tools.JopSim "$image" "$budget" > "$js_log" 2>&1
 rc=$?
 [ $rc -eq 0 ] || { tail -n 20 "$js_log"; echo "FAIL: JopSim exited $rc"; exit 1; }
 
-sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\"" \
+sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\" clk=$clk" \
   > "build/sim-logs/$app.rtl.sbt.log" 2>&1
 rc=$?
 grep -a -E '^\[info\] (PASS|FAIL)' "build/sim-logs/$app.rtl.sbt.log"

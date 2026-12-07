@@ -423,11 +423,11 @@ public class IOSimMin {
 	// ------------------------------------------------------------------
 	// CLOCKS AND INTERRUPTS, as jop.io.Sys has them (status item 189).
 	//
-	// - IO_US_CNT counts SIMULATED cycles through Sys's prescaler: an 8-bit
-	//   register reloaded with clkFreq/1e6 - 1, so it ticks every
-	//   floor(MHz) cycles -- a non-integer MHz runs fast and above 256 MHz
-	//   the reload wraps, both item 187, reproduced rather than hidden. It
-	//   was the host's wall clock, so no run that read time repeated.
+	// - IO_US_CNT counts SIMULATED cycles as Sys's rational accumulator does:
+	//   floor(cycles * inc / mod), inc/mod = 1e6/clkFreq reduced by the gcd
+	//   (Sys.usTickRatio) -- exact at any clock since item 187; at a whole
+	//   number of MHz, a tick every MHz cycles, as before. It was the host's
+	//   wall clock until item 189, so no run that read time repeated.
 	// - The timer fires on the RISING EDGE of usCnt == timer, never on
 	//   "past": a deadline already gone waits for the 32-bit wrap (item 188).
 	// - The HIGHEST pending index wins (Sys's encoder); JopSim took the lowest.
@@ -441,7 +441,9 @@ public class IOSimMin {
 	// Verilator harness's.
 
 	static final long clkFreq = Long.getLong("clkfreq", 100000000L);
-	static final int divVal = (int) (clkFreq / 1000000 - 1) & 0xff;	// Sys: UInt(8 bits)
+	static final long hz = clkFreq;
+	static final long usGcd = java.math.BigInteger.valueOf(hz).gcd(java.math.BigInteger.valueOf(1000000)).longValue();
+	static final long usInc = 1000000 / usGcd, usMod = hz / usGcd;	// Sys.usTickRatio
 	static final int NUM_INT = Const.NUM_INTERRUPTS;
 	static final int SWINT_BITS = log2Up(NUM_INT);
 
@@ -456,7 +458,7 @@ public class IOSimMin {
 	boolean lastEqu = true;		// Sys: timerReg = usCnt = 0 at reset, so equal
 
 	public int usCnt() {
-		return (int) (js.clkCnt / (divVal + 1));
+		return (int) (js.clkCnt * usInc / usMod);
 	}
 
 	/** Sys's timerEqu/timerDly edge, over the microseconds since last call. */

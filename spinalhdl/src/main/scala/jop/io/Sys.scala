@@ -111,14 +111,30 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   val clockCntReg = Reg(UInt(32 bits)) init(0)
   clockCntReg := clockCntReg + 1
 
-  // Microsecond counter (prescaled from system clock)
-  // Matches VHDL: div_val = clk_freq / 1_000_000 - 1
-  val divVal = (clkFreq.toLong / 1000000 - 1).toInt
-  val preScale = Reg(UInt(8 bits)) init(divVal)
+  // MICROSECOND COUNTER, exact at any clock -- status item 187.
+  //
+  // This was the VHDL's divider, `div_val = clk_freq / 1_000_000 - 1` into an
+  // 8-bit prescaler: a tick every floor(MHz) cycles. At the Wukong 6-core DDR3
+  // profile's 91,675,834 Hz (the MIG ui_clk) that is 91, and every RT period,
+  // sleep and IO_US_CNT reading ran 0.74 % fast; above 256 MHz the prescaler
+  // had no room at all.
+  //
+  // Now a RATIONAL accumulator: add 1e6 every cycle, tick and subtract the
+  // clock rate whenever the sum reaches it -- both divided by their gcd. The
+  // average is exactly 1 MHz for any whole-Hz clock, and the error never
+  // accumulates. At a whole number of MHz the gcd is 1e6, so it adds 1 modulo
+  // MHz: the same tick on the same cycle as the old divider (SysUsCounterTest
+  // holds that), and nothing changes on those designs. (A power-of-two
+  // accumulator like UartBaudTick's would drift slightly even there.)
+  // A fractional clock rate is rounded to the nearest Hz: under 1e-8.
+  val (usInc, usMod) = Sys.usTickRatio(clkFreq)
+  val usAccBits = log2Up(usMod + 1)
+  val usAcc = Reg(UInt(usAccBits bits)) init(0)
+  val usAccNext = usAcc +^ U(usInc, usAccBits bits)
+  val usTick = usAccNext >= U(usMod, usAccBits + 1 bits)
+  usAcc := Mux(usTick, usAccNext - U(usMod, usAccBits + 1 bits), usAccNext).resized
   val usCntReg = Reg(UInt(32 bits)) init(0)
-  preScale := preScale - 1
-  when(preScale === 0) {
-    preScale := divVal
+  when(usTick) {
     usCntReg := usCntReg + 1
   }
 
@@ -545,4 +561,19 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
 
   io.wd := wdReg
   io.rootSel := rootSelReg
+}
+
+object Sys {
+  /**
+   * The microsecond tick's increment and modulus (status item 187): the
+   * accumulator adds `inc` each cycle and ticks on reaching `mod`, so it ticks
+   * `inc / mod` times per cycle -- exactly 1e6 / clkFreq, reduced by the gcd.
+   * 100 MHz gives (1, 100); 91,675,834 Hz gives (500000, 45837917).
+   */
+  def usTickRatio(clkFreq: HertzNumber): (BigInt, BigInt) = {
+    val hz = clkFreq.toBigDecimal.setScale(0, scala.math.BigDecimal.RoundingMode.HALF_UP).toBigInt
+    require(hz >= 1000000, s"Sys: a ${clkFreq} clock cannot count microseconds (below 1 MHz)")
+    val g = hz.gcd(BigInt(1000000))
+    (BigInt(1000000) / g, hz / g)
+  }
 }

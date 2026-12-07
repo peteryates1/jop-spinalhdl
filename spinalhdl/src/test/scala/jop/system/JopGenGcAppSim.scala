@@ -28,11 +28,16 @@ import jop.utils.{JopFileLoader, JopSimDefaults}
  * written to build/sim-logs/<app>.rtl.txt for the comparison.
  */
 object JopGenGcAppSim extends App {
-  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles]")
-  val appDir = args(0)
-  val app = args(1)
-  val want = args(2)
-  val maxCycles = if (args.length > 3) args(3).toLong else 100000000L
+  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles] [clk=<Hz>]")
+  // `clk=<Hz>` sets the clock Sys counts microseconds from (default 100 MHz,
+  // JopCoreConfig's); JopSim takes the same as -Dclkfreq. Status item 187: a
+  // clock that is not a whole number of MHz is where the counter was wrong.
+  val clkArg = args.find(_.startsWith("clk="))
+  val pos = args.filterNot(_.startsWith("clk="))
+  val appDir = pos(0)
+  val app = pos(1)
+  val want = pos(2)
+  val maxCycles = if (pos.length > 3) pos(3).toLong else 100000000L
 
   val jopFilePath = jop.utils.SimApp.jop(appDir, app)
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
@@ -40,8 +45,10 @@ object JopGenGcAppSim extends App {
 
   val memSize = 1024 * 1024
   val mainMemData = JopFileLoader.jopFileToMemoryInit(jopFilePath, memSize / 4)
-  val cfg = JopCoreConfig(memConfig = JopMemoryConfig(
+  private val baseCfg = JopCoreConfig(memConfig = JopMemoryConfig(
     mainMemSize = memSize, hasCardTable = true, cardTableBudgetBytes = 16 * 1024))
+  val cfg = clkArg.fold(baseCfg)(a => baseCfg.copy(clkFreq = HertzNumber(BigDecimal(a.substring(4)))))
+  println(s"clock ${cfg.clkFreq.toBigDecimal} Hz")
   println(s"cardShift ${cfg.memConfig.cardShift}, ${cfg.memConfig.cardWords32} table words, " +
     s"IO_MEM_SIZE ${cfg.memConfig.usableMemWords(1)} words")
 

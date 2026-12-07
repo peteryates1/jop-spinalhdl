@@ -1120,6 +1120,11 @@ jobs:
         run: |
           .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-timer.log
+          # And at a clock that is not a whole number of MHz -- the Wukong
+          # 6-core DDR3 profile's 91,675,834 Hz, where IO_US_CNT ran 0.74 %
+          # fast until item 187: both sides must print `rate 92`.
+          CLK_HZ=91675834 .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer-frac.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-timer-frac.log
 
       # And the stack limit, to the word: StackLimitTest prints Native.getSP()
       # one word deeper per line until the overflow, then the uncaught report
@@ -1149,6 +1154,7 @@ jobs:
           path: |
             differential.log
             differential-timer.log
+            differential-timer-frac.log
             differential-stack.log
             smplock2.log
             smplock4.log
