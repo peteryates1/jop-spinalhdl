@@ -47,6 +47,54 @@ public class IOSimMin {
 	protected int nextTimerInt;
 	protected int intNr;
 
+	// ------------------------------------------------------------------
+	// CARD TABLE, ZERO-FILL AND GC HALT -- the generational collector's
+	// hardware (status item 189). Modelled from the RTL, not from GC.java:
+	//   jop.memory.CardTable          mark rule, table words, clear
+	//   JopCluster (cardTable block)  the barrier: EVERY bus write marks, if
+	//                                 its word address is in [lo, hi)
+	//   JopCore (card read mux)       SHIFT, COUNT = 32-card WORDS, DATA
+	//   JopMemoryConfig.cardShift     geometry from memory size and budget
+	//   BmbMemoryController (ZERO_*)  START latches, END launches [start, end)
+	//   Sys IO_GC_HALTED / IO_GC_MUTATOR
+	// Without any of it IO_CARD_SHIFT read 0 and GC.init chose the classic
+	// collector, so JopSim ran a GC no board runs.
+	//
+	// What is NOT modelled: timing (the clear sweep and zero-fill complete at
+	// once; the RTL stalls the next access instead), and more than one core
+	// (IO_GC_HALTED answers 1, the single-core tie-off; the root port is not
+	// answered, and GC.java reads it only for OTHER cores).
+	//
+	// -Dcardbudget=<bytes> sets the table's budget as JopMemoryConfig's
+	// cardTableBudgetBytes does (default 16384, the ep4cgx150 presets'); 0
+	// builds no card table, which is the classic collector.
+
+	static final int CARD_MIN_SHIFT = 2;	// JopMemoryConfig.cardMinShift
+	static final int cardBudget = Integer.getInteger("cardbudget", 16 * 1024);
+	static final int cardShift = cardShiftFor(JopSim.MAX_MEM, cardBudget);
+	static final int cardWords32 = cardBudget == 0 ? 0 : (JopSim.MAX_MEM >>> cardShift) / 32;
+	// One table for the cluster, as in the RTL: every core's writes mark it.
+	static final int[] cardTable = new int[cardWords32];
+	static int cardLo, cardHi, cardRdIdx;
+	int zeroStart;
+
+	static int cardShiftFor(int memWords, int budgetBytes) {
+		if (budgetBytes == 0) return 0;
+		long bits = (long) budgetBytes * 8;
+		int sh = CARD_MIN_SHIFT;
+		while ((memWords >>> sh) > bits) sh++;
+		return sh;
+	}
+
+	/** The barrier: called for every write to main memory, before it lands. */
+	static void markCard(int wordAddr) {
+		if (cardWords32 == 0) return;
+		if (wordAddr >= cardLo && wordAddr < cardHi) {
+			int card = wordAddr >>> cardShift;
+			cardTable[(card >>> 5) % cardWords32] |= 1 << (card & 31);
+		}
+	}
+
 	public void setJopSimRef(JopSim jsRef) {
 		js = jsRef;
 	}
@@ -112,6 +160,26 @@ public class IOSimMin {
 			// and every image overran MAX_MEM in GC.init (item 154).
 			case Const.IO_MEM_SIZE:
 				val = JopSim.MAX_MEM;
+				break;
+			case Const.IO_CARD_SHIFT:
+				val = cardShift;
+				break;
+			case Const.IO_CARD_COUNT:		// 32-card words, not cards
+				val = cardWords32;
+				break;
+			case Const.IO_CARD_DATA:
+				val = cardWords32 == 0 ? 0 : cardTable[cardRdIdx % cardWords32];
+				break;
+			// One core: nothing else can run, so the stop has taken effect at
+			// once -- the lock manager's single-core tie-off. Read as 0 (the
+			// default) the collector spun here forever.
+			case Const.IO_GC_HALTED:
+				val = 1;
+				break;
+			// Cycles a mutator ran while a GC halt was in force; with one core
+			// there is no other mutator.
+			case Const.IO_GC_MUTATOR:
+				val = 0;
 				break;
 			case SIM_CACHE_COST:
 				val = js.cacheCost;
@@ -195,6 +263,42 @@ public class IOSimMin {
 			break;
 		case Const.IO_DEADLINE:
 			js.localCnt += (val-((int) js.clkCnt));
+			break;
+		case Const.IO_CARD_TENURE_LO:
+			cardLo = val;
+			break;
+		case Const.IO_CARD_TENURE_HI:
+			cardHi = val;
+			break;
+		case Const.IO_CARD_IDX:
+			cardRdIdx = val;
+			break;
+		case Const.IO_CARD_CLEAR:		// -1 clears every word, else one word
+			if (cardWords32 != 0) {
+				if (val == -1) {
+					java.util.Arrays.fill(cardTable, 0);
+				} else {
+					cardTable[val % cardWords32] = 0;
+				}
+			}
+			break;
+		// The SDR backend's block fill, as on the default preset: it does not
+		// cross the bus, so it marks no cards (BmbMemoryController's per-word
+		// ZERO_RUN on presets without a backend fill would). An empty or
+		// inverted range zeroes nothing, as the RTL's `newEnd <= zeroCur`.
+		case Const.IO_ZERO_START:
+			zeroStart = val;
+			break;
+		case Const.IO_ZERO_END:
+			for (int a = zeroStart; a < val; ++a) {
+				JopSim.mem[a % JopSim.MAX_MEM] = 0;
+			}
+			break;
+		case Const.IO_GC_HALT:			// one core: nothing to stop
+			break;
+		// The cross-core root port's selector. GC.java reads IO_ROOT_DATA only
+		// for OTHER cores, so with one core only its reset-to-0 arrives here.
+		case Const.IO_ROOT_SEL:
 			break;
 		default:
 			System.out.println("Default write " + addr + " " + val);

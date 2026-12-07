@@ -31,7 +31,7 @@ export TOOLS_OUT COMMON_TOOLS_OUT JOPIZER_JAR JOPSIM_JAR JOPA_JAR LINKER_PROPS L
 # leaves A's Const.java correct and up to date, and the stamp would force a
 # needless regeneration of it.
 
-.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall generate-const
+.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall jopsim-gc generate-const
 
 all: tools runtime apps
 
@@ -171,6 +171,42 @@ jopsim-doall: tools runtime
 		echo "FAIL: JopSim exited $$rc; DoAll $$ok ok of $${want:-?} tests, $$unc uncaught; see $(JOPSIM_DOALL_LOG)"; \
 		exit 1; \
 	fi
+
+# JOPSIM RUNS THE GENERATIONAL COLLECTOR (status item 189). Until JopSim modelled
+# the card table it answered IO_CARD_SHIFT with 0, GC.init chose the classic
+# collector, and every JopSim count measured a GC no board runs. Each app must
+# print "GC: generational" at boot and its own verdict line; neither exits, so
+# JopSim stops each after JOPSIM_GC_BUDGET bytecodes. The model is checked
+# against the RTL by the differential in status item 189, not by these alone.
+#   CardMarkTest      the barrier: three written cards dirty, an unwritten clean
+#   MultiArrayGcTest  typed and reference arrays intact across minor GCs
+#   GenBarrierTest    young objects reachable ONLY from tenure survive -- the
+#                     one that needs the barrier inside a collection (red
+#                     with marking off; MultiArrayGcTest stays green then)
+JOPSIM_GC_BUDGET ?= 200000000
+JOPSIM_GC_APPS   := CardMarkTest:CARD_OK MultiArrayGcTest:MULTIARRAY_GC_OK GenBarrierTest:GENBARRIER_OK
+
+jopsim-gc: tools runtime
+	@fail=0; for t in $(JOPSIM_GC_APPS); do \
+		app=$${t%%:*}; want=$$(echo "$${t#*:}" | tr _ ' '); \
+		log=$(JAVA_OUT)/apps/Small/$$app.jopsim.log; \
+		$(MAKE) -s -C apps/Small APP_NAME=$$app APP_PKG=test >/dev/null || exit 1; \
+		java -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
+			$(JAVA_OUT)/apps/Small/$$app.jop $(JOPSIM_GC_BUDGET) > $$log 2>&1; \
+		rc=$$?; \
+		gen=$$(grep -c '^GC: generational' $$log); \
+		got=$$(tr -d '\r' < $$log | grep -cx "$$want"); \
+		unc=$$(grep -c 'Uncaught exception' $$log); \
+		if [ $$rc -eq 0 ] && [ $$gen -gt 0 ] && [ $$got -gt 0 ] && [ $$unc -eq 0 ]; then \
+			echo "  $$app: $$want"; \
+		else \
+			grep -a -E '^GC: |corrupt|bad|CARD|Uncaught' $$log | head -n 8; \
+			echo "  $$app: exit $$rc, generational=$$gen, '$$want'=$$got, uncaught=$$unc; see $$log"; \
+			fail=1; \
+		fi; \
+	done; \
+	if [ $$fail -eq 0 ]; then echo "PASS: JopSim ran the generational collector: $(words $(JOPSIM_GC_APPS)) apps"; \
+	else echo "FAIL: JopSim and the generational collector"; exit 1; fi
 
 clean:
 	$(MAKE) -C tools clean

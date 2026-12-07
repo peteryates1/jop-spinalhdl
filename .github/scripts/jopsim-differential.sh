@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
+# PROVED RED 2026-12-07 against JopSim with its card-marking barrier switched
+# off (`IOSimMin.markCard` not called) and the RTL unchanged: exit 1 at the
+# first round line, JopSim "bad63" against the RTL's "bad0", free memory
+# diverging from round 0. With the barrier on: PASS, all 27 lines identical.
+#
+# JopSim against the RTL, line for line (status item 189).
+#
+#   .github/scripts/jopsim-differential.sh Small GenBarrierTest "GENBARRIER OK"
+#
+# Runs one image in JopSim and in Verilator (jop.system.JopGenGcAppSim, a
+# single core with a card table, geometry matched to JopSim's defaults) and
+# requires every UART line from the first to the verdict to be the same.
+#
+# WHY A DIFFERENTIAL. JopSim's card table, zero-fill and GC halt are a second
+# model of the hardware. Checked only against the runtime they would agree with
+# whatever assumptions they were written from; checked against the RTL, a
+# difference names a fault in one of the two. GenBarrierTest prints what the
+# collector saw each round (free memory, nursery and promoted words, handles
+# swept, copied, reclaimed), none of it a time, so the lines must match exactly.
+#
+# Run from the repo root, after `make -C java tools runtime` and the app build.
+set -uo pipefail
+
+dir="$1"; app="$2"; want="$3"
+budget="${JOPSIM_BUDGET:-400000000}"
+# The default preset's tree: JopGenGcAppSim loads its image through SimApp.jop,
+# which uses the same one.
+java_out="build/${JOP_PRESET:-ep4cgx150Serial}/java"
+jopsim_jar="$java_out/tools/jopsim.jar"
+image="$java_out/apps/$dir/$app.jop"
+[ -f "$image" ] || { echo "FAIL: no image $image -- build it first"; exit 1; }
+
+rtl="build/sim-logs/$app.rtl.txt"
+js_log="build/sim-logs/$app.jopsim.log"
+js="build/sim-logs/$app.jopsim.txt"
+mkdir -p build/sim-logs
+
+java -cp "$jopsim_jar" com.jopdesign.tools.JopSim "$image" "$budget" > "$js_log" 2>&1
+rc=$?
+[ $rc -eq 0 ] || { tail -n 20 "$js_log"; echo "FAIL: JopSim exited $rc"; exit 1; }
+
+sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\"" \
+  > "build/sim-logs/$app.rtl.sbt.log" 2>&1
+rc=$?
+grep -a -E '^\[info\] (PASS|FAIL)' "build/sim-logs/$app.rtl.sbt.log"
+[ $rc -eq 0 ] || { echo "FAIL: the RTL sim did not pass; see build/sim-logs/$app.rtl.sbt.log"; exit 1; }
+
+# JopSim prints its own header and statistics around the program's output, and
+# the console ends lines in CR LF: keep the program's lines, from the RTL's
+# first line to the verdict.
+first=$(head -n 1 "$rtl")
+tr -d '\r' < "$js_log" | awk -v f="$first" -v w="$want" '$0==f{p=1} p{print} p && $0==w{exit}' > "$js"
+
+n=$(wc -l < "$rtl")
+if diff -u "$rtl" "$js" > "build/sim-logs/$app.differential.diff"; then
+  echo "PASS: JopSim and the RTL printed the same $n lines for $dir/$app"
+else
+  head -n 40 "build/sim-logs/$app.differential.diff"
+  echo "FAIL: JopSim and the RTL differ on $dir/$app (RTL $n lines); see build/sim-logs/$app.differential.diff"
+  exit 1
+fi

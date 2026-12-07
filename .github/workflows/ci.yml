@@ -938,7 +938,9 @@ jobs:
           make -C java/apps/Small APP_NAME=SmpMajorStop APP_PKG=test
           make -C java/apps/Small APP_NAME=SmpArrayCopy APP_PKG=test
           make -C java/apps/Small APP_NAME=ExcIntTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=GenBarrierTest APP_PKG=test
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
+                build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/SmpMajorStop.jop \
                 build/ep4cgx150Serial/java/apps/Small/SmpArrayCopy.jop \
                 build/ep4cgx150Serial/java/apps/Small/ExcIntTest.jop
@@ -1092,12 +1094,25 @@ jobs:
             exit 1
           fi
 
+      # JopSim's generational-GC model against the RTL, line for line (status
+      # item 189). GenBarrierTest's young objects are reachable only from
+      # tenure, so it fails without the barrier (MultiArrayGcTest does not),
+      # and it prints what the collector saw each round -- free memory, nursery
+      # and promoted words, handles swept, copied and reclaimed. Both sides
+      # must print the same lines; the script prints a PASS line or exits 1.
+      - name: JopSim against the RTL (generational GC)
+        run: |
+          .github/scripts/jopsim-differential.sh Small GenBarrierTest "GENBARRIER OK" 2>&1 | tee differential.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential.log
+
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: card-table-diagnostics
           path: |
+            differential.log
+            build/sim-logs/GenBarrierTest.*
             cardtable.log
             cardstall.log
             cardmark.log

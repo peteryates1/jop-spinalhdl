@@ -40,7 +40,7 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made
-2. **[#189](#item-189)** — JopSim does not model the board. DoAll now passes in it, 68/68, and CI runs it (2026-12-07: four faults fixed, one of them in the runtime). Still open: classic GC only, no stack limit, wall-clock µs, reversed interrupt priority, no locking at `cpucnt>1`, fixed sizes. The counts behind items 179, 54 and 55 measure the classic collector
+2. **[#189](#item-189)** — JopSim does not model the board. DoAll now passes in it, 68/68 (four faults fixed, one in the runtime), and it runs the generational collector single-core, matching the RTL line for line in CI (2026-12-07). Still open: re-count items 179, 54 and 55 under it; no stack limit, wall-clock µs, reversed interrupt priority, multi-core (locking, GC halt, root port), fixed sizes
 3. **[#187](#item-187)** — The µs counter truncates a non-integer MHz clock: 0.74 % fast on the 6-core DDR3 profile; the prescaler overflows above 256 MHz unchecked
 4. **[#188](#item-188)** — Timer and interrupt edges: a deadline already past waits ~72 min (`startMission` can write one), SWINT numbers alias onto the scheduler, a spurious interrupt 0, and a request in its ack cycle is lost
 5. **[#196](#item-196)** — Interrupts turned off by hand come back on at the next caught exception, `synchronized` exit or allocation: `monitorexit` forces `IO_INT_ENA = 1` at lock count 0, and `intEna` cannot be read back to restore it. A design decision: a readable enable bit, or saving the state in `monitorenter`
@@ -214,7 +214,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[187](#item-187)** — the microsecond counter is wrong at a clock that is not a whole number of MHz
 - **[188](#item-188)** — timer and interrupt edge cases: a past deadline waits 72 minutes, SWINT aliasing, spurious interrupt 0, a lost request
-- **[189](#item-189)** — JopSim does not model the board, and three items' measurements were taken on it (DoAll 68/68 in JopSim since 2026-12-07; GC, clocks, locking still open)
+- **[189](#item-189)** — JopSim does not model the board, and three items' measurements were taken on it (DoAll 68/68 and the generational GC, single-core, matched to the RTL, 2026-12-07; clocks, multi-core, the re-count still open)
 - **[191](#item-191)** — the microcode toolchain fails silently
 - **[192](#item-192)** — facts restated across languages with nothing tying the copies, and the coverage the round found missing
 - **[196](#item-196)** — interrupts disabled by hand come back on at the next caught exception, synchronized exit or allocation
@@ -6339,12 +6339,46 @@ Hardware-side regressions with the reorder, all in simulation: DoAll 68/68
 on the stack cache (`wukongDdr3` image; cycles unchanged), `JopIhluGcBramSim`
 2 cores PASS, `SpOvWrap` PASS. `jopsim-hello` still passes.
 
-**Still open:** no stack-overflow limit; classic GC only (`IO_CARD_SHIFT` reads
-0); `IO_US_CNT` is wall-clock, the timer fires on "past", interrupt priority is
-reversed, `IO_DEADLINE` stalls; `IO_MEM_SIZE` 1 MB and a 4 KB / 16-block
-method cache; `-Dcpucnt>1` ignores `monEnter`'s refusal. And the decision
-above: model the generational GC in JopSim, or re-take the counts of items
-179, 54 and 55 on Verilator.
+**Decided 2026-12-07 by the user: model the generational GC in JopSim** --
+it validates the collector, not only counts it -- on the condition (mine)
+that the model is written from the RTL and checked against it.
+
+**2026-12-07 — JopSim runs the generational collector, single core, and
+prints what the RTL prints.** `IOSimMin` now answers, each from the RTL:
+
+| register / behaviour | from | JopSim |
+|---|---|---|
+| barrier | `JopCluster` card block | EVERY bus write marks if its word address is in `[lo, hi)` -- `int` stores and the GC's own copies too; scratchpad and I/O do not |
+| `IO_CARD_SHIFT`, `IO_CARD_COUNT` | `JopMemoryConfig.cardShift`, `JopCore` | same formula over JopSim's 256K words; COUNT is 32-card WORDS; `-Dcardbudget` (default 16384, 0 = classic) |
+| `IO_CARD_DATA`/`IDX`/`CLEAR`/`TENURE_LO`/`HI` | `CardTable` | one table; -1 clears all |
+| `IO_ZERO_START`/`END` | `BmbMemoryController` | zeroes at once; marks nothing (the default preset's backend fill bypasses the bus) |
+| `IO_GC_HALTED`, `IO_GC_MUTATOR`, `IO_GC_HALT`, `IO_ROOT_SEL` | `Sys` | 1, 0, no-op, no-op -- single-core values |
+
+Without `IO_GC_HALTED` the CLASSIC collector also hung in JopSim, at its first
+collection, spinning on a 0 (`MultiArrayGcTest`).
+
+**Tests, red first.** `make -C java jopsim-gc` (README step 3d) requires
+"GC: generational" and each app's verdict: `CardMarkTest`, `MultiArrayGcTest`,
+and a new `GenBarrierTest`. Red before the model (classic; `CARD FAIL`;
+MultiArrayGcTest hung). **With the barrier switched off, `MultiArrayGcTest`
+stays GREEN** -- it never stores a young object into a tenured one -- so
+`GenBarrierTest` was written to need it: a tenured array is the only path to
+young Cells across minor GCs. Barrier off: 1008 of 1024 Cells wrong; on: 0.
+
+**The differential.** `.github/scripts/jopsim-differential.sh Small
+GenBarrierTest "GENBARRIER OK"` runs the image in JopSim and in Verilator
+(`JopGenGcAppSim`: one core, card table, 1 MB and a 16 KB budget so both have
+256K words and 4-word cards) and requires every line to match.
+`GenBarrierTest` prints per round the minor-GC count, free memory, nursery and
+promoted words, and handles swept, copied and reclaimed -- no times. **All 27
+lines identical** (RTL 58.97M cycles). CI runs it in `card-table-tests`.
+
+**Still open:** re-count items 179, 54 and 55 under the generational
+collector; no stack-overflow limit; `IO_US_CNT` is wall-clock, the timer fires
+on "past", interrupt priority is reversed, `IO_DEADLINE` stalls; `IO_MEM_SIZE`
+1 MB and a 4 KB / 16-block method cache; multi-core: `-Dcpucnt>1` ignores
+`monEnter`'s refusal, and the GC halt and cross-core root port are not
+modelled; card-table and zero-fill TIMING (both complete at once).
 
 <a id="item-190"></a>
 

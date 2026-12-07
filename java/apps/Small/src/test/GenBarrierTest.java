@@ -1,0 +1,103 @@
+package test;
+
+import com.jopdesign.sys.GC;
+import com.jopdesign.sys.JVMHelp;
+
+/**
+ * A result that DEPENDS on the card-marking barrier (status item 189).
+ *
+ * A minor GC traces the nursery from the roots and from the dirty cards of
+ * tenure; it does not trace tenure itself. So a young object whose only
+ * reference sits in a TENURED object survives only if the store of that
+ * reference marked the tenured object's card. This test makes exactly that
+ * case and nothing else: `holder` is tenured first (every survivor of a minor
+ * GC is promoted), then each round stores fresh young Cells into it, churns
+ * through two minor GCs with nothing else referring to the Cells, and checks
+ * every Cell's value.
+ *
+ * MultiArrayGcTest does not do this: it passes with the barrier switched off,
+ * measured in JopSim 2026-12-07. This one must not.
+ *
+ * Build:  make -C java/apps/Small APP_NAME=GenBarrierTest APP_PKG=test
+ */
+public class GenBarrierTest {
+
+	static final int N = 64;        // cells per round
+	static final int ROUNDS = 16;
+
+	static class Cell {
+		int v;
+		int pad0, pad1, pad2;       // a few words, so churn and cells mix
+		Cell(int v) { this.v = v; }
+	}
+
+	static Cell[] holder;           // tenured; the ONLY path to the Cells
+	static int[] sink;              // churn target, overwritten constantly
+
+	static void wrInt(int val) {
+		if (val < 0) { JVMHelp.wr('-'); val = -val; }
+		boolean lead = false;
+		for (int div = 1000000000; div > 0; div /= 10) {
+			int d = (val / div) % 10;
+			if (d != 0 || lead || div == 1) { JVMHelp.wr((char) ('0' + d)); lead = true; }
+		}
+	}
+
+	/** Allocate garbage until `n` more minor GCs have run. */
+	static void churnMinors(int n) {
+		int target = GC.gcMinorCount + n;
+		int guard = 0;
+		while (GC.gcMinorCount < target && guard < 1000000) {
+			sink = new int[16];
+			guard++;
+		}
+	}
+
+	public static void main(String[] args) {
+		JVMHelp.wr("GenBarrierTest start\n");
+
+		holder = new Cell[N];
+		churnMinors(1);             // holder survives one minor GC: promoted
+
+		int bad = 0, nulls = 0, minors0 = GC.gcMinorCount;
+		for (int r = 0; r < ROUNDS; ++r) {
+			for (int i = 0; i < N; ++i) {
+				holder[i] = new Cell(r * 1000 + i);    // tenured -> young store
+			}
+			churnMinors(2);
+			int badR = 0;
+			for (int i = 0; i < N; ++i) {
+				Cell c = holder[i];
+				if (c == null) { ++nulls; ++badR; continue; }
+				if (c.v != r * 1000 + i) { ++bad; ++badR; }
+			}
+			// What the collector saw this round. None of it is a time, so a
+			// faithful model prints the same numbers as the RTL: the JopSim
+			// differential compares these lines (status item 189).
+			JVMHelp.wr("r"); wrInt(r);
+			JVMHelp.wr(" m"); wrInt(GC.gcMinorCount);
+			JVMHelp.wr(" f"); wrInt(GC.freeMemory());
+			JVMHelp.wr(" n"); wrInt(GC.gcMinorNurseryWords);
+			JVMHelp.wr(" p"); wrInt(GC.gcMinorPromotedWords);
+			JVMHelp.wr(" s"); wrInt(GC.gcSweptHandles);
+			JVMHelp.wr(" c"); wrInt(GC.gcCopiedHandles);
+			JVMHelp.wr(" x"); wrInt(GC.gcReclaimedHandles);
+			JVMHelp.wr(" bad"); wrInt(badR);
+			JVMHelp.wr("\n");
+		}
+		int minors = GC.gcMinorCount - minors0;
+
+		JVMHelp.wr("minor GCs "); wrInt(minors);
+		JVMHelp.wr(", wrong "); wrInt(bad);
+		JVMHelp.wr(", null "); wrInt(nulls);
+		JVMHelp.wr("\n");
+		// No minor GC means nothing was tested: classic GC, or a churn that
+		// never filled the nursery.
+		if (minors >= 2 * ROUNDS && bad == 0 && nulls == 0) {
+			JVMHelp.wr("GENBARRIER OK\n");
+		} else {
+			JVMHelp.wr("GENBARRIER FAIL\n");
+		}
+		for (;;) { }
+	}
+}

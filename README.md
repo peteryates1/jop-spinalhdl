@@ -228,6 +228,11 @@ make -C java jopsim-hello
 #     Prints "PASS: JopSim ran DoAll, 68 ok of 68 tests"
 make -C java jopsim-doall
 
+# 3d. Run the generational collector in JopSim: the card-marking barrier, typed
+#     arrays across minor GCs, and young objects reachable only from tenure.
+#     Prints "PASS: JopSim ran the generational collector: 3 apps"
+make -C java jopsim-gc
+
 # 4. Run BRAM simulation (prints "Hello World!" in a loop)
 sbt "Test / runMain jop.system.JopCoreBramSim"
 

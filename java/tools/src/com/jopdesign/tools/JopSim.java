@@ -278,6 +278,9 @@ public class JopSim {
 			io.write(addr, data);
 			return;
 		}
+		// The card-marking barrier: every write that reaches the memory bus
+		// marks, whatever it stores (IOSimMin.markCard, status item 189).
+		IOSimMin.markCard(addr);
 		mem[addr%MAX_MEM] = data;
 	}
 
