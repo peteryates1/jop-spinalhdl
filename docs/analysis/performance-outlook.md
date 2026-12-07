@@ -459,9 +459,20 @@ cycle.
    ```
 
    Repeat the second command for `LoopUdpIp` and `LoopLift`.
-2. Make one change to JopSim, in a scratch copy rather than the repo: **print
-   `bcStat` after `runSimulation()`.** It holds the per-opcode execution counts
-   JopSim keeps but does not print.
+2. Run each image in JopSim with **`-Dbcstat=true`**, which prints the
+   per-opcode execution counts as `BC <opcode> <count>` lines:
+
+   ```sh
+   J=build/colorlightDbI9PlusSdram/java
+   java -Dbcstat=true -cp $J/tools/jopsim.jar com.jopdesign.tools.JopSim \
+     $J/apps/JbeBench/LoopKfl.jop 2000000000
+   ```
+
+   Until 2026-12-07 this needed a scratch copy of JopSim that printed `bcStat`.
+   JopSim now runs the generational collector, as the boards do; add
+   `-Dcardbudget=0` for the classic one. **Both give the same counts**: the
+   loops never collect (re-counted 2026-12-07,
+   [item 189](../current-status.md#item-189)).
 
    The counts here came from a copy that also raised `MAX_MEM` to 8 MB, because
    until 2026-11-11 stock JopSim stopped with "writeMem: wrong address" on every

@@ -1608,6 +1608,17 @@ public class JopSim {
 				sumcnt += bcStat[i]*cnt;
 			}
 		}
+		// -Dbcstat=true: the per-opcode execution counts, one "BC <name> <n>"
+		// line each. The performance outlook's section 2 (items 179, 54, 55)
+		// was counted from these with a scratch copy of JopSim that printed
+		// them; this makes the count reproducible from the repo (item 189).
+		if (Boolean.getBoolean("bcstat")) {
+			for (int i=0; i<256; ++i) {
+				if (bcStat[i] > 0) {
+					System.out.println("BC "+JopInstr.name(i)+" "+bcStat[i]);
+				}
+			}
+		}
 		System.out.println();
 		System.out.println(sum+" instructions, "+sumcnt+" cycles (no M$ cycles)");
 		System.out.println("CPI: "+ ((float) sumcnt/sum));
