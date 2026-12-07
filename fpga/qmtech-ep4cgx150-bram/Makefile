@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # JOP BRAM — build & program
 #
 # BRAM-only JOP: no memory controller, so it isolates core problems from SDRAM

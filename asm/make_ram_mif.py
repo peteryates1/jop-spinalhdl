@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+# Processor (Martin Schoeberl et al.). Authorship: see the git history.
 """Convert mem_ram.dat (decimal, one word per line) to Altera MIF format."""
 import sys
 

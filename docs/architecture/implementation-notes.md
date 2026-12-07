@@ -283,7 +283,7 @@ The original VHDL `mem_sc.vhd` has NPE/ABE detection code, but the upper bounds 
 - ROOT CAUSE: SpinalHDL's `SdramCtrl` DQ I/O timing
 - Replaced with Altera `altera_sdram_tri_controller` BlackBox -> GC works on both boards (QMTECH 2000+, CYC5000 9800+ rounds)
 - Altera controller has `FAST_INPUT_REGISTER=ON` / `FAST_OUTPUT_REGISTER=ON` synthesis attributes
-- Files: `AlteraSdramBlackBox.scala`, `AlteraSdramAdapter.scala`, patched `altera_sdram_tri_controller.v`
+- Files: `AlteraSdramBlackBox.scala`, `AlteraSdramAdapter.scala`, patched `altera_sdram_tri_controller.v` (fetched from Quartus 18.1 and patched at build time by `fpga/scripts/fetch-altera-sdram-ip.sh`; not in the repo)
 - `BmbSdramCtrl32(useAlteraCtrl=true)` selects Altera path, `false` uses `SdramCtrlNoCke` (local copy with CKE gating disabled)
 - See `sdr-sdram-gc-hang.md` for full investigation history
 

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+# Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 # JDK 8's javac compiles the target code; where this host keeps it is the
 # setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
 include ../../host.mk

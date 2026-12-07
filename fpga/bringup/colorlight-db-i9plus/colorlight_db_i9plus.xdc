@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # fpga-db-colorlight-i5 base board + Colorlight i9+ (XC7A50T-FGG484).
 # Hand-written for the bring-up jig (see ../README.md). Balls come from
 # Netlist_fpga-db-colorlight-i5_2026-10-10.enet (U5 symbol = i9+ balls,

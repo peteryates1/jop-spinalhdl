@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # fpga-db-colorlight-i5 + i9+ : Ethernet stage 1 (MDIO). Module pins from wuxx
 # colorlight_i9plus_v6.1.md; base-board pins from the 2026-10-10 netlist.
 set_property CFGBVS VCCO [current_design]

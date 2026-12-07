@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Ethernet (RTL8211EG) and SD-card pin assignments for the QMTECH Wukong.
 #
 # These are BOARD pins, so they are the same whatever main memory a config uses.

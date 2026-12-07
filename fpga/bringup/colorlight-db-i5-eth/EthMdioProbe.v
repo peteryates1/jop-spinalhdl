@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Ethernet bring-up, stage 1: the Colorlight i5 v7.0 module's B50612D PHYs
 // over MDIO, on the fpga-db-colorlight-i5 base board (RJ1 = the module's ETH1
 // pairs, SODIMM 15-35). Exercises the jack, magnetics, SODIMM pairs and PHY

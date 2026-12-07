@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# The A-E115FB's DDR2 controller, as PARAMETERS: the choices made in Quartus
+# 18.1's "DDR2 SDRAM Controller with ALTMEMPHY" wizard, and nothing of
+# Altera's. make_variation.py turns this into the variation file qmegawiz
+# regenerates the IP from (fpga/a-e115fb-ddr2/Makefile, `make ip`).
+# Until 2026-12-07 the wizard's own variation file was tracked instead, under
+# Altera's licence (THIRD-PARTY.md).
+#
+# Tab-separated:  core <title> <version> <build> <iptb_version> <format_version>
+#                 netlist <class> <active_core>
+#                 ns <namespace>        -- parameters below belong to it
+#                 p <name> <value>      -- a STRING parameter, enabled
+core	DDR2 SDRAM Controller with ALTMEMPHY Intel FPGA IP	18.1	646	1.3.0 Build 646	120
+netlist	altera.ipbu.flowbase.netlist.model.DDRControllerMVCModel	ddr2_64bit_controller_phy
+ns	parameterization
+p	pipeline_commands	false
+p	debug_en	false
+p	export_debug_port	false
+p	use_generated_memory_model	true
+p	dedicated_memory_clk_phase_label	Dedicated memory clock phase:
+p	mem_if_clk_mhz	150.0
+p	quartus_project_exists	true
+p	local_if_drate	Half
+p	enable_v72_rsu	false
+p	local_if_clk_mhz_label	83.0
+p	new_variant	false
+p	mem_if_memtype	DDR2 SDRAM
+p	pll_ref_clk_mhz	25.0
+p	mem_if_clk_ps_label	(6024 ps)
+p	family	Cyclone IV E
+p	project_family	Cyclone IV E
+p	speed_grade	7
+p	dedicated_memory_clk_phase	0
+p	pll_ref_clk_ps_label	(40000 ps)
+p	avalon_burst_length	1
+p	mem_if_clk_pair_count	2
+p	mem_if_cs_per_dimm	2
+p	pre_latency_label	Fix read latency at:
+p	dedicated_memory_clk_en	false
+p	mirror_addressing	0
+p	mem_if_bankaddr_width	2
+p	register_control_word_9	0000
+p	mem_if_rowaddr_width	14
+p	mem_dyn_deskew_en	false
+p	post_latency_label	cycles (0 cycles=minimum latency, non-deterministic)
+p	mem_if_dm_pins_en	Yes
+p	local_if_dwidth_label	256
+p	register_control_word_7	0000
+p	register_control_word_8	0000
+p	mem_if_preset	Custom (Micron MT8HTF12864HY-800 @200MHz)
+p	mem_if_pchaddr_bit	10
+p	WIDTH_RATIO	4
+p	vendor	Micron
+p	register_control_word_3	0000
+p	register_control_word_4	0000
+p	chip_or_dimm	Unbuffered DIMM
+p	register_control_word_5	0000
+p	register_control_word_6	0000
+p	mem_fmax	400.0
+p	register_control_word_0	0000
+p	register_control_word_size	4
+p	register_control_word_1	0000
+p	register_control_word_2	0000
+p	register_control_word_11	0000
+p	register_control_word_10	0000
+p	mem_if_cs_width	2
+p	mem_if_preset_rlat	0
+p	mem_if_cs_per_rank	1
+p	fast_simulation_en	FAST
+p	register_control_word_15	0000
+p	register_control_word_14	0000
+p	mem_if_dwidth	64
+p	mem_if_dq_per_dqs	8
+p	mem_if_coladdr_width	10
+p	register_control_word_13	0000
+p	register_control_word_12	0000
+p	mem_tiha_ps	400
+p	mem_tdsh_ck	0.2
+p	mem_if_trfc_ns	75.0
+p	mem_tqh_ck	0.36
+p	mem_tisa_ps	400
+p	mem_tdss_ck	0.2
+p	mem_trtp_ns	7.5
+p	mem_if_tinit_us	200.0
+p	mem_if_trcd_ns	15.0
+p	mem_if_twtr_ck	3
+p	mem_trrd_ns	7.5
+p	mem_tdqss_ck	0.25
+p	mem_tqhs_ps	340
+p	mem_tdsa_ps	300
+p	mem_tac_ps	450
+p	mem_tdha_ps	300
+p	mem_if_tras_ns	45.0
+p	mem_if_twr_ns	15.0
+p	mem_tdqsck_ps	400
+p	mem_if_trp_ns	15.0
+p	mem_tdqsq_ps	240
+p	mem_if_tmrd_ns	6.0
+p	mem_tfaw_ns	37.5
+p	mem_if_trefi_us	7.0
+p	mem_tcl_40_fmax	267.0
+p	mem_odt	50
+p	mp_WLH_percent	0.6
+p	mem_drv_str	Normal
+p	mp_DH_percent	0.5
+p	input_period	0
+p	mp_QH_percent	0.5
+p	mp_QHS_percent	0.5
+p	mem_tcl_30_fmax	200.0
+p	ac_clk_select	90
+p	mp_DQSQ_percent	0.65
+p	mp_DS_percent	0.6
+p	pll_reconfig_ports_en	false
+p	mem_btype	Sequential
+p	mp_IS_percent	0.7
+p	mem_tcl	5.0
+p	mp_DQSS_percent	0.5
+p	export_bank_info	false
+p	mp_DSS_percent	0.6
+p	mem_dll_en	Yes
+p	ac_phase	90
+p	mem_if_oct_en	false
+p	mem_tcl_60_fmax	400.0
+p	mp_DSH_percent	0.6
+p	mem_if_dqsn_en	false
+p	enable_mp_calibration	true
+p	mp_IH_percent	0.6
+p	mem_tcl_15_fmax	533.0
+p	dll_external	false
+p	mem_bl	4
+p	mp_WLS_percent	0.7
+p	mem_tcl_50_fmax	334.0
+p	mp_DQSCK_percent	0.5
+p	mem_tcl_25_fmax	533.0
+p	mem_tcl_20_fmax	533.0
+p	cfg_reorder_data	true
+p	ctl_ecc_en	false
+p	ctl_hrb_en	false
+p	ref_clk_source	XX
+p	cfg_data_reordering_type	INTER_BANK
+p	ctl_powerdn_en	false
+p	multicast_wr_en	false
+p	auto_powerdn_cycles	0
+p	ctl_self_refresh_en	false
+p	cfg_starve_limit	10
+p	shared_sys_clk_source	XX
+p	ctl_latency	0
+p	tool_context	STANDALONE
+p	mem_addr_mapping	CHIP_BANK_ROW_COL
+p	burst_merge_en	false
+p	user_refresh_en	false
+p	qsys_mode	false
+p	clk_source_sharing_en	false
+p	ctl_lookahead_depth	4
+p	ctl_autopch_en	false
+p	ctl_dynamic_bank_allocation	false
+p	ctl_dynamic_bank_num	4
+p	local_if_type_avalon	true
+p	csr_en	false
+p	ctl_auto_correct_en	false
+p	auto_powerdn_en	false
+p	phy_if_type_afi	true
+p	controller_type	ngv110_ctl
+p	max_local_size	4
+p	mem_srtr	Normal
+p	mem_mpr_loc	Predefined Pattern
+p	dss_tinit_rst_us	200.0
+p	mem_tcl_90_fmax	400.0
+p	mem_rtt_wr	Dynamic ODT off
+p	mem_tcl_100_fmax	400.0
+p	mem_pasr	Full Array
+p	mem_asrm	Manual SR Reference (SRT)
+p	mem_mpr_oper	Predefined Pattern
+p	mem_tcl_80_fmax	400.0
+p	mem_drv_impedance	RZQ/7
+p	mem_rtt_nom	ODT Disabled
+p	mem_tcl_70_fmax	400.0
+p	mem_wtcl	5.0
+p	mem_dll_pch	Fast Exit
+p	mem_atcl	Disabled
+p	board_settings_valid	true
+p	t_IH	0.375
+p	board_intra_DQS_group_skew	0.02
+p	isi_DQS	0.0
+p	addr_cmd_slew_rate	1.0
+p	board_tpd_inter_DIMM	0.05
+p	board_addresscmd_CK_skew	0.0
+p	t_DS_calculated	0.250
+p	isi_addresscmd_hold	0.0
+p	t_IS	0.375
+p	restore_default_toggle	false
+p	dqs_dqsn_slew_rate	2.0
+p	dq_slew_rate	1.0
+p	board_inter_DQS_group_skew	0.02
+p	isi_addresscmd_setup	0.0
+p	board_minCK_DQS_skew	-0.01
+p	t_IS_calculated	0.375
+p	num_slots_or_devices	1
+p	board_maxCK_DQS_skew	0.01
+p	board_skew_ps	20
+p	t_DH	0.25
+p	ck_ckn_slew_rate	2.0
+p	isi_DQ	0.0
+p	t_IH_calculated	0.375
+p	t_DH_calculated	0.250
+p	t_DS	0.25
+ns	simgen
+p	use_alt_top	1
+p	alt_top	ddr2_64bit_alt_mem_ddrx_controller_top
+p	nativelink_excludes	ddr2_64bit_phy_alt_mem_phy_seq.vhd,ddr2_64bit_phy_alt_mem_phy_seq_wrapper.vhd,ddr2_64bit_phy_alt_mem_phy_seq_wrapper.v
+p	family	Cyclone IV E
+p	filename	ddr2_64bit_alt_mem_ddrx_controller_top.vo
+ns	simgen2
+p	family	Cyclone IV E
+p	command	--simgen_arbitrary_blackbox=+ddr2_64bit_alt_mem_phy_seq_wrapper;+ddr2_64bit_alt_mem_phy_reconfig;+ddr2_64bit_alt_mem_phy_pll;+ddr2_64bit_phy_alt_mem_phy_delay --ini=simgen_tri_bus_opt=on
+p	parameter	SIMGEN_INITIALIZATION_FILE=/home/peter/workspaces/jop-spinalhdl/fpga/a-e115fb-ddr2/ip/gen-half/ddr2_64bit_simgen_init.txt
+ns	simgen_enable
+p	language	Verilog HDL
+p	enabled	0
+ns	qip
+p	gx_libs	1
+ns	greybox
+p	filename	ddr2_64bit_syn.v
+ns	quartus_settings
+p	DEVICE	EP4CE115F23I7
+p	FAMILY	Cyclone IV E
+ns	serializer

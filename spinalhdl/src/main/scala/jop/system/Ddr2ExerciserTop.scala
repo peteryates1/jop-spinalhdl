@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 package jop.system
 
 import spinal.core._
@@ -342,7 +347,7 @@ object Ddr2ExerciserDesign extends jop.config.BoardDesign {
   import jop.config._
   import hw._
   val assembly   = SystemAssembly.ae115fb
-  // The controller's PLL is built for the 25 MHz clock (ip-src/ddr2_64bit.v).
+  // The controller's PLL is built for the 25 MHz clock (ip-src/ddr2_64bit.params.tsv).
   override val clockName = Some("CLK25M")
   val entityName = "Ddr2ExerciserTop"
   val designName = "ddr2-exerciser"

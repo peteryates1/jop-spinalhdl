@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 // Behavioural stand-in for Altera's altera_sdram_tri_controller, for simulation
 // ONLY. Exists so AlteraSdramAdapter can be tested at all: the real controller
 // is a BlackBox with no Verilog body, so Verilator cannot build any design

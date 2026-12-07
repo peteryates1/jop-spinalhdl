@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Parse jbe.Scale output from a UART capture.
 
 Derives the aggregate from the PER-CORE MICROSECOND COUNTS rather than trusting

@@ -10,4 +10,3 @@ verification/**/*.sv     linguist-generated
 fpga/ip/**                              linguist-vendored
 fpga/**/rtl/**                          linguist-vendored
 fpga/**/*.vhd                           linguist-vendored
-fpga/qmtech-ep4cgx150-eth-ref/**        linguist-vendored

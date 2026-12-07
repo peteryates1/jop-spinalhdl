@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T + DB_FPGA V5 — UART Loopback (R25 → P25)
 # No clock — purely combinational path for path sanity-check.
 # RP2040 UART1: GPIO4 (TX) → J2:40 → FPGA R25 (rxd)

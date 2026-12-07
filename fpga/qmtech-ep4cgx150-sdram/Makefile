@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # JOP SDRAM — QMTECH EP4CGX150 Core Board (+ DB_FPGA daughter board)
 #
 # CONVERTED 2026-08-26, from 701 lines to this. The Quartus flow, the console

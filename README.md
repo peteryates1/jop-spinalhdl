@@ -670,4 +670,18 @@ Design notes and investigation logs in `docs/`:
 
 ## License
 
-TBD - Following original JOP licensing
+**GPL-3.0-or-later**, following the original JOP's intention: this project is
+derived from JOP, the Java Optimized Processor, Copyright (C) 2001-2008 Martin
+Schoeberl and the JOP contributors, under the same licence. See
+[`LICENSE`](LICENSE).
+
+**Hardware designs** -- schematics, PCB layouts, pin plans and BOMs, today the
+JOP cluster carrier's plan in `fpga/cluster-carrier-mesh/plan/` -- are
+**CERN-OHL-S-2.0**. The HDL stays GPL-3.0-or-later: it is derived from JOP's
+GPL VHDL.
+
+Third-party code keeps its own licence (OpenJDK and GNU Classpath classes in
+the runtime, the bundled tool jars), and vendor IP is fetched at build time,
+never committed: see [`THIRD-PARTY.md`](THIRD-PARTY.md). Every source file
+carries an `SPDX-License-Identifier` line or its original licence header, and
+`make check-build` refuses one that has neither.

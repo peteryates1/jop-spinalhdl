@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Cleaning, and deliberately nothing else.
 #
 # There is no top-level build here: each board and each flow is driven from its
@@ -130,6 +133,7 @@ check-build:
 	@.github/scripts/check-console-baud.sh
 	@.github/scripts/check-generator-fallbacks.sh
 	@.github/scripts/check-docs-structure.sh
+	@.github/scripts/check-licence-headers.sh
 	@.github/scripts/check-status-index.sh
 	@.github/scripts/check-workflow-sbt-setup.sh
 	@.github/scripts/check-no-legacy-rtl-path.sh

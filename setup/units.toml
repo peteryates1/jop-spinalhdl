@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # THIS LAB'S UNITS -- the setup layer (status items 173 and 174).
 #
 # Board designs, assemblies and presets are hardware support anyone with the

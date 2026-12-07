@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 package jop.config
 
 import org.scalatest.funsuite.AnyFunSuite
@@ -35,7 +40,8 @@ class BoardClockTest extends AnyFunSuite {
   }
 
   // How each kind of source states its input, in MHz.
-  private val memPhyRef = """name\s*=\s*"pll_ref_clk_mhz"\s+value\s*=\s*"([0-9.]+)"""".r
+  // The DDR2 controller's parameter file (tab-separated, `p <name> <value>`).
+  private val memPhyRef = """(?m)^p\tpll_ref_clk_mhz\t([0-9.]+)$""".r
 
   private def megahertz(re: Regex)(path: String) = stated(path, re)
 
@@ -43,9 +49,10 @@ class BoardClockTest extends AnyFunSuite {
   private case class Source(path: String, inputs: String => Seq[BigDecimal], board: String, clock: String)
 
   private val sources = Seq(
-    // The DDR2 controller's own PLL, read from its committed MegaWizard
-    // variation: the generated IP under ip/ is not in the tree.
-    Source("fpga/a-e115fb-ddr2/ip-src/ddr2_64bit.v", megahertz(memPhyRef), "a-e115fb", "CLK25M"),
+    // The DDR2 controller's own PLL, read from its committed parameters (the
+    // variation qmegawiz regenerates from is written from them; neither it nor
+    // the generated IP under ip/ is in the tree).
+    Source("fpga/a-e115fb-ddr2/ip-src/ddr2_64bit.params.tsv", megahertz(memPhyRef), "a-e115fb", "CLK25M"),
     // Every clk_wiz script left in step 8: the Wukong's three and the i9+
     // Makefile's -in_freq (8b), the XC7A100T's and the Au's (8c). The
     // CYC5000's cyc5000_pll.vhd left in step 9. Their designs define their

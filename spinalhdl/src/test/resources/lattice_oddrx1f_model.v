@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 // Behavioural model of the Lattice ECP5 ODDRX1F primitive, for Verilator
 // tests only (synthesis uses the real cell; yosys ships no model of it).
 // jop.io.LatticeOddrx1f instantiates it: D0 and D1 are both taken on the

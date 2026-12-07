@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # fpga-db-colorlight-i5 + Colorlight i5 v7.0: Ethernet stage 2 (RGMII, 100 Mb/s).
 # Module pins: wuxx Colorlight-FPGA-Projects README (ETH-PHY0 U28, ETH-PHY1 U29)
 # and LiteX colorlight_i5.py (_io_v7_0) agree ball for ball. Index 0 = MDIO 0 by

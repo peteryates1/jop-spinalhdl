@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Verilator testbench for the i5 EthRgmiiTest (behavioural ODDRX1F/EHXPLLL in the tb):
 # buttons held low at power-up, TXC phase in each mode, the MDIO writes,
 # loopback capture, recovery from a forced illegal state. One PASS/FAIL line

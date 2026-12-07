@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Self-contained: everything this jig needs sits beside it -- see ../README.md.
 #   vivado -mode batch -source build.tcl [-tclargs <part>]
 # Default part is -1 (the conservative grade): the bitstream loads on a -2 too.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Self-contained: everything this jig needs sits beside it. Deliberately does
 # NOT reach into the board directory or the generated build tree -- see
 # ../README.md.

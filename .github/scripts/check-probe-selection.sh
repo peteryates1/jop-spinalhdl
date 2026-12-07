@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-09-11 against Board.scala at 39611af, which is the tree as it
 # stood when the CYC5000 and the Alchitry Au could not be programmed. It named

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """UART echo test for QMTECH XC7A100T + DB_FPGA V5.
 
 Tests:

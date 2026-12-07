@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Indirect SPI flash programming via JTAG for JOP flash boot.
 # Programs a combined flash image (bitstream + JOP app) into the
 # on-board SPI flash via Vivado's indirect programming.

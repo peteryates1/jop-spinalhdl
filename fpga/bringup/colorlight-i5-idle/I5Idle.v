@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Colorlight i5 idle image: drives one ball, the module LED D2.
 // In: the module's 25 MHz clock (P3). Out: D2 (U16), blinking at
 // 25e6 / 2^25 = 0.75 Hz. U16 also reaches SODIMM pin 41 (the repo's SodimmI5

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Config flash SPI pins — minimal constraints (no BITSTREAM.CONFIG)
 set_property PACKAGE_PIN J13 [get_ports {cf_mosi}]
 set_property IOSTANDARD LVCMOS33 [get_ports {cf_mosi}]

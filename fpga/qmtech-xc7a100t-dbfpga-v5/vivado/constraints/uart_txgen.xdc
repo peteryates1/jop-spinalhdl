@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # UartTxGen: FPGA independently drives 0xAA at 2 Mbaud on both A5 and P25.
 # Tests: A5→GPIO1 (UART0 RX) and P25→GPIO5 (UART1 RX) independently.
 

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Utilization sweep: generate Verilog for each config variant, run Vivado synth, extract LUT counts.
 # Usage: ./util_sweep.sh
 # Results written to vivado/build/util_sweep/results.csv

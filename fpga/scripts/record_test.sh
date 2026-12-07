@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Record an FPGA test result with SHA256 hashes of input files.
 #
 # Usage: ./record_test.sh <test_name> <platform> <result> <jop_file> [notes]

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 #
 # DISCIPLINE: docs/testing-discipline.md — "assert the invariant, not the tally".
 # PROVED RED 2026-09-04 by removing a job's `sbt/setup-sbt` step — it names the job.

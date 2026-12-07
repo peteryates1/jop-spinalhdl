@@ -140,7 +140,7 @@ directory each, self-contained, with a README stating why they are not converted
 |---|---|
 | `bringup/a-e115fb-uart-loopback` | `uart_loopback.sv`, RX wired to TX |
 | `bringup/wukong-uart-loopback` | `WukongUartLoopback.v`, three assigns — **rebuilt standalone to prove the move**, `LOOPBACK BITSTREAM DONE` |
-| `bringup/ep4cgx150-eth-ref` | third-party Ethernet reference: `ethernet_test.v`, `crc.v`, `ipsend.v`, `udp.v`, `iprecieve.v`, `ram.v`, `pll_125.v` |
+| `bringup/ep4cgx150-eth-ref` | third-party Ethernet reference: `ethernet_test.v`, `crc.v`, `ipsend.v`, `udp.v`, `iprecieve.v`, `ram.v`, `pll_125.v` -- removed 2026-12-07 (QMTECH code, no licence; THIRD-PARTY.md) |
 
 A single top-level `fpga/bringup/` rather than one per board: the point is that
 the CATEGORY is unmissable, and a jig buried in a board directory is exactly

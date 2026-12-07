@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Bring-up jig for the fpga-db-colorlight-i5 base board with an i9+ module
 // (XC7A50T-FGG484). Hand-written and self-contained on purpose: see
 // ../README.md. Board facts are from Netlist_fpga-db-colorlight-i5_2026-10-10.

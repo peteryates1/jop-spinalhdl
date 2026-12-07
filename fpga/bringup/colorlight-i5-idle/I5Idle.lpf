@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 LOCATE COMP "clk25" SITE "P3";
 IOBUF PORT "clk25" IO_TYPE=LVCMOS33;
 FREQUENCY PORT "clk25" 25 MHZ;

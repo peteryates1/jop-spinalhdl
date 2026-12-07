@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Stream a synthetic N-word image and check the XOR checksum JOP sends back.
 
 Isolates the serial-boot download path (UART -> microcode -> cache -> DRAM)

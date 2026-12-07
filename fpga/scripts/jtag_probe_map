@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Map JTAG probes to the selector each tool wants, resolved at run time from the
 # probe's USB serial number.
 #

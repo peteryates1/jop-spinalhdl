@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # JOP DDR2 — A-E115FB (EP4CE115 + 1 GB DDR2 SODIMM)
 #
 # CONVERTED 2026-08-26. The Quartus flow, the console and the microcode come
@@ -42,22 +45,27 @@ full: microcode ip generate build program download monitor
 # --------------------------------------------------------------------------
 # Vendor DDR2 IP
 #
-# REGENERATED from the variation file in ip-src/, which is ~30 KB and tracked;
-# the ~3.7 MB of generated Verilog is derived and is not. ip-src/ddr2_64bit.v is
-# the vendor's variation with local_if_drate switched Full -> Half: a 256-bit
-# local interface at 83 MHz rather than 128-bit at 166 MHz. The wizard reads its
-# parameters from the "Retrieval info" comments in that file.
+# REGENERATED from its PARAMETERS, ip-src/ddr2_64bit.params.tsv; the ~3.7 MB of
+# generated Verilog is derived and is not tracked. The wizard reads its choices
+# from the "Retrieval info" comments of a variation file, and
+# ip-src/make_variation.py writes exactly that block from the .tsv. Among the
+# choices: local_if_drate switched Full -> Half, a 256-bit local interface at
+# 83 MHz rather than 128-bit at 166 MHz.
+#
+# The wizard's own variation file was tracked until 2026-12-07, under Altera's
+# licence (THIRD-PARTY.md). Regenerating from the .tsv gave the same 68 files,
+# byte for byte, apart from the working directory named in one simulation path.
 # --------------------------------------------------------------------------
 
-IP_SRC := ip-src/ddr2_64bit.v
+IP_SRC := ip-src/ddr2_64bit.params.tsv
 
 ip: ip/ddr2_64bit/ddr2_64bit.qip
 
-ip/ddr2_64bit/ddr2_64bit.qip: $(IP_SRC)
+ip/ddr2_64bit/ddr2_64bit.qip: $(IP_SRC) ip-src/make_variation.py
 	@echo "=== regenerating DDR2 IP (half rate) from $(IP_SRC) ==="
 	rm -rf ip/ddr2_64bit
 	mkdir -p ip/ddr2_64bit
-	cp $(IP_SRC) ip/ddr2_64bit/
+	python3 ip-src/make_variation.py $(IP_SRC) ip/ddr2_64bit/ddr2_64bit.v
 	@# qmegawiz generates against the project's family/device, so it needs one.
 	printf 'QUARTUS_VERSION = "18.1"\nPROJECT_REVISION = "gen"\n' > ip/ddr2_64bit/gen.qpf
 	printf 'set_global_assignment -name FAMILY "Cyclone IV E"\nset_global_assignment -name DEVICE EP4CE115F23I7\nset_global_assignment -name TOP_LEVEL_ENTITY ddr2_64bit\n' > ip/ddr2_64bit/gen.qsf

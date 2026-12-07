@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # Run a Vivado PROJECT-mode build, once. Sibling of vivado_create_project.tcl.
 #

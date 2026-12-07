@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Post-synthesis constraints for the dual-cluster (DDR3 + SDR) build.
 #
 # These are applied to the SYNTHESISED NETLIST, between synth_design and

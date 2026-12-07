@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Board-level constraints for Ddr3ExerciserTop ports on Alchitry AU V2.
 # DDR3 constraints are provided by the MIG IP XDC files.
 

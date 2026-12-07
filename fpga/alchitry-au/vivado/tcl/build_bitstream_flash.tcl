@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Bitstream build script for JOP DDR3 flash boot on Alchitry AU V2.
 # Requires an existing project created via create_project_flash.tcl.
 #

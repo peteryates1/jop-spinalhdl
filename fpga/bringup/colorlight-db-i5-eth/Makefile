@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Colorlight i5 on the fpga-db-colorlight-i5 base board: Ethernet bring-up --
 # see README.md. Self-contained on purpose (see ../README.md): no JOP config,
 # no generators, nothing shared with JOP's flow.

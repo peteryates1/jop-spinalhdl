@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # vivado -mode batch -source build_rgmii.tcl [-tclargs <part>]   (default -1)
 set here [file normalize [file dirname [info script]]]
 set part [expr {[llength $argv] ? [lindex $argv 0] : "xc7a50tfgg484-1"}]

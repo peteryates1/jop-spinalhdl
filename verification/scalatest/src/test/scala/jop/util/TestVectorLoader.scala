@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 Peter Yates
+
 package jop.util
 
 import play.api.libs.json._

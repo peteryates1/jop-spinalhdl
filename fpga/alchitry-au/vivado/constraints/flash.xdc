@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Config flash SPI pins for JOP flash boot on Alchitry Au V2.
 #
 # Flash: SST26VF032BT-104I/MF (Microchip, 32Mbit/4MB, SPI/QSPI)

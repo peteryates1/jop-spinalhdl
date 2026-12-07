@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 // Behavioural model of the Xilinx 7-series ODDR primitive, for Verilator
 // tests only (synthesis uses the real primitive). SAME_EDGE mode as
 // jop.io.XilinxOddr instantiates it: D1 and D2 are both taken on the rising

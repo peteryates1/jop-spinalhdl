@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+// Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 /*
   Entry point for the hardware stack-overflow test (status item 185). Its own
   main, like DeepAll: a test that overflows the stack must not sit inside a

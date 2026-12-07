@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-11-01: written before jop_setup.py existed (status item 173,
 # the setup layer's TOML form), so every test failed on the import; then each

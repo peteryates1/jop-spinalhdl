@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # DDR2 pin + I/O-standard assignments for the A-E115FB SODIMM.
 # Extracted verbatim from the vendor reference project
 # (DDR667_read_write/quartus/ddr2_sodimm.qsf); the generated top-level uses

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Core Board + DB_FPGA V5 build targets
 #
 # Prerequisites:

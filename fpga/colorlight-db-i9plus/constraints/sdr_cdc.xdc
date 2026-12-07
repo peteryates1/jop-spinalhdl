@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # The board-input clock (sys_clk, 25 MHz) and the clk_wiz outputs are
 # asynchronous for timing purposes: the only crossings are the debug paths
 # (pc, jpc, memState -> HangDetector) and they go through BufferCC.

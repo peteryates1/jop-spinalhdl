@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-11-01 (status item 173, step 1) against the tree as it
 # stood, with the setup files written but the tools not yet switched to them:

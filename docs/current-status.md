@@ -332,6 +332,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[194](#item-194)** — ~~`System.arraycopy` treats a `long[]`/`double[]` element as one word~~ — CLOSED 2026-12-06: offsets, length and chunks now count words for types 7 and 11 when both handles say so; `SystemCopy` (in DoAll) red on all eight long/double cases, then green; `JopJvmTestsBramSim` 68/68
 - **[195](#item-195)** — ~~a stack access past the spill region raises spOv, then the program hangs instead of throwing~~ — CLOSED 2026-12-07: the exception was taken one bytecode LATE (`ldmi nxt`/`stmi nxt` dispatched the next bytecode before the fault reached bcfetch), so a `try` ending at the access missed it and the unwind resumed in a wrong frame; the write's fault was a further cycle late. Fixed: the write faults from decode like the read (unit test red 3 vs 2, then green), and `jopsys_rdint`/`wrint` put 3 instructions before `nxt` (1 and 2 measured insufficient). `StackArFault` in SpOvAll red then green; DoAll +0.005 % cycles
 - **[197](#item-197)** — ~~without a stack cache, one large frame near the limit wraps SP into the microcode scratch: no StackOverflowError, a hang~~ — CLOSED 2026-12-06: the stack RAM is 512 words by default with a 64-word overflow margin (384 usable, was 176); `stack=<words>` sets another size; the cross-core GC root index widened to 16 bits (an 8-bit one lost core 1's deep roots: SmpGcTest STACKROOT LOST, red then green); `SpOvWrap` red then green; A-E115FB, Wukong 4-core and Colorlight i5 on hardware at 512 (DoAll 3/3 each, SmpGcTest 2/2 on the SMP boards); `stack=256` keeps the original 16-word margin and its hole
+- **[199](#item-199)** — ~~the project stated no licence ("TBD") and carried vendor files~~ — CLOSED 2026-12-07: GPL-3.0-or-later as JOP is, CERN-OHL-S-2.0 for the carrier plan; 749 source files given SPDX headers; Intel's SDRAM controller, the A-E115FB DDR2 variation and a QMTECH-derived jig removed (fetched, generated from our parameters, or retired); `check-licence-headers.sh` in `make check-build`
 
 ### Records
 
@@ -7238,6 +7239,69 @@ and run on top of the overflowed stack, as on the cached design.
 **Test first:** `SpOvAll` (`StackOverflowTwice`) run on a non-cache design --
 red today ("Uncaught exception") -- and green after, on the RTL
 (`JopJvmTestsBramSim`) and in JopSim; `SpOvWrap`'s expectation changes with it.
+
+<a id="item-199"></a>
+
+### Item 199 — ~~The project stated no licence and carried vendor files~~ — CLOSED 2026-12-07: GPL-3.0-or-later, hardware designs CERN-OHL-S-2.0, vendor files out of the tree
+
+**Raised and closed 2026-12-07** at the user's request. The README said
+"License: TBD - Following original JOP licensing"; there was no LICENSE file;
+746 source files stated no licence at all; and the tree carried files under
+vendor licences.
+
+**Decided by the user:** follow the original JOP's intention, GPL-3.0-or-later
+for everything; CERN-OHL-S-2.0 for the hardware designs; no vendor files in
+the repository -- create them from the tooling.
+
+**What was done.**
+- `LICENSE` (GPL-3.0), `LICENSES/` (every licence used, by SPDX id),
+  `THIRD-PARTY.md`, the README's licence section.
+- **The HDL stays GPL**, not CERN-OHL-S: it is derived from JOP's GPL-3.0 VHDL
+  and the two cannot be combined. CERN-OHL-S-2.0 covers the physical design
+  sources: today the cluster carrier's plan
+  (`fpga/cluster-carrier-mesh/plan/LICENSE.md`, with its Source Location); its
+  `xdc/` are build inputs and stay GPL.
+- **SPDX headers on the 746 files** with no statement, plus three
+  extensionless scripts and a `.qpf`. In `java/` and `asm/`, where JOP ports
+  and new code are mixed, the header names no copyright holder ("derived from
+  JOP ... Authorship: see the git history"); `spinalhdl/` credits Martin
+  Schoeberl's JOP as well. Files with their own header -- JOP's GPL,
+  OpenJDK's GPL-2.0-only + Classpath exception, GNU Classpath's, the soft-float
+  and fdlibm code -- were left as they are and listed in `THIRD-PARTY.md`.
+- **Intel's SDRAM tri-state controller** (`fpga/ip/altera_sdram_tri_controller/`,
+  Intel FPGA IP License) removed. Quartus 25.1 no longer ships it, so
+  `fpga/scripts/fetch-altera-sdram-ip.sh` copies it from 18.1 into
+  `build/vendor-ip/` and applies the one-line DQ patch the repo copy carried,
+  refusing unless the original line is there exactly once; `quartus.mk` runs it
+  before compiling any project that names it. The fetched code equals the old
+  copy apart from the patch comment. **EP4CGX150 SDR rebuilt with it: timing
+  MET, setup +0.886 ns** (`ep4cgx150Serial`). Not run on hardware (no blaster
+  for that board).
+- **The A-E115FB DDR2 variation file** (`ip-src/ddr2_64bit.v`, Altera's licence)
+  replaced by `ip-src/ddr2_64bit.params.tsv` -- the wizard's 205 parameter
+  choices -- and `make_variation.py`, which writes the "Retrieval info" block
+  qmegawiz reads. That block round-trips byte for byte, and qmegawiz 18.1
+  generated the same 68 files from both, identical apart from the working
+  directory named in one simulation path; so the IP is unchanged and a board
+  run tests nothing new. `BoardClockTest` reads the PLL reference from the
+  `.tsv` now (red with 50 MHz in it, green at 25).
+- **`fpga/bringup/ep4cgx150-eth-ref/` removed**: a port of QMTECH's GMII
+  Ethernet example, which carries no licence, with a wizard-generated Altera
+  RAM. It stays in git history.
+- **`java/lib/jakarta-regexp-1.3.jar` removed**: nothing used it, BCEL 5.2
+  included; it predates Apache-2.0.
+
+**Checked unchanged:** the microcode assembles byte-identical (all six ROM/RAM
+images against HEAD's); Scala main and test compile; DoAll 68/68 in Verilator
+at 44,477,039 cycles, as before; `jopsim-doall`, `-gc`, `-timer`, `-smp`
+pass; `make check-build` green.
+
+**Guard:** `.github/scripts/check-licence-headers.sh`, in `make check-build`:
+every tracked source file states its licence (an SPDX line or its original
+header), no tracked file carries a vendor copyright header, and the licence
+texts exist. Proved red on each: a header removed from `StackStage.scala`,
+Intel's controller restored under `fpga/ip/`, `LICENSES/CERN-OHL-S-2.0.txt`
+removed. Adding `.qpf` to its file types found one more unlabelled file.
 
 <a id="item-69"></a>
 

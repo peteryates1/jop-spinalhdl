@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # THIS LAB'S JTAG PROBES -- the setup layer (status item 173).
 #
 # Read by fpga/scripts/jtag_probe_map through fpga/scripts/jop_setup.py, which

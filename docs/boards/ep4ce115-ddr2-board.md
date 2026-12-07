@@ -33,7 +33,7 @@ Reference files: `/srv/git/cycloneEthernet/`
 
 **Altera DDR2 controller IP** (`ddr2_64bit`):
 - Altera ALTMEMPHY DDR2 High Performance Controller v13.1
-- PLL reference: CLK25M, 25 MHz on AB11 (`ip-src/ddr2_64bit.v`:
+- PLL reference: CLK25M, 25 MHz on AB11 (`ip-src/ddr2_64bit.params.tsv`:
   `pll_ref_clk_mhz` 25.0) → generates the PHY clock
 - **Quartus version**: Must use **Quartus 18.1 or earlier**. Intel dropped
   DDR2 ALTMEMPHY support for Cyclone IV starting with Quartus 19.x. The IP

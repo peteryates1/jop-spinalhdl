@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 val scala213      = "2.13.18"
 val spinalVersion = "1.12.2"
 

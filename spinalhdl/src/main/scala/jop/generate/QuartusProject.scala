@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 package jop.generate
 
 import jop.config._
@@ -195,9 +200,12 @@ object QuartusProject {
 
     // SDR needs the tri-state SDRAM controller; every Altera build needs the
     // LPM ROM/RAM the microcode store is built from.
+    // Intel's controller is not in the repo (THIRD-PARTY.md): quartus.mk
+    // fetches it from a Quartus that ships it, into build/vendor-ip/, before it
+    // compiles any project that names this path.
     if (memType.contains(MemoryType.SDRAM_SDR)) {
-      g("VERILOG_FILE", up("fpga/ip/altera_sdram_tri_controller/altera_sdram_tri_controller.v"))
-      g("VERILOG_FILE", up("fpga/ip/altera_sdram_tri_controller/efifo_module.v"))
+      g("VERILOG_FILE", up("build/vendor-ip/altera_sdram_tri_controller/altera_sdram_tri_controller.v"))
+      g("VERILOG_FILE", up("build/vendor-ip/altera_sdram_tri_controller/efifo_module.v"))
     }
     g("VHDL_FILE", up("fpga/ip/altera_lpm/arom.vhd"))
     g("VHDL_FILE", up("fpga/ip/altera_lpm/aram.vhd"))

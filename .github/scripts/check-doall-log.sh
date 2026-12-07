@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-11-05 on JopDcuCacheSim's log at 457c426, which announced
 #   `DoAll: 68 tests` and then printed its own "PASS: All 59 tests pass":

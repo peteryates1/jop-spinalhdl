@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Utilization sweep: generate Verilog for each EP4CGX150 config variant,
 # run Quartus Analysis & Synthesis (quartus_map), extract LE counts.
 # Usage: ./util_sweep.sh [label ...]
@@ -12,7 +14,11 @@ BUILD_DIR="$PWD/output_files/util_sweep"
 # Generated RTL lands under build/<config>/rtl, one directory per sweep
 # label (see jop.system.UtilSweep). Resolved per label inside the loop.
 RTL_ROOT="$REPO_ROOT/build"
-SDRAM_IP="$REPO_ROOT/fpga/ip/altera_sdram_tri_controller"
+# Intel's SDRAM controller is not in the repo: fetch it from Quartus 18.1 (the
+# last that ships it) into build/vendor-ip, as quartus.mk does.
+SDRAM_IP="$REPO_ROOT/build/vendor-ip/altera_sdram_tri_controller"
+"$REPO_ROOT/fpga/scripts/fetch-altera-sdram-ip.sh" \
+  "${ALTERA_SDRAM_IP_QUARTUS_DIR:-$(python3 "$REPO_ROOT/fpga/scripts/jop_setup.py" host quartus 18.1)}" "$SDRAM_IP"
 PLL_VHDL="$PWD/dram_pll.vhd"
 ETH_PLL="$PWD/pll_125.v"
 SDC_FILE="$PWD/jop_sdram.sdc"

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T + DB_FPGA V5 — UART Echo Test
 #
 # RP2040 UART0: GPIO0 (TX) → J3 pin 5 = B5 (FPGA rxd)

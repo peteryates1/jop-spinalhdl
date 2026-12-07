@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Write the idle image into the i9+ module on the colorlight-db base board and
 # prove it: unprotect, write with --verify, read back independently, reload from
 # flash, check DONE/CRC. See README.md for why each step is there.

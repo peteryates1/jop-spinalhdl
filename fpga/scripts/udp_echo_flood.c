@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 /*
  * udp_echo_flood -- an Ethernet link at line rate, through the MAC's hardware
  * UDP echo (jop.io.UdpEcho; NetTest turns it on for port 7007 where

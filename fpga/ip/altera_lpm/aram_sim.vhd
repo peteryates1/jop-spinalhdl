@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 Peter Yates
+
 --
 --  Stack RAM for JOP — Altera LPM version (simulation/preloaded boot)
 --

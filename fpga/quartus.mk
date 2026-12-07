@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # The Quartus flow, once.
 #
@@ -112,7 +115,7 @@ $(JOP_APP_FILE): FORCE
 	cd $(PROJECT_ROOT)/java && $(MAKE) all JOP_PRESET="$(CFG)" BUILDTREE=1
 
 
-.PHONY: generate constraints build program-sof assert-device quartus-clean microcode
+.PHONY: generate constraints build program-sof assert-device quartus-clean microcode altera-sdram-ip
 
 # The microcode is not board-specific in any way -- every Altera board ran the
 # identical two lines -- and `serial` is the mode these flows boot in, which is
@@ -212,7 +215,23 @@ endif
 generate: $(GEN_STAMP)
 	@echo "=== Generated into $(CFG_DIR)/rtl ==="
 
+# INTEL'S SDRAM CONTROLLER IS NOT IN THE REPO (vendor files are not; see
+# THIRD-PARTY.md). An SDR project names it under build/vendor-ip/, and
+# fetch-altera-sdram-ip.sh copies it there from a Quartus that still ships it
+# -- 18.1; 25.1 does not -- and applies JOP's one-line DQ patch. Fetched only
+# when the project refers to it, so a BRAM or DDR2 build never needs 18.1.
+ALTERA_SDRAM_IP_QUARTUS_VERSION ?= 18.1
+ALTERA_SDRAM_IP_QUARTUS_DIR = $(call host_tool,quartus,$(ALTERA_SDRAM_IP_QUARTUS_VERSION),ALTERA_SDRAM_IP_QUARTUS_DIR)
+ALTERA_SDRAM_IP_DIR := $(PROJECT_ROOT)/build/vendor-ip/altera_sdram_tri_controller
+
+$(ALTERA_SDRAM_IP_DIR)/altera_sdram_tri_controller.v: $(JOP_FPGA_DIR)scripts/fetch-altera-sdram-ip.sh
+	$(JOP_FPGA_DIR)scripts/fetch-altera-sdram-ip.sh $(ALTERA_SDRAM_IP_QUARTUS_DIR) $(ALTERA_SDRAM_IP_DIR)
+
+altera-sdram-ip: $(ALTERA_SDRAM_IP_DIR)/altera_sdram_tri_controller.v
+
 $(SOF_FILE): $(GEN_STAMP) $(QUARTUS_PRJ)/$(REV).qsf
+	@if grep -q 'vendor-ip/altera_sdram_tri_controller' $(QUARTUS_PRJ)/setup_proj.tcl; then \
+	  $(MAKE) --no-print-directory altera-sdram-ip; fi
 	cd $(QUARTUS_PRJ) && $(QUARTUS_BIN)/quartus_map $(REV)
 	cd $(QUARTUS_PRJ) && $(QUARTUS_BIN)/quartus_fit $(REV)
 	cd $(QUARTUS_PRJ) && $(QUARTUS_BIN)/quartus_asm $(REV)

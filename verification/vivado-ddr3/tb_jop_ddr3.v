@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Testbench for JopDdr3Top with real MIG RTL and Xilinx DDR3 behavioral model.
 //
 // Architecture:

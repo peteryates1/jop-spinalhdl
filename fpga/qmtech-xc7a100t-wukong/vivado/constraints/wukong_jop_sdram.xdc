@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Wukong V3 — JOP SDRAM constraints
 # Based on wukong_sdram.xdc with ser_rxd and resetn added, j10_led removed.
 

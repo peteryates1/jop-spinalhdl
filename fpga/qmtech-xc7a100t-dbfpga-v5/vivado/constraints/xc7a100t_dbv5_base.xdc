@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Core Board + DB_FPGA V5 — JOP DDR3 base constraints
 # Board-level (non-DDR3) pins only. DDR3 pin constraints are in the MIG IP XDC.
 # For Ethernet + SD constraints, include xc7a100t_dbv5_ddr3.xdc.

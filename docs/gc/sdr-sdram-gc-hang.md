@@ -126,8 +126,8 @@ The fix is controlled by `BmbSdramCtrl32(useAlteraCtrl=true)`. Setting it to `fa
 reverts to SpinalHDL's `SdramCtrl` (the broken path). Both paths coexist.
 
 ### Files Added
-- `fpga/ip/altera_sdram_tri_controller/altera_sdram_tri_controller.v` — Altera IP (patched line 850 for separate DQ signals)
-- `fpga/ip/altera_sdram_tri_controller/efifo_module.v` — Altera IP dependency
+- `altera_sdram_tri_controller.v` — Altera IP (patched line 850 for separate DQ signals). No longer in the repo: `fpga/scripts/fetch-altera-sdram-ip.sh` copies it from Quartus 18.1 into `build/vendor-ip/` and applies the patch (2026-12-07, THIRD-PARTY.md)
+- `efifo_module.v` — Altera IP dependency, fetched the same way
 - `spinalhdl/src/main/scala/jop/memory/AlteraSdramBlackBox.scala` — BlackBox wrapper
 - `spinalhdl/src/main/scala/jop/memory/AlteraSdramAdapter.scala` — SdramCtrlBus adapter with context FIFOs
 

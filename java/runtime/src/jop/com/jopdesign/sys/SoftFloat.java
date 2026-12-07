@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+// Processor (Martin Schoeberl et al.). Authorship: see the git history.
 
 /* This Java source file is derived from the SoftFloat IEC/IEEE
    Floating-point Arithmetic Package, Release 2b, which requires the

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Continuously transmit 0xAA at 2 Mbaud on two FPGA TX pins.
 // 50 MHz clock → 25 cycles per bit.
 // Frame: START D0..D7(0xAA=0b10101010, LSB-first) STOP IDLE

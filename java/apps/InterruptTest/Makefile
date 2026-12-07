@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+# Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 # JDK 6 for target compilation, system Java for running tools
 # JDK 8's javac compiles the target code; where this host keeps it is the
 # setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
@@ -32,7 +36,7 @@ PP_CLASSES_DIR := $(PP_DIR)/classes
 JOP_OUT := $(JAVA_OUT)/apps/$(APP_DIR_NAME)/$(APP_NAME).jop
 
 # Classpath for tools
-LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/jakarta-regexp-1.3.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
+LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
 TOOLS_CP := $(JOPIZER_JAR):$(LIB_CP)
 
 .PHONY: all classes preprocess jop clean

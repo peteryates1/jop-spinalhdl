@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # THE UNIT A BUILD RUNS ON: its probe, loader and console (item 173, step 3).
 # Included by quartus.mk, vivado.mk and console.mk, after CFG_DIR is defined.

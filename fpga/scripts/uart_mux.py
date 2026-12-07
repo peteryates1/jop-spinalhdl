@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Control the FPGA UART MUX via Pico GP2 (CDC1 / ttyACM1).
 
 Usage:

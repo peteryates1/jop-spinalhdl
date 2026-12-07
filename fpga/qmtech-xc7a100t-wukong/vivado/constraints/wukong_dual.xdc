@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Wukong V3 — Dual-cluster (DDR3 + SDR SDRAM) constraints
 # DDR3 pin constraints are handled by the MIG IP XDC files.
 # This file covers board-level pins, SDR SDRAM, and dual-UART.

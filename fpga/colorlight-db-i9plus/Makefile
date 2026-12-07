@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # JOP on the fpga-db-colorlight-i5 base board + Colorlight i9+ (XC7A50T),
 # running from the module's 8 MB SDRAM.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Ethernet bring-up, stage 2: RGMII frames at 100 Mb/s on the Colorlight i5
 // v7.0 module's B50612D PHYs, fpga-db-colorlight-i5 base board (RJ1 = the PHY
 // at MDIO 1). The i9+ design (../colorlight-db-i9plus-eth/EthRgmiiTest.v)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Wukong V3 — JOP DDR3 constraints (full: base + Ethernet + SD)
 # DDR3 pin constraints are handled by the MIG IP XDC files.
 

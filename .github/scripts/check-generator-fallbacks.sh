@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 #
 # DISCIPLINE: docs/testing-discipline.md — "verify against the artefact".
 # PROVED RED 2026-09-04 by reintroducing `getOrElse("ep4cgx150Serial")` in JopTopVerilog.scala — it names file:line.

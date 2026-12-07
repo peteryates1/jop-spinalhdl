@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Build the stage-2 test frame: a UDP broadcast, preamble+SFD+frame+FCS, one
 byte per line as hex for $readmemh. Run: python3 make_frame.py > frame.hex"""
 import struct, sys, zlib

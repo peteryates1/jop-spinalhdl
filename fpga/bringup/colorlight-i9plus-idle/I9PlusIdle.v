@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Power-up image for a Colorlight i9+ module's SPI flash (XC7A50T-FGG484).
 //
 // The flash image travels with the MODULE, not the carrier it sits on, so this

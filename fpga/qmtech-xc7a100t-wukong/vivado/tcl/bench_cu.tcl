@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Synthesis benchmark for compute units (FCU, LCU, DCU)
 # Runs non-project mode synthesis + P&R at 100 MHz on xc7a100tfgg676-2
 # Reports WNS (worst negative slack) for each unit

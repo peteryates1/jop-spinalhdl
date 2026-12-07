@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 REPO_ROOT := $(shell cd ../.. && pwd)
 PROJECT_ROOT = ../..
 

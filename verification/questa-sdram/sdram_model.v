@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // SDR SDRAM Behavioral Model with Timing Assertions
 //
 // Generic 16-bit SDR SDRAM model for Questa/ModelSim simulation.

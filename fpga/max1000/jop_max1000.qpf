@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 QUARTUS_VERSION = "23.1"
 DATE = "2026/03/11"
 PROJECT_REVISION = "jop_max1000"

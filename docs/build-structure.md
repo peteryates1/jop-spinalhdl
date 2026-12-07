@@ -92,7 +92,10 @@ serial written anywhere else.
 
 **Tools are found through the host's setup, never a hardcoded path.** A flow
 names the tool and the version it needs -- `QUARTUS_VERSION ?= 25.1` in
-`quartus.mk`, `18.1` for the A-E115FB -- and `host.mk` (repository root) says
+`quartus.mk`, `18.1` for the A-E115FB, and `18.1` also for every Altera SDR
+build, whose SDRAM controller `fetch-altera-sdram-ip.sh` copies out of it (25.1
+no longer ships it; vendor files are not tracked, THIRD-PARTY.md) -- and
+`host.mk` (repository root) says
 where this host keeps it, from `setup/host.toml`. Setting `QUARTUS_DIR`,
 `VIVADO_BIN`, `TARGET_JDK_HOME` or `QUESTA_HOME` still wins. Scripts ask
 `fpga/scripts/jop_setup.py host <tool> <version>`.

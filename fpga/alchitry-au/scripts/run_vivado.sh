@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 set -euo pipefail
 
 # Override with: VIVADO_HOME=/path/to/Vivado. Otherwise where this host keeps

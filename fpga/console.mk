@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # The serial console, once. Toolchain-independent: included by quartus.mk and
 # usable directly by the Vivado and nextpnr boards.

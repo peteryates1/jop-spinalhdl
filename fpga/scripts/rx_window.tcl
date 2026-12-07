@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # The receive window of the RGMII RX pins on a ROUTED design: for each
 # IDELAYE2 tap count, the worst setup and hold slack from e_rxd[*] and

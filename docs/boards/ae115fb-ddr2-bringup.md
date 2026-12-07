@@ -505,8 +505,11 @@ go straight to a 256-bit line.
 
 ### How the IP is regenerated
 
-`make ip` rebuilds it from `ip-src/ddr2_64bit.v`, a ~30 KB variation file under
-version control; the ~3.7 MB of generated Verilog is derived and is not. Needs
+`make ip` rebuilds it from `ip-src/ddr2_64bit.params.tsv`, the wizard's 205
+parameter choices in our own format: `ip-src/make_variation.py` writes the
+variation file qmegawiz reads, and qmegawiz writes the ~3.7 MB of Verilog,
+which is derived and not tracked. (Until 2026-12-07 the wizard's own variation
+file, `ip-src/ddr2_64bit.v`, was tracked instead; it is Altera-licensed.) Needs
 Quartus **18.1** — Intel dropped Cyclone IV DDR2 ALTMEMPHY after that, which is
 why 18.1 is installed.
 

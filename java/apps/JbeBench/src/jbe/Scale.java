@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+// Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 /*
   Part of the JOP-SpinalHDL benchmark work; the workload it drives is
   JavaBenchEmbedded, Copyright (C) 2001-2008 Martin Schoeberl, GPLv3.

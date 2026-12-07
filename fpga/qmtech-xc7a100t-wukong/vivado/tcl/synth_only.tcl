@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Synth-only script for utilization analysis.
 # Usage: vivado -mode batch -tclargs <top_module> -source synth_only.tcl
 

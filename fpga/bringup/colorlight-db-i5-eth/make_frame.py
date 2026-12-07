@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Build the stage-2 test frame: a UDP broadcast, preamble+SFD+frame+FCS, one
 byte per line as hex for $readmemh. Run, with the MAC of the unit it is for:
     python3 make_frame.py "$(../../scripts/jop_setup.py unit <unit> macs | head -1)" > frame.hex

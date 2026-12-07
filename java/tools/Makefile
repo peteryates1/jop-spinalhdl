@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+# Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 JAVAC ?= javac
 JAR ?= jar
 
@@ -56,7 +60,7 @@ GEN_SRC_HERE := $(if $(GEN_SRC),$(abspath $(if $(filter /%,$(GEN_SRC)),$(GEN_SRC
 TARGET_SRC_PATH := $(TARGET_SRC)$(if $(GEN_SRC_HERE),:$(GEN_SRC_HERE))
 
 # JARs needed for compilation
-LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/jakarta-regexp-1.3.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
+LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
 
 # Include target/src/jop for Const
 COMPILE_CP := $(LIB_CP):$(TARGET_SRC_PATH)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Clock-domain crossings for the Wukong SDR JOP builds.
 #
 # WHY THIS EXISTS, AND WHY IT DID NOT BEFORE. The design runs on the MMCM's

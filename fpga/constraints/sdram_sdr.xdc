@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # SDR SDRAM I/O Block Packing (Xilinx)
 #
 # Place data and DQM registers in I/O blocks for deterministic timing.

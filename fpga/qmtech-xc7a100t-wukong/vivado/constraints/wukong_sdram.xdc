@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # QMTECH XC7A100T Wukong V3 — SDRAM Exerciser constraints
 # Pin assignments from docs/boards/qmtech-wukong-board.md
 

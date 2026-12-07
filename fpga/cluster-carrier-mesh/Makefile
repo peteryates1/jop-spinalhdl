@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # JOP cluster carrier: the mesh BUILD CHECK (the carrier handoff's test plan,
 # step 1), before the carrier is made -- ONE bitstream for all four sockets.

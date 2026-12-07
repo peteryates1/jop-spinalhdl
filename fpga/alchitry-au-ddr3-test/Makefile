@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 #
 # DDR3 Exerciser Test - Alchitry AU V2 (Artix-7 + DDR3)
 #

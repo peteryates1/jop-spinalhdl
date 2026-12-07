@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Behavioral simulation model for Vivado ClkWiz IP (clk_wiz_0).
 // Replaces the Xilinx MMCM/PLL-based clock wizard with simple toggle regs.
 // Port names match ClkWizBlackBox.scala setBlackBoxName("clk_wiz_0").

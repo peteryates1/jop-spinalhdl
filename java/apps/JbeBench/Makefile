@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+# Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 # JavaBenchEmbedded (JBE) — the classic JOP application benchmark suite.
 #
 # Ported from /srv/git/jop.original/java/target/src/bench/jbe. Only LowLevel.java
@@ -47,7 +51,7 @@ JOP_NAME ?= JbeBench.jop
 JOP_OUT  := $(if $(JAVA_OUT),$(JAVA_OUT)/apps/$(APP_DIR_NAME)/$(JOP_NAME),$(JOP_NAME))
 
 # Classpath for tools
-LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/jakarta-regexp-1.3.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
+LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
 TOOLS_CP := $(JOPIZER_JAR):$(LIB_CP)
 
 .PHONY: all classes preprocess jop clean

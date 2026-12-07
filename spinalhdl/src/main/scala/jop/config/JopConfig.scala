@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
 package jop.config
 
 import spinal.core._
@@ -2273,7 +2278,7 @@ object JopConfig {
   def ae115fbDdr2 = JopConfig(
     assembly = SystemAssembly.ae115fb,
     // The DDR2 controller's PLL takes the 25 MHz clock: its MegaWizard
-    // variation is built for it (ip-src/ddr2_64bit.v), and so is pll_125.
+    // variation is built for it (ip-src/ddr2_64bit.params.tsv), and so is pll_125.
     clockName = Some("CLK25M"),
     systems = Seq(JopSystem(
       name = "main",

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """
 UART loopback / path sanity check for RP2040 DirtyJTAG on DB_FPGA V5.
 

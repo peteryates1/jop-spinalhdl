@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 `timescale 1ns/1ps
 // behavioural models of the two ECP5 primitives the design uses (Verilator has
 // no ECP5 library)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # THIS HOST'S TOOLS -- the setup layer (status item 173, step 4).
 #
 # Where each tool is installed: one table per tool, "version" = "directory".

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+// Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 /*
   RT-THREAD BRING-UP, and then the stack-cache question — status items 160, 133.
 

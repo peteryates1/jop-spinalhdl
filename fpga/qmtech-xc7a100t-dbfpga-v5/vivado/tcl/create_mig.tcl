@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # MIG generation for JOP DDR3 on QMTECH XC7A100T Core Board + DB_FPGA V5.
 # DDR3 pins identical to Wukong V3 — same XC7A100T Core Board DDR3 routing.
 

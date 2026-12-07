@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Program a board and run a .jop on it, capturing the UART.
 #
 #   run_bench <board> <bitstream> <app.jop> [seconds]

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Vivado project creation script for JOP DDR3 flash boot on Alchitry AU V2.
 # Run with: vivado -mode batch -source vivado/tcl/create_project_flash.tcl
 

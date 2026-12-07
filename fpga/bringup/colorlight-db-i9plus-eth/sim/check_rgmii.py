@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Checks for sim/tb_rgmii.sv: python3 check_rgmii.py <sim log>. Times are the tb's (50 ms "second").
 import re, sys
 log = open(sys.argv[1]).read().splitlines()

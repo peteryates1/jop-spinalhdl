@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # MIG generation script for JOP DDR3 on QMTECH XC7A100T Wukong.
 # Run with: vivado -mode batch -source vivado/tcl/create_mig.tcl
 

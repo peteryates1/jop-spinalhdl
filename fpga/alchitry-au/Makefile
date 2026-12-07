@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # JOP DDR3 — Alchitry Au V2 (XC7A35T-2FTG256 + DDR3)
 #

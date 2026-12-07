@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-09-09 on five cases: a bare `SimConfig`; a file naming
 # JopSimDefaults only in a COMMENT; a file calling JopSimDefaults.workspace but

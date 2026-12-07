@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # JOP on the fpga-db-colorlight-i5 base board -- its SECOND unit -- with a
 # Colorlight i5 v7.0 (ECP5), from the module's 8 MB SDRAM. Open-source flow:

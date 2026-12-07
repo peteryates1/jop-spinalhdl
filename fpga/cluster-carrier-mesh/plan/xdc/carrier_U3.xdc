@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # JOP cluster carrier - socket U3 (node 2)
 # GENERATED from mesh_pads.csv - mesh pin plan v2 (P-side RX clocks).
 # ASSUMPTION: bank VCCO = 3.3 V (not yet measured). If 2.5 V, change LVCMOS33 -> LVCMOS25.

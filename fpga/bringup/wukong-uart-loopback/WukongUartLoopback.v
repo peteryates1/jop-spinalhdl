@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // UART loopback jig for Wukong bring-up — RX wired straight back to TX.
 //
 // Hand-written Verilog rather than generated from SpinalHDL: this is a test

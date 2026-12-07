@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Questa simulation for JOP GC SDRAM test with timing assertions
 #
 # Usage: make gen        — generate Verilog + sdram_init.hex from SpinalHDL

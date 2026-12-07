@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // Ethernet bring-up, stage 2: RGMII frames at 100 Mb/s on the i9+ module's
 // B50612D PHYs, fpga-db-colorlight-i5 base board (RJ1 = the PHY at MDIO 1).
 //

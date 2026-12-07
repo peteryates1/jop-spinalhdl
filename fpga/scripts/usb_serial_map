@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # Map USB serial ports to boards, resolved at run time.
 #
 # /dev/ttyUSB* and /dev/ttyACM* numbers move on every replug -- one A-E115FB

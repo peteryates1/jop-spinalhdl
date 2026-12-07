@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Makefile for Vivado xsim DDR3 simulation of JopTop (DDR3)
 #
 # Uses the real MIG RTL and Xilinx DDR3 behavioral model (ddr3_model.sv).

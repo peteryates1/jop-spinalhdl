@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # EVERY SCALA SOURCE THE GENERATORS ARE BUILT FROM (status item 173), and the
 # generated microcode tables among them.

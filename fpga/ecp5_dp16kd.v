@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+
 // ECP5 DP16KD block RAM, with the clock-to-out yosys leaves out (status item
 // 175). fpga/ecp5.mk reads this over yosys's own model, after synth_ecp5's
 // `begin` step, for every JOP board flow on the ECP5.

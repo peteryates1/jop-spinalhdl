@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Test SDRAM write with chunked sending (like download.py) vs byte-by-byte."""
 
 import sys

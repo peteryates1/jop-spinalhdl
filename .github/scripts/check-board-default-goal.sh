@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "verify against the artefact".
 # PROVED RED 2026-11-02 on fpga/colorlight-i5/Makefile as a605433 left it
 # (named: "unit-info"), and on fpga/colorlight-db-i5/Makefile with its

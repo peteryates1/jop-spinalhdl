@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # Shared Vivado fit-summary emitter.
 #
 # Writes a concise <build_dir>/fit_summary.txt with FPGA resource utilization

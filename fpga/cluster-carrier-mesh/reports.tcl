@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
 # ---------------------------------------------------------------------------
 # What the one-bitstream build says about the pin plan, from its routed
 # checkpoint: the reports a pre-spin check reads, and one VERDICT line.

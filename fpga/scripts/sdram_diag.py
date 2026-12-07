@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 """Minimal SDRAM write diagnostic — sends 1-2 words to test if SDRAM writes complete."""
 
 import sys

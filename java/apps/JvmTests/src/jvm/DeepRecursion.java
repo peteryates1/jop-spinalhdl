@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
+// Processor (Martin Schoeberl et al.). Authorship: see the git history.
+
 /*
   Deep recursion test for 3-bank rotating stack cache.
   Recurses 200+ levels, verifying correct return values at each level.

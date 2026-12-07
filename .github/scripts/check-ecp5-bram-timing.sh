@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "test the DEPENDENCY, not just the feature".
 # PROVED RED 2026-11-02: see the record at the end of this header.
 # If you change this guard, re-prove it: a guard that cannot fail is worse

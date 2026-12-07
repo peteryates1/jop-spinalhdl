@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-11-06 at f261717, before the sims were converted: it named
 #   the nine files that ran DoAll on a rule of their own (JopJvmTestsBramSim,
