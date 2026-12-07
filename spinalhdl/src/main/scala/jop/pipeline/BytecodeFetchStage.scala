@@ -81,6 +81,8 @@ case class BytecodeFetchStage(
     val irq = in Bool()                               // Interrupt request
     val exc = in Bool()                               // Exception request
     val ena = in Bool()                               // Interrupt enable
+    /** Sys's LEVEL: an unmasked source is pending now (status item 188). */
+    val irqPending = in Bool()
     val ack_irq = out Bool()                          // Interrupt acknowledged
     val ack_exc = out Bool()                          // Exception acknowledged
     /** Another core's GC halt holds this one (Sys: gcHaltActive && halted).
@@ -409,7 +411,12 @@ case class BytecodeFetchStage(
   // on a dispatch the stop takes, so it stays pending until after the release.
   doAckExc := excPendImmediate && io.jfetch
   doAckGcStop := io.gcStop && !excPendImmediate && io.jfetch
-  doAckIrq := intPend && io.ena && !excPendImmediate && !io.gcStop && io.jfetch
+  // ...and only while Sys still reports a source pending (status item 188):
+  // the latch below can outlive the request it caught -- IO_INTCLEARALL or a
+  // mask write in between -- and acting on it then dispatched sys_int with
+  // nothing pending, so intNr read 0 and the scheduler ran uninvited.
+  val intReq = intPend && io.irqPending
+  doAckIrq := intReq && io.ena && !excPendImmediate && !io.gcStop && io.jfetch
 
   // Update pending latches
   when(doAckExc) {
@@ -418,7 +425,10 @@ case class BytecodeFetchStage(
     excPend := True
   }
 
-  when(doAckIrq) {
+  // A latch whose request has gone is dropped. Nothing is lost by it: when a
+  // source is pending again, Sys's irqGate rises again as soon as interrupts
+  // are enabled, and pulses irq anew.
+  when(doAckIrq || !io.irqPending) {
     intPend := False
   }.elsewhen(io.irq) {
     intPend := True
@@ -436,7 +446,7 @@ case class BytecodeFetchStage(
   jumpTable.io.bytecode := jbcData
   // Pass int_req (int_pend AND ena) to JumpTable, matching VHDL behavior
   // This means the interrupt handler address is only output when interrupts are enabled
-  jumpTable.io.intPend := intPend && io.ena
+  jumpTable.io.intPend := intReq && io.ena
   jumpTable.io.excPend := excPendImmediate
   jumpTable.io.gcStopPend := io.gcStop
   io.jpaddr := jumpTable.io.jpaddr

@@ -20,11 +20,10 @@ import com.jopdesign.sys.Native;
  *   prio      the order two software interrupts are taken in when raised
  *             together: the RTL takes the HIGHEST index first
  *   swint5/3  which handler a software-interrupt number past NUM_INTERRUPTS
- *             reaches: the RTL masks the number to log2Up(NUM_INT) bits, so 5
- *             aliases onto 1 and 3 reaches nothing (item 188 -- recorded here
- *             as the board's behaviour, not endorsed)
- *   past      a timer written 10 us in the PAST: the RTL fires on equality
- *             only, so it waits for the counter to wrap (item 188)
+ *             reaches: none (item 188 -- the RTL used to cut the number to
+ *             log2Up(NUM_INT) bits, so 5 aliased onto 1)
+ *   past      a timer written 10 us in the PAST fires at once (item 188 -- the
+ *             RTL compared for equality and waited ~72 minutes for the wrap)
  *   future    a timer 300 us ahead fires once, not before its target
  *
  * Interrupt numbers assume NUM_INTERRUPTS = 3 (timer + two I/O sources).

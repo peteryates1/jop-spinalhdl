@@ -216,9 +216,9 @@ jopsim-gc: tools runtime
 # prints what Sys decides -- the cycles per microsecond, which of two software
 # interrupts goes first, where an out-of-range IO_SWINT lands, whether a timer
 # in the past fires -- and the lines below are what the RTL printed
-# (JopGenGcAppSim, 2026-12-07). Run TWICE: IO_US_CNT was the host's wall
+# (JopGenGcAppSim, 2026-12-07; past and swint5 changed with item 188). Run TWICE: IO_US_CNT was the host's wall
 # clock, so no run that read time repeated.
-JOPSIM_TIMER_WANT := ints 3|rate 100|prio 2 1|swint5 1|swint3 none|past 0|future 1 not-early|TIMERINT DONE
+JOPSIM_TIMER_WANT := ints 3|rate 100|prio 2 1|swint5 none|swint3 none|past 1|future 1 not-early|TIMERINT DONE
 
 jopsim-timer: tools runtime
 	@$(MAKE) -s -C apps/Small APP_NAME=TimerIntTest APP_PKG=test >/dev/null

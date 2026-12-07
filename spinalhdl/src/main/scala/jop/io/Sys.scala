@@ -55,6 +55,11 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
     // Interrupt outputs (to pipeline via JopCore)
     val irq    = out Bool()  // Interrupt request pulse
     val irqEna = out Bool()  // Interrupt enable (to bcfetch)
+    /** LEVEL: some unmasked source is pending NOW (status item 188). The fetch
+      * stage latches the `irq` pulse and must not act on it once the request
+      * has gone -- cleared by IO_INTCLEARALL or masked -- or it dispatches
+      * sys_int with nothing pending, intNr reads 0 and the scheduler runs. */
+    val irqPending = out Bool()
 
     // Interrupt acknowledge inputs (from bcfetch via JopCore)
     val ackIrq = in Bool()   // Interrupt acknowledged by bcfetch
@@ -142,13 +147,23 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   val timerReg = Reg(UInt(32 bits)) init(0)
 
   // ==========================================================================
-  // Timer interrupt generation (matching VHDL sc_sys.vhd)
+  // THE TIMER: ONE SHOT PER WRITE, DUE ON REACHING OR PASSING -- status item 188
   // ==========================================================================
-
-  // Compare timer value and us counter, generate single-shot pulse
-  val timerEqu = (usCntReg === timerReg)
-  val timerDly = RegNext(timerEqu) init(False)
-  val timerInt = timerEqu && !timerDly
+  //
+  // The VHDL compared for EQUALITY (`usCnt === timerReg`, an edge of it), so a
+  // deadline written already in the past fired when the 32-bit microsecond
+  // counter wrapped round to it -- about 71.6 minutes later. RtThreadImpl's
+  // startMission writes `startTime = now + 10000` only after waiting for every
+  // core, so a slow start-up left that core's scheduler dead for 72 minutes.
+  // It also fired at reset (0 == 0) and again every wrap without a new write.
+  //
+  // Now writing IO_TIMER ARMS it, and it fires once, as soon as the counter
+  // has reached the deadline: the signed difference `usCnt - timer >= 0`, so a
+  // past deadline fires at once. The window is half the counter: a deadline
+  // more than 2^31 us (~35.8 minutes) ahead counts as passed.
+  val timerArmed = Reg(Bool()) init(False)
+  val timerDue   = (usCntReg - timerReg).asSInt >= 0
+  val timerInt   = timerArmed && timerDue
 
   // ==========================================================================
   // Interrupt state machines (matching VHDL intstate entity)
@@ -187,12 +202,13 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   // (VHDL uses a separate entity; we inline the SR flip-flop)
   val flag = Reg(Bits(NUM_INT bits)) init(0)
   val pending = Bits(NUM_INT bits)
+  // A REQUEST WINS over the acknowledge or clear-all in its own cycle
+  // (status item 188). The VHDL intstate cleared first (`when(ack || clearAll)
+  // clear elsewhen(req) set`), so a request arriving in that cycle -- a device
+  // re-asserting as it is serviced, a SWINT beside IO_INTCLEARALL -- was lost.
+  // The clear takes what was pending before; the new request stays.
   for (i <- 0 until NUM_INT) {
-    when(ack(i) || clearAll) {
-      flag(i) := False
-    } elsewhen (intReq(i)) {
-      flag(i) := True
-    }
+    flag(i) := (flag(i) && !(ack(i) || clearAll)) || intReq(i)
     pending(i) := flag(i) && mask(i)
   }
 
@@ -230,6 +246,7 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
 
   // IRQ output: single-cycle pulse on rising edge of irqGate
   io.irq := irqGate && !irqDly
+  io.irqPending := intPend
 
   // IRQ enable output to pipeline (bcfetch uses this to gate interrupt acceptance)
   io.irqEna := intEna
@@ -509,15 +526,19 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   // Default: clear one-cycle pulses
   swReq := 0
   clearAll := False
+  // The timer fires once per arming; a write in the same cycle re-arms (below).
+  when(timerInt) { timerArmed := False }
 
   when(io.wr) {
     switch(io.addr) {
       is(0)  { intEna := io.wrData(0) }                 // IO_INT_ENA
-      is(1)  { timerReg := io.wrData.asUInt }            // IO_TIMER
+      is(1)  { timerReg := io.wrData.asUInt; timerArmed := True }  // IO_TIMER: arm
       is(2)  {                                            // IO_SWINT (yield)
-        // Set swReq bit addressed by wrData (matching VHDL: swreq(to_integer(unsigned(wr_data))) <= '1')
+        // The WHOLE number selects a source (status item 188). The VHDL used
+        // only log2Up(NUM_INT) bits, so with three sources IO_SWINT 4 raised
+        // 0, the scheduler; a number past the sources now raises nothing.
         for (i <- 0 until NUM_INT) {
-          when(io.wrData(log2Up(NUM_INT) - 1 downto 0).asUInt === i) {
+          when(io.wrData.asUInt === i) {
             swReq(i) := True
           }
         }

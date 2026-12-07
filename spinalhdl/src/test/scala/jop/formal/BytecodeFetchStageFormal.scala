@@ -55,6 +55,7 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
     anyseq(dut.io.irq)
     anyseq(dut.io.exc)
     anyseq(dut.io.ena)
+    anyseq(dut.io.irqPending)
     anyseq(dut.io.gcStop)
   }
 
@@ -255,6 +256,7 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
         dut.io.exc := False
         dut.io.jfetch := False
         dut.io.irq := False
+        dut.io.irqPending := True   // the request is still pending when taken
 
         val cycle = Reg(UInt(4 bits)) init (0)
         when(cycle < 7) { cycle := cycle + 1 }
@@ -304,6 +306,26 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
           when(past(dut.io.gcStop && dut.io.jfetch && !dut.io.stall)) {
             assert(stable(dut.io.jpc_out))
           }
+        }
+      })
+  }
+
+  /**
+   * NO INTERRUPT IS TAKEN WITH NOTHING PENDING -- status item 188. The pending
+   * latch holds Sys's `irq` pulse until a fetch with interrupts enabled; if the
+   * request is cleared in between (IO_INTCLEARALL, a mask write), the latch
+   * used to fire anyway: sys_int with nothing pending, Sys acknowledging
+   * nothing, intNr reading 0, the scheduler running uninvited.
+   */
+  test("an interrupt is acknowledged only while Sys reports one pending") {
+    formalConfig
+      .withBMC(6)
+      .doVerify(new Component {
+        val dut = FormalDut(BytecodeFetchStage())
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupAllInputs(dut)
+        when(pastValidAfterReset()) {
+          when(dut.io.ack_irq) { assert(dut.io.irqPending) }
         }
       })
   }

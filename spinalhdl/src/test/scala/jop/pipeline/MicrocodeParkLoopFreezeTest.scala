@@ -151,6 +151,7 @@ class MicrocodeParkLoopFreezeTest extends AnyFunSuite {
     pipeline.io.jbcWrEn    := False
     pipeline.io.irq        := False
     pipeline.io.irqEna     := False
+    pipeline.io.irqPending := False
     pipeline.io.exc        := False
     pipeline.io.debugRamAddr := 0
     pipeline.io.dmaBankRdAddr.get := 0

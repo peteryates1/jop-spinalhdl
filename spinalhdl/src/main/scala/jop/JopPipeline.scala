@@ -54,6 +54,7 @@ case class JopPipeline(
     // === Interrupt / Exception ===
     val irq        = in Bool()
     val irqEna     = in Bool()
+    val irqPending = in Bool()   // Sys: a source is pending now (item 188)
     val exc        = in Bool()   // Exception signal from I/O subsystem
     val ackIrq     = out Bool()  // Interrupt acknowledged (from bcfetch)
     val ackExc     = out Bool()  // Exception acknowledged (from bcfetch)
@@ -201,6 +202,7 @@ case class JopPipeline(
   bcfetch.io.irq := io.irq
   bcfetch.io.exc := io.exc
   bcfetch.io.ena := io.irqEna
+  bcfetch.io.irqPending := io.irqPending
   bcfetch.io.gcStop := io.gcStop
   io.ackIrq := bcfetch.io.ack_irq
   io.ackExc := bcfetch.io.ack_exc

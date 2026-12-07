@@ -50,6 +50,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
 
@@ -81,6 +82,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -135,6 +137,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -198,6 +201,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -256,6 +260,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -291,6 +296,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -343,6 +349,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -414,6 +421,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -459,6 +467,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -536,6 +545,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -597,6 +607,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -655,6 +666,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -718,6 +730,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.io.eq #= false
       dut.io.lt #= false
       dut.io.irq #= false
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
       dut.io.exc #= false
       dut.io.ena #= false
       dut.clockDomain.waitSampling()
@@ -854,6 +867,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
         dut.io.eq #= false
         dut.io.lt #= false
         dut.io.irq #= false
+        dut.io.irqPending #= true
+      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
         dut.io.exc #= false
         dut.io.ena #= false
         dut.io.stall #= false

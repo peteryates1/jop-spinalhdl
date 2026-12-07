@@ -226,11 +226,9 @@ public class IOSimMin {
 		case Const.IO_TIMER:
 			writeTimer(val);
 			break;
-		case Const.IO_SWINT: {		// cut to log2Up(NUM_INT) bits, as Sys does
-			int n = val & ((1 << SWINT_BITS) - 1);
-			if (n < NUM_INT) interrupt |= 1 << n;
+		case Const.IO_SWINT:		// the whole number; past the sources, nothing
+			if (val >= 0 && val < NUM_INT) interrupt |= 1 << val;
 			break;
-		}
 		case Const.IO_WD:
 			break;
 		case Const.IO_EXCPT:
@@ -428,11 +426,13 @@ public class IOSimMin {
 	//   (Sys.usTickRatio) -- exact at any clock since item 187; at a whole
 	//   number of MHz, a tick every MHz cycles, as before. It was the host's
 	//   wall clock until item 189, so no run that read time repeated.
-	// - The timer fires on the RISING EDGE of usCnt == timer, never on
-	//   "past": a deadline already gone waits for the 32-bit wrap (item 188).
+	// - The timer is a ONE-SHOT armed by each IO_TIMER write, firing once the
+	//   counter has reached the deadline (usCnt - timer >= 0, signed), so a
+	//   deadline already gone fires at once (item 188; the RTL compared for
+	//   equality and waited for the 32-bit wrap until then).
 	// - The HIGHEST pending index wins (Sys's encoder); JopSim took the lowest.
-	// - IO_SWINT's number is cut to log2Up(NUM_INT) bits, so a number past
-	//   the sources aliases or reaches nothing (item 188).
+	// - IO_SWINT takes the WHOLE number; one past the sources raises nothing
+	//   (item 188; the RTL aliased it until then).
 	// - Taking an interrupt OR an exception clears the enable (ackIrq, ackExc).
 	// JopSim's cycle count is an estimate (bcTiming), so times still differ
 	// from the RTL's; what the hardware DECIDES does not.
@@ -445,41 +445,25 @@ public class IOSimMin {
 	static final long usGcd = java.math.BigInteger.valueOf(hz).gcd(java.math.BigInteger.valueOf(1000000)).longValue();
 	static final long usInc = 1000000 / usGcd, usMod = hz / usGcd;	// Sys.usTickRatio
 	static final int NUM_INT = Const.NUM_INTERRUPTS;
-	static final int SWINT_BITS = log2Up(NUM_INT);
-
-	static int log2Up(int n) {
-		int b = 0;
-		while ((1 << b) < n) b++;
-		return b;
-	}
 
 	int timerReg;
-	int lastUs;
-	boolean lastEqu = true;		// Sys: timerReg = usCnt = 0 at reset, so equal
+	boolean timerArmed;			// Sys: armed by a write, disarmed when it fires
 
 	public int usCnt() {
 		return (int) (js.clkCnt * usInc / usMod);
 	}
 
-	/** Sys's timerEqu/timerDly edge, over the microseconds since last call. */
+	/** Sys's timerInt: armed, and the deadline reached or passed. */
 	void tickTimer() {
-		int cur = usCnt();
-		if (cur != lastUs) {
-			// usCnt passed through timerReg somewhere in (lastUs, cur]
-			if (Integer.compareUnsigned(timerReg - lastUs - 1, cur - lastUs) < 0) {
-				interrupt |= 1;
-			}
-			lastUs = cur;
-			lastEqu = (cur == timerReg);
+		if (timerArmed && usCnt() - timerReg >= 0) {
+			interrupt |= 1;
+			timerArmed = false;
 		}
 	}
 
 	void writeTimer(int val) {
-		tickTimer();
-		boolean equ = (usCnt() == val);
-		if (equ && !lastEqu) interrupt |= 1;	// equal from this write on
 		timerReg = val;
-		lastEqu = equ;
+		timerArmed = true;
 	}
 
 	/** Called at every bytecode fetch, as bcfetch samples Sys's irq. */

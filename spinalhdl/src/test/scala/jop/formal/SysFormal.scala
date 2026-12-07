@@ -32,7 +32,7 @@ class SysFormal extends SpinalFormalFunSuite {
     *        need HIGH. Taken as a parameter rather than overridden afterwards:
     *        SyncOut.tieOff already drives every field, and assigning it again
     *        is a complete overlap that SpinalHDL rejects outright. */
-  def setupDut(dut: Sys, haltViolated: Boolean = false): Unit = {
+  def setupDut(dut: Sys, haltViolated: Boolean = false, freeIrqInputs: Boolean = false): Unit = {
     anyseq(dut.io.addr)
     anyseq(dut.io.rd)
     anyseq(dut.io.wr)
@@ -40,8 +40,10 @@ class SysFormal extends SpinalFormalFunSuite {
     SyncOut.tieOff(dut.io.syncIn)
     dut.io.syncIn.haltViolated.removeAssignments()
     dut.io.syncIn.haltViolated := Bool(haltViolated)
-    dut.io.ackIrq := False
-    dut.io.ackExc := False
+    // freeIrqInputs: the interrupt properties (item 188) need the fetch
+    // stage's acknowledge and the device requests free, every value proven.
+    if (freeIrqInputs) { anyseq(dut.io.ackIrq); anyseq(dut.io.ackExc) }
+    else { dut.io.ackIrq := False; dut.io.ackExc := False }
     // Stack overflow: anyseq rather than False, so every property below is
     // proven for BOTH values. Tying it off would prove them only for the case
     // where no overflow ever occurs -- and the EXC_SPOV raise writes
@@ -52,7 +54,7 @@ class SysFormal extends SpinalFormalFunSuite {
     // spOv: prove the properties for both values rather than only the quiet one.
     anyseq(dut.io.gcFlushDone)
     anyseq(dut.io.coreStopped)    // item 165: passed straight to syncOut.stopped
-    dut.io.ioInt := 0
+    if (freeIrqInputs) anyseq(dut.io.ioInt) else dut.io.ioInt := 0
     // Cross-core GC root data: a free input from the cluster, irrelevant to
     // every property here but it still needs a driver. Left as anyseq rather
     // than tied to a constant so the properties are proven for ANY value —
@@ -186,4 +188,26 @@ class SysFormal extends SpinalFormalFunSuite {
       })
   }
 
+
+  // ==========================================================================
+  // A REQUEST IS NEVER LOST -- status item 188. The intstate flag was
+  // `when(ack || clearAll) clear elsewhen(req) set`, so a request arriving in
+  // the cycle its source was acknowledged (or the cycle of an IO_INTCLEARALL)
+  // vanished. Proven for every source, every acknowledge, every device input
+  // and every register write.
+  // ==========================================================================
+  test("a request is never lost, whatever is acknowledged or cleared with it") {
+    formalConfig
+      .withBMC(6)
+      .doVerify(new Component {
+        val dut = FormalDut(Sys(clkFreq))
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupDut(dut, freeIrqInputs = true)
+
+        when(pastValidAfterReset()) {
+          for (i <- 0 until dut.NUM_INT)
+            when(past(dut.intReq(i))) { assert(dut.flag(i)) }
+        }
+      })
+  }
 }

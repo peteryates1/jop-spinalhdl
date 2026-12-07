@@ -327,6 +327,7 @@ case class JopCore(
   // Interrupts: now generated internally by Sys
   pipeline.io.irq := sys.io.irq
   pipeline.io.irqEna := sys.io.irqEna
+  pipeline.io.irqPending := sys.io.irqPending
   sys.io.ackIrq := pipeline.io.ackIrq
   sys.io.ackExc := pipeline.io.ackExc
 
