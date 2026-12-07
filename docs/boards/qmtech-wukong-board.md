@@ -108,16 +108,22 @@ the knob. Kept here as the record of what the numbers were and why:
    makes 97.826 MHz, 400 ppm high, with the reference at 200.893 MHz; it states
    1000 and 50000 ppm tolerances, and its definition refuses more.
 3. `make ddr3-create-ip` — the MIG IP, from the generated `mig.prj`.
-4. Generate with the matching ui_clk **in Hz**:
-   `sbt "runMain jop.system.JopTopVerilog wukongDdr3Smp 6 91650000"`.
+4. Generate with the PROFILE, which sets the matching ui_clk:
+   `sbt "runMain jop.system.JopTopVerilog wukongDdr3Smp 6 Ddr3_366 buildtree"`
+   (this also writes the MIG config step 3 reads, so run it FIRST).
    NOTE: `make ddr3-smp-build` in step 5 builds `wukongSmp $(DDR3_SMP_CORES)`,
    a DIFFERENT preset in a different `build/<config>/` directory. To build what
    step 4 generated, pass it through:
-   `make ddr3-smp-bitstream CFG="wukongDdr3Smp 6 91650000"`.
+   `make ddr3-smp-bitstream CFG="wukongDdr3Smp 6 Ddr3_366"`. Afterwards regenerate
+   the shared MIG IP for `Ddr3_400`: generate a preset that NAMES that profile,
+   `wukongDdr3Smp 4 Ddr3_400 buildtree`, then `make ddr3-create-ip`. Plain
+   `wukongDdr3` names no profile, writes no MIG config, and refuses against the
+   366 one ("DDR3 CLOCK CHAIN INCONSISTENT") -- found 2026-12-07.
    See `docs/measurement-presets.md` — `wukongDdr3Smp` is a measurement vehicle
    that no board target selects.
-   91.65 MHz is not an integer MHz, hence Hz. This sets the microsecond
-   prescaler and the UART divider; get it wrong and the board goes quiet.
+   91.675834 MHz is not an integer MHz. The UART (`UartBaudTick`, item 49) and
+   the microsecond counter (item 187) are exact at it; before 2026-12-07 the
+   counter ran 0.74 % fast here. `test.UsClockTest` checks it against the host.
 5. `make ddr3-smp-build`, program, and **download at 2000000 baud**
    (2037000 for bitstreams built before 2026-08-18) —
    the old `UartCtrl` divided `clkFreq / (baud × 5)`, so 91.65 MHz yielded

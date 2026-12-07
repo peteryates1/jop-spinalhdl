@@ -6257,13 +6257,28 @@ differential takes `CLK_HZ` (JopSim `-Dclkfreq`, `JopGenGcAppSim clk=`):
 `TimerIntTest` at 91,675,834 Hz gives 16/16 lines identical, `rate 92` on both
 (the old divider gave 91); CI runs it beside the 100 MHz one.
 
-**Not covered:** hardware. The affected build is `wukongDdr3Smp 6 Ddr3_366`,
-and its MIG IP is shared by every Wukong DDR3 build, so a board run means
-regenerating it for `Ddr3_366` and back. Its timing is unmeasured: the 26-bit
-add-compare-subtract is new logic there, isolated from the core's paths.
+**Hardware, 2026-12-07: the Wukong, `wukongDdr3Smp 6 Ddr3_366`** (the MIG IP
+regenerated for 2727 ps, ui_clk 91.675834 MHz; **timing MET, WNS +0.224 ns,
+WHS +0.023 ns**). New `test.UsClockTest` prints `IO_US_CNT` and `IO_CNT` each
+time the counter passes another second; the host timestamps the lines. Over
+29 s, 31 lines:
+
+| | measured |
+|---|---|
+| cycles per counted microsecond | **91.6758** (nominal 91.675834; the old divider: 91) |
+| the board's clock, `IO_CNT` over host time | 91.7104 MHz |
+| `IO_US_CNT` against the host clock | +377 ppm |
+
+The counter is now exact against the clock it runs on. The +377 ppm left is
+the CLOCK, not the counter: the design's PLL makes the MIG reference ~400 ppm
+high (97.826 against 97.787 MHz, `docs/boards/qmtech-wukong-board.md`), and
+`IO_CNT` shows the same. The old divider added +7,400 ppm on top. The MIG IP
+was regenerated back for `Ddr3_400` afterwards -- through `wukongDdr3Smp 4
+Ddr3_400`: plain `wukongDdr3` names no profile, so it writes no MIG config and
+refused against the 366 one (the board doc's restore step now says so).
 
 **Guard:** `SysUsCounterTest`; the 91,675,834 Hz JopSim differential in CI's
-`card-table-tests`.
+`card-table-tests`. `UsClockTest` repeats the board check on any build.
 
 <a id="item-188"></a>
 
