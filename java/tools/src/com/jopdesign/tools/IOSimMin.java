@@ -43,8 +43,6 @@ public class IOSimMin {
 	protected int interrupt;
 	protected int mask;
 	protected boolean intEna;
-	protected boolean timeShot;
-	protected int nextTimerInt;
 	protected int intNr;
 
 	// ------------------------------------------------------------------
@@ -228,12 +226,13 @@ public class IOSimMin {
 			intEna = (val == 0) ? false : true;
 			break;
 		case Const.IO_TIMER:
-			nextTimerInt = val;
-			timeShot = false;
+			writeTimer(val);
 			break;
-		case Const.IO_SWINT:
-			interrupt |= 1 << val;
+		case Const.IO_SWINT: {		// cut to log2Up(NUM_INT) bits, as Sys does
+			int n = val & ((1 << SWINT_BITS) - 1);
+			if (n < NUM_INT) interrupt |= 1 << n;
 			break;
+		}
 		case Const.IO_WD:
 			break;
 		case Const.IO_EXCPT:
@@ -246,7 +245,7 @@ public class IOSimMin {
 			startCMP = (val != 0);
 			break;
 		case Const.IO_INTMASK:
-			mask = val;
+			mask = val & ((1 << NUM_INT) - 1);
 			break;
 		case Const.IO_INTCLEARALL:
 			interrupt = 0;
@@ -261,8 +260,9 @@ public class IOSimMin {
 			js.cache.flushCache();
 			js.objectCacheSim.flushCache();
 			break;
+		// No Sys register answers SYS_BASE + 10, so on the RTL this write does
+		// nothing. JopSim stalled until the deadline, which no board does.
 		case Const.IO_DEADLINE:
-			js.localCnt += (val-((int) js.clkCnt));
 			break;
 		case Const.IO_CARD_TENURE_LO:
 			cardLo = val;
@@ -329,36 +329,78 @@ public class IOSimMin {
 		}
 	}
 
-	boolean intPending() {
-		int i;
-		if ((nextTimerInt - usCnt() < 0) && !timeShot) {
-			timeShot = true;
-			interrupt |= 1;
+	// ------------------------------------------------------------------
+	// CLOCKS AND INTERRUPTS, as jop.io.Sys has them (status item 189).
+	//
+	// - IO_US_CNT counts SIMULATED cycles through Sys's prescaler: an 8-bit
+	//   register reloaded with clkFreq/1e6 - 1, so it ticks every
+	//   floor(MHz) cycles -- a non-integer MHz runs fast and above 256 MHz
+	//   the reload wraps, both item 187, reproduced rather than hidden. It
+	//   was the host's wall clock, so no run that read time repeated.
+	// - The timer fires on the RISING EDGE of usCnt == timer, never on
+	//   "past": a deadline already gone waits for the 32-bit wrap (item 188).
+	// - The HIGHEST pending index wins (Sys's encoder); JopSim took the lowest.
+	// - IO_SWINT's number is cut to log2Up(NUM_INT) bits, so a number past
+	//   the sources aliases or reaches nothing (item 188).
+	// - Taking an interrupt OR an exception clears the enable (ackIrq, ackExc).
+	// JopSim's cycle count is an estimate (bcTiming), so times still differ
+	// from the RTL's; what the hardware DECIDES does not.
+	//
+	// -Dclkfreq=<Hz>: default 100 MHz, JopCoreConfig's default and so the
+	// Verilator harness's.
+
+	static final long clkFreq = Long.getLong("clkfreq", 100000000L);
+	static final int divVal = (int) (clkFreq / 1000000 - 1) & 0xff;	// Sys: UInt(8 bits)
+	static final int NUM_INT = Const.NUM_INTERRUPTS;
+	static final int SWINT_BITS = log2Up(NUM_INT);
+
+	static int log2Up(int n) {
+		int b = 0;
+		while ((1 << b) < n) b++;
+		return b;
+	}
+
+	int timerReg;
+	int lastUs;
+	boolean lastEqu = true;		// Sys: timerReg = usCnt = 0 at reset, so equal
+
+	public int usCnt() {
+		return (int) (js.clkCnt / (divVal + 1));
+	}
+
+	/** Sys's timerEqu/timerDly edge, over the microseconds since last call. */
+	void tickTimer() {
+		int cur = usCnt();
+		if (cur != lastUs) {
+			// usCnt passed through timerReg somewhere in (lastUs, cur]
+			if (Integer.compareUnsigned(timerReg - lastUs - 1, cur - lastUs) < 0) {
+				interrupt |= 1;
+			}
+			lastUs = cur;
+			lastEqu = (cur == timerReg);
 		}
+	}
+
+	void writeTimer(int val) {
+		tickTimer();
+		boolean equ = (usCnt() == val);
+		if (equ && !lastEqu) interrupt |= 1;	// equal from this write on
+		timerReg = val;
+		lastEqu = equ;
+	}
+
+	/** Called at every bytecode fetch, as bcfetch samples Sys's irq. */
+	boolean intPending() {
+		tickTimer();
 		int val = interrupt & mask;
 		if (val != 0 && intEna) {
-			for (i = 0; val != 0; ++i) {
-				if ((val & 1) != 0) {
-					break;
-				}
-				val >>>= 1;
-			}
+			int i = 31 - Integer.numberOfLeadingZeros(val);	// highest index wins
 			intNr = i;
-			interrupt &= ~(1 << i);
+			interrupt &= ~(1 << i);		// ack clears the taken source
 			intEna = false;
 			return true;
 		}
 		return false;
-	}
-
-	// Microseconds since the simulation started, as Sys counts them from reset.
-	// This was ((int) System.currentTimeMillis()) * 1000, the wall clock cut to
-	// 32 bits: negative for 36 minutes in every 72, and for all of them
-	// HelloWorld (n = 0; if (n <= c)) printed nothing (item 154).
-	protected static final long startNanos = System.nanoTime();
-
-	public int usCnt() {
-		return (int) ((System.nanoTime() - startNanos) / 1000);
 	}
 
 }

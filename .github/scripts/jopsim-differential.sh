@@ -50,8 +50,11 @@ grep -a -E '^\[info\] (PASS|FAIL)' "build/sim-logs/$app.rtl.sbt.log"
 # JopSim prints its own header and statistics around the program's output, and
 # the console ends lines in CR LF: keep the program's lines, from the RTL's
 # first line to the verdict.
+# Blank lines are dropped on both sides: the RTL file starts with one, and
+# anchoring on it matched JopSim's header gap only by coincidence.
+sed -i '/^$/d' "$rtl"
 first=$(head -n 1 "$rtl")
-tr -d '\r' < "$js_log" | awk -v f="$first" -v w="$want" '$0==f{p=1} p{print} p && $0==w{exit}' > "$js"
+tr -d '\r' < "$js_log" | awk -v f="$first" -v w="$want" '$0==f{p=1} p && $0!=""{print} p && $0==w{exit}' > "$js"
 
 n=$(wc -l < "$rtl")
 if diff -u "$rtl" "$js" > "build/sim-logs/$app.differential.diff"; then

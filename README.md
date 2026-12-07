@@ -233,6 +233,10 @@ make -C java jopsim-doall
 #     Prints "PASS: JopSim ran the generational collector: 3 apps"
 make -C java jopsim-gc
 
+# 3e. JopSim's timer and interrupts decide as the RTL's do, and two runs agree.
+#     Prints "PASS: JopSim's timer and interrupts decide as the RTL does, ..."
+make -C java jopsim-timer
+
 # 4. Run BRAM simulation (prints "Hello World!" in a loop)
 sbt "Test / runMain jop.system.JopCoreBramSim"
 

@@ -31,7 +31,7 @@ export TOOLS_OUT COMMON_TOOLS_OUT JOPIZER_JAR JOPSIM_JAR JOPA_JAR LINKER_PROPS L
 # leaves A's Const.java correct and up to date, and the stamp would force a
 # needless regeneration of it.
 
-.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall jopsim-gc generate-const
+.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall jopsim-gc jopsim-timer generate-const
 
 all: tools runtime apps
 
@@ -207,6 +207,31 @@ jopsim-gc: tools runtime
 	done; \
 	if [ $$fail -eq 0 ]; then echo "PASS: JopSim ran the generational collector: $(words $(JOPSIM_GC_APPS)) apps"; \
 	else echo "FAIL: JopSim and the generational collector"; exit 1; fi
+
+# JOPSIM'S CLOCKS AND INTERRUPTS ARE THE BOARD'S (status item 189). TimerIntTest
+# prints what Sys decides -- the cycles per microsecond, which of two software
+# interrupts goes first, where an out-of-range IO_SWINT lands, whether a timer
+# in the past fires -- and the lines below are what the RTL printed
+# (JopGenGcAppSim, 2026-12-07). Run TWICE: IO_US_CNT was the host's wall
+# clock, so no run that read time repeated.
+JOPSIM_TIMER_WANT := ints 3|rate 100|prio 2 1|swint5 1|swint3 none|past 0|future 1 not-early|TIMERINT DONE
+
+jopsim-timer: tools runtime
+	@$(MAKE) -s -C apps/Small APP_NAME=TimerIntTest APP_PKG=test >/dev/null
+	@log=$(JAVA_OUT)/apps/Small/TimerIntTest.jopsim; \
+	for i in 1 2; do \
+		java -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
+			$(JAVA_OUT)/apps/Small/TimerIntTest.jop 100000000 2>&1 \
+			| tr -d '\r' | sed -n '/^TimerIntTest start/,/^TIMERINT DONE/p' | sed 1d > $$log.$$i.txt; \
+	done; \
+	echo '$(JOPSIM_TIMER_WANT)' | tr '|' '\n' > $$log.want.txt; \
+	if ! cmp -s $$log.1.txt $$log.2.txt; then \
+		diff $$log.1.txt $$log.2.txt; echo "FAIL: two JopSim runs of TimerIntTest differ"; exit 1; \
+	elif ! cmp -s $$log.want.txt $$log.1.txt; then \
+		diff $$log.want.txt $$log.1.txt; echo "FAIL: JopSim's TimerIntTest differs from the RTL's lines"; exit 1; \
+	else \
+		echo "PASS: JopSim's timer and interrupts decide as the RTL does, the same on two runs"; \
+	fi
 
 clean:
 	$(MAKE) -C tools clean

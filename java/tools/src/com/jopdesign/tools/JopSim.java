@@ -579,15 +579,15 @@ public class JopSim {
 
 		int instr = cache.bc(pc++) & 0x0ff;
 
+		// At EVERY bytecode fetch, as bcfetch samples Sys's irq; JopSim
+		// looked only every 16th. Taking an exception clears the interrupt
+		// enable as Sys's ackExc does (status item 189).
 		if (intExcept) {
 			instr = SYS_EXC;
 			intExcept = false;
-		} else {
-			if ((instrCnt&0xf)==0) {
-				if (io.intPending()) {
-					instr = SYS_INT;
-				}
-			}
+			io.intEna = false;
+		} else if (io.intPending()) {
+			instr = SYS_INT;
 		}
 
 		bcStat[instr]++;

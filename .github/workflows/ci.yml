@@ -939,8 +939,10 @@ jobs:
           make -C java/apps/Small APP_NAME=SmpArrayCopy APP_PKG=test
           make -C java/apps/Small APP_NAME=ExcIntTest APP_PKG=test
           make -C java/apps/Small APP_NAME=GenBarrierTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=TimerIntTest APP_PKG=test
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
+                build/ep4cgx150Serial/java/apps/Small/TimerIntTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/SmpMajorStop.jop \
                 build/ep4cgx150Serial/java/apps/Small/SmpArrayCopy.jop \
                 build/ep4cgx150Serial/java/apps/Small/ExcIntTest.jop
@@ -1105,6 +1107,14 @@ jobs:
           .github/scripts/jopsim-differential.sh Small GenBarrierTest "GENBARRIER OK" 2>&1 | tee differential.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential.log
 
+      # The same for the timer and interrupt decisions: interrupt priority,
+      # IO_SWINT's aliasing, a timer in the past, cycles per microsecond
+      # (TimerIntTest prints decisions only, never latencies). 2.5M cycles.
+      - name: JopSim against the RTL (timer and interrupts)
+        run: |
+          .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-timer.log
+
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -1112,7 +1122,9 @@ jobs:
           name: card-table-diagnostics
           path: |
             differential.log
+            differential-timer.log
             build/sim-logs/GenBarrierTest.*
+            build/sim-logs/TimerIntTest.*
             cardtable.log
             cardstall.log
             cardmark.log
