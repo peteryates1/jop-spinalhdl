@@ -471,3 +471,59 @@ object JopIhluGcBramSim extends App {
       println(s"PASS: $cpuCnt cores, verified=$verified, $note")
     }
 }
+
+/**
+ * Any app on N cores with the IHLU lock unit (the SMP default), stopped at its
+ * verdict line -- the RTL side of JopSim's multi-core checks (status item 189).
+ *
+ *   Test/runMain jop.system.JopIhluAppSim Small SmpLockTest "SMPLOCK OK" 2
+ *
+ * JopSim interleaves cores differently from the RTL, so a multi-core run is
+ * compared by its verdict, not line for line. PASS needs the verdict line;
+ * a line containing FAIL, LOST or "Uncaught" ends the run as a failure.
+ */
+object JopIhluAppSim extends App {
+  require(args.length >= 3, "usage: JopIhluAppSim <appDir> <app> <verdict line> [cpuCnt] [maxCycles]")
+  val appDir = args(0)
+  val app = args(1)
+  val want = args(2)
+  val cpuCnt = if (args.length > 3) args(3).toInt else 2
+  val maxCycles = if (args.length > 4) args(4).toLong else 60000000L
+
+  val jopFilePath = jop.utils.SimApp.jop(appDir, app)
+  val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
+  val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
+  val mainMemData = JopFileLoader.jopFileToMemoryInit(jopFilePath, 128 * 1024 / 4)
+
+  JopSimDefaults.config
+    .compile(JopIhluTestHarness(cpuCnt, romData, ramData, mainMemData))
+    .doSim(seed = JopSimDefaults.seed()) { dut =>
+      dut.clockDomain.forkStimulus(10)
+      dut.clockDomain.waitSampling(5)
+      val lines = scala.collection.mutable.ArrayBuffer[String]()
+      val cur = new StringBuilder
+      var cycle = 0L
+      var done = false
+      while (cycle < maxCycles && !done) {
+        dut.clockDomain.waitSampling()
+        cycle += 1
+        if (dut.io.uartTxValid.toBoolean) {
+          val c = dut.io.uartTxData.toInt
+          if (c == 10) {
+            val line = cur.toString
+            cur.clear()
+            println(line)
+            lines += line
+            if (line == want || line.contains("FAIL") || line.contains("LOST") ||
+                line.contains("Uncaught")) done = true
+          } else if (c >= 32 && c < 127) cur.append(c.toChar)
+        }
+      }
+      println(s"\n=== Simulation Complete ($cpuCnt cores, $cycle cycles) ===")
+      if (lines.contains(want)) println(s"PASS: $app printed \"$want\" on $cpuCnt cores")
+      else {
+        println(s"FAIL: $app on $cpuCnt cores: no \"$want\" after $cycle cycles")
+        System.exit(1)
+      }
+    }
+}

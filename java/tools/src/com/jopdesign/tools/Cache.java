@@ -52,8 +52,14 @@ public class Cache {
 		mem = main;
 		sim = js;
 
-		// Default configuration: 4 * 1KB, 16 blocks
-		test.add(new VarBlockCache(main, js, 4, 16, false));
+		// The hardware's default: 8 KB in 64 blocks (JopCoreConfig jpcWidth 13,
+		// blockBits 6; status item 37). JopSim had 4 KB in 16, so its cache
+		// misses -- and the cycles they cost -- were not the board's (item 189).
+		// -Dmcache=<KB>,<blocks> for another geometry.
+		String g = System.getProperty("mcache", "8,64");
+		int kb = Integer.parseInt(g.substring(0, g.indexOf(',')));
+		int blocks = Integer.parseInt(g.substring(g.indexOf(',') + 1));
+		test.add(new VarBlockCache(main, js, kb, blocks, false));
 
 		use = test.get(0);
 	}

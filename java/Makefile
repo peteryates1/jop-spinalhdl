@@ -31,7 +31,7 @@ export TOOLS_OUT COMMON_TOOLS_OUT JOPIZER_JAR JOPSIM_JAR JOPA_JAR LINKER_PROPS L
 # leaves A's Const.java correct and up to date, and the stamp would force a
 # needless regeneration of it.
 
-.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall jopsim-gc jopsim-timer generate-const
+.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall jopsim-gc jopsim-timer jopsim-smp generate-const
 
 all: tools runtime apps
 
@@ -232,6 +232,35 @@ jopsim-timer: tools runtime
 	else \
 		echo "PASS: JopSim's timer and interrupts decide as the RTL does, the same on two runs"; \
 	fi
+
+# JOPSIM RUNS MORE THAN ONE CORE AS THE BOARD DOES (status item 189): per-object
+# locks that refuse, the GC halt and its acknowledgement, the cross-core root
+# port. SmpGcTest needs its STACKROOT line as well as SMPGC OK -- its verdict
+# passes with the root port unanswered (the probe says LOST, the summary OK).
+# SmpLockTest's counter is exact only under mutual exclusion; JopSim ignored a
+# refused monitorenter and lost 181 of 400 increments.
+JOPSIM_SMP_RUNS := SmpGcTest/SmpGcTest:2 SmpGcTest/SmpGcTest:4 Small/SmpLockTest:2 Small/SmpLockTest:4
+
+jopsim-smp: tools runtime
+	@$(MAKE) -s -C apps/SmpGcTest >/dev/null
+	@$(MAKE) -s -C apps/Small APP_NAME=SmpLockTest APP_PKG=test >/dev/null
+	@fail=0; for r in $(JOPSIM_SMP_RUNS); do \
+		img=$${r%%:*}; n=$${r#*:}; app=$${img#*/}; \
+		log=$(JAVA_OUT)/apps/$$img.jopsim$$n.log; \
+		java -Dcpucnt=$$n -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
+			$(JAVA_OUT)/apps/$$img.jop 1500000000 2>&1 | tr -d '\r' > $$log; \
+		if [ $$app = SmpGcTest ]; then \
+			ok=$$(grep -c '^SMPGC OK' $$log); \
+			ok2=$$(grep -c "^STACKROOT .* OK (other core's stack IS scanned)" $$log); \
+		else \
+			ok=$$(grep -c '^SMPLOCK OK' $$log); ok2=1; \
+		fi; \
+		if [ $$ok -gt 0 ] && [ $$ok2 -gt 0 ]; then echo "  $$app on $$n cores: ok"; \
+		else grep -a -E 'STACKROOT minors|^count|SMPGC|SMPLOCK|Uncaught' $$log | head -n 5; \
+			echo "  $$app on $$n cores: FAILED; see $$log"; fail=1; fi; \
+	done; \
+	if [ $$fail -eq 0 ]; then echo "PASS: JopSim ran $(words $(JOPSIM_SMP_RUNS)) multi-core runs: locks, GC halt and root port"; \
+	else echo "FAIL: JopSim on more than one core"; exit 1; fi
 
 clean:
 	$(MAKE) -C tools clean

@@ -940,7 +940,10 @@ jobs:
           make -C java/apps/Small APP_NAME=ExcIntTest APP_PKG=test
           make -C java/apps/Small APP_NAME=GenBarrierTest APP_PKG=test
           make -C java/apps/Small APP_NAME=TimerIntTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=StackLimitTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=SmpLockTest APP_PKG=test
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
+                build/ep4cgx150Serial/java/apps/Small/StackLimitTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/TimerIntTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/SmpMajorStop.jop \
@@ -1115,6 +1118,26 @@ jobs:
           .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-timer.log
 
+      # And the stack limit, to the word: StackLimitTest prints Native.getSP()
+      # one word deeper per line until the overflow, then the uncaught report
+      # (no stack cache: an overflow ends the program, by design). It found
+      # JopSim's Java SP starting 2 below the board's.
+      - name: JopSim against the RTL (stack limit)
+        run: |
+          .github/scripts/jopsim-differential.sh Small StackLimitTest "JVM exit!" 2>&1 | tee differential-stack.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-stack.log
+
+      # The RTL half of JopSim's multi-core check (`make -C java jopsim-smp`,
+      # README step 3f): SmpLockTest's shared counter is exact only under
+      # mutual exclusion. Two and four cores on IHLU. Compared by verdict, not
+      # line for line -- JopSim interleaves cores differently.
+      - name: SmpLockTest on the RTL (2 and 4 cores)
+        run: |
+          for n in 2 4; do
+            sbt "Test/runMain jop.system.JopIhluAppSim Small SmpLockTest \"SMPLOCK OK\" $n" 2>&1 | tee smplock$n.log
+            grep -q "PASS: SmpLockTest printed \"SMPLOCK OK\" on $n cores" smplock$n.log
+          done
+
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -1123,8 +1146,12 @@ jobs:
           path: |
             differential.log
             differential-timer.log
+            differential-stack.log
+            smplock2.log
+            smplock4.log
             build/sim-logs/GenBarrierTest.*
             build/sim-logs/TimerIntTest.*
+            build/sim-logs/StackLimitTest.*
             cardtable.log
             cardstall.log
             cardmark.log

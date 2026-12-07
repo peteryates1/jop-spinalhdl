@@ -1,0 +1,71 @@
+package test;
+
+import com.jopdesign.sys.Const;
+import com.jopdesign.sys.JVMHelp;
+import com.jopdesign.sys.Native;
+
+/**
+ * Mutual exclusion across cores (status item 189).
+ *
+ * Every core increments one shared counter ROUNDS times inside
+ * `synchronized (lock)`, with a deliberate delay between reading the counter
+ * and writing it back. Without mutual exclusion two cores read the same value
+ * and one increment is lost; with it the total is exactly cores * ROUNDS.
+ * JopSim ignored a refused monitorenter until item 189 and lost updates here.
+ *
+ * Build:  make -C java/apps/Small APP_NAME=SmpLockTest APP_PKG=test
+ * Run:    JopSim with -Dcpucnt=2 (or more), or a multi-core build.
+ */
+public class SmpLockTest {
+
+	static final int ROUNDS = 200;
+
+	static final Object lock = new Object();
+	static int counter;
+	static int sink;
+	static int[] done;
+
+	static void wrInt(int val) {
+		if (val < 0) { JVMHelp.wr('-'); val = -val; }
+		boolean lead = false;
+		for (int div = 1000000000; div > 0; div /= 10) {
+			int d = (val / div) % 10;
+			if (d != 0 || lead || div == 1) { JVMHelp.wr((char) ('0' + d)); lead = true; }
+		}
+	}
+
+	static void work(int id) {
+		for (int i = 0; i < ROUNDS; i++) {
+			synchronized (lock) {
+				int v = counter;
+				for (int j = 0; j < 8 + id; j++) sink += j;   // widen the window
+				counter = v + 1;
+			}
+		}
+		done[id] = 1;
+	}
+
+	public static void main(String[] args) {
+		int id = Native.rdMem(Const.IO_CPU_ID);
+		int cnt = Native.rdMem(Const.IO_CPUCNT);
+		if (id == 0) {
+			JVMHelp.wr("SmpLockTest: cores "); wrInt(cnt); JVMHelp.wr("\n");
+			done = new int[cnt];
+			Native.wr(1, Const.IO_SIGNAL);     // release the other cores
+			work(0);
+			for (int c = 1; c < cnt; c++) {
+				while (done[c] == 0) { }
+			}
+			int want = cnt * ROUNDS;
+			JVMHelp.wr("count "); wrInt(counter);
+			JVMHelp.wr(" want "); wrInt(want); JVMHelp.wr("\n");
+			JVMHelp.wr(cnt > 1 && counter == want ? "SMPLOCK OK\n" : "SMPLOCK FAIL\n");
+			// "JVM exit!" ends a JopSim run at once instead of at its budget.
+			System.exit(0);
+		} else {
+			while (done == null) { }
+			work(id);
+			for (;;) { }
+		}
+	}
+}

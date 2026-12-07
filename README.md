@@ -237,6 +237,11 @@ make -C java jopsim-gc
 #     Prints "PASS: JopSim's timer and interrupts decide as the RTL does, ..."
 make -C java jopsim-timer
 
+# 3f. JopSim on 2 and 4 cores: per-object locks, the GC halt, the cross-core
+#     root port (SmpGcTest, SmpLockTest). About 30 seconds.
+#     Prints "PASS: JopSim ran 4 multi-core runs: locks, GC halt and root port"
+make -C java jopsim-smp
+
 # 4. Run BRAM simulation (prints "Hello World!" in a loop)
 sbt "Test / runMain jop.system.JopCoreBramSim"
 

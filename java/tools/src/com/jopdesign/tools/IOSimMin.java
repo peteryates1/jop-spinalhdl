@@ -36,7 +36,6 @@ public class IOSimMin {
 	protected int cpuId;
 	protected static int cpuCnt = 1;
 	protected static boolean startCMP = false;
-	static boolean globalLock = false;
 
 	int moncnt = 0;
 
@@ -54,14 +53,12 @@ public class IOSimMin {
 	//   JopCore (card read mux)       SHIFT, COUNT = 32-card WORDS, DATA
 	//   JopMemoryConfig.cardShift     geometry from memory size and budget
 	//   BmbMemoryController (ZERO_*)  START latches, END launches [start, end)
-	//   Sys IO_GC_HALTED / IO_GC_MUTATOR
 	// Without any of it IO_CARD_SHIFT read 0 and GC.init chose the classic
-	// collector, so JopSim ran a GC no board runs.
+	// collector, so JopSim ran a GC no board runs. The GC halt, IO_GC_HALTED,
+	// IO_GC_MUTATOR and the root port are with the locks, further down.
 	//
-	// What is NOT modelled: timing (the clear sweep and zero-fill complete at
-	// once; the RTL stalls the next access instead), and more than one core
-	// (IO_GC_HALTED answers 1, the single-core tie-off; the root port is not
-	// answered, and GC.java reads it only for OTHER cores).
+	// What is NOT modelled: timing -- the clear sweep and zero-fill complete
+	// at once, where the RTL stalls the next access instead.
 	//
 	// -Dcardbudget=<bytes> sets the table's budget as JopMemoryConfig's
 	// cardTableBudgetBytes does (default 16384, the ep4cgx150 presets'); 0
@@ -168,16 +165,17 @@ public class IOSimMin {
 			case Const.IO_CARD_DATA:
 				val = cardWords32 == 0 ? 0 : cardTable[cardRdIdx % cardWords32];
 				break;
-			// One core: nothing else can run, so the stop has taken effect at
-			// once -- the lock manager's single-core tie-off. Read as 0 (the
-			// default) the collector spun here forever.
+			// Every other core halted and stopped (Ihlu's othersHalted); with
+			// one core, at once. Read as 0 (the old default) the collector
+			// spun here forever.
 			case Const.IO_GC_HALTED:
-				val = 1;
+				val = othersHalted() ? 1 : 0;
 				break;
-			// Cycles a mutator ran while a GC halt was in force; with one core
-			// there is no other mutator.
 			case Const.IO_GC_MUTATOR:
-				val = 0;
+				val = gcMutatorCnt;
+				break;
+			case Const.IO_ROOT_DATA:
+				val = rootData();
 				break;
 			case SIM_CACHE_COST:
 				val = js.cacheCost;
@@ -294,38 +292,131 @@ public class IOSimMin {
 				JopSim.mem[a % JopSim.MAX_MEM] = 0;
 			}
 			break;
-		case Const.IO_GC_HALT:			// one core: nothing to stop
+		case Const.IO_GC_HALT:
+			gcHalt[cpuId] = (val & 1) != 0;
 			break;
-		// The cross-core root port's selector. GC.java reads IO_ROOT_DATA only
-		// for OTHER cores, so with one core only its reset-to-0 arrives here.
 		case Const.IO_ROOT_SEL:
+			rootSel = val & 0x3fffff;		// Sys: 22 bits
 			break;
 		default:
 			System.out.println("Default write " + addr + " " + val);
 		}
 	}
 
-	boolean monEnter() {
+	// ------------------------------------------------------------------
+	// MORE THAN ONE CORE: locks, the GC halt and the root port, as the RTL's
+	// Ihlu (the SMP default) and JopCluster have them (status item 189).
+	// JopSim steps every core one cycle at a time (runSimulation), so "halted"
+	// and "stopped" below are per cycle, as in the RTL.
+	//
+	//   locks     PER OBJECT, keyed by the reference monitorenter hands the
+	//             lock unit; a core may take a lock it holds again. A refused
+	//             monitorenter is retried at the next fetch, and the core is
+	//             halted meanwhile (Ihlu's lockWait). JopSim had one global
+	//             flag and IGNORED the refusal: no mutual exclusion at all.
+	//   GC halt   a core is halted while waiting for a lock, or while another
+	//             core's IO_GC_HALT is set and it owns no lock (Ihlu: owners
+	//             drain). A halted core freezes at its next bytecode boundary
+	//             ("stopped"); IO_GC_HALTED reads 1 once every other core is
+	//             halted AND stopped.
+	//   mutator   IO_GC_MUTATOR counts cycles with a halt in force and some
+	//             core neither halted nor requesting -- an exempt lock owner.
+	//   root port IO_ROOT_SEL picks a core (bits 11..8), a field (13..12) and
+	//             a stack index (21..14 ## 7..0); IO_ROOT_DATA answers that
+	//             core's stack word, its SP REGISTER (the Java SP - 2), or A
+	//             or B (the top two words). The probe banks (targets 8..15)
+	//             are diagnostics and read 0 here.
+	// Not modelled: Ihlu's lock-table capacity and its FIFO hand-over order
+	// (JopSim's waiters retry in core order), and CmpSync, the other lock
+	// unit, which halts every non-owner while any lock is held.
+
+	static final java.util.HashMap<Integer, int[]> locks =
+		new java.util.HashMap<Integer, int[]>();	// ref -> {owner, count}
+	static final boolean[] gcHalt = new boolean[16];
+	static int gcMutatorCnt;
+	boolean lockWait;
+	boolean stopped;
+	int rootSel;
+
+	boolean monEnter(int ref) {
 		intEna = false;
-		if (moncnt == 0) {
-			if (globalLock) {
-				return false;
-			} else {
-				++moncnt;
-				globalLock = true;
-				return true;
-			}
+		int[] e = locks.get(ref);
+		if (e == null) {
+			locks.put(ref, new int[] { cpuId, 1 });
+		} else if (e[0] == cpuId) {
+			e[1]++;
 		} else {
-			++moncnt;
-			return true;
+			lockWait = true;
+			return false;
 		}
+		lockWait = false;
+		++moncnt;
+		return true;
 	}
 
-	void monExit() {
+	void monExit(int ref) {
+		int[] e = locks.get(ref);
+		if (e != null && e[0] == cpuId && --e[1] == 0) {
+			locks.remove(ref);
+		}
 		--moncnt;
 		if (moncnt == 0) {
 			intEna = true;
-			globalLock = false;
+		}
+	}
+
+	boolean isLockOwner() {
+		for (int[] e : locks.values()) {
+			if (e[0] == cpuId) return true;
+		}
+		return false;
+	}
+
+	boolean gcHaltFromOthers() {
+		for (int j = 0; j < JopSim.nrCpus; j++) {
+			if (j != cpuId && gcHalt[j]) return true;
+		}
+		return false;
+	}
+
+	/** Ihlu's `halted`: waiting for a lock, or stopped by another core's GC. */
+	boolean halted() {
+		return lockWait || (gcHaltFromOthers() && !isLockOwner());
+	}
+
+	/** Ihlu's othersHalted, from this core's side. */
+	boolean othersHalted() {
+		for (int j = 0; j < JopSim.nrCpus; j++) {
+			if (j == cpuId) continue;
+			IOSimMin o = JopSim.js[j].io;
+			if (!JopSim.started(j)) continue;	// not yet running: nothing to stop
+			if (!(o.halted() && o.stopped)) return false;
+		}
+		return true;
+	}
+
+	/** One cycle of Ihlu's haltViolated, counted by runSimulation. */
+	static void countHaltViolation() {
+		boolean any = false, running = false;
+		for (int j = 0; j < JopSim.nrCpus; j++) {
+			if (gcHalt[j]) any = true;
+			IOSimMin o = JopSim.js[j].io;
+			if (JopSim.started(j) && !gcHalt[j] && !o.halted()) running = true;
+		}
+		if (any && running && gcMutatorCnt != -1) gcMutatorCnt++;
+	}
+
+	int rootData() {
+		int tgt = (rootSel >>> 8) & 15;
+		int what = (rootSel >>> 12) & 3;
+		int idx = (((rootSel >>> 14) & 0xff) << 8) | (rootSel & 0xff);
+		if (tgt >= JopSim.nrCpus) return 0;
+		JopSim t = JopSim.js[tgt];
+		switch (what) {
+		case 0:  return t.stack[idx];
+		case 1:  return t.sp - 2;
+		case 2:  return t.stack[t.sp];
+		default: return t.stack[t.sp - 1];
 		}
 	}
 

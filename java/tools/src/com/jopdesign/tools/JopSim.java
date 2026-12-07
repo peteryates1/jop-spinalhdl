@@ -62,7 +62,11 @@ public class JopSim {
 		void reset() { rdCnt = wrCnt = 0; }
 	};
 
-	static final int MAX_MEM = 1024*1024/4;
+	// Main memory in words, and what IO_MEM_SIZE answers. -Dmemwords for
+	// another size; the default, 1 MB, is what jop.system.JopGenGcAppSim
+	// gives the RTL, so the JopSim differential compares like with like
+	// (status item 189). The card table's geometry is derived from it.
+	static final int MAX_MEM = Integer.getInteger("memwords", 1024*1024/4);
 	static final int MAX_STACK = 64*1024;		// sim needs large stack (no spill to ext mem)
 	static final int MEM_TEST_OFF = 256;
 	static final int MAX_SCRATCHPAD = 256;
@@ -93,6 +97,7 @@ public class JopSim {
 
 	boolean intExcept;
 	int exceptReason;
+	boolean spOvLevel;		// sp >= STACK_LIMIT at the last fetch
 
 	static volatile boolean exit = false;
 	static boolean stopped = false;
@@ -192,7 +197,12 @@ public class JopSim {
 		}
 
 		pc = vp = 0;
-		sp = Const.STACK_OFF;
+		// The microcode boots with `ldi stack_init; stsp`: the SP REGISTER is
+		// STACK_OFF and the top two stack words live in registers A and B, so
+		// the Java-level SP that Native.getSP() returns starts two higher. JopSim
+		// started at STACK_OFF and every getSP() read 2 below the board's
+		// (StackLimitTest's differential, status item 189).
+		sp = Const.STACK_OFF + 2;
 		int ptr = readMem(1, Access.INTERN);
 		jjp = readMem(ptr+1, Access.INTERN);
 		jjhp = readMem(ptr+2, Access.INTERN);
@@ -578,6 +588,18 @@ public class JopSim {
 		if (sp > maxSp) maxSp = sp;
 
 		int instr = cache.bc(pc++) & 0x0ff;
+
+		// STACK OVERFLOW, as StackStage and Sys raise it (status item 189):
+		// a LEVEL whose rising edge raises EXC_SPOV (item 185: it re-arms once
+		// SP falls). StackStage compares its SP REGISTER, which is two below the
+		// Java-level SP (A and B hold the top two words), with STACK_LIMIT.
+		// JopSim had no limit at all and ran into the end of its own 64K array.
+		boolean ov = sp - 2 >= Const.STACK_LIMIT;
+		if (ov && !spOvLevel && !intExcept) {
+			intExcept = true;
+			exceptReason = Const.EXC_SPOV;
+		}
+		spOvLevel = ov;
 
 		// At EVERY bytecode fetch, as bcfetch samples Sys's irq; JopSim
 		// looked only every 16th. Taking an exception clears the interrupt
@@ -1317,13 +1339,23 @@ public class JopSim {
 					jjvmConst(193);
 					break;
 				case 194 :		// monitorenter
-					// Hardware microcode — handle inline (JVM.java has noim() stub)
-					sp--; // pop object ref (not used in single-CPU sim)
-					io.monEnter();
+					// The microcode requests the object's lock from the lock
+					// unit and stalls until it is granted (status item 189).
+					// Refused: undo the pop and the fetch, so the core retries
+					// at its next fetch -- and is "halted" meanwhile, as the
+					// RTL's lockWait is. The retries are not counted as
+					// executed bytecodes.
+					if (!io.monEnter(stack[sp])) {
+						pc--;
+						bcStat[194]--;
+						instrCnt--;
+					} else {
+						sp--;
+					}
 					break;
 				case 195 :		// monitorexit
-					sp--; // pop object ref
-					io.monExit();
+					io.monExit(stack[sp]);
+					sp--;
 					break;
 				case 196 :		// wide
 					noim(196);
@@ -1685,6 +1717,31 @@ public class JopSim {
 		cache.stat();
 	}
 
+	/** Core 0 runs from reset; the others once core 0 writes IO_SIGNAL. */
+	static boolean started(int j) {
+		return j == 0 || IOSimMin.startCMP;
+	}
+
+	/**
+	 * One cycle of this core (status item 189). A core the lock unit holds
+	 * HALTED freezes at its next bytecode boundary -- "stopped", which is what
+	 * IO_GC_HALTED waits for -- while its clock keeps running; mid-bytecode
+	 * it finishes the bytecode first, as the RTL's core reaches its next
+	 * stop point. A core waiting for a lock keeps retrying its monitorenter
+	 * at each fetch instead, and counts as stopped meanwhile: its microcode
+	 * sits in a wait with nothing in flight.
+	 */
+	void step() {
+		boolean h = io.halted();
+		if (h && localCnt == 0 && !io.lockWait) {
+			io.stopped = true;
+			clkCnt++;
+			return;
+		}
+		io.stopped = io.lockWait;
+		interpret();
+	}
+
 	public static void runSimulation() {
 		for (int i=0; i<js[0].cache.cnt(); ++i) {
 			for (int j=0; j<nrCpus; ++j) {
@@ -1692,12 +1749,10 @@ public class JopSim {
 				js[j].start();
 			}
 			while (!exit) {
-				js[0].interpret();
-				if (nrCpus != 1 && IOSimMin.startCMP) {
-					for (int j = 1; j < nrCpus; ++j) {
-						js[j].interpret();
-					}
+				for (int j = 0; j < nrCpus; ++j) {
+					if (started(j)) js[j].step();
 				}
+				if (nrCpus != 1) IOSimMin.countHaltViolation();
 			}
 			if (stopped) {
 				System.out.println();
