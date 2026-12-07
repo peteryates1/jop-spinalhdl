@@ -748,13 +748,15 @@ public class JVM {
 	static Throwable f_athrow(Throwable t) {
 		// Just lock on address 0 as a form of Global lock.
 		//
-		// The lock/unlock pair is ALSO what re-enables interrupts after a
-		// hardware exception (status item 186): Sys clears intEna when it
-		// raises one, nothing in JVMHelp.except()/handleException() writes it
-		// back, and Native.unlock is the monitorexit microcode, which writes
-		// IO_INT_ENA = 1 when the lock count returns to 0. Without this pair a
-		// caught NullPointerException or bounds exception leaves interrupts off
-		// for good (JopExcIntSim goes red). Keep that in mind before replacing it.
+		// The lock/unlock pair is ALSO what releases the interrupt HOLD a
+		// hardware exception sets (status items 186, 196): Sys holds interrupts
+		// when it raises one, and Native.unlock is the monitorexit microcode,
+		// which releases the hold (IO_INT_HOLD = 0) when the lock count returns
+		// to 0. The program's own enable (IO_INT_ENA) is never touched, so a
+		// program that had interrupts off still has them off. Without this pair
+		// a caught NullPointerException or bounds exception leaves interrupts
+		// held for good (JopExcIntSim goes red). Keep that in mind before
+		// replacing it.
 		Native.lock(0);
 		int i, j;
 		// get frame pointer

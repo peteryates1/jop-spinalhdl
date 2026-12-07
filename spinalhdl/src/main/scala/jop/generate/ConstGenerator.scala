@@ -354,6 +354,11 @@ object ConstGenerator {
          |	public static final int IO_CNT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_CNT))};
          |	/** Global interrupt enable (alias for IO_CNT write) */
          |	public static final int IO_INT_ENA = IO_CNT;
+         |	/** The system's interrupt HOLD (write side of IO_FPU_CAP): set by
+         |	 *  monitorenter and by an exception, released by the monitorexit
+         |	 *  that takes the lock count to 0. Interrupts are taken only when
+         |	 *  IO_INT_ENA is set AND nothing holds them. Status item 196. */
+         |	public static final int IO_INT_HOLD = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 15)};
          |	/** Microsecond counter (read) / Timer interrupt (write) */
          |	public static final int IO_US_CNT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_US_CNT))};
          |	/** Timer interrupt (alias for IO_US_CNT write) */

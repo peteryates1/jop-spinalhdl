@@ -37,7 +37,10 @@ class CacheToMigAdapterFormal extends SpinalFormalFunSuite {
 
   val formalConfig = FormalConfig
     .addEngin(SmtBmc(solver = SmtBmcSolver.Z3))
-    .withTimeout(300)
+    // 600, not 300: "one order entry per issued command" takes ~1 min here but
+    // 3:09-3:35 on CI's runner, and 5:01 -- over the old limit -- when the
+    // formal suites it runs beside grew heavier (item 188, 2026-12-07).
+    .withTimeout(600)
 
   val outstanding = 4
 

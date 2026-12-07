@@ -603,11 +603,12 @@ public class JopSim {
 
 		// At EVERY bytecode fetch, as bcfetch samples Sys's irq; JopSim
 		// looked only every 16th. Taking an exception clears the interrupt
-		// enable as Sys's ackExc does (status item 189).
+		// enable as Sys's ackExc did (status item 189); since item 196 it HOLDS
+		// interrupts instead, leaving the program's enable as it was.
 		if (intExcept) {
 			instr = SYS_EXC;
 			intExcept = false;
-			io.intEna = false;
+			io.excHold = true;		// Sys: an exception HOLDS (item 196)
 		} else if (io.intPending()) {
 			instr = SYS_INT;
 		}

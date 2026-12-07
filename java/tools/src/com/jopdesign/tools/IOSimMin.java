@@ -41,7 +41,11 @@ public class IOSimMin {
 
 	protected int interrupt;
 	protected int mask;
-	protected boolean intEna;
+	protected boolean intEna;		// the PROGRAM's enable, IO_INT_ENA
+	// The system's holds, apart from it (Sys monHold/excHold, status item 196):
+	// monitorenter sets monHold, an exception excHold; the monitorexit that
+	// takes the lock count to 0 releases both.
+	protected boolean monHold, excHold;
 	protected int intNr;
 
 	// ------------------------------------------------------------------
@@ -223,6 +227,10 @@ public class IOSimMin {
 		case Const.IO_INT_ENA:
 			intEna = (val == 0) ? false : true;
 			break;
+		case Const.IO_INT_HOLD:			// Sys write 15 (item 196)
+			monHold = (val & 1) != 0;
+			if (!monHold) excHold = false;
+			break;
 		case Const.IO_TIMER:
 			writeTimer(val);
 			break;
@@ -337,7 +345,7 @@ public class IOSimMin {
 	int rootSel;
 
 	boolean monEnter(int ref) {
-		intEna = false;
+		monHold = true;
 		int[] e = locks.get(ref);
 		if (e == null) {
 			locks.put(ref, new int[] { cpuId, 1 });
@@ -359,7 +367,8 @@ public class IOSimMin {
 		}
 		--moncnt;
 		if (moncnt == 0) {
-			intEna = true;
+			monHold = false;
+			excHold = false;
 		}
 	}
 
@@ -470,7 +479,7 @@ public class IOSimMin {
 	boolean intPending() {
 		tickTimer();
 		int val = interrupt & mask;
-		if (val != 0 && intEna) {
+		if (val != 0 && intEna && !monHold && !excHold) {
 			int i = 31 - Integer.numberOfLeadingZeros(val);	// highest index wins
 			intNr = i;
 			interrupt &= ~(1 << i);		// ack clears the taken source

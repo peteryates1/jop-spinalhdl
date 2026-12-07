@@ -234,8 +234,19 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   // Interrupt processing (matching VHDL sc_sys.vhd lines 326-349)
   // ==========================================================================
 
+  // THE PROGRAM'S ENABLE AND THE SYSTEM'S HOLD, apart -- status item 196.
+  // `intEna` is IO_INT_ENA, the program's alone. The system masks interrupts
+  // through two HOLDS instead: `monHold`, set by monitorenter and released by
+  // the monitorexit that takes the lock count to 0 (IO_INT_HOLD), and
+  // `excHold`, set when an exception is taken and released with it. They used
+  // to share one bit: monitorexit wrote IO_INT_ENA = 1, so a program that had
+  // turned interrupts off got them back at its next synchronized exit,
+  // allocation or caught exception, and nothing could read the bit to restore.
   val intEna  = Reg(Bool()) init(False)
-  val irqGate = intPend && intEna
+  val monHold = Reg(Bool()) init(False)
+  val excHold = Reg(Bool()) init(False)
+  val intOn   = intEna && !monHold && !excHold
+  val irqGate = intPend && intOn
   val irqDly  = RegNext(irqGate) init(False)
   val intNr   = Reg(Bits(5 bits)) init(0)
 
@@ -249,12 +260,15 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   io.irqPending := intPend
 
   // IRQ enable output to pipeline (bcfetch uses this to gate interrupt acceptance)
-  io.irqEna := intEna
+  io.irqEna := intOn
 
-  // Disable interrupts on taken interrupt or exception
-  when(io.ackIrq || io.ackExc) {
-    intEna := False
-  }
+  // A taken interrupt clears the program's enable: the handler runs with
+  // interrupts off and JVMHelp.interrupt() turns them on as it returns -- they
+  // were on, or it could not have been taken. A taken EXCEPTION holds them
+  // instead, leaving the program's enable as it was: f_athrow's unlock(0)
+  // releases the hold (it used to turn interrupts on outright, item 186).
+  when(io.ackIrq) { intEna := False }
+  when(io.ackExc) { excHold := True }
 
   // ==========================================================================
   // Watchdog register
@@ -569,6 +583,12 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
       is(13) { gcHaltReg := io.wrData(0) }                // IO_GC_HALT
       // Reg 14's WRITE direction is free — its read side is IO_MEM_SIZE.
       is(14) { rootSelReg := io.wrData(21 downto 0) }    // IO_ROOT_SEL
+      // Reg 15's WRITE direction is free -- its read side is IO_FPU_CAP.
+      is(15) {                                            // IO_INT_HOLD (item 196)
+        monHold := io.wrData(0)
+        // release releases both -- unless an exception is taken this very cycle
+        when(!io.wrData(0) && !io.ackExc) { excHold := False }
+      }
     }
   }
 

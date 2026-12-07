@@ -178,9 +178,10 @@ class Scheduler implements Runnable {
 		// we can't access any 'old' locals now
 		//
 		// a solution: don't use a monitor here!
-		// disable and enable INT 'manual'
-		// and DON'T call a method with synchronized
-		// it would enable the INT on monitorexit
+		// disable and enable INT 'manual'.
+		// (A synchronized method called in between used to turn the INT back
+		// on at its monitorexit; since status item 196 monitors use their own
+		// hold, IO_INT_HOLD, and leave IO_INT_ENA as the program set it.)
 		Native.wr(1, Const.IO_INT_ENA);
 	}
 

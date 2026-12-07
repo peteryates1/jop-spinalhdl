@@ -35,6 +35,7 @@ class SysInterruptTest extends AnyFunSuite {
       .compile {
         val s = Sys(clkFreq = HertzNumber(1000000))
         s.usCntReg.simPublic(); s.flag.simPublic(); s.prioInt.simPublic()
+        s.intEna.simPublic()
         s
       }
       .doSim { dut =>
@@ -106,6 +107,24 @@ class SysInterruptTest extends AnyFunSuite {
       b.dut.io.ioInt #= 0
       b.step()
       assert(b.flag(1), "the new request was lost under the acknowledge")
+    }
+  }
+
+  test("an exception or a monitor HOLDS interrupts; the program's enable is untouched") {
+    // Status item 196: the program's IO_INT_ENA and the system's hold are
+    // apart. Released, the hold restores whatever the program chose.
+    sim { b =>
+      def on = b.dut.io.irqEna.toBoolean
+      for (progOn <- Seq(true, false)) {
+        b.write(0, if (progOn) 1 else 0)            // the program's choice
+        assert(on == progOn)
+        b.dut.io.ackExc #= true; b.step(); b.dut.io.ackExc #= false; b.step()
+        assert(!on, "an exception did not hold interrupts")
+        assert(b.dut.intEna.toBoolean == progOn, "the exception changed the program's enable")
+        b.write(15, 1)                               // monitorenter
+        b.write(15, 0)                               // monitorexit to count 0
+        assert(on == progOn, s"after the release: on=$on, the program chose $progOn")
+      }
     }
   }
 }

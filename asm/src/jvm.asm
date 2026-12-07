@@ -175,6 +175,10 @@ io_cnt		=	-16
 io_wd		=	-13
 io_exc		=	-12
 io_int_ena	=	-16
+// The SYSTEM's interrupt hold (Sys write 15), apart from the program's
+// enable above -- status item 196. monitorenter sets it, the monitorexit
+// that takes the lock count to 0 clears it (and an exception's hold).
+io_int_hold	=	-1
 io_status	=	-18
 io_uart		=	-17
 
@@ -2045,10 +2049,12 @@ saload:
 			ldmrd nxt
 
 monitorenter:
-			// disable interrupts
-			ldi	io_int_ena
+			// hold interrupts -- the SYSTEM's hold, not the program's enable,
+			// so a program that turned them off finds them still off after
+			// the monitor is left (status item 196). This wrote io_int_ena = 0.
+			ldi	io_int_hold
 			stmwa				// write ext. mem address
-			ldi	0
+			ldi	1
 			stmwd				// write ext. mem data
 			wait
 			wait
@@ -2111,10 +2117,12 @@ monitorexit:
 			nop
 			nop
 			
-			// enable interrupts
-			ldi	io_int_ena
+			// release the hold (and an exception's); the program's enable is
+			// untouched. This wrote io_int_ena = 1, turning interrupts back on
+			// for a program that had them off (status item 196).
+			ldi	io_int_hold
 			stmwa
-			ldi 1
+			ldi 0
 			stmwd				// write ext. mem data
 			wait
 			wait

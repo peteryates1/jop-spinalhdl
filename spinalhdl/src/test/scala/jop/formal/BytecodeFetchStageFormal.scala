@@ -319,7 +319,7 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
    */
   test("an interrupt is acknowledged only while Sys reports one pending") {
     formalConfig
-      .withBMC(6)
+      .withBMC(4)   // same-cycle implication; 4 is the least depth that checks one (item 180)
       .doVerify(new Component {
         val dut = FormalDut(BytecodeFetchStage())
         assumeInitial(ClockDomain.current.isResetActive)

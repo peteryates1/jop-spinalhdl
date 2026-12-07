@@ -121,21 +121,38 @@ public class ExcIntTest {
 		judge("", caught == kind + 1 && ran);
 	}
 
-	/** Interrupts off by hand (no monitor); catch; report what happens. */
-	static void disabledCase(int kind) {
+	/**
+	 * Interrupts off BY HAND, then something that takes and releases the
+	 * global lock -- a caught exception (f_athrow), a synchronized block, an
+	 * allocation (GC.mutex) -- then a software interrupt. It must stay HELD:
+	 * the program said off. Until status item 196, monitorexit wrote
+	 * IO_INT_ENA = 1 at lock count 0 and every one of these turned interrupts
+	 * back on. Turning them on again must then deliver it, so nothing is lost.
+	 */
+	static void offCase(String what, int kind) {
 		Native.wr(0, Const.IO_INT_ENA);
 		Native.wr(1, Const.IO_INTCLEARALL);
-		int caught = raise(kind);
-		boolean ran = fire();
-		JVMHelp.wr("off ");
-		JVMHelp.wr(name(kind));
-		JVMHelp.wr(caught == kind + 1 ? "caught " : "NOT-CAUGHT ");
-		JVMHelp.wr(ran ? "int=delivered" : "int=held");
-		JVMHelp.wr(" INFO\n");
-		if (caught != kind + 1) allOk = false;
-		// drop anything left pending, and turn them back on
-		Native.wr(1, Const.IO_INTCLEARALL);
+		boolean caughtOk = true;
+		if (kind < 3) {
+			caughtOk = raise(kind) == kind + 1;
+		} else if (kind == 3) {
+			synchronized (lockObj) { sink++; }
+		} else {
+			Object o = new int[4];
+			sink += ((int[]) o).length;
+		}
+		int before = runs;
+		boolean ranWhileOff = fire();
 		Native.wr(1, Const.IO_INT_ENA);
+		for (int i = 0; i < SPIN && runs == before; ++i) ;
+		boolean ranOnEnable = runs != before;
+		JVMHelp.wr("off ");
+		JVMHelp.wr(what);
+		JVMHelp.wr(caughtOk ? "" : "NOT-CAUGHT ");
+		JVMHelp.wr(ranWhileOff ? "int=DELIVERED-WHILE-OFF " : "int=held ");
+		JVMHelp.wr(ranOnEnable ? "on-enable=delivered" : "on-enable=LOST");
+		judge("", caughtOk && !ranWhileOff && ranOnEnable);
+		Native.wr(1, Const.IO_INTCLEARALL);
 	}
 
 	/** Inside a monitor: held while in it, delivered when it is left. */
@@ -177,7 +194,9 @@ public class ExcIntTest {
 
 		for (int k = 0; k < 3; ++k) enabledCase(k);
 		for (int k = 0; k < 3; ++k) monitorCase(k);
-		for (int k = 0; k < 3; ++k) disabledCase(k);
+		for (int k = 0; k < 3; ++k) offCase(name(k), k);
+		offCase("synchronized ", 3);
+		offCase("allocation ", 4);
 
 		// Two in a row, then the interrupt: the second catch must not undo it.
 		Native.wr(1, Const.IO_INTCLEARALL);
