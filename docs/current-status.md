@@ -40,7 +40,7 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made
-2. **[#189](#item-189)** — JopSim does not model the board: every exception becomes IllegalMonitorStateException (wrong handler slot since February), DoAll fails at test 5, classic GC only, wall-clock µs, reversed priority, no locking. The counts behind items 179, 54 and 55 measure the classic collector
+2. **[#189](#item-189)** — JopSim does not model the board. DoAll now passes in it, 68/68, and CI runs it (2026-12-07: four faults fixed, one of them in the runtime). Still open: classic GC only, no stack limit, wall-clock µs, reversed interrupt priority, no locking at `cpucnt>1`, fixed sizes. The counts behind items 179, 54 and 55 measure the classic collector
 3. **[#187](#item-187)** — The µs counter truncates a non-integer MHz clock: 0.74 % fast on the 6-core DDR3 profile; the prescaler overflows above 256 MHz unchecked
 4. **[#188](#item-188)** — Timer and interrupt edges: a deadline already past waits ~72 min (`startMission` can write one), SWINT numbers alias onto the scheduler, a spurious interrupt 0, and a request in its ack cycle is lost
 5. **[#196](#item-196)** — Interrupts turned off by hand come back on at the next caught exception, `synchronized` exit or allocation: `monitorexit` forces `IO_INT_ENA = 1` at lock count 0, and `intEna` cannot be read back to restore it. A design decision: a readable enable bit, or saving the state in `monitorenter`
@@ -214,7 +214,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[187](#item-187)** — the microsecond counter is wrong at a clock that is not a whole number of MHz
 - **[188](#item-188)** — timer and interrupt edge cases: a past deadline waits 72 minutes, SWINT aliasing, spurious interrupt 0, a lost request
-- **[189](#item-189)** — JopSim does not model the board, and three items' measurements were taken on it
+- **[189](#item-189)** — JopSim does not model the board, and three items' measurements were taken on it (DoAll 68/68 in JopSim since 2026-12-07; GC, clocks, locking still open)
 - **[191](#item-191)** — the microcode toolchain fails silently
 - **[192](#item-192)** — facts restated across languages with nothing tying the copies, and the coverage the round found missing
 - **[196](#item-196)** — interrupts disabled by hand come back on at the next caught exception, synchronized exit or allocation
@@ -6309,6 +6309,42 @@ Their application-side counts stand; any GC share in them does not.
 lines (red today at test 5); then cases for divide-by-zero caught, and a
 `-Dcpucnt=2` lock test. Whether JopSim should model the generational GC, or
 the counts should be re-taken on Verilator, is part of this item.
+
+**2026-12-07 — DoAll runs in JopSim, 68/68.** `make -C java jopsim-doall`
+(README step 3c, so CI's walk-through runs it) needs DoAll's announced count of
+`ok` lines and no "Uncaught exception"; JopSim's exit status is not the
+verdict, it exits 0 after an uncaught exception. Red at HEAD: 4 ok of 68. Four
+faults, each fixed in turn:
+
+| fault | where | DoAll after |
+|---|---|---|
+| `sys_exc` invoked `jjhp+6` (`monitorState`), not `jjhp+8` (`except()`) | JopSim | 21 ok, stops at `Except` |
+| a throw caught one frame up reached the handler as null | **runtime**, `JVM.f_athrow` | 40 ok, JopSim crashes at `DivZero` |
+| `idiv`/`irem` by zero divided on the host | JopSim | 67 ok, `NullPointer` T3 |
+| `invokespecial` (private, `<init>`) had no receiver null check | JopSim | **68 ok** |
+
+**The `f_athrow` fault is in the runtime, and only the hardware's register
+stack hid it.** On finding a handler it did `Native.setSP(fp+4)` and then
+`Native.unlock(0)`. After `setSP` the method's own locals, `t` among them, lie
+above SP, and `unlock`'s argument 0 was pushed into exactly `t`'s slot
+(traced: `iconst_0` at sp 102 = vp, then `aload_0` read 0). The hardware keeps
+the top two stack words in registers A/B, so the 0 never reached stack RAM.
+Fixed by unlocking before `setSP`: the same bytecodes, reordered. The interrupt
+window is unchanged (after `setSP` only `aload t; areturn` remain, as before;
+an interrupt between the unlock and `setSP` lands above this frame).
+
+Hardware-side regressions with the reorder, all in simulation: DoAll 68/68
+(`JopJvmTestsBramSim`, 44,477,039 cycles, unchanged), `JopExcIntSim` PASS (item
+186: interrupts on after a caught exception), `SpOvAll` 2/2 and `DeepAll` 4/4
+on the stack cache (`wukongDdr3` image; cycles unchanged), `JopIhluGcBramSim`
+2 cores PASS, `SpOvWrap` PASS. `jopsim-hello` still passes.
+
+**Still open:** no stack-overflow limit; classic GC only (`IO_CARD_SHIFT` reads
+0); `IO_US_CNT` is wall-clock, the timer fires on "past", interrupt priority is
+reversed, `IO_DEADLINE` stalls; `IO_MEM_SIZE` 1 MB and a 4 KB / 16-block
+method cache; `-Dcpucnt>1` ignores `monEnter`'s refusal. And the decision
+above: model the generational GC in JopSim, or re-take the counts of items
+179, 54 and 55 on Verilator.
 
 <a id="item-190"></a>
 

@@ -223,6 +223,11 @@ cd java && make test-apps && cd ..
 #     Prints "PASS: JopSim ran Smallest/HelloWorld to its first line"
 make -C java jopsim-hello
 
+# 3c. Run the JVM test suite (DoAll) in JopSim. It needs every one of DoAll's
+#     tests to print ok -- JopSim stopped at the 5th until status item 189.
+#     Prints "PASS: JopSim ran DoAll, 68 ok of 68 tests"
+make -C java jopsim-doall
+
 # 4. Run BRAM simulation (prints "Hello World!" in a loop)
 sbt "Test / runMain jop.system.JopCoreBramSim"
 

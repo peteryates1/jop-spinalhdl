@@ -787,9 +787,22 @@ public class JVM {
 						// fake return frame
 						Native.wrIntMem(sp, fp+0);
 						Native.wrIntMem(target, fp+1);
+						// UNLOCK BEFORE setSP, never after (status item 189).
+						// After setSP(fp+4) this method's own locals -- t
+						// among them -- lie ABOVE the stack pointer, so
+						// anything pushed there overwrites them.
+						// Native.unlock(0) pushes its 0 into exactly t's
+						// slot. The hardware survived that only because its
+						// top two stack words are registers and the 0 never
+						// reached stack RAM; JopSim keeps the whole stack in
+						// one array and returned null (DoAll stopped at
+						// Except.throw3). Unlocking first leaves nothing
+						// between setSP and `aload t; areturn`, as before:
+						// an interrupt after the unlock but before setSP
+						// lands above this frame, which is harmless.
+						Native.unlock(0);
 						// return with faked frame
 						Native.setSP(fp+4);
-						Native.unlock(0);
 						return t;
 					}
 				}

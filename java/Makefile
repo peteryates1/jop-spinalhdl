@@ -31,7 +31,7 @@ export TOOLS_OUT COMMON_TOOLS_OUT JOPIZER_JAR JOPSIM_JAR JOPA_JAR LINKER_PROPS L
 # leaves A's Const.java correct and up to date, and the stamp would force a
 # needless regeneration of it.
 
-.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello generate-const
+.PHONY: all tools runtime apps test-apps clean sim-smallest sim-small jopsim-hello jopsim-doall generate-const
 
 all: tools runtime apps
 
@@ -144,6 +144,31 @@ jopsim-hello: all
 	else \
 		head -n 30 $(JOPSIM_LOG); \
 		echo "FAIL: JopSim exited $$rc, and Smallest/HelloWorld printed $$n lines in $(JOPSIM_BUDGET) bytecodes; see $(JOPSIM_LOG)"; \
+		exit 1; \
+	fi
+
+# JOPSIM RUNS THE JVM SUITE TO ITS COUNT (status item 189). DoAll announces
+# "DoAll: N tests" and prints one "<name> ok" per pass; the verdict needs N of
+# them and no "Uncaught exception" (console lines end in CR LF). JopSim's exit status says nothing: it
+# exits 0 after an uncaught exception (DoAll stopped at its 5th test, Array,
+# from 2026-02-24 until item 189, and exited 0).
+JOPSIM_DOALL_BUDGET ?= 2000000000
+JOPSIM_DOALL_LOG    := $(JAVA_OUT)/apps/JvmTests/DoAll.jopsim.log
+
+jopsim-doall: tools runtime
+	@$(MAKE) -s -C apps/JvmTests APP_NAME=DoAll >/dev/null
+	@java -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
+		$(JAVA_OUT)/apps/JvmTests/DoAll.jop $(JOPSIM_DOALL_BUDGET) \
+		> $(JOPSIM_DOALL_LOG) 2>&1; \
+	rc=$$?; \
+	want=$$(tr -d '\r' < $(JOPSIM_DOALL_LOG) | sed -n 's/^DoAll: \([0-9]*\) tests$$/\1/p' | head -1); \
+	ok=$$(tr -d '\r' < $(JOPSIM_DOALL_LOG) | grep -c ' ok$$'); \
+	unc=$$(grep -c 'Uncaught exception' $(JOPSIM_DOALL_LOG)); \
+	if [ $$rc -eq 0 ] && [ -n "$$want" ] && [ $$ok -eq $$want ] && [ $$unc -eq 0 ]; then \
+		echo "PASS: JopSim ran DoAll, $$ok ok of $$want tests"; \
+	else \
+		sed -n '/^DoAll:/,/^JVM exit!/p' $(JOPSIM_DOALL_LOG) | tail -n 25; \
+		echo "FAIL: JopSim exited $$rc; DoAll $$ok ok of $${want:-?} tests, $$unc uncaught; see $(JOPSIM_DOALL_LOG)"; \
 		exit 1; \
 	fi
 

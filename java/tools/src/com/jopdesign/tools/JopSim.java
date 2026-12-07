@@ -306,8 +306,17 @@ public class JopSim {
 		return cache.bc(pc++)&0x0ff;
 	}
 
-	void invokespecial() {
-		invokestatic();
+	// invokespecial (private methods and <init>) null-checks its receiver, as
+	// jvm_call.inc's invokespecial does: the receiver sits `args` words down
+	// (args from the method struct, including `this`). JopSim treated it as
+	// invokestatic and ran a private method on null (NullPointer T3, status
+	// item 189).
+	void invokespecial() throws JopSimRtsException {
+		int idx = readOpd16u();
+		int new_mp = readMem(cp+idx, Access.CONST);
+		int args = readMem(new_mp+1, Access.MTAB) & 0x1f;
+		checkNullPointer(stack[sp-args+1]);
+		invoke(new_mp);
 	}
 
 	void checkNullPointer(int addr) throws JopSimRtsException {
@@ -952,6 +961,14 @@ public class JopSim {
 					noim(107);
 					break;
 				case 108 :		// idiv
+					// A zero divisor goes to Java's f_idiv, which throws
+					// ArithmeticException, as jvm.asm's idiv does
+					// (`jmp sys_noim_entry`). Dividing here crashed JopSim
+					// itself with a host exception (status item 189).
+					if (stack[sp] == 0) {
+						noim(108);
+						break;
+					}
 					val = stack[sp-1] / stack[sp];
 					stack[--sp] = val;
 					break;
@@ -965,6 +982,10 @@ public class JopSim {
 					noim(111);
 					break;
 				case 112 :		// irem
+					if (stack[sp] == 0) {	// to f_irem, as idiv above
+						noim(112);
+						break;
+					}
 					val = stack[sp-1] % stack[sp];
 					stack[--sp] = val;
 					break;
@@ -1498,8 +1519,13 @@ public class JopSim {
 					invoke(jjhp);
 					break;
 				case 241 :		// sys_exc exception handling
+					// JVMHelp.except(), the 5th method after jjhp (4 * 2 words),
+					// as jvm.asm's sys_exc does (`ldi 8`). This said jjhp+6 --
+					// monitorState(), so every exception became
+					// IllegalMonitorStateException -- from 031c1d60
+					// (2026-02-24) until status item 189.
 					--pc;
-					invoke(jjhp+6);
+					invoke(jjhp+8);
 					break;
 				case 242 :		// sys_gcstop: dispatched by the RTL, never in a class file
 					noim(242);
