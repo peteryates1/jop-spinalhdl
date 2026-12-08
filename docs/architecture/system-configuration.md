@@ -512,7 +512,7 @@ JopConfig.wukongDualSmp(n)       // DDR3 (all CUs, 100 MHz) + SDR (no CUs, 80 MH
 
 | Preset | Compute Units | Notes |
 |--------|--------------|-------|
-| `ep4cgx150HwMath` | ICU (idiv+irem) | IntegerComputeUnit only |
+| `ep4cgx150HwMath` | ICU (imul+idiv+irem) | The whole integer group in hardware; `ep4cgx150Serial` already has idiv/irem there, so imul is what this preset adds (item 75) |
 | `ep4cgx150HwFloat` | ICU + FCU | Integer + Float compute |
 | `wukongFull` | ICU + FCU + LCU + DCU + DSP imul | All 4 CUs + DSP multiply |
 | `wukongSdrFull` | ICU + FCU + LCU + DCU + DSP imul | SDR variant of wukongFull |

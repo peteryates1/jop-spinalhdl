@@ -583,7 +583,7 @@ case class JopTop(
       // UART
       // ==============================================================
 
-      cluster.devicePin[Bool]("uart", "rxd") := io.ser_rxd
+      cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.ser_rxd
 
       // Per-core UART TX (when enabled)
       if (sys.hasPerCoreUart) {
@@ -618,7 +618,7 @@ case class JopTop(
     // ==================================================================
 
     if (simulation) {
-      io.ser_txd := mainArea.cluster.devicePin[Bool]("uart", "txd")
+      io.ser_txd := mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
       io.led := 0
       io.led(0) := mainArea.cluster.io.wd(0)(0)
 
@@ -635,7 +635,7 @@ case class JopTop(
         }
       }
 
-      io.ser_txd := mainArea.cluster.devicePin[Bool]("uart", "txd")
+      io.ser_txd := mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
 
       if (sys.cpuCnt == 1) {
         if (ledCount > 1) {
@@ -675,7 +675,7 @@ case class JopTop(
       }
 
       val wdSync = (0 until sys.cpuCnt).map(i => BufferCC(mainArea.cluster.io.wd(i)(0), init = False))
-      val jopTxdSync = BufferCC(mainArea.cluster.devicePin[Bool]("uart", "txd"), init = True)
+      val jopTxdSync = BufferCC(mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd"), init = True)
 
       if (!isBram) {
         val memStateSync = BufferCC(mainArea.cluster.io.debugMemState, init = U(0, 5 bits))
@@ -818,7 +818,7 @@ case class JopTop(
       MemoryControllerFactory.wireMig(ddr3Path.adapter, ddr3Mig)
 
       // DDR3 UART RX: primary (CH340N)
-      cluster.devicePin[Bool]("uart", "rxd") := io.ser_rxd
+      cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.ser_rxd
     }
 
     // ==================================================================
@@ -872,7 +872,7 @@ case class JopTop(
       }
 
       // SDR UART RX: secondary (J11 header, to the Pico 2 W uart0 bridge)
-      cluster.devicePin[Bool]("uart", "rxd") := io.ser_rxd_1
+      cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.ser_rxd_1
     }
 
     // SDR SDRAM clock output
@@ -894,7 +894,7 @@ case class JopTop(
 
     // System 0 (DDR3) CDC + HangDetector
     val wd0Sync = BufferCC(ddr3Area.cluster.io.wd(0)(0), init = False)
-    val txd0Sync = BufferCC(ddr3Area.cluster.devicePin[Bool]("uart", "txd"), init = True)
+    val txd0Sync = BufferCC(ddr3Area.cluster.devicePinOf[Bool](DeviceType.Uart, "txd"), init = True)
     val memState0Sync = BufferCC(ddr3Area.cluster.io.debugMemState, init = U(0, 5 bits))
     val memBusy0Sync = BufferCC(ddr3Area.cluster.io.memBusy(0), init = False)
     val pc0Sync = BufferCC(ddr3Area.cluster.io.pc(0), init = U(0, sys0.coreConfigs.head.pcWidth bits))
@@ -917,7 +917,7 @@ case class JopTop(
 
     // System 1 (SDR) CDC + HangDetector
     val wd1Sync = BufferCC(sdrArea.cluster.io.wd(0)(0), init = False)
-    val txd1Sync = BufferCC(sdrArea.cluster.devicePin[Bool]("uart", "txd"), init = True)
+    val txd1Sync = BufferCC(sdrArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd"), init = True)
     val memState1Sync = BufferCC(sdrArea.cluster.io.debugMemState, init = U(0, 5 bits))
     val memBusy1Sync = BufferCC(sdrArea.cluster.io.memBusy(0), init = False)
     val pc1Sync = BufferCC(sdrArea.cluster.io.pc(0), init = U(0, sys1.coreConfigs.head.pcWidth bits))

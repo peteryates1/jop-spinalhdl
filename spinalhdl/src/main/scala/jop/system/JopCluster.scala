@@ -844,6 +844,11 @@ case class JopCluster(
       name -> clusterPins
     }
 
+  /** A device's pin by TYPE (status item 106); the cluster's pins are core 0's. */
+  def devicePinOf[T <: Data](dt: DeviceType, pinName: String): T =
+    devicePin[T](jop.io.DeviceTypes.nameOf(cores(0).config.effectiveDevices, dt).getOrElse(
+      throw new NoSuchElementException(s"core 0 has no $dt")), pinName)
+
   /** Typed accessor for individual device pin signals */
   def devicePin[T <: Data](deviceName: String, pinName: String): T = {
     val bundle = devicePins.getOrElse(deviceName,
@@ -855,16 +860,16 @@ case class JopCluster(
 
   // Cores 1+: tie UART RXD input to idle (True) since only core 0 gets external RX
   for (i <- 1 until cpuCnt) {
-    if (cores(i).devicePins.contains("uart")) {
-      cores(i).devicePin[Bool]("uart", "rxd") := True
+    if (cores(i).hasDeviceOf(DeviceType.Uart)) {
+      cores(i).devicePinOf[Bool](DeviceType.Uart, "rxd") := True
     }
   }
 
   // Per-core UART TX routing (for SMP debug via JP1)
   if (hasPerCoreUart) {
     for (i <- 0 until cpuCnt) {
-      if (cores(i).devicePins.contains("uart")) {
-        io.perCoreTxd.get(i) := cores(i).devicePin[Bool]("uart", "txd")
+      if (cores(i).hasDeviceOf(DeviceType.Uart)) {
+        io.perCoreTxd.get(i) := cores(i).devicePinOf[Bool](DeviceType.Uart, "txd")
       } else {
         io.perCoreTxd.get(i) := True
       }

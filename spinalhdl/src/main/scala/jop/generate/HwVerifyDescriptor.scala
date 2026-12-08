@@ -48,7 +48,7 @@ object HwVerifyDescriptor {
       case j: JopConfig => j.resolvedSystems.map(s => (s.name, s.effectiveDevices, Some(s.cpuCnt)))
       case d            => Seq(("", d.devices, None))
     }
-    def uart(devices: Map[String, DeviceInstance]) = devices.values.find(_.deviceType.key == "uart")
+    def uart(devices: Map[String, DeviceInstance]) = devices.values.find(_.deviceType == DeviceType.Uart)
     def baudOf(devices: Map[String, DeviceInstance]) = uart(devices)
       .flatMap(_.params.get("baudRate").map(_.asInstanceOf[Int]))
       // The exercisers declare no baudRate and run at 1 Mbaud, which is what

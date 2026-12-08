@@ -945,12 +945,18 @@ object JopConfig {
    * They share a Quartus revision (jop_dbfpga) because the PINS are the same --
    * VGA is VGA either way. Only the framebuffer driver differs.
    */
+  /** `sys`'s devices with every device of type `dt` replaced by `by`. By TYPE
+    * (status item 106): this was `sys.devices - "vgaText"`, a silent no-op if
+    * the preset had named its VGA text driver otherwise, which would have left
+    * ep4cgx150DbVgaDma instantiating both VGA drivers. */
+  private[config] def replaceDevice(sys: JopSystem, dt: DeviceType, by: (String, DeviceInstance)): Map[String, DeviceInstance] =
+    sys.devices.filterNot(_._2.deviceType == dt) + by
+
   def ep4cgx150DbVgaDma = {
     val base = ep4cgx150DbFull
     val sys = base.systems.head
-    base.copy(systems = Seq(sys.copy(devices =
-      sys.devices - "vgaText" +
-        ("vgaDma" -> DeviceInstance(DeviceType.VgaDma, devicePart = Some("VGA"))))))
+    base.copy(systems = Seq(sys.copy(devices = replaceDevice(sys, DeviceType.VgaText,
+      "vgaDma" -> DeviceInstance(DeviceType.VgaDma, devicePart = Some("VGA"))))))
   }
 
   /**
@@ -2035,8 +2041,8 @@ object JopConfig {
     * 66562496, i.e. text still readable while numbers were silently wrong.
     * Every preset that rebuilt the map inherited the 2 Mbaud default instead
     * and lost that protection without saying so. Filter, do not rebuild. */
-  private def uartOnly(sys: JopSystem): Map[String, DeviceInstance] =
-    sys.devices.filter { case (k, _) => k == "uart" }
+  private[config] def uartOnly(sys: JopSystem): Map[String, DeviceInstance] =
+    sys.devices.filter(_._2.deviceType == DeviceType.Uart)   // by TYPE (item 106)
 
   /** `sys`'s PLLs without the Ethernet output, for a design that drops the
     * Ethernet device: an unused output still constrains the shared VCO. */

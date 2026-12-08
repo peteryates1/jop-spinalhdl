@@ -92,6 +92,16 @@ object DeviceTypes {
     devices.keys.find(k => devices(k).deviceType == DeviceType.CfgFlash)
       .orElse(devices.keys.find(k => devices(k).deviceType == DeviceType.Uart))
 
+  /** The name a device map gives its one device of type `dt` (status item
+    * 106): code finds a device by TYPE, never by the name a preset chose.
+    * More than one of the type is refused, since a caller asking this wants
+    * the one. */
+  def nameOf(devices: Map[String, DeviceInstance], dt: DeviceType): Option[String] = {
+    val of = devices.collect { case (n, d) if d.deviceType == dt => n }.toSeq.sorted
+    require(of.size <= 1, s"more than one $dt in this device map: ${of.mkString(", ")}")
+    of.headOption
+  }
+
   /** Count DMA-capable devices in a device map */
   def dmaCount(devices: Map[String, DeviceInstance]): Int =
     devices.values.count(_.deviceType.hasDma)

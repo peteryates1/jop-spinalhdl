@@ -136,9 +136,9 @@ case class JopCoreWithSdram(
   io.syncOut := jopCore.io.syncOut
 
   // UART passthrough (via dynamic devicePins)
-  if (jopCore.devicePins.contains("uart")) {
-    io.txd := jopCore.devicePin[Bool]("uart", "txd")
-    jopCore.devicePin[Bool]("uart", "rxd") := io.rxd
+  if (jopCore.hasDeviceOf(DeviceType.Uart)) {
+    io.txd := jopCore.devicePinOf[Bool](DeviceType.Uart, "txd")
+    jopCore.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.rxd
   } else {
     io.txd := True  // Idle when no UART
   }

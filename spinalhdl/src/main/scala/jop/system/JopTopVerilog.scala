@@ -268,7 +268,7 @@ object JopTopVerilog {
       else if (sys.ethRgmii)
         line(f"${p}Eth clock:   ${jop.io.Rgmii100.TxClockMhz} MHz")
       val devs = sys.effectiveDevices
-      devs.values.find(_.deviceType.key == "uart").foreach { u =>
+      devs.values.find(_.deviceType == DeviceType.Uart).foreach { u =>
         val baud = u.params.get("baudRate").map(_.asInstanceOf[Int]).getOrElse(2000000)
         line(f"${p}UART baud:   $baud")
         // Which physical connector the console comes out of, DERIVED from the
@@ -359,7 +359,7 @@ object JopTopVerilog {
     // build. The PLL is the design's own (designPllLines below).
     val pllLines = if (jopConfig.assembly.fpgaBoard.name == "qmtech-ep4cgx150") {
       val mhz  = (sys.clkFreq.toBigDecimal / 1000000).toInt
-      val baud = sys.effectiveDevices.values.find(_.deviceType.key == "uart")
+      val baud = sys.effectiveDevices.values.find(_.deviceType == DeviceType.Uart)
         .flatMap(_.params.get("baudRate").map(_.asInstanceOf[Int])).getOrElse(2000000)
       // The rate the hardware actually transmits, from the generator the RTL
       // uses (UartBaudTick: fractional, so most rates are exact).

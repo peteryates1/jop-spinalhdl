@@ -455,8 +455,17 @@ case class JopCore(
       }
     }.toMap
 
+  /** A device's pin by the device's TYPE (status item 106): the preset names
+   *  its devices as it likes, and a literal name found nothing, silently. */
+  def devicePinOf[T <: Data](dt: DeviceType, pinName: String): T =
+    devicePin[T](DeviceTypes.nameOf(config.effectiveDevices, dt).getOrElse(
+      throw new NoSuchElementException(s"this core has no $dt")), pinName)
+
+  /** Whether this core has a device of type `dt`. */
+  def hasDeviceOf(dt: DeviceType): Boolean = DeviceTypes.nameOf(config.effectiveDevices, dt).isDefined
+
   /** Typed accessor for individual device pin signals.
-   *  Usage: jopCore.devicePin[Bool]("uart", "txd")
+   *  Usage: jopCore.devicePinOf[Bool](DeviceType.Uart, "txd")
    */
   def devicePin[T <: Data](deviceName: String, pinName: String): T = {
     val bundle = devicePins.getOrElse(deviceName,
@@ -623,9 +632,9 @@ case class JopCoreWithBram(
   io.syncOut := jopCore.io.syncOut
 
   // UART passthrough (via dynamic devicePins)
-  if (jopCore.devicePins.contains("uart")) {
-    io.txd := jopCore.devicePin[Bool]("uart", "txd")
-    jopCore.devicePin[Bool]("uart", "rxd") := io.rxd
+  if (jopCore.hasDeviceOf(DeviceType.Uart)) {
+    io.txd := jopCore.devicePinOf[Bool](DeviceType.Uart, "txd")
+    jopCore.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.rxd
   } else {
     io.txd := True  // Idle when no UART
   }
