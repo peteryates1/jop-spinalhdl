@@ -38,17 +38,21 @@ object SimVerdict {
     }
   }
 
-  /** A suite whose overflow must END the program, on a core with no stack
-    * cache (item 185: there is no room to recover, so the overflow is reported
-    * uncaught): it announces itself, prints no failure, and the report is
-    * exactly a StackOverflowError -- not another exception, not silence, and
-    * not the suite running on past the overflow (item 197). */
+  /** A suite whose overflow is UNCAUGHT and must END the program (SpOvWrap
+    * catches nothing): it announces itself, prints no failure, the report is
+    * exactly a StackOverflowError -- not another exception, not silence, not
+    * the suite running on past the overflow (item 197) -- and the report
+    * FINISHES: "JVM exit!" follows it. On 2026-12-07 the report hung after
+    * "saved sp=", run into the microcode scratch from an overflowed stack,
+    * and this still said PASS (item 198). */
   def fatalStackOverflow(out: String): Either[String, String] = {
     val fails = """(?i)(?<![A-Za-z])fail(?:ed|ure|s)?(?![A-Za-z])""".r.findAllIn(out).size
     if (announced(out).isEmpty) Left("the suite never announced its test count")
     else if (fails > 0) Left(s"$fails fail -- the program ran on past the overflow")
     else if (!out.contains("Uncaught exception: StackOverflowError"))
       Left("no StackOverflowError reported")
+    else if (!out.substring(out.indexOf("Uncaught exception: StackOverflowError")).contains("JVM exit!"))
+      Left("StackOverflowError reported, but the report never finished (no JVM exit!)")
     else Right("StackOverflowError reported, program ended")
   }
 

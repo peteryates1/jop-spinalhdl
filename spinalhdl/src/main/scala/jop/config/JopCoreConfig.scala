@@ -571,10 +571,14 @@ case class JopCoreConfig(
   def fetchConfig = FetchConfig(pcWidth, instrWidth, memoryStyle = resolvedMemoryStyle)
   def decodeConfig = DecodeConfig(instrWidth, ramWidth)
   /** Words above the overflow threshold of a stack with no cache. 16 is the
-    * original JOP margin, and too small for one invoke's jump (item 197); a
-    * 512-word or larger RAM gets 64, a smaller share of it. */
+    * original JOP margin, and too small for one invoke's jump (item 197). A
+    * 512-word or larger RAM gets 96: one invoke's jump (36) plus the
+    * StackOverflowError handler's 47 words (measured, item 198), so the
+    * handler runs on top of the overflowed stack and the error can be CAUGHT,
+    * as on the stack-cache design. It was 64, enough for the jump only; the
+    * error then ended the program (JVMHelp.except()). */
   def stackOverflowMargin: Int =
-    stackOverflowMarginOverride.getOrElse(if (ramWidth >= 9) 64 else 16)
+    stackOverflowMarginOverride.getOrElse(if (ramWidth >= 9) 96 else 16)
 
   def stackConfig = StackConfig(dataWidth, jpcWidth, ramWidth,
     overflowMargin = stackOverflowMargin,

@@ -106,19 +106,48 @@ public class JVMHelp {
 	/**
 	 * Invoked on a hardware generated exception.
 	 */
+	/** The StackOverflowError handler's depth above the overflow point, in
+	 *  words: measured 2026-12-07 at 47 (status item 198); StackDepthTest
+	 *  holds every default margin to it. */
+	static final int SPOV_HANDLER_WORDS = 47;
+
+	/**
+	 * The BOOT frame's base: the frame Startup.boot() was invoked into, which
+	 * holds the microcode's boot context, not a Java caller's. A frame walk
+	 * (f_athrow, trace) stops above it. Written by Startup.boot() first thing.
+	 *
+	 * It was the constant STACK_OFF + 5, right only while the Java stack
+	 * started at STACK_OFF. It starts two words higher -- A and B hold the top
+	 * two words, so the microcode's `stsp` of STACK_OFF leaves the Java SP at
+	 * STACK_OFF + 2 -- and the boot frame sat at 70, ABOVE the bound: an
+	 * exception unwound to the bottom read the boot context as a method and
+	 * its exception table, and in JopSim "found" a handler there and jumped
+	 * wild (status item 198).
+	 */
+	static int stackBottomFp;
+
+	/** f_athrow's uncaught report, kept in statics so it can run after SP has
+	 *  moved to the bottom of the stack (status item 198). */
+	static Throwable uncaught;
+	static int uncaughtSp;
+
+
 	static void except() {
 		saved_sp = Native.getSP();
-		// STACK OVERFLOW -- status item 185. Moving SP down to STACK_OFF made
-		// room for the handler, but its frames then overwrote the OLDEST frames
-		// (main's), and f_athrow's unwind, which must only descend, met a link
-		// pointing back up and reported the error uncaught -- on every design.
-		// With the stack cache the hardware leaves overflowHeadroom (128 words)
-		// above its limit, so recovery runs on top of the overflowed stack and
-		// a StackOverflowError is caught like any other exception. Without it
-		// there are 192 words in all and no room to spare: SP still drops to
-		// STACK_OFF so that the "Uncaught exception: StackOverflowError" report
-		// can run, and the program ends there.
-		if (Const.STACK_CACHE == 0 && Native.rdMem(Const.IO_EXCPT)==Const.EXC_SPOV) {
+		// STACK OVERFLOW -- status items 185, 198. The handler (this method,
+		// handleException, f_athrow's frame walk) needs SPOV_HANDLER_WORDS above
+		// the overflow point, and the overflow can be taken one invoke's jump
+		// (31 locals + 5 frame words) past the threshold. Where the margin above
+		// the threshold holds both -- the stack cache's headroom, and since item
+		// 198 the 96 words a 512-word or larger stack keeps -- the handler runs
+		// on top of the overflowed stack and the error is caught like any other.
+		// Where it does not (stack=256's 16 words, a stated stack=512/16), SP
+		// drops to STACK_OFF so the "Uncaught exception: StackOverflowError"
+		// report can run, and the program ends there: the drop overwrites the
+		// oldest frames, so f_athrow's unwind cannot reach a handler.
+		if (Const.STACK_CACHE == 0
+				&& Const.STACK_SIZE - 1 - Const.STACK_LIMIT < SPOV_HANDLER_WORDS + 36 + 2
+				&& Native.rdMem(Const.IO_EXCPT)==Const.EXC_SPOV) {
 			Native.setSP(Const.STACK_OFF);
 		}
 		handleException();
@@ -274,7 +303,7 @@ wr(' ');
 		// already has — frames go DOWN. Either one firing says the trace is
 		// untrustworthy from that point, so say so rather than print more.
 		int frames = 0;
-		while (fp>Const.STACK_OFF+5 && frames<MAX_TRACE_FRAMES) {
+		while (fp>stackBottomFp && frames<MAX_TRACE_FRAMES) {
 			++frames;
 			mp = Native.rdIntMem(fp+4);
 			vp = Native.rdIntMem(fp+2);
@@ -736,6 +765,25 @@ wr(' ');
 			}
 		}
 	}
+
+	// f_athrow's uncaught report (status item 198). AT THE END OF THE CLASS ON
+	// PURPOSE: sys_int and sys_exc invoke JVMHelp's methods by POSITION
+	// (interrupt() at jjhp+0, except() at jjhp+8), so a method added above
+	// them moves the target -- exceptions landed here when it was.
+	static void reportUncaught() {
+		reportUncaught(uncaught, uncaughtSp);
+	}
+
+	static void reportUncaught(Throwable t, int sp) {
+		wr("Uncaught exception: ");
+		String s = t.getMessage();
+		if (s!=null) {
+			wr(s);
+		}
+		wr("\n");
+		trace(sp);
+		System.exit(1);
+	}
 }
 
 class DummyHandler implements Runnable {
@@ -744,4 +792,5 @@ class DummyHandler implements Runnable {
 		// do nothing
 	}
 	
+
 }

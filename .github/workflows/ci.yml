@@ -791,6 +791,7 @@ jobs:
         run: |
           make -C java JOP_PRESET=ep4cgx150Serial tools runtime
           make -C java/apps/JvmTests APP_NAME=SpOvWrap JOP_PRESET=ep4cgx150Serial
+          make -C java/apps/JvmTests APP_NAME=SpOvTwice JOP_PRESET=ep4cgx150Serial
           make -C java/apps/SmpGcTest JOP_PRESET=ep4cgx150Serial
           make -C java JOP_PRESET="ep4cgx150Serial stack=2048" tools runtime
           make -C java/apps/JvmTests APP_NAME=DeepAll JOP_PRESET="ep4cgx150Serial stack=2048"
@@ -806,6 +807,15 @@ jobs:
           if ! grep -q 'PASS: StackOverflowError reported' spovwrap.log; then
             echo "::error::SpOvWrap: a large frame near the limit was not reported as a stack overflow (item 197)"
             grep -E 'SpOvWrap|BigFrame|Uncaught|FAIL' spovwrap.log || tail -40 spovwrap.log
+            exit 1
+          fi
+          # A stack overflow CAUGHT with no stack cache (item 198): the 96-word
+          # margin holds the handler, which runs on top of the overflowed stack.
+          sbt -J-Xmx4g --no-colors "Test/runMain jop.system.JopJvmTestsBramSim JvmTests SpOvTwice" 2>&1 \
+            | sed -r 's/\x1B\[[0-9;]*[mK]//g' | tee spovtwice.log
+          if ! grep -q 'PASS: 1 ok of 1 tests' spovtwice.log; then
+            echo "::error::SpOvTwice: a StackOverflowError was not caught on a core with no stack cache (item 198)"
+            grep -E 'SpOvTwice|StackOverflow|Uncaught|FAIL' spovtwice.log || tail -40 spovtwice.log
             exit 1
           fi
           # Two cores, no stack cache: core 1 holds the only reference to an
@@ -1132,7 +1142,7 @@ jobs:
       # JopSim's Java SP starting 2 below the board's.
       - name: JopSim against the RTL (stack limit)
         run: |
-          .github/scripts/jopsim-differential.sh Small StackLimitTest "JVM exit!" 2>&1 | tee differential-stack.log
+          .github/scripts/jopsim-differential.sh Small StackLimitTest "STACKLIMIT OK" 2>&1 | tee differential-stack.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-stack.log
 
       # The interrupt enable and the system's hold (status items 186, 196):

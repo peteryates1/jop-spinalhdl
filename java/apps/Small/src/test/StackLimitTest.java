@@ -20,10 +20,14 @@ import com.jopdesign.sys.Native;
  * JopSim and the RTL must print the same lines: an off-by-one between JopSim's
  * SP and the hardware's shows here.
  *
- * On a design without the stack cache (this image's preset) the overflow is
- * reported uncaught and the program ends: JVMHelp.except() drops SP to
- * STACK_OFF to make room for the report, by design. So the run ends at
- * "JVM exit!", on the board and in JopSim alike.
+ * Since status item 198 the overflow is CAUGHT on this design too (the
+ * 512-word stack's 96-word margin holds the handler), and the run ends at
+ * "STACKLIMIT OK". It used to end in the uncaught report; that report now
+ * traces the real frames at the overflow point, where the RTL can take a
+ * second, nested overflow exception -- SP oscillates at the limit inside one
+ * bytecode, and the RTL sees every cycle while JopSim samples at each fetch --
+ * so JopSim and the RTL print different traces. Catching it keeps the
+ * comparison to what both decide: the SP, to the word.
  *
  * Build:  make -C java/apps/Small APP_NAME=StackLimitTest APP_PKG=test
  */
@@ -66,10 +70,13 @@ public class StackLimitTest {
 	public static void main(String[] args) {
 		JVMHelp.wr("StackLimitTest start\n");
 		JVMHelp.wr("limit "); JVMHelp.wr(Integer.toString(Const.STACK_LIMIT)); JVMHelp.wr("\n");
-		int r = climb(0);
-		// Not reached: the overflow ends the program on a design without the
-		// stack cache.
-		JVMHelp.wr("STACKLIMIT NO OVERFLOW " + r + "\n");
+		try {
+			int r = climb(0);
+			JVMHelp.wr("STACKLIMIT NO OVERFLOW " + r + "\n");
+		} catch (StackOverflowError e) {
+			JVMHelp.wr("caught\n");
+			JVMHelp.wr("STACKLIMIT OK\n");
+		}
 		for (;;) { }
 	}
 }

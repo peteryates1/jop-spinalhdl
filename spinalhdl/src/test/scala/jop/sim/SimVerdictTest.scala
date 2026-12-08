@@ -58,6 +58,9 @@ class SimVerdictTest extends AnyFunSuite {
     assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: NullPointerException\n").isLeft)
     assert(v("SpOvWrap: 1 tests\nBigFrameOverflow").isLeft)
     assert(v("Uncaught exception: StackOverflowError\n").isLeft)
+    // The report must FINISH (item 198): on 2026-12-07 it hung after
+    // "saved sp=", running into the microcode scratch, and this passed.
+    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: StackOverflowError\nsaved sp=").isLeft)
   }
 
   test("HelloWorld passes on Hello World and nothing else") {

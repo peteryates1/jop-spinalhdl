@@ -761,7 +761,7 @@ public class JVM {
 		int i, j;
 		// get frame pointer
 		int fp = Native.getSP()-4;
-		while (fp > Const.STACK_OFF+5) {
+		while (fp > JVMHelp.stackBottomFp) {
 			// save frame information
 			int pc = Native.rdIntMem(fp+1)-1; // correct one-off
 			int vp = Native.rdIntMem(fp+2);
@@ -842,14 +842,23 @@ public class JVM {
 		// Nothing below needs the lock: the unwind is finished and this call
 		// does not return.
 		Native.unlock(0);
-		JVMHelp.wr("Uncaught exception: ");
-		String s = t.getMessage();
-		if (s!=null) {
-			JVMHelp.wr(s);
+		// REPORT FROM THE BOTTOM OF THE STACK, without a stack cache (status
+		// item 198). The report -- printing, then the frame trace -- goes
+		// deeper than the walk above. After a StackOverflowError, which since
+		// item 198 is unwound on top of the overflowed stack, it ran past the
+		// RAM's top into the microcode scratch and hung after "saved sp=". The
+		// program ends here, so the frames below are not needed again: keep
+		// what the report uses in statics, move SP to the bottom, and report
+		// from there. The trace still reads the frames up where they are.
+		// (The helpers live in JVMHelp: JVM's methods are the bytecode
+		// dispatch table, in bytecode order, and a method added here shifts it.)
+		if (Const.STACK_CACHE == 0) {
+			JVMHelp.uncaught = t;
+			JVMHelp.uncaughtSp = Native.getSP();
+			Native.setSP(JVMHelp.stackBottomFp + 4);
+			JVMHelp.reportUncaught();
 		}
-		JVMHelp.wr("\n");
-		JVMHelp.trace(Native.getSP());
-		System.exit(1);
+		JVMHelp.reportUncaught(t, Native.getSP());
 		return t;
 	}
 	static int f_checkcast(int objref, int cons) {

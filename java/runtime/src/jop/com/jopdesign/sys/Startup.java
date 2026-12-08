@@ -72,6 +72,10 @@ public class Startup {
 	 * Do all initialization here and call main method.
 	 */
 	static void boot() {
+		// The boot frame: frame walks stop above it (JVMHelp.stackBottomFp,
+		// status item 198). getSP() with nothing on the operand stack is this
+		// frame's top word, four above its base.
+		JVMHelp.stackBottomFp = Native.getSP() - 4;
 		// use local variable - statics are not CMP save!
 		int val;
 
