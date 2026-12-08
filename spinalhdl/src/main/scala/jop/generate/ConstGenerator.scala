@@ -6,7 +6,8 @@
 package jop.generate
 
 import jop.config._
-import jop.memory.{ClassLayout, HandleLayout, JopIoSpace}
+import jop.memory.{ClassLayout, ExcCode, HandleLayout, JopIoSpace}
+import jop.memory.JopIoSpace.{SysRd, SysWr}
 import jop.io.{DeviceTypes, IoAddressAllocator}
 
 /**
@@ -70,6 +71,10 @@ object ConstGenerator {
 
   /** Convert 8-bit I/O address to Java I/O offset from IO_BASE */
   private def ioOffset(addr8: Int): Int = addr8 - 0x80
+
+  /** A Sys register's offset from IO_BASE, from its sub-address in
+    * JopIoSpace.SysRd/SysWr (status item 192). */
+  private def sys(sub: Int): Int = ioOffset(JopIoSpace.SYS_BASE + sub)
 
   /** Format an I/O offset as hex string for readability */
   private def hexOffset(offset: Int): String =
@@ -319,21 +324,17 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	public static final boolean USE_RTTM = false;
          |
          |	// ====================================================================
-         |	// Exception numbers (architectural)
+         |	// Exception numbers, from jop.memory.ExcCode (status item 192)
          |	// ====================================================================
          |
-         |	/** Hardware exception: stack overflow */
-         |	public static final int EXC_SPOV = 1;
-         |	/** Hardware exception: null pointer */
-         |	public static final int EXC_NP = 2;
-         |	/** Hardware exception: array bounds */
-         |	public static final int EXC_AB = 3;
-         |	/** Hardware exception: RTTM rollback (unused) */
-         |	public static final int EXC_ROLLBACK = 4;
-         |	/** Hardware exception: illegal monitor state */
-         |	public static final int EXC_MON = 5;
-         |	/** Software exception: divide by zero */
-         |	public static final int EXC_DIVZ = 8;
+         |	/** Stack overflow, raised by Sys */
+         |	public static final int EXC_SPOV = ${ExcCode.SPOV};
+         |	/** Null pointer */
+         |	public static final int EXC_NP = ${ExcCode.NP};
+         |	/** Array bounds */
+         |	public static final int EXC_AB = ${ExcCode.AB};
+         |	/** monitorenter's lock request failed (Ihlu's lock table is full) */
+         |	public static final int EXC_MON = ${ExcCode.MON};
          |
          |	// ====================================================================
          |	// I/O base address
@@ -350,24 +351,24 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	// ====================================================================
          |
          |	/** System counter (read) / Global interrupt enable (write) */
-         |	public static final int IO_CNT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_CNT))};
+         |	public static final int IO_CNT = IO_BASE + ${sys(SysRd.CNT)};
          |	/** Global interrupt enable (alias for IO_CNT write) */
          |	public static final int IO_INT_ENA = IO_CNT;
          |	/** The system's interrupt HOLD (write side of IO_FPU_CAP): set by
          |	 *  monitorenter and by an exception, released by the monitorexit
          |	 *  that takes the lock count to 0. Interrupts are taken only when
          |	 *  IO_INT_ENA is set AND nothing holds them. Status item 196. */
-         |	public static final int IO_INT_HOLD = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 15)};
+         |	public static final int IO_INT_HOLD = IO_BASE + ${sys(SysWr.INT_HOLD)};
          |	/** Microsecond counter (read) / Timer interrupt (write) */
-         |	public static final int IO_US_CNT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_US_CNT))};
+         |	public static final int IO_US_CNT = IO_BASE + ${sys(SysRd.US_CNT)};
          |	/** Timer interrupt (alias for IO_US_CNT write) */
          |	public static final int IO_TIMER = IO_US_CNT;
          |	/** Software interrupt trigger (write) / Interrupt number (read) */
-         |	public static final int IO_SWINT = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 2)};
+         |	public static final int IO_SWINT = IO_BASE + ${sys(SysWr.SWINT)};
          |	/** Interrupt number (alias for IO_SWINT read) */
          |	public static final int IO_INTNR = IO_SWINT;
          |	/** Watchdog */
-         |	public static final int IO_WD = IO_BASE + ${ioOffset(JopIoSpace.SYS_WD)};
+         |	public static final int IO_WD = IO_BASE + ${sys(SysWr.WD)};
          |	/**
          |	 * Cycles on which a stop-the-world was in force and some core was
          |	 * neither the requester nor halted -- i.e. the halt was not honoured.
@@ -383,19 +384,19 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	 * was assigned by nothing, so GC.haltDeltaMax was a constant 0 and
          |	 * SmpGcTest printed `haltLeak 0` every round as an all-clear.
          |	 */
-         |	public static final int IO_GC_MUTATOR = IO_BASE + ${ioOffset(JopIoSpace.SYS_WD)};
+         |	public static final int IO_GC_MUTATOR = IO_BASE + ${sys(SysRd.GC_MUTATOR)};
          |	/** Exception register */
-         |	public static final int IO_EXCPT = IO_BASE + ${ioOffset(JopIoSpace.SYS_EXC)};
+         |	public static final int IO_EXCPT = IO_BASE + ${sys(SysWr.EXCPT)};
          |	/** Lock acquire */
-         |	public static final int IO_LOCK = IO_BASE + ${ioOffset(JopIoSpace.SYS_LOCK)};
+         |	public static final int IO_LOCK = IO_BASE + ${sys(SysWr.LOCK)};
          |	/** Lock release (write) / CPU ID (read) */
-         |	public static final int IO_UNLOCK = IO_BASE + ${ioOffset(JopIoSpace.SYS_CPU_ID)};
+         |	public static final int IO_UNLOCK = IO_BASE + ${sys(SysWr.UNLOCK)};
          |	/** CPU ID (alias for IO_UNLOCK read) */
          |	public static final int IO_CPU_ID = IO_UNLOCK;
          |	/** Signal register */
-         |	public static final int IO_SIGNAL = IO_BASE + ${ioOffset(JopIoSpace.SYS_SIGNAL)};
+         |	public static final int IO_SIGNAL = IO_BASE + ${sys(SysWr.SIGNAL)};
          |	/** Interrupt mask for individual interrupts */
-         |	public static final int IO_INTMASK = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 8)};
+         |	public static final int IO_INTMASK = IO_BASE + ${sys(SysWr.INTMASK)};
          |	/**
          |	 * Bit 0: every OTHER core is halted, i.e. the stop-the-world this
          |	 * core asked for has actually taken effect.
@@ -409,21 +410,19 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	 * design so it can drain -- kept running. Poll this until it reads
          |	 * non-zero before touching the heap.
          |	 */
-         |	public static final int IO_GC_HALTED = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 8)};
+         |	public static final int IO_GC_HALTED = IO_BASE + ${sys(SysRd.GC_HALTED)};
          |	/** Clear all pending interrupts */
-         |	public static final int IO_INTCLEARALL = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 9)};
-         |	/** Deadline/RAM counter */
-         |	public static final int IO_DEADLINE = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 10)};
+         |	public static final int IO_INTCLEARALL = IO_BASE + ${sys(SysWr.INTCLEARALL)};
          |	/** CPU count */
-         |	public static final int IO_CPUCNT = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 11)};
+         |	public static final int IO_CPUCNT = IO_BASE + ${sys(SysRd.CPUCNT)};
          |	/** Performance counter */
-         |	public static final int IO_PERFCNT = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 12)};
+         |	public static final int IO_PERFCNT = IO_BASE + ${sys(SysWr.PERFCNT)};
          |	/** GC halt register */
-         |	public static final int IO_GC_HALT = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 13)};
+         |	public static final int IO_GC_HALT = IO_BASE + ${sys(SysWr.GC_HALT)};
          |	/** Usable memory end in words (excludes per-core stack regions) */
-         |	public static final int IO_MEM_SIZE = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 14)};
+         |	public static final int IO_MEM_SIZE = IO_BASE + ${sys(SysRd.MEM_SIZE)};
          |	/** FPU capability register (bit 0: HW single-precision FPU present) */
-         |	public static final int IO_FPU_CAP = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 15)};
+         |	public static final int IO_FPU_CAP = IO_BASE + ${sys(SysRd.FPU_CAP)};
          |
          |	/**
          |	 * Cross-core GC roots. A collector cannot see another core's stack --
@@ -442,8 +441,8 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	 *   bits 13..12 what: 0 = stack word, 1 = SP, 2 = A, 3 = B
          |	 *   bits 21..14 index bits 15..8 (a 512+ word stack, item 197)
          |	 */
-         |	public static final int IO_ROOT_SEL  = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 14)};
-         |	public static final int IO_ROOT_DATA = IO_BASE + ${ioOffset(JopIoSpace.SYS_BASE + 13)};
+         |	public static final int IO_ROOT_SEL  = IO_BASE + ${sys(SysWr.ROOT_SEL)};
+         |	public static final int IO_ROOT_DATA = IO_BASE + ${sys(SysRd.ROOT_DATA)};
          |	public static final int ROOT_WHAT_STACK = 0;
          |	public static final int ROOT_WHAT_SP    = 1 << 12;
          |	public static final int ROOT_WHAT_A     = 2 << 12;

@@ -264,10 +264,6 @@ public class IOSimMin {
 			js.cache.flushCache();
 			js.objectCacheSim.flushCache();
 			break;
-		// No Sys register answers SYS_BASE + 10, so on the RTL this write does
-		// nothing. JopSim stalled until the deadline, which no board does.
-		case Const.IO_DEADLINE:
-			break;
 		case Const.IO_CARD_TENURE_LO:
 			cardLo = val;
 			break;

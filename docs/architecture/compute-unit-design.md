@@ -92,6 +92,11 @@ val unitSel = io.opcode(5 downto 4)  // route start to correct unit
 val op      = io.opcode(3 downto 0)  // decoded within the selected unit
 ```
 
+The operation numbers below are defined once, in `jop.core.CuOp`. The units
+decode those names, and the microcode writes `sthw CU_LMUL` and so on from
+`asm/src/cu.inc`, which is generated from `CuOp`. `ComputeUnitOpTest` holds
+both sides to it (status item 192).
+
 ### ICU — Integer Compute Unit (sthw 0-15)
 
 | Opcode | Operation | Operands | Results | Description              |

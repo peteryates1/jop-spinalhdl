@@ -218,14 +218,16 @@ wr(' ');
 			throw NPExc;
 		} else if (i==Const.EXC_AB) {
 			throw ABExc;
-		} else if (i==Const.EXC_DIVZ) {
-			throw ArithExc;
-		} else if (i==Const.EXC_ROLLBACK) {
-			throw RetryExc;
 		} else if (i==Const.EXC_MON) {
 			throw IMSExc;
 		}
 
+		// A code nothing defines (status item 192): this used to park in a
+		// silent for (;;). Say which, then park as noim does.
+		Native.wr(0, Const.IO_INT_ENA);
+		System.out.println();
+		System.out.print("JOP: unknown exception code ");
+		System.out.println(i);
 		for (;;);
 	}
 

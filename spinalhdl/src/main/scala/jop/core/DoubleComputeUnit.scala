@@ -29,6 +29,7 @@
 package jop.core
 
 import spinal.core._
+import jop.core.CuOp.{Dcu => Op}
 
 case class DoubleComputeUnitConfig(
     withAdd:  Boolean = true,   // dadd/dsub
@@ -113,8 +114,8 @@ case class DoubleComputeUnit(config: DoubleComputeUnitConfig = DoubleComputeUnit
   io.resultHi := resultReg(63 downto 32)
   io.busy   := (state =/= State.IDLE)
   // resultCount: 1 for d2i(9), d2f(7), dcmpl(4), dcmpg(5); 2 for everything else
-  io.resultCount := Mux(opcodeReg === 9 || opcodeReg === 7 ||
-                        opcodeReg === 4 || opcodeReg === 5,
+  io.resultCount := Mux(opcodeReg === Op.D2I || opcodeReg === Op.D2F ||
+                        opcodeReg === Op.DCMPL || opcodeReg === Op.DCMPG,
                         U(1, 2 bits), U(2, 2 bits))
 
   // ========================================================================
@@ -244,13 +245,13 @@ case class DoubleComputeUnit(config: DoubleComputeUnitConfig = DoubleComputeUnit
 
         // Single-operand conversions: i2d, f2d
         if (config.withI2D) {
-          when(io.op === 8) {  // i2d
+          when(io.op === Op.I2D) {  // i2d
             opaReg := io.operands(0).asBits.resize(64)
             state := State.I2D_EXEC
           }
         }
         if (config.withF2D) {
-          when(io.op === 6) {  // f2d
+          when(io.op === Op.F2D) {  // f2d
             opaReg := io.operands(0).asBits.resize(64)
             state := State.F2D_EXEC
           }
@@ -258,25 +259,25 @@ case class DoubleComputeUnit(config: DoubleComputeUnitConfig = DoubleComputeUnit
 
         // 2-operand double/long-input conversions: d2i, d2f, d2l, l2d
         if (config.withD2I) {
-          when(io.op === 9) {  // d2i
+          when(io.op === Op.D2I) {  // d2i
             opaReg := (io.operands(1) ## io.operands(0)).asBits
             state := State.UNPACK
           }
         }
         if (config.withD2F) {
-          when(io.op === 7) {  // d2f
+          when(io.op === Op.D2F) {  // d2f
             opaReg := (io.operands(1) ## io.operands(0)).asBits
             state := State.UNPACK
           }
         }
         if (config.withD2L) {
-          when(io.op === 11) {  // d2l
+          when(io.op === Op.D2L) {  // d2l
             opaReg := (io.operands(1) ## io.operands(0)).asBits
             state := State.UNPACK
           }
         }
         if (config.withL2D) {
-          when(io.op === 10) {  // l2d
+          when(io.op === Op.L2D) {  // l2d
             opaReg := (io.operands(1) ## io.operands(0)).asBits
             state := State.L2D_EXEC
           }
@@ -292,28 +293,28 @@ case class DoubleComputeUnit(config: DoubleComputeUnitConfig = DoubleComputeUnit
       resultReg := U(0, 64 bits)
 
       if (config.withAdd) {
-        when(opcodeReg === 0 || opcodeReg === 1) {
-          when(opcodeReg === 1) { bSign := !opbReg(63) }
+        when(opcodeReg === Op.DADD || opcodeReg === Op.DSUB) {
+          when(opcodeReg === Op.DSUB) { bSign := !opbReg(63) }
           state := State.ADD_ALIGN
         }
       }
       if (config.withMul) {
-        when(opcodeReg === 2) { state := State.MUL_STEP1 }
+        when(opcodeReg === Op.DMUL) { state := State.MUL_STEP1 }
       }
       if (config.withDiv) {
-        when(opcodeReg === 3) { state := State.DIV_INIT }
+        when(opcodeReg === Op.DDIV) { state := State.DIV_INIT }
       }
       if (config.withD2I) {
-        when(opcodeReg === 9) { state := State.D2I_EXEC }
+        when(opcodeReg === Op.D2I) { state := State.D2I_EXEC }
       }
       if (config.withD2F) {
-        when(opcodeReg === 7) { state := State.D2F_EXEC }
+        when(opcodeReg === Op.D2F) { state := State.D2F_EXEC }
       }
       if (config.withD2L) {
-        when(opcodeReg === 11) { state := State.D2L_EXEC }
+        when(opcodeReg === Op.D2L) { state := State.D2L_EXEC }
       }
       if (config.withDcmp) {
-        when(opcodeReg === 4 || opcodeReg === 5) { state := State.DCMP_EXEC }
+        when(opcodeReg === Op.DCMPL || opcodeReg === Op.DCMPG) { state := State.DCMP_EXEC }
       }
     }
 
@@ -826,7 +827,7 @@ case class DoubleComputeUnit(config: DoubleComputeUnitConfig = DoubleComputeUnit
       is(State.DCMP_EXEC) {
         when(aNaN || bNaN) {
           // opcodeReg 4=dcmpl (NaN->-1), 5=dcmpg (NaN->+1)
-          resultReg := Mux(opcodeReg === 4, B"32'xFFFFFFFF", B"32'x00000001").asUInt.resize(64)
+          resultReg := Mux(opcodeReg === Op.DCMPL, B"32'xFFFFFFFF", B"32'x00000001").asUInt.resize(64)
           state := State.DONE
         } otherwise {
           when(aZero && bZero) {

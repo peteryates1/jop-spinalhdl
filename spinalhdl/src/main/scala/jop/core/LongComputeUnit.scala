@@ -34,6 +34,7 @@
 package jop.core
 
 import spinal.core._
+import jop.core.CuOp.{Lcu => Op}
 
 case class LongComputeUnitConfig(
     withMul:   Boolean = true,   // lmul  (op 2)
@@ -91,7 +92,7 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
   io.resultHi := resultReg(63 downto 32)
   io.busy   := (state =/= State.IDLE)
   // lcmp (op 5) returns 1 word, everything else returns 2
-  io.resultCount := Mux(opcodeReg === 5, U(1, 2 bits), U(2, 2 bits))
+  io.resultCount := Mux(opcodeReg === Op.LCMP, U(1, 2 bits), U(2, 2 bits))
 
   // ========================================================================
   // FSM
@@ -110,13 +111,13 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
 
         // Route to appropriate state
         // ladd (op 0) / lsub (op 1)
-        when(io.op === 0 || io.op === 1) {
+        when(io.op === Op.LADD || io.op === Op.LSUB) {
           state := State.LADD_EXEC
         }
 
         // lmul (op 2)
         if (config.withMul) {
-          when(io.op === 2) {
+          when(io.op === Op.LMUL) {
             mulA := (io.operands(3) ## io.operands(2)).asUInt
             mulB := (io.operands(1) ## io.operands(0)).asUInt
             mulP := 0
@@ -127,13 +128,13 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
 
         // ldiv (op 3) / lrem (op 4)
         if (config.withDiv || config.withRem) {
-          when(io.op === 3 || io.op === 4) {
+          when(io.op === Op.LDIV || io.op === Op.LREM) {
             state := State.DIV_SETUP
           }
         }
 
         // lcmp (op 5)
-        when(io.op === 5) {
+        when(io.op === Op.LCMP) {
           state := State.LCMP_EXEC
         }
 
@@ -153,7 +154,7 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
     // LADD / LSUB — Single-cycle Combinational
     // ======================================================================
     is(State.LADD_EXEC) {
-      when(opcodeReg === 0) {
+      when(opcodeReg === Op.LADD) {
         resultReg := (opaReg + opbReg).resize(64)
       } otherwise {
         resultReg := (opaReg - opbReg).resize(64)
@@ -230,7 +231,7 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
         // Special case: MIN_VALUE / -1 -> quotient = MIN_VALUE, remainder = 0
         .elsewhen(aSigned === S(64 bits, (63) -> true, default -> false) &&
                   bSigned === S(-1, 64 bits)) {
-          when(opcodeReg === 3) {
+          when(opcodeReg === Op.LDIV) {
             // ldiv: MIN_VALUE
             resultReg := opaReg
           } otherwise {
@@ -302,7 +303,7 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
           signedRem := divRemainder.resize(64)
         }
 
-        when(opcodeReg === 3) {
+        when(opcodeReg === Op.LDIV) {
           resultReg := signedQuot
         } otherwise {
           resultReg := signedRem
@@ -318,10 +319,10 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
       is(State.SHIFT_EXEC) {
         val shamt = opbReg(5 downto 0)  // JVM masks shift amount to 6 bits
 
-        when(opcodeReg === 6) {
+        when(opcodeReg === Op.LSHL) {
           // lshl: logical left shift
           resultReg := (opaReg |<< shamt).resize(64)
-        } elsewhen (opcodeReg === 7) {
+        } elsewhen (opcodeReg === Op.LSHR) {
           // lshr: arithmetic right shift (sign-extending)
           resultReg := (opaReg.asSInt >> shamt).asUInt
         } otherwise {

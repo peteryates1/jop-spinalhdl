@@ -31,7 +31,7 @@ dadd_hw:
 			stop				// pop value2_hi -> opStack[1]
 			stop				// pop value1_lo -> opStack[2]
 			stop				// pop value1_hi -> opStack[3]
-			sthw 48				// start DCU dadd (unit=3, op=0)
+			sthw CU_DADD
 			wait
 			wait
 			ldop				// push result_hi
@@ -43,7 +43,7 @@ dsub_hw:
 			stop
 			stop
 			stop
-			sthw 49				// start DCU dsub (unit=3, op=1)
+			sthw CU_DSUB
 			wait
 			wait
 			ldop
@@ -55,7 +55,7 @@ dmul_hw:
 			stop
 			stop
 			stop
-			sthw 50				// start DCU dmul (unit=3, op=2)
+			sthw CU_DMUL
 			wait
 			wait
 			ldop
@@ -67,7 +67,7 @@ ddiv_hw:
 			stop
 			stop
 			stop
-			sthw 51				// start DCU ddiv (unit=3, op=3)
+			sthw CU_DDIV
 			wait
 			wait
 			ldop
@@ -85,7 +85,7 @@ dcmpl_hw:
 			stop
 			stop
 			stop
-			sthw 52				// start DCU dcmpl (unit=3, op=4)
+			sthw CU_DCMPL
 			wait
 			wait
 			ldop nxt			// push single result
@@ -96,7 +96,7 @@ dcmpg_hw:
 			stop
 			stop
 			stop
-			sthw 53				// start DCU dcmpg (unit=3, op=5)
+			sthw CU_DCMPG
 			wait
 			wait
 			ldop nxt
@@ -110,7 +110,7 @@ dcmpg_hw:
 f2d:
 f2d_hw:
 			stop				// pop float -> opStack[0]
-			sthw 54				// start DCU f2d (unit=3, op=6)
+			sthw CU_F2D
 			wait
 			wait
 			ldop				// push result_hi
@@ -121,7 +121,7 @@ f2d_hw:
 i2d:
 i2d_hw:
 			stop				// pop int -> opStack[0]
-			sthw 56				// start DCU i2d (unit=3, op=8)
+			sthw CU_I2D
 			wait
 			wait
 			ldop
@@ -137,7 +137,7 @@ l2d:
 l2d_hw:
 			stop				// pop long_lo -> opStack[0]
 			stop				// pop long_hi -> opStack[1]
-			sthw 58				// start DCU l2d (unit=3, op=10)
+			sthw CU_L2D
 			wait
 			wait
 			ldop
@@ -153,7 +153,7 @@ d2i:
 d2i_hw:
 			stop				// pop double_lo -> opStack[0]
 			stop				// pop double_hi -> opStack[1]
-			sthw 57				// start DCU d2i (unit=3, op=9)
+			sthw CU_D2I
 			wait
 			wait
 			ldop nxt			// push single int result
@@ -164,7 +164,7 @@ d2f:
 d2f_hw:
 			stop
 			stop
-			sthw 55				// start DCU d2f (unit=3, op=7)
+			sthw CU_D2F
 			wait
 			wait
 			ldop nxt			// push single float result
@@ -179,7 +179,7 @@ d2l:
 d2l_hw:
 			stop
 			stop
-			sthw 59				// start DCU d2l (unit=3, op=11)
+			sthw CU_D2L
 			wait
 			wait
 			ldop

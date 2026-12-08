@@ -647,7 +647,7 @@ case class BmbMemoryController(
         when(rdfNullRef) {
           io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
           io.ioWr := True
-          io.ioWrData := B(2, 32 bits)  // EXC_NP = 2
+          io.ioWrData := B(ExcCode.NP, 32 bits)
           state := State.NP_EXC
         }.elsewhen(aoutIsIo) {
           // I/O read - combinational, answered in this cycle, and that answer
@@ -1103,17 +1103,17 @@ case class BmbMemoryController(
       // Exception checks (matching VHDL iald0/gf0):
       // - Null pointer: handle address == 0
       // - Negative array index: MSB of index is set
-      // I/O address = JopIoSpace.SYS_EXC (0xF4 = SYS_BASE + 4).
-      // Must match microcode io_exc and Java Const.IO_EXCPT.
+      // Sys's exception register, JopIoSpace.SYS_EXC -- the microcode's
+      // io_excpt and Const.IO_EXCPT are generated from the same map (item 192).
       when(addrReg === 0) {
         io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
         io.ioWr := True
-        io.ioWrData := B(2, 32 bits)  // EXC_NP = 2
+        io.ioWrData := B(ExcCode.NP, 32 bits)
         state := State.NP_EXC
       }.elsewhen(handleIsArray && handleIndex(config.addressWidth - 1)) {
         io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
         io.ioWr := True
-        io.ioWrData := B(3, 32 bits)  // EXC_AB = 3
+        io.ioWrData := B(ExcCode.AB, 32 bits)
         state := State.AB_EXC
       }.otherwise {
         // Normal handle dereference — issue read for handle[0] (data pointer)
@@ -1347,10 +1347,10 @@ case class BmbMemoryController(
         // through here, so it is always fresh for the array being accessed.
         if(config.useAcache) { arrayLenReg := arrayLength }
         when(handleIndex >= arrayLength) {
-          // Upper bounds violation — write exc_type=3 (EXC_AB)
+          // Upper bounds violation — raise ExcCode.AB
           io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
           io.ioWr := True
-          io.ioWrData := B(3, 32 bits)  // EXC_AB = 3
+          io.ioWrData := B(ExcCode.AB, 32 bits)
           io.debug.abFire   := True
           io.debug.abIndex  := handleIndex.resized
           io.debug.abLength := arrayLength

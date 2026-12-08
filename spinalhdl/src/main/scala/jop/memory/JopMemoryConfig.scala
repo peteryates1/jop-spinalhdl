@@ -209,16 +209,77 @@ object JopIoSpace {
   val SYS_BASE  = 0xF0  // 16 addrs, 4-bit sub-addr
   val UART_BASE = 0xEE  // Boot device: 2 addrs (UART or cfgFlash), 1-bit sub-addr
 
-  // Sys named register addresses (for ConstGenerator and Sys wiring)
-  def SYS_CNT      = SYS_BASE + 0   // System counter (read), Interrupt enable (write)
-  def SYS_US_CNT   = SYS_BASE + 1   // Microsecond counter
-  def SYS_TIMER    = SYS_BASE + 2   // Timer interrupt
-  def SYS_WD       = SYS_BASE + 3   // Watchdog
-  def SYS_EXC      = SYS_BASE + 4   // Exception
-  def SYS_LOCK     = SYS_BASE + 5   // Lock
-  def SYS_CPU_ID   = SYS_BASE + 6   // CPU ID
-  def SYS_SIGNAL   = SYS_BASE + 7   // Signal
-  def SYS_FPU_CAP  = SYS_BASE + 15  // FPU capability (bit 0 = HW float)
+  /**
+   * SYS'S REGISTER MAP -- the definition (status item 192).
+   *
+   * Each of Sys's 16 sub-addresses has a READ meaning and a WRITE meaning, and
+   * the two are usually different registers: sub-address 1 reads the
+   * microsecond counter and writes the timer. Sys decodes these names,
+   * ConstGenerator writes them into Const.java as `IO_<name>`, and
+   * asm/src/io.inc (`asmInclude`) is the microcode's copy as `io_<name>`.
+   * IoSpaceTest holds all three to this.
+   *
+   * Before item 192 the map was restated in each: Sys decoded literals,
+   * ConstGenerator wrote `SYS_BASE + n`, jvm.asm wrote negative numbers, and
+   * the named addresses here covered half of it with the wrong name on two
+   * (SYS_TIMER was sub-address 2, which is IO_SWINT; the timer is 1).
+   *
+   * A name with the same sub-address in both directions (EXCPT, LOCK,
+   * SIGNAL, PERFCNT) is one Const.java constant.
+   */
+  object SysRd {
+    val CNT        = 0   // clock cycle counter
+    val US_CNT     = 1   // microsecond counter
+    val INTNR      = 2   // number of the interrupt being taken
+    val GC_MUTATOR = 3   // cores running mutator code (item 157)
+    val EXCPT      = 4   // the exception code Sys holds
+    val LOCK       = 5   // bit 0 halted, bit 1 lock-table full (Ihlu)
+    val CPU_ID     = 6
+    val SIGNAL     = 7   // boot synchronisation
+    val GC_HALTED  = 8   // every other core has stopped (item 158)
+    val CPUCNT     = 11
+    val PERFCNT    = 12  // the selected performance counter
+    val ROOT_DATA  = 13  // the root word IO_ROOT_SEL chose
+    val MEM_SIZE   = 14  // usable memory end, in words
+    val FPU_CAP    = 15  // bit 0: hardware float
+    val all: Seq[(String, Int)] = Seq("CNT" -> CNT, "US_CNT" -> US_CNT, "INTNR" -> INTNR,
+      "GC_MUTATOR" -> GC_MUTATOR, "EXCPT" -> EXCPT, "LOCK" -> LOCK, "CPU_ID" -> CPU_ID,
+      "SIGNAL" -> SIGNAL, "GC_HALTED" -> GC_HALTED, "CPUCNT" -> CPUCNT, "PERFCNT" -> PERFCNT,
+      "ROOT_DATA" -> ROOT_DATA, "MEM_SIZE" -> MEM_SIZE, "FPU_CAP" -> FPU_CAP)
+  }
+  object SysWr {
+    val INT_ENA     = 0   // the program's interrupt enable
+    val TIMER       = 1   // arm the timer interrupt
+    val SWINT       = 2   // raise a software interrupt
+    val WD          = 3   // watchdog
+    val EXCPT       = 4   // raise an exception with this code
+    val LOCK        = 5   // acquire the global lock (or an Ihlu lock)
+    val UNLOCK      = 6
+    val SIGNAL      = 7
+    val INTMASK     = 8
+    val INTCLEARALL = 9
+    val PERFCNT     = 12  // select a counter, or reset all (negative)
+    val GC_HALT     = 13  // stop every other core
+    val ROOT_SEL    = 14  // choose a root word for IO_ROOT_DATA
+    val INT_HOLD    = 15  // the system's interrupt hold (item 196)
+    val all: Seq[(String, Int)] = Seq("INT_ENA" -> INT_ENA, "TIMER" -> TIMER, "SWINT" -> SWINT,
+      "WD" -> WD, "EXCPT" -> EXCPT, "LOCK" -> LOCK, "UNLOCK" -> UNLOCK, "SIGNAL" -> SIGNAL,
+      "INTMASK" -> INTMASK, "INTCLEARALL" -> INTCLEARALL, "PERFCNT" -> PERFCNT,
+      "GC_HALT" -> GC_HALT, "ROOT_SEL" -> ROOT_SEL, "INT_HOLD" -> INT_HOLD)
+  }
+
+  /** Every Sys register by its Const.java name (without `IO_`), both directions. */
+  def sysRegisters: Seq[(String, Int)] = (SysRd.all ++ SysWr.all).distinct
+
+  for ((dir, regs) <- Seq("read" -> SysRd.all, "write" -> SysWr.all)) {
+    require(regs.map(_._2).distinct.size == regs.size, s"two Sys $dir registers share a sub-address: $regs")
+    require(regs.forall { case (_, s) => s >= 0 && s < 16 }, s"a Sys $dir register lies outside Sys's 16: $regs")
+  }
+  require(sysRegisters.map(_._1).distinct.size == sysRegisters.size,
+    s"one name has a different sub-address for read and for write: $sysRegisters")
+
+  /** The exception register, which the memory controller writes directly. */
+  def SYS_EXC = SYS_BASE + SysWr.EXCPT
 
   // Boot device named register addresses (UART or cfgFlash at 0xE0-0xE1)
   def UART_STATUS  = UART_BASE + 0  // Status register
@@ -235,13 +296,24 @@ object JopIoSpace {
   // slave). 8 addrs, 3-bit sub-addr, 8-aligned so a[7:3] selects the block.
   // Reserved in IoAddressAllocator so the auto allocator skips them.
   val CARD_BASE      = 0xE0  // 8 addrs, 3-bit sub-addr
-  def CARD_TENURE_LO = CARD_BASE + 0  // write: tenure base word address
-  def CARD_TENURE_HI = CARD_BASE + 1  // write: tenure top word address (exclusive)
-  def CARD_IDX       = CARD_BASE + 2  // write: 32-card word index for the next DATA read
-  def CARD_DATA      = CARD_BASE + 3  // read:  32 cards at CARD_IDX
-  def CARD_SHIFT     = CARD_BASE + 4  // read:  cardShift (log2 words per card)
-  def CARD_COUNT     = CARD_BASE + 5  // read:  number of 32-card words in the table
-  def CARD_CLEAR     = CARD_BASE + 6  // write: clear word=value (or -1 => clear all)
+  /** The card registers' sub-addresses (`cardSel`). JopCore and
+    * `CardTable.control` decode these; before item 192 both decoded literals. */
+  object CardReg {
+    val TENURE_LO = 0  // write: tenure base word address
+    val TENURE_HI = 1  // write: tenure top word address (exclusive)
+    val IDX       = 2  // write: 32-card word index for the next DATA read
+    val DATA      = 3  // read:  32 cards at IDX
+    val SHIFT     = 4  // read:  cardShift (log2 words per card)
+    val COUNT     = 5  // read:  number of 32-card words in the table
+    val CLEAR     = 6  // write: clear word=value (or -1 => clear all)
+  }
+  def CARD_TENURE_LO = CARD_BASE + CardReg.TENURE_LO
+  def CARD_TENURE_HI = CARD_BASE + CardReg.TENURE_HI
+  def CARD_IDX       = CARD_BASE + CardReg.IDX
+  def CARD_DATA      = CARD_BASE + CardReg.DATA
+  def CARD_SHIFT     = CARD_BASE + CardReg.SHIFT
+  def CARD_COUNT     = CARD_BASE + CardReg.COUNT
+  def CARD_CLEAR     = CARD_BASE + CardReg.CLEAR
 
   // Hardware address-match predicates for fixed devices (operate on 8-bit ioAddr)
   def isSys(a: UInt): Bool   = a(7 downto 4) === (SYS_BASE >> 4)
@@ -254,6 +326,54 @@ object JopIoSpace {
   def uartAddr(a: UInt): UInt = a(0 downto 0)
   def zeroSel(a: UInt): UInt  = a(0 downto 0)  // 0 = START, 1 = END
   def cardSel(a: UInt): UInt  = a(2 downto 0)
+
+  /** An I/O address as the microcode loads it: the low byte, sign-extended. */
+  def asmAddr(addr: Int): Int = addr - 256
+
+  /** asm/src/io.inc, exactly: every Sys register, the boot device and the
+    * exception codes, by the names the microcode uses. */
+  def asmInclude: String = {
+    val regs = sysRegisters.map { case (n, s) => s"io_${n.toLowerCase}" -> asmAddr(SYS_BASE + s) } ++
+      Seq("io_status" -> asmAddr(UART_STATUS), "io_uart" -> asmAddr(UART_DATA),
+          // the same boot device, when it is the configuration flash or USB
+          "io_cf_status" -> asmAddr(UART_STATUS), "io_cf_data" -> asmAddr(UART_DATA),
+          "usb_status" -> asmAddr(UART_STATUS), "usb_data" -> asmAddr(UART_DATA))
+    val excs = ExcCode.all.map { case (n, c) => s"exc_${n.toLowerCase}" -> c }
+    """// SPDX-License-Identifier: GPL-3.0-or-later
+      |// Copyright (C) 2026 Peter Yates
+      |//
+      |// The I/O addresses and exception codes the microcode uses -- a COPY of
+      |// jop.memory.JopIoSpace and jop.memory.ExcCode, which are the definition
+      |// (status item 192). IoSpaceTest fails if this file differs from
+      |// JopIoSpace.asmInclude. An I/O address is negative: 0xF0 is -16.
+      |""".stripMargin +
+      (regs ++ excs).map { case (n, v) => s"$n = $v\n" }.mkString
+  }
+}
+
+/**
+ * THE EXCEPTION CODES -- the definition (status item 192).
+ *
+ * A code written to Sys's EXCPT register raises `sys_exc`, whose handler,
+ * JVMHelp.handleException, reads it back and throws the matching
+ * preallocated exception. Sys raises SPOV itself; the memory controller
+ * writes NP and AB; the microcode writes NP, AB and MON. ConstGenerator writes
+ * these into Const.java as `EXC_<name>` and asm/src/io.inc as `exc_<name>`.
+ *
+ * Item 192 removed two codes nothing produced: ROLLBACK (4), from the RTTM
+ * this JOP does not have, and DIVZ (8) -- division by zero is thrown by the
+ * Java and microcode handlers directly, never raised through Sys.
+ */
+object ExcCode {
+  val SPOV = 1  // stack overflow (Sys, from the stack stage)
+  val NP   = 2  // null pointer
+  val AB   = 3  // array bounds
+  /** monitorenter's lock request failed: Ihlu's lock table is full. It is
+    * thrown as IllegalMonitorStateException. */
+  val MON  = 5
+  val all: Seq[(String, Int)] = Seq("SPOV" -> SPOV, "NP" -> NP, "AB" -> AB, "MON" -> MON)
+  require(all.map(_._2).distinct.size == all.size && all.forall(_._2 > 0),
+    s"exception codes must be distinct and non-zero: $all")
 }
 
 /**

@@ -173,35 +173,15 @@ stack_init	= 64
 // copy of jop.memory.ClassLayout (status item 138).
 #include "class.inc"
 
-//
-//	io address are negativ memory addresses
-//
-//	BmbSys at 0xF0 (bipush -16..-1)
-//	Boot device at 0xEE (bipush -18..-17)
-//
-io_cnt		=	-16
-io_wd		=	-13
-io_exc		=	-12
-io_int_ena	=	-16
-// The SYSTEM's interrupt hold (Sys write 15), apart from the program's
-// enable above -- status item 196. monitorenter sets it, the monitorexit
-// that takes the lock count to 0 clears it (and an exception's hold).
-io_int_hold	=	-1
-io_status	=	-18
-io_uart		=	-17
+// The I/O addresses and exception codes, a checked copy of
+// jop.memory.JopIoSpace and ExcCode (status item 192). An I/O address is a
+// negative number: Sys at 0xF0 is -16..-1, the boot device (UART, config
+// flash or USB) at 0xEE is -18..-17.
+#include "io.inc"
 
-exc_np		=	2
-exc_ab		=	3
-exc_mon     =   5
-
-io_us_cnt	=	-15
-io_lock = -11
-io_cpu_id = -10
-io_signal = -9
-
-// USB boot aliases — same boot device address (0xEE-0xEF)
-usb_status		=	-18
-usb_data		=	-17
+// The compute-unit operations for sthw, a checked copy of jop.core.CuOp
+// (status item 192).
+#include "cu.inc"
 
 ua_rdrf		= 	2
 ua_tdre		= 	1
@@ -227,12 +207,8 @@ sign_mask	=	-2147483648
 // and wrote to addresses that no longer decoded. Software float for these four
 // is the Java trap (SoftFloat32), or the FCU.
 
-#ifdef FLASH
-// Config flash SPI I/O registers — boot device at 0xEE-0xEF
-// Same address as UART (mutually exclusive: serial boot OR flash boot)
-io_cf_status	= -18
-io_cf_data		= -17
-#endif
+// The config flash's SPI registers (io_cf_status, io_cf_data) are the boot
+// device's, from io.inc: serial boot OR flash boot, never both.
 
 
 //
@@ -1431,7 +1407,7 @@ sys_noim:
 
 // ==========================================================================
 // Hardware integer operations via ComputeUnitTop (ICU)
-// Uses new decoupled interface: stop (push operand), sthw N (start), ldop (get result)
+// Uses new decoupled interface: stop (push operand), sthw CU_<op> (start), ldop (get result)
 // Division by zero: falls through to Java for ArithmeticException.
 // ==========================================================================
 idiv:
@@ -1450,7 +1426,7 @@ idiv_nonzero:
 			// Stack: ..., dividend, divisor
 			stop				// pop divisor -> CU opStack[0]
 			stop				// pop dividend -> CU opStack[1]
-			sthw 1				// start ICU idiv (unit=00, op=1)
+			sthw CU_IDIV
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push quotient
@@ -1470,7 +1446,7 @@ irem_nonzero:
 			// Stack: ..., dividend, divisor
 			stop				// pop divisor -> CU opStack[0]
 			stop				// pop dividend -> CU opStack[1]
-			sthw 2				// start ICU irem (unit=00, op=2)
+			sthw CU_IREM
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push remainder
@@ -1628,7 +1604,7 @@ imul:
 imul_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 0				// start ICU imul (unit=00, op=0)
+			sthw CU_IMUL
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push result
@@ -2095,7 +2071,7 @@ monitorenter:
 			nop
 			
 			// else throw exception
-			ldi io_exc
+			ldi io_excpt
 			stmwa
 			ldi exc_mon
 			stmwd
@@ -2383,7 +2359,7 @@ lmul_hw:
 			stop				// pop b_hi -> CU opStack[1]
 			stop				// pop a_lo -> CU opStack[2]
 			stop				// pop a_hi -> CU opStack[3]
-			sthw 34				// start LCU lmul (unit=10, op=2)
+			sthw CU_LMUL
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -2410,7 +2386,7 @@ lmul_sw:
 			ldm a				// push b0. Stack: ..., a1, a0, b0
 			stop				// opStack[0] = b0, pop. Stack: ..., a1, a0
 			stop				// opStack[1] = a0, pop. Stack: ..., a1
-			sthw 3				// ICU imul_wide (unit=00, op=0011)
+			sthw CU_IMUL_WIDE
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until done
 			ldop				// push P0_hi. Stack: ..., a1, P0_hi
@@ -2422,7 +2398,7 @@ lmul_sw:
 			ldm a				// push b0. Stack: ..., a1, b0
 			stop				// opStack[0] = b0, pop. Stack: ..., a1
 			stop				// opStack[1] = a1, pop. Stack: ...
-			sthw 0				// ICU imul (unit=00, op=0000)
+			sthw CU_IMUL
 			wait
 			wait
 			ldop				// push P1_lo. Stack: ..., P1_lo
@@ -2435,7 +2411,7 @@ lmul_sw:
 			ldm b				// push b1. Stack: ..., a0, b1
 			stop				// opStack[0] = b1, pop. Stack: ..., a0
 			stop				// opStack[1] = a0, pop. Stack: ...
-			sthw 0				// ICU imul (unit=00, op=0000)
+			sthw CU_IMUL
 			wait
 			wait
 			ldop				// push P2_lo. Stack: ..., P2_lo
@@ -2459,7 +2435,7 @@ fadd:
 fadd_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 16				// start FCU fadd (unit=01, op=0)
+			sthw CU_FADD
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push result
@@ -2469,7 +2445,7 @@ fsub:
 fsub_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 17				// start FCU fsub (unit=01, op=1)
+			sthw CU_FSUB
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push result
@@ -2479,7 +2455,7 @@ fmul:
 fmul_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 18				// start FCU fmul (unit=01, op=2)
+			sthw CU_FMUL
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push result
@@ -2489,7 +2465,7 @@ fdiv:
 fdiv_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 19				// start FCU fdiv (unit=01, op=3)
+			sthw CU_FDIV
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push result
@@ -2499,7 +2475,7 @@ fcmpl:
 fcmpl_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 20				// start FCU fcmpl (unit=01, op=4)
+			sthw CU_FCMPL
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push int result (-1, 0, or 1)
@@ -2509,7 +2485,7 @@ fcmpg:
 fcmpg_hw:
 			stop				// pop value2 -> CU opStack[0]
 			stop				// pop value1 -> CU opStack[1]
-			sthw 21				// start FCU fcmpg (unit=01, op=5)
+			sthw CU_FCMPG
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push int result (-1, 0, or 1)
@@ -2678,7 +2654,7 @@ fcmp_sw_signres:
 i2f:
 i2f_hw:
 			stop				// pop int value -> CU opStack[0]
-			sthw 22				// start FCU i2f (unit=01, op=6)
+			sthw CU_I2F
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push float result
@@ -2687,7 +2663,7 @@ i2f_hw:
 f2i:
 f2i_hw:
 			stop				// pop float value -> CU opStack[0]
-			sthw 23				// start FCU f2i (unit=01, op=7)
+			sthw CU_F2I
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push int result

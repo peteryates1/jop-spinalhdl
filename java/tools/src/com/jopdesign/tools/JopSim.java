@@ -73,8 +73,10 @@ public class JopSim {
 
 	static final int MIN_IO_ADDRESS = -128;
 
-	static final int SYS_INT = 0xf0;
-	static final int SYS_EXC = 0xf1;
+	// The pseudo-bytecodes the RTL's jump table dispatches for an interrupt
+	// and an exception, by name from JopInstr's table (status item 192).
+	static final int SYS_INT = JopInstr.get("sys_int");
+	static final int SYS_EXC = JopInstr.get("sys_exc");
 
 	static boolean log = false;
 	static int nrCpus = 1;

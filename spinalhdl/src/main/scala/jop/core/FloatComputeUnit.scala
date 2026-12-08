@@ -37,6 +37,7 @@
 package jop.core
 
 import spinal.core._
+import jop.core.CuOp.{Fcu => Op}
 
 case class FloatComputeUnitConfig(
     withAdd:  Boolean = true,
@@ -226,7 +227,7 @@ case class FloatComputeUnit(config: FloatComputeUnitConfig = FloatComputeUnitCon
         // For non-commutative binary ops: swap so opaReg=value1(NOS), opbReg=value2(TOS)
         // Stack: [value1=NOS, value2=TOS], operands(0)=value2, operands(1)=value1
         // fsub(1), fdiv(3), fcmpl(4), fcmpg(5): need opaReg=value1, opbReg=value2
-        when(io.op === 1 || io.op === 3 || io.op === 4 || io.op === 5) {
+        when(io.op === Op.FSUB || io.op === Op.FDIV || io.op === Op.FCMPL || io.op === Op.FCMPG) {
           opaReg := io.operands(1).asBits  // value1
           opbReg := io.operands(0).asBits  // value2
         }
@@ -236,22 +237,22 @@ case class FloatComputeUnit(config: FloatComputeUnitConfig = FloatComputeUnitCon
 
         // Route to appropriate state (unrecognized ops stay IDLE)
         if (config.withAdd) {
-          when(io.op === 0 || io.op === 1) { state := State.UNPACK }  // fadd/fsub
+          when(io.op === Op.FADD || io.op === Op.FSUB) { state := State.UNPACK }  // fadd/fsub
         }
         if (config.withMul) {
-          when(io.op === 2) { state := State.UNPACK }  // fmul
+          when(io.op === Op.FMUL) { state := State.UNPACK }  // fmul
         }
         if (config.withDiv) {
-          when(io.op === 3) { state := State.UNPACK }  // fdiv
+          when(io.op === Op.FDIV) { state := State.UNPACK }  // fdiv
         }
         if (config.withFcmp) {
-          when(io.op === 4 || io.op === 5) { state := State.UNPACK }  // fcmpl/fcmpg
+          when(io.op === Op.FCMPL || io.op === Op.FCMPG) { state := State.UNPACK }  // fcmpl/fcmpg
         }
         if (config.withI2F) {
-          when(io.op === 6) { state := State.I2F_EXEC }  // i2f
+          when(io.op === Op.I2F) { state := State.I2F_EXEC }  // i2f
         }
         if (config.withF2I) {
-          when(io.op === 7) { state := State.UNPACK }  // f2i
+          when(io.op === Op.F2I) { state := State.UNPACK }  // f2i
         }
       }
     }
@@ -264,22 +265,22 @@ case class FloatComputeUnit(config: FloatComputeUnitConfig = FloatComputeUnitCon
       resultReg := U(0, 64 bits)
 
       if (config.withAdd) {
-        when(opcodeReg === 0 || opcodeReg === 1) {
-          when(opcodeReg === 1) { bSign := !opbReg(31) }
+        when(opcodeReg === Op.FADD || opcodeReg === Op.FSUB) {
+          when(opcodeReg === Op.FSUB) { bSign := !opbReg(31) }
           state := State.ADD_ALIGN
         }
       }
       if (config.withMul) {
-        when(opcodeReg === 2) { state := State.MUL_STEP1 }
+        when(opcodeReg === Op.FMUL) { state := State.MUL_STEP1 }
       }
       if (config.withDiv) {
-        when(opcodeReg === 3) { state := State.DIV_INIT }
+        when(opcodeReg === Op.FDIV) { state := State.DIV_INIT }
       }
       if (config.withF2I) {
-        when(opcodeReg === 7) { state := State.F2I_EXEC }
+        when(opcodeReg === Op.F2I) { state := State.F2I_EXEC }
       }
       if (config.withFcmp) {
-        when(opcodeReg === 4 || opcodeReg === 5) { state := State.FCMP_EXEC }
+        when(opcodeReg === Op.FCMPL || opcodeReg === Op.FCMPG) { state := State.FCMP_EXEC }
       }
     }
 
@@ -652,7 +653,7 @@ case class FloatComputeUnit(config: FloatComputeUnitConfig = FloatComputeUnitCon
       is(State.FCMP_EXEC) {
         when(aNaN || bNaN) {
           // opcodeReg 4=fcmpl (NaN->-1), 5=fcmpg (NaN->+1)
-          resultReg := Mux(opcodeReg === 4, B"32'xFFFFFFFF", B"32'x00000001").asUInt.resize(64)
+          resultReg := Mux(opcodeReg === Op.FCMPL, B"32'xFFFFFFFF", B"32'x00000001").asUInt.resize(64)
           state := State.DONE
         } otherwise {
           when(aZero && bZero) {

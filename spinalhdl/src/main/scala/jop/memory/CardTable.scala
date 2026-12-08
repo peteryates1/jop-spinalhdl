@@ -7,6 +7,7 @@ package jop.memory
 
 import spinal.core._
 import spinal.lib._
+import spinal.lib.bus.bmb._
 
 /**
  * Generational-GC card table (remembered set) — Stage 1.
@@ -219,6 +220,57 @@ class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Comp
   prevWrEn   := wrEn
   prevWrIdx  := wrIdx
   prevWrWord := wrData
+}
+
+object CardTable {
+  /**
+   * Feed the table's mark port from a BMB command stream: every write that
+   * fires marks its word's card. JopCluster snoops its memory-side bus, the
+   * single-core test harness the core's own port (the same bus, with one core).
+   */
+  def snoop(ct: CardTable, cmd: Stream[Fragment[BmbCmd]], addressWidth: Int): Unit = {
+    ct.io.markValid := cmd.fire && cmd.fragment.opcode === Bmb.Cmd.Opcode.WRITE
+    ct.io.markAddr  := (cmd.fragment.address >> 2).resize(addressWidth)
+  }
+
+  /**
+   * The table's control registers, from a core's CardCtrlPort write, decoded
+   * by JopIoSpace.CardReg. JopCluster and the single-core test harness both
+   * call this: before status item 192 the harness had a hand copy of the
+   * cluster's decode, so single-core sims tested the copy, and both decoded
+   * literal sub-addresses.
+   *
+   * The write is registered once before it reaches the table; JopCluster says
+   * why (timing) and why a cycle here costs nothing.
+   */
+  def control(ct: CardTable, wr: Bool, sel: UInt, wrData: Bits, addressWidth: Int): Unit = {
+    import JopIoSpace.CardReg
+    val idxW    = ct.idxWidth
+    val wrValid = RegNext(wr)     init (False)
+    val wrSel   = RegNext(sel)    init (0)
+    val data    = RegNext(wrData) init (0)
+
+    val cardLo    = Reg(UInt(addressWidth bits)) init (0)  // tenure base word
+    val cardHi    = Reg(UInt(addressWidth bits)) init (0)  // tenure top word
+    val cardRdIdx = Reg(UInt(idxW bits)) init (0)          // word index for DATA read
+    when(wrValid) {
+      switch(wrSel) {
+        is(CardReg.TENURE_LO) { cardLo    := data(addressWidth - 1 downto 0).asUInt }
+        is(CardReg.TENURE_HI) { cardHi    := data(addressWidth - 1 downto 0).asUInt }
+        is(CardReg.IDX)       { cardRdIdx := data(idxW - 1 downto 0).asUInt }
+      }
+    }
+    ct.io.baseWord := cardLo
+    ct.io.topWord  := cardHi
+    ct.io.rdIdx    := cardRdIdx
+
+    // CLEAR: data = word index to clear, or all-ones (-1) => clear all.
+    val clrWr   = wrValid && wrSel === CardReg.CLEAR
+    val clrAllV = data.andR
+    ct.io.clrEn  := clrWr && !clrAllV
+    ct.io.clrAll := clrWr && clrAllV
+    ct.io.clrIdx := data(idxW - 1 downto 0).asUInt
+  }
 }
 
 /**

@@ -26,6 +26,7 @@
 package jop.core
 
 import spinal.core._
+import jop.core.CuOp.{Icu => Op}
 
 case class IntegerComputeUnitConfig(
     withMul: Boolean = true,    // imul (op 0)
@@ -103,17 +104,17 @@ case class IntegerComputeUnit(config: IntegerComputeUnitConfig = IntegerComputeU
 
         // Route to appropriate state (unrecognized ops stay IDLE)
         if (config.withMul) {
-          when(io.op === 0 || io.op === 3) {
+          when(io.op === Op.IMUL || io.op === Op.IMUL_WIDE) {
             mulA := io.operands(0).resize(64)  // multiplicand, zero-extended to 64 bits
             mulB := io.operands(1)              // multiplier (shift through 2 bits/cycle)
             mulP := 0
             mulCount := 0
-            mulWide := (io.op === 3)            // op 3 = imul_wide → 2-word result
+            mulWide := (io.op === Op.IMUL_WIDE)  // a 2-word result
             state := State.MUL_EXEC
           }
         }
         if (config.withDiv || config.withRem) {
-          when(io.op === 1 || io.op === 2) {
+          when(io.op === Op.IDIV || io.op === Op.IREM) {
             state := State.DIV_SETUP
           }
         }
@@ -175,7 +176,7 @@ case class IntegerComputeUnit(config: IntegerComputeUnitConfig = IntegerComputeU
         // Special case: MIN_VALUE / -1 -> quotient = MIN_VALUE, remainder = 0
         .elsewhen(dividend === S(32 bits, (31) -> true, default -> false) &&
                   divisor === S(-1, 32 bits)) {
-          when(opcodeReg === 1) {
+          when(opcodeReg === Op.IDIV) {
             // idiv: MIN_VALUE
             resultReg := opbReg.resize(64)
           } otherwise {
@@ -247,7 +248,7 @@ case class IntegerComputeUnit(config: IntegerComputeUnitConfig = IntegerComputeU
           signedRem := divRemainder.resize(32)
         }
 
-        when(opcodeReg === 1) {
+        when(opcodeReg === Op.IDIV) {
           resultReg := signedQuot.resize(64)
         } otherwise {
           resultReg := signedRem.resize(64)

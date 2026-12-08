@@ -110,8 +110,8 @@ case class JopGcHaltTestHarness(
     // (JopCluster.scala:631 wires it from cores(0)), and "which core threw" is
     // the whole question here.
     cluster.cores(i).sys.io.exc.simPublic()
-    // WHICH exception. Const: 1=SPOV(stack overflow), 2=NP, 3=AB(array bounds),
-    // 4=ROLLBACK, 5=MON, 8=DIVZ. SPOV matters more than the others here because
+    // WHICH exception (jop.memory.ExcCode): SPOV (stack overflow), NP, AB
+    // (array bounds), MON. SPOV matters more than the others here because
     // `JVMHelp.except()` responds to it with `Native.setSP(Const.STACK_OFF)` —
     // it DISCARDS THE STACK — which would explain a core resuming in the wrong
     // method with the wrong operand values, and `sp` was indeed 55 at the bad
@@ -683,8 +683,7 @@ object JopGcHaltDeadlockSim extends App {
       var excCount = 0
       val excTraceLeft = Array.fill(cpuCnt)(0)
       var excTracesDone = 0
-      val excName = Map(0 -> "none", 1 -> "SPOV(stack overflow)", 2 -> "NP(null pointer)",
-                        3 -> "AB(array bounds)", 4 -> "ROLLBACK", 5 -> "MON", 8 -> "DIVZ")
+      val excName = Map(0 -> "none") ++ jop.memory.ExcCode.all.map(_.swap).toMap
       // The FIRST exception is the origin of the whole failure — the storm runs
       // from ~56.18M and core 0 only derails at 56.61M, 437k cycles later — so
       // dump everything there rather than at the consequence.

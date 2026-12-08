@@ -404,9 +404,9 @@ case class JopCore(
     port.wrData := memCtrl.io.ioWrData
 
     switch(csel) {
-      is(3) { cardRdData := port.rdData }                         // DATA: 32 cards at IDX
-      is(4) { cardRdData := B(mc.cardShift, 32 bits) }            // SHIFT
-      is(5) { cardRdData := B(mc.cardWords32, 32 bits) }          // COUNT (32-card words)
+      is(JopIoSpace.CardReg.DATA)  { cardRdData := port.rdData }               // 32 cards at IDX
+      is(JopIoSpace.CardReg.SHIFT) { cardRdData := B(mc.cardShift, 32 bits) }
+      is(JopIoSpace.CardReg.COUNT) { cardRdData := B(mc.cardWords32, 32 bits) }  // in 32-card words
     }
   }
 

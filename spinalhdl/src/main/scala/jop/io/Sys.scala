@@ -6,6 +6,8 @@
 package jop.io
 
 import spinal.core._
+import jop.memory.ExcCode
+import jop.memory.JopIoSpace.{SysRd, SysWr}
 
 /**
  * System I/O device — matches VHDL sc_sys.vhd
@@ -499,14 +501,14 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   }
 
   switch(io.addr) {
-    is(0)  { io.rdData := clockCntReg.asBits }          // IO_CNT
-    is(1)  { io.rdData := usCntReg.asBits }             // IO_US_CNT
-    is(2)  {                                              // IO_INT_SRC
+    is(SysRd.CNT) { io.rdData := clockCntReg.asBits }
+    is(SysRd.US_CNT) { io.rdData := usCntReg.asBits }
+    is(SysRd.INTNR) {
       io.rdData(4 downto 0) := intNr
       io.rdData(31 downto 5) := B(0, 27 bits)
     }
-    is(3)  { io.rdData := gcMutatorCnt.asBits }         // IO_GC_MUTATOR (item 157)
-    is(8)  {                                              // IO_GC_HALTED (item 158)
+    is(SysRd.GC_MUTATOR) { io.rdData := gcMutatorCnt.asBits }  // item 157
+    is(SysRd.GC_HALTED) {  // item 158
       // Has the stop-the-world this core asked for actually taken effect?
       // IO_GC_HALT was write-only: the collector set it and marked, moved and
       // rewrote handles in the next statement, with no way to know. Bit 0 is
@@ -514,8 +516,8 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
       io.rdData(0) := io.syncIn.othersHalted
       io.rdData(31 downto 1) := B(0, 31 bits)
     }
-    is(4)  { io.rdData := excTypeReg.resized }           // IO_EXCEPTION
-    is(5)  {                                              // IO_LOCK
+    is(SysRd.EXCPT) { io.rdData := excTypeReg.resized }
+    is(SysRd.LOCK) {
       // VHDL: rd_data(0) <= sync_out.halted; rd_data(1) <= sync_out.status
       // bit 0: halted (CmpSync/IHLU stall status)
       // bit 1: status (IHLU lock table full error; always 0 for CmpSync)
@@ -523,14 +525,14 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
       io.rdData(1) := io.syncIn.status
       io.rdData(31 downto 2) := B(0, 30 bits)
     }
-    is(6)  { io.rdData := B(cpuId, 32 bits) }           // IO_CPU_ID
-    is(7)  { io.rdData := io.syncIn.s_out.asBits.resized } // IO_SIGNAL
-    is(11) { io.rdData := B(cpuCnt, 32 bits) }          // IO_CPUCNT
-    is(12) { if (perfCounters) io.rdData := perf.rdData.asBits }  // IO_PERFCNT
-    is(14) { io.rdData := B(memEndWords, 32 bits) }    // IO_MEM_SIZE: usable memory end (words)
-    is(15) { io.rdData := B(fpuCapability, 32 bits) }  // IO_FPU_CAP: bit 0 = HW float present
+    is(SysRd.CPU_ID) { io.rdData := B(cpuId, 32 bits) }
+    is(SysRd.SIGNAL) { io.rdData := io.syncIn.s_out.asBits.resized }
+    is(SysRd.CPUCNT) { io.rdData := B(cpuCnt, 32 bits) }
+    is(SysRd.PERFCNT) { if (perfCounters) io.rdData := perf.rdData.asBits }
+    is(SysRd.MEM_SIZE) { io.rdData := B(memEndWords, 32 bits) }  // usable memory end (words)
+    is(SysRd.FPU_CAP) { io.rdData := B(fpuCapability, 32 bits) }  // bit 0 = HW float present
     // Reg 13's READ direction is free — its write side is IO_GC_HALT.
-    is(13) { io.rdData := io.rootData }                // IO_ROOT_DATA
+    is(SysRd.ROOT_DATA) { io.rdData := io.rootData }
   }
 
   // ==========================================================================
@@ -545,9 +547,9 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
 
   when(io.wr) {
     switch(io.addr) {
-      is(0)  { intEna := io.wrData(0) }                 // IO_INT_ENA
-      is(1)  { timerReg := io.wrData.asUInt; timerArmed := True }  // IO_TIMER: arm
-      is(2)  {                                            // IO_SWINT (yield)
+      is(SysWr.INT_ENA) { intEna := io.wrData(0) }
+      is(SysWr.TIMER) { timerReg := io.wrData.asUInt; timerArmed := True }  // arm
+      is(SysWr.SWINT) {  // yield
         // The WHOLE number selects a source (status item 188). The VHDL used
         // only log2Up(NUM_INT) bits, so with three sources IO_SWINT 4 raised
         // 0, the scheduler; a number past the sources now raises nothing.
@@ -557,34 +559,34 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
           }
         }
       }
-      is(3)  { wdReg := io.wrData }                      // IO_WD
-      is(4)  {
+      is(SysWr.WD) { wdReg := io.wrData }
+      is(SysWr.EXCPT) {
         excTypeReg := io.wrData(7 downto 0); excPend := True   // IO_EXCEPTION
       }
-      is(5)  {                                              // IO_LOCK: acquire
+      is(SysWr.LOCK) {  // acquire
         lockReqReg := True
         lockReqPulseReg := True           // One-cycle pulse for IHLU
         lockDataReg := io.wrData          // Lock identifier (objectref) for IHLU
         lockOpReg := False                // op=lock
       }
-      is(6)  {                                              // IO_UNLOCK: release
+      is(SysWr.UNLOCK) {  // release
         lockReqReg := False
         lockReqPulseReg := True           // One-cycle pulse for IHLU
         lockDataReg := io.wrData          // Lock identifier (objectref) for IHLU
         lockOpReg := True                 // op=unlock
       }
-      is(7)  { signalReg := io.wrData(0) }                 // IO_SIGNAL: boot sync
-      is(8)  { mask := io.wrData(NUM_INT - 1 downto 0) } // IO_INTMASK
-      is(9)  { clearAll := True }                         // IO_INTCLEARALL
-      is(12) { if (perfCounters) {                        // IO_PERFCNT
+      is(SysWr.SIGNAL) { signalReg := io.wrData(0) }  // boot sync
+      is(SysWr.INTMASK) { mask := io.wrData(NUM_INT - 1 downto 0) }
+      is(SysWr.INTCLEARALL) { clearAll := True }
+      is(SysWr.PERFCNT) { if (perfCounters) {
         when(io.wrData.msb) { perf.doReset := True }        // negative => reset all
           .otherwise        { perf.sel := io.wrData(3 downto 0).asUInt }
       } }
-      is(13) { gcHaltReg := io.wrData(0) }                // IO_GC_HALT
+      is(SysWr.GC_HALT) { gcHaltReg := io.wrData(0) }
       // Reg 14's WRITE direction is free — its read side is IO_MEM_SIZE.
-      is(14) { rootSelReg := io.wrData(21 downto 0) }    // IO_ROOT_SEL
+      is(SysWr.ROOT_SEL) { rootSelReg := io.wrData(21 downto 0) }
       // Reg 15's WRITE direction is free -- its read side is IO_FPU_CAP.
-      is(15) {                                            // IO_INT_HOLD (item 196)
+      is(SysWr.INT_HOLD) {  // item 196
         monHold := io.wrData(0)
         // release releases both -- unless an exception is taken this very cycle
         when(!io.wrData(0) && !io.ackExc) { excHold := False }
@@ -596,7 +598,7 @@ case class Sys(clkFreq: HertzNumber, cpuId: Int = 0, cpuCnt: Int = 1, numIoInt: 
   // to IO_EXCEPTION: the overflow is the more urgent fact, and a software write
   // can be retried.
   when(spOvRise) {
-    excTypeReg := B(1, 8 bits)   // EXC_SPOV
+    excTypeReg := B(ExcCode.SPOV, 8 bits)
     excPend := True
   }
 

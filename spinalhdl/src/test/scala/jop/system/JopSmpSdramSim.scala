@@ -153,7 +153,7 @@ case class JopSmpSdramTestHarness(
     cluster.cores(i).sys.io.halted.simPublic()      // lock unit / gcHalt park
     cluster.cores(i).sys.gcHaltReg.simPublic()      // is THIS core the collector
     cluster.cores(i).sys.io.exc.simPublic()         // hardware exception strobe
-    cluster.cores(i).sys.excTypeReg.simPublic()     // 1=SPOV 2=NP 3=AB 5=MON 8=DIVZ
+    cluster.cores(i).sys.excTypeReg.simPublic()     // a jop.memory.ExcCode
     cluster.cores(i).pipeline.fetch.io.bsy.simPublic()
     cluster.cores(i).pipeline.fetch.pcwait.simPublic()
     // THE STACK-CACHE ROTATION STATE, per core. extStall := stackRotBusy is the

@@ -258,7 +258,7 @@ invokesuper:					// this was invokespecial, replaced in JOPizer when calling sup
 null_pointer:
 			wait				// just for shure if we jump during
 			wait				// a memory transaction to this point
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_np
 			stmwd				// write ext. mem data

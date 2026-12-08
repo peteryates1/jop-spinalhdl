@@ -626,11 +626,8 @@ case class JopCluster(
   val cardTable: Option[CardTable] = if (baseConfig.memConfig.hasCardTable) {
     val mc = baseConfig.memConfig
     val ct = new CardTable(mc.cardCount, mc.cardShift, mc.addressWidth)
-    val idxW = ct.idxWidth
 
-    val cmdIsWrite = io.bmb.cmd.fragment.opcode === Bmb.Cmd.Opcode.WRITE
-    ct.io.markValid := io.bmb.cmd.fire && cmdIsWrite
-    ct.io.markAddr  := (io.bmb.cmd.fragment.address >> 2).resize(mc.addressWidth)
+    CardTable.snoop(ct, io.bmb.cmd, mc.addressWidth)
 
     val ports = cores.map(_.io.card.get)
 
@@ -661,30 +658,7 @@ case class JopCluster(
     // stop-the-world collector configuring the tenure window, setting a read
     // index, or clearing a card word. Nothing is waiting on it in the same
     // cycle, and the mark path is untouched (it has its own input register).
-    val wrValid = RegNext(wrValidC) init (False)
-    val wrSel   = RegNext(wrSelC)   init (0)
-    val wrData  = RegNext(wrDataC)  init (0)
-
-    val cardLo    = Reg(UInt(mc.addressWidth bits)) init (0)  // tenure base word
-    val cardHi    = Reg(UInt(mc.addressWidth bits)) init (0)  // tenure top word
-    val cardRdIdx = Reg(UInt(idxW bits)) init (0)             // word index for DATA read
-    when(wrValid) {
-      switch(wrSel) {
-        is(0) { cardLo    := wrData(mc.addressWidth - 1 downto 0).asUInt }
-        is(1) { cardHi    := wrData(mc.addressWidth - 1 downto 0).asUInt }
-        is(2) { cardRdIdx := wrData(idxW - 1 downto 0).asUInt }
-      }
-    }
-    ct.io.baseWord := cardLo
-    ct.io.topWord  := cardHi
-    ct.io.rdIdx    := cardRdIdx
-
-    // CARD_CLEAR write: data = word index to clear, or all-ones (-1) => clear all.
-    val clrWr   = wrValid && (wrSel === U(6, 3 bits))
-    val clrAllV = wrData.andR
-    ct.io.clrEn  := clrWr && !clrAllV
-    ct.io.clrAll := clrWr && clrAllV
-    ct.io.clrIdx := wrData(idxW - 1 downto 0).asUInt
+    CardTable.control(ct, wrValidC, wrSelC, wrDataC, mc.addressWidth)
 
     // One rdIdx, so every core sees the same word — broadcast is correct.
     ports.foreach(_.rdData := ct.io.rdData)

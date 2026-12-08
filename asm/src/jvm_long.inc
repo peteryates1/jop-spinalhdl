@@ -236,7 +236,7 @@ getfield_long:
 			ldmrd	nxt			// read low word
 
 long_null_pointer:
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_np
 			stmwd				// write ext. mem data
@@ -293,7 +293,7 @@ putfield_long:
 			nop	nxt
 
 long_null_pointer_arr_store:
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_np
 			stmwd				// write ext. mem data
@@ -309,7 +309,7 @@ long_null_pointer_arr_store:
 array_bound_store:
 			wait				// just for shure if we jump during
 			wait				// a memory transaction to this point
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_ab
 			stmwd				// write ext. mem data
@@ -375,7 +375,7 @@ lastore:
 			nop	nxt
 
 long_null_pointer_arr:
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_np
 			stmwd				// write ext. mem data
@@ -391,7 +391,7 @@ long_null_pointer_arr:
 array_bound:
 			wait				// just for shure if we jump during
 			wait				// a memory transaction to this point
-			ldi	io_exc
+			ldi	io_excpt
 			stmwa				// write ext. mem address
 			ldi	exc_ab
 			stmwd				// write ext. mem data
@@ -469,7 +469,7 @@ lneg_hw:
 			stop				// CU opStack[2] = 0  (zero lo → opaReg lo)
 			ldi 0
 			stop				// CU opStack[3] = 0  (zero hi → opaReg hi)
-			sthw 33				// start LCU lsub (unit=10, op=1): 0L - value
+			sthw CU_LSUB				// 0L - value
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -497,7 +497,7 @@ ladd_hw:
 			stop				// pop b_hi -> CU opStack[1]
 			stop				// pop a_lo -> CU opStack[2]
 			stop				// pop a_hi -> CU opStack[3]
-			sthw 32				// start LCU ladd (unit=10, op=0)
+			sthw CU_LADD
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -550,7 +550,7 @@ lsub_hw:
 			stop				// pop b_hi -> CU opStack[1]
 			stop				// pop a_lo -> CU opStack[2]
 			stop				// pop a_hi -> CU opStack[3]
-			sthw 33				// start LCU lsub (unit=10, op=1)
+			sthw CU_LSUB
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -615,7 +615,7 @@ lcmp_hw:
 			stop				// pop b_hi -> CU opStack[1]
 			stop				// pop a_lo -> CU opStack[2]
 			stop				// pop a_hi -> CU opStack[3]
-			sthw 37				// start LCU lcmp (unit=10, op=5)
+			sthw CU_LCMP
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop nxt			// push single result (-1, 0, or 1)
@@ -738,7 +738,7 @@ lushr_hw:
 			stop				// pop amount -> CU opStack[0]
 			stop				// pop val_lo -> CU opStack[1]
 			stop				// pop val_hi -> CU opStack[2]
-			sthw 40				// start LCU lushr (unit=10, op=8)
+			sthw CU_LUSHR
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -809,7 +809,7 @@ lshr_hw:
 			stop				// pop amount -> CU opStack[0]
 			stop				// pop val_lo -> CU opStack[1]
 			stop				// pop val_hi -> CU opStack[2]
-			sthw 39				// start LCU lshr (unit=10, op=7)
+			sthw CU_LSHR
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi
@@ -880,7 +880,7 @@ lshl_hw:
 			stop				// pop amount -> CU opStack[0]
 			stop				// pop val_lo -> CU opStack[1]
 			stop				// pop val_hi -> CU opStack[2]
-			sthw 38				// start LCU lshl (unit=10, op=6)
+			sthw CU_LSHL
 			wait				// 1st wait: sets pcwait
 			wait				// 2nd wait: pcwait+bsy → stall until CU done
 			ldop				// push result_hi

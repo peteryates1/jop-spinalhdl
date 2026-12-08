@@ -70,10 +70,10 @@ case class ComputeUnitTop(
   dcu.io.operands := opStack
   dcu.io.op := io.opcode(3 downto 0)
 
-  icu.io.start := io.start && unitSel === 0
-  fcu.io.start := io.start && unitSel === 1
-  lcu.io.start := io.start && unitSel === 2
-  dcu.io.start := io.start && unitSel === 3
+  icu.io.start := io.start && unitSel === CuOp.ICU
+  fcu.io.start := io.start && unitSel === CuOp.FCU
+  lcu.io.start := io.start && unitSel === CuOp.LCU
+  dcu.io.start := io.start && unitSel === CuOp.DCU
 
   // ========================================================================
   // Result sequencing

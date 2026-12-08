@@ -5,6 +5,7 @@
 > `throw JVMHelp.ArithExc` instead of the hardware exception path.
 > The `DivZero` test (3 sub-tests) is enabled and passes. See
 > [Bugs and Issues](../bugs-and-issues.md) for the summary.
+> `EXC_DIVZ` itself was removed in status item 192: nothing wrote it any more.
 
 ## Summary
 
