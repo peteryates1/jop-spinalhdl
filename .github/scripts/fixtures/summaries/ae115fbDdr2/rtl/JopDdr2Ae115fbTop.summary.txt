@@ -1,0 +1,17 @@
+=== JOP Build Configuration ===
+  Preset:        ae115fbDdr2
+  Entity:        JopDdr2Ae115fbTop
+  Board:         a-e115fb
+  FPGA:          EP4CE115F23I7
+  Cores:       1
+  Clock:       75 MHz
+  Memory:      ddr2
+  Boot mode:   Serial
+  UART baud:   2000000
+  Console:     CH340 RXD=PIN_N1, TXD=PIN_H5
+  HW bytecodes: idiv=hw, irem=hw
+  Devices:     uart (CH340)
+  Generated:     2026-12-08T15:34:37
+  MIF:           ../../../build/microcode/serial/rom.mif, ram.mif  (THIS is what the bitstream reads; the .dat paths below are not)
+  ROM:           build/microcode/serial/mem_rom.dat (4096 entries)
+  RAM:           build/microcode/serial/mem_ram.dat (256 entries)

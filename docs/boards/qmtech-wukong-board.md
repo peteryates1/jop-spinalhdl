@@ -688,8 +688,9 @@ Multi-rail supply with buck converters:
 **Reprogram before EVERY download.** The serial boot loader only runs out of
 reset, and a previous download attempt consumes the ready handshake. The board
 then goes completely silent — indistinguishable from a dead bitstream, and it
-sends you looking for the wrong fault. `fpga/scripts/run_bench wukong ...` does
-this for you.
+sends you looking for the wrong fault. `fpga/scripts/run_bench <preset> <app.jop>`
+does this for you, at the rate that build's summary states (`wukongFull` is
+1 Mbaud, `wukongDdr3` 2 Mbaud -- one board, two rates).
 
 **A mis-clocked build looks dead but is not.** Building with the default
 `MigProfile.Ddr3_400` while the installed IP is `TimePeriod 2727` leaves the

@@ -1,0 +1,13 @@
+PRESET=wukongDdr3
+CONFIG_DIR=build/wukongDdr3
+ENTITY=JopDdr3WukongTop
+BOARD=qmtech-wukong-xc7a100t
+FAMILY=Artix7
+CORES=1
+BAUD=2000000
+PROGRAM_TOOL=openfpgaloader
+PROBE_ALIAS=wukong
+CONSOLE_ALIAS=wukong
+LOADER_CABLE=dirtyJtag
+JAVA_DIR=build/wukongDdr3/java
+HOSTNAME=jop-wukong-1

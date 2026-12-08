@@ -12,6 +12,12 @@ make -C java/apps/JbeBench
 python3 fpga/scripts/download.py -e java/apps/JbeBench/JbeBench.jop <tty> <baud>
 ```
 
+or, reprogramming the build first and taking the port and rate from it:
+
+```
+fpga/scripts/run_bench <preset> java/apps/JbeBench/JbeBench.jop 240
+```
+
 Entry point is `jbe.DoApp`: **Kfl** (a real embedded control application),
 **UdpIp** (a network stack) and **Lift** (a lift controller). Results are
 iterations per second.

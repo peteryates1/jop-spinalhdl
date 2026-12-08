@@ -1,70 +1,185 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Peter Yates
-# Program a board and run a .jop on it, capturing the UART.
-#
-#   run_bench <board> <bitstream> <app.jop> [seconds]
-#
-#   run_bench ae115fb   .../jop_ddr2_smp.sof   java/apps/JbeBench/JbeScale.jop 90
-#   run_bench wukong    .../JopSmpDdr3WukongTop.bit java/apps/JbeBench/JbeScale.jop 90
-#   run_bench ep4cgx150 .../jop_sdram.sof      java/apps/JbeBench/JbeBench.jop 240
-#
-# Three things this exists to get right, each of which cost real time:
-#
-#  1. REPROGRAM BEFORE EVERY DOWNLOAD. The serial boot loader only runs out of
-#     reset, and a previous download attempt consumes the ready handshake. The
-#     board then looks completely silent, which is indistinguishable from a dead
-#     bitstream and sends you debugging the wrong thing.
-#
-#  2. ASSERT THE DEVICE. The two Altera boards have separate cables since
-#     2026-08-29, but quartus_pgm EXITS 0 ON A BROKEN CHAIN, so a powered-off
-#     board still "programs successfully". The scan is the only thing that
-#     notices -- and two blasters are attached, so a mis-resolved cable would
-#     program the other board just as silently.
-#
-#  3. THE BAUD IS PER BOARD. It used to be per board AND not always round:
-#     Wukong DDR3 at MigProfile.Ddr3_366 runs ui_clk at 91.676 MHz, and the old
-#     integer divider turned a requested 2 Mbaud into 2.0372. Fixed 2026-08-18
-#     by jop.io.UartBaudTick, so every board is now the round number it asks
-#     for -- but bitstreams built BEFORE that date still need 2037000. If a
-#     board seems dead,
-#     listen RAW across a sweep of bauds before believing it — a mis-clocked
-#     build transmits a stable byte that decodes to 0xAA at no standard rate,
-#     and the ratio that does decode tells you the real clock.
-set -u
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-BOARD="${1:?board alias: ae115fb | wukong | ep4cgx150}"
-BIT="${2:?bitstream}"
-APP="${3:?app .jop}"
-SECS="${4:-120}"
-cd "$ROOT" || exit 1
+"""Program a BUILD onto its board and run a .jop on it, capturing the console.
 
-case "$BOARD" in
-  ae115fb)   UART=/dev/ttyUSB0; BAUD=2000000; KIND=quartus ;;
-  ep4cgx150) UART=/dev/ttyUSB1; BAUD=2000000; KIND=quartus ;;
-  wukong)    UART=$(./fpga/scripts/usb_serial_map 2>/dev/null | awk '/1a86:7523/{print $1; exit}')
-             BAUD=2000000; KIND=openfpgaloader ;;   # 2037000 before 2026-08-18
-  *) echo "unknown board '$BOARD'"; exit 2 ;;
-esac
-[ -n "${UART:-}" ] || { echo "no UART found for $BOARD"; exit 2; }
+  run_bench [--dry-run] [--system NAME] [--instance NAME] \\
+            <preset> [preset args...] <app.jop> [seconds]
 
-# The IDCODE guard is only meaningful once the alias has one recorded; it is a
-# warning otherwise, so a missing entry silently disables the protection.
-if ! ./fpga/scripts/jtag_probe_map --assert-device "$BOARD" >/dev/null 2>&1; then
-  echo "ABORT: $BOARD is not the device on its cable"
-  ./fpga/scripts/jtag_probe_map --assert-device "$BOARD"
-  exit 2
-fi
+  run_bench ae115fbDdr2         java/apps/JbeBench/JbeScale.jop 90
+  run_bench wukongDdr3          java/apps/JbeBench/JbeScale.jop 90
+  run_bench ep4cgx150Smp 8 50   java/apps/JbeBench/JbeBench.jop 240
+  run_bench --dry-run wukongFull java/apps/JbeBench/JbeBench.jop
 
-echo "=== $BOARD  uart=$UART @ $BAUD"
-case "$KIND" in
-  quartus)
-    CABLE=$(./fpga/scripts/jtag_probe_map --cable "$BOARD")
-    "${QUARTUS_PGM:-$(python3 ./fpga/scripts/jop_setup.py host quartus 18.1)/bin/quartus_pgm}" \
-      -c "$CABLE" -m JTAG -o "p;$BIT" 2>&1 | tail -2 ;;
-  openfpgaloader)
-    BUSDEV=$(./fpga/scripts/jtag_probe_map --busdev "$BOARD")
-    openFPGALoader -c dirtyJtag --busdev-num "$BUSDEV" "$BIT" 2>&1 | tail -1 ;;
-esac
-sleep 2
-timeout "$SECS" python3 -u fpga/scripts/download.py -e "$APP" "$UART" "$BAUD" 2>&1
+Everything is derived from the BUILD, nothing from the board name:
+
+  the board, probe, console  the unit the preset is built for, from
+                             HwVerifyDescriptorMain -- what hw_verify.py and
+                             fpga/unit.mk use -- or the unit --instance names
+  the bitstream              the one under build/<config>/
+  the baud                   the build's own summary, through
+                             fpga/scripts/summary_baud -- what console.mk uses
+  the port                   the unit's console alias, resolved by
+                             usb_serial_map (--by-id)
+  the probe                  jtag_probe_map, by the unit's probe alias
+
+--system picks one system of a multi-system build (its console and its rate);
+without it, the first system's. --dry-run resolves and prints all of it, then
+stops: no FPGA is programmed, no JTAG chain scanned and no port opened.
+
+WHY IT TAKES A PRESET (status item 125). Until 2026-12-08 this took a board
+name and a bitstream path, and stated the rest per board: ttyUSB0 for the
+A-E115FB, ttyUSB1 for the EP4CGX150, 2 Mbaud for all three, and for the
+Wukong the first port whose USB id was the CH340's. Each was wrong somewhere:
+
+  - the baud is per PRESET, not per board: wukongFull is 1 Mbaud and
+    wukongDdr3 2 Mbaud on the same Wukong, so a wukongFull bench printed
+    garbage that looked like a dead board;
+  - ttyUSB numbers are port paths, which move on every replug;
+  - the Wukong and the A-E115FB both have a CH340 with that USB id and no
+    serial number, so the Wukong branch drove whichever enumerated first --
+    possibly the A-E115FB's console, at the Wukong's rate.
+
+A bitstream path cannot reach the build summary that states the rate, so the
+argument is the build. .github/scripts/check-run-bench.sh holds this to it,
+with every tool that touches hardware stubbed.
+
+Three things this exists to get right, each of which cost real time:
+
+ 1. REPROGRAM BEFORE EVERY DOWNLOAD. The serial boot loader only runs out of
+    reset, and a previous download attempt consumes the ready handshake. The
+    board then looks completely silent, which is indistinguishable from a dead
+    bitstream and sends you debugging the wrong thing.
+
+ 2. ASSERT THE DEVICE. quartus_pgm EXITS 0 ON A BROKEN CHAIN, so a powered-off
+    board still "programs successfully". The IDCODE check is the only thing
+    that notices -- and several probes are attached, so a mis-resolved cable
+    would program another board just as silently.
+
+ 3. THE BAUD IS THE BUILD'S. Bitstreams built before 2026-08-18 (the
+    fractional jop.io.UartBaudTick) ran a non-round rate on some clocks --
+    2.0372 Mbaud on a Wukong DDR3 at ui_clk 91.676 MHz -- and their summaries
+    state the requested one. If a board seems dead, listen RAW across a sweep
+    of rates before believing it: a mis-clocked build transmits a stable byte
+    that decodes to 0xAA at no standard rate, and the ratio that does decode
+    tells you the real clock.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+import hw_verify  # descriptor, resolve, find_bitstream, program; same directory
+
+SCRIPTS = hw_verify.SCRIPTS
+ROOT = hw_verify.ROOT
+
+
+def die(msg):
+    print(f"run_bench: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def parse(argv):
+    ap = argparse.ArgumentParser(
+        prog="run_bench", description=__doc__.split("\n\n")[0],
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dry-run", "-n", action="store_true",
+                    help="resolve and print everything, touch nothing")
+    ap.add_argument("--system", help="one system of a multi-system build")
+    ap.add_argument("--instance", help="board instance name (setup/units.toml)")
+    ap.add_argument("rest", nargs="+", metavar="<preset> [args...] <app.jop> [seconds]")
+    a = ap.parse_args(argv)
+    jops = [i for i, w in enumerate(a.rest) if w.endswith(".jop")]
+    if not jops or jops[0] == 0:
+        ap.error("give a preset, then the .jop to run")
+    i = jops[0]
+    a.preset, a.args, a.app = a.rest[0], a.rest[1:i], a.rest[i]
+    tail = a.rest[i + 1:]
+    if len(tail) > 1 or (tail and not tail[0].isdigit()):
+        ap.error(f"after the .jop only a time in seconds may follow, not {' '.join(tail)}")
+    a.seconds = int(tail[0]) if tail else 120
+    return a
+
+
+def summary_baud(cfg_dir, system):
+    """The build's rate -- the same derivation console.mk uses."""
+    cmd = [os.path.join(SCRIPTS, "summary_baud"), cfg_dir] + ([system] if system else [])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        die(f"the baud rate is not known for this build.\n  "
+            f"{r.stderr.strip() or 'summary_baud printed nothing'}")
+    return r.stdout.strip()
+
+
+def main(argv):
+    a = parse(argv)
+    extra = list(a.args) + (["--instance", a.instance] if a.instance else [])
+    d = hw_verify.descriptor(a.preset, extra)
+
+    systems = [s for s in d.get("SYSTEMS", "").split(",") if s]
+    if a.system and a.system not in systems:
+        die(f"no system '{a.system}' in {a.preset}"
+            + (f"; its systems are {', '.join(systems)}" if systems else
+               " -- it is a single-system build"))
+    console_key = f"CONSOLE_ALIAS_{a.system}" if a.system else "CONSOLE_ALIAS"
+    for key in ("PROBE_ALIAS", console_key):
+        if key not in d:
+            die(f"board '{d.get('BOARD')}' has no {key}: no unit in setup/units.toml "
+                f"covers {a.preset}, so there is no board to run it on.")
+
+    cfg_dir = os.path.join(ROOT, d["CONFIG_DIR"])
+    baud = summary_baud(cfg_dir, a.system)
+    tty = hw_verify.resolve("usb_serial_map", "--by-id", d[console_key], "console")
+    bitstream = hw_verify.find_bitstream(cfg_dir, d.get("PROGRAM_TOOL"))
+    stale = hw_verify.stale_sources(bitstream, [os.path.join(cfg_dir, "rtl")], exts=(".v", ".vhd"))
+    if stale:
+        die("the bitstream is OLDER than the RTL it was built from -- rebuild it:\n"
+            f"    bitstream {os.path.relpath(bitstream, ROOT)}\n"
+            f"    newer     {stale[0]}")
+    app = os.path.abspath(a.app)
+    if not os.path.isfile(app):
+        die(f"no image at {a.app}")
+
+    loader = (d.get("LOADER_BOARD") and f"-b {d['LOADER_BOARD']}") or \
+             (d.get("LOADER_CABLE") and f"-c {d['LOADER_CABLE']}") or ""
+    print(f"=== run_bench {' '.join([a.preset] + list(a.args))}"
+          f"{' @' + d['INSTANCE'] if 'INSTANCE' in d else ''}"
+          f"{' [' + a.system + ']' if a.system else ''}")
+    print(f"  config    {d['CONFIG_DIR']}")
+    print(f"  baud      {baud}   (from {os.path.relpath(cfg_dir, ROOT)}/rtl/*.summary.txt)")
+    print(f"  console   {d[console_key]} -> {tty}")
+    print(f"  probe     {d['PROBE_ALIAS']} ({d.get('PROGRAM_TOOL')}{' ' + loader if loader else ''})")
+    print(f"  bitstream {os.path.relpath(bitstream, ROOT)}")
+    print(f"  app       {a.app}, {a.seconds} s")
+    sys.stdout.flush()
+    if a.dry_run:
+        print("dry run: nothing programmed, no port opened")
+        return 0
+
+    # 2. The IDCODE guard. It is only meaningful once the alias has one
+    # recorded; jtag_probe_map warns otherwise.
+    r = subprocess.run([os.path.join(SCRIPTS, "jtag_probe_map"), "--assert-device",
+                        d["PROBE_ALIAS"]], capture_output=True, text=True)
+    if r.returncode != 0:
+        die(f"ABORT: {d['PROBE_ALIAS']} is not the device on its cable\n"
+            f"{(r.stdout + r.stderr).strip()}")
+
+    # 1. Reprogram before every download -- the probe chosen by serial, as
+    # hw_verify does it.
+    hw_verify.program(d, bitstream)
+    time.sleep(2)
+
+    # -e monitors until killed: the time limit ends the run, and whatever
+    # arrived is the result. subprocess.run kills the child on timeout.
+    cmd = [sys.executable, "-u", os.path.join(SCRIPTS, "download.py"), "-e", app, tty, baud]
+    try:
+        return subprocess.run(cmd, cwd=ROOT, timeout=a.seconds).returncode
+    except subprocess.TimeoutExpired:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

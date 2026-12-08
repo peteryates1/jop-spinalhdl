@@ -120,8 +120,9 @@ cold-check:
 # Structural checks on the build graph, in seconds and with no toolchain: they
 # read make's own rule database and run the guards, rather than building
 # anything. Each guards a defect that let the flow SUCCEED while being wrong:
-# constraints that never regenerated, a baud nobody chose, and a stray code
-# fence that inverted 2,300 lines of a document without changing its source.
+# constraints that never regenerated, a baud nobody chose, a board nobody meant
+# (run_bench), and a stray code fence that inverted 2,300 lines of a document
+# without changing its source.
 .PHONY: check-build
 check-build:
 	@.github/scripts/check-generated-deps.sh
@@ -131,6 +132,7 @@ check-build:
 	@.github/scripts/check-doall-verdict.sh
 	@.github/scripts/check-guard-discipline.sh
 	@.github/scripts/check-console-baud.sh
+	@.github/scripts/check-run-bench.sh
 	@.github/scripts/check-generator-fallbacks.sh
 	@.github/scripts/check-docs-structure.sh
 	@.github/scripts/check-licence-headers.sh

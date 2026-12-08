@@ -49,13 +49,17 @@ def die(msg):
 def descriptor(preset, extra):
     """Ask the config what this preset needs. sbt logs a forked process's stdout
     at INFO, so the prefix is stripped; `sbt -error` would suppress the answer
-    along with the noise."""
+    along with the noise.
+
+    A key may end in a SYSTEM NAME, which is lower case: a multi-system build
+    lists CONSOLE_ALIAS_sdr, BAUD_ddr3 and so on. `[A-Z_]+` dropped every one
+    of them, unnoticed while nothing read them; run_bench --system does."""
     cmd = ["sbt", f'runMain jop.generate.HwVerifyDescriptorMain {preset} {" ".join(extra)}'.strip()]
     out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).stdout
     d = {}
     for line in out.splitlines():
         line = line[7:] if line.startswith("[info] ") else line
-        if re.fullmatch(r"[A-Z_]+=.*", line):
+        if re.fullmatch(r"[A-Z][A-Z0-9_]*(?:_[a-z][A-Za-z0-9]*)?=.*", line):
             k, v = line.split("=", 1)
             d[k] = v
     if "ENTITY" not in d:
