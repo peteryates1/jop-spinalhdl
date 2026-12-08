@@ -31,7 +31,10 @@ public final class VgaDma extends HardwareObject {
 	// Singleton
 	private static VgaDma instance = null;
 
+	/** null when this build has no VGA DMA controller (Const.HAS_VGA_DMA): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static VgaDma getInstance() {
+		if (!Const.HAS_VGA_DMA) return null;
 		if (instance == null)
 			instance = (VgaDma) make(new VgaDma(), Const.IO_VGA_DMA, 0);
 		return instance;

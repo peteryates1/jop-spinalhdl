@@ -8,7 +8,7 @@ package jop.generate
 import jop.config._
 import jop.memory.{ClassLayout, ExcCode, HandleLayout, JopIoSpace}
 import jop.memory.JopIoSpace.{SysRd, SysWr}
-import jop.io.{DeviceTypes, IoAddressAllocator}
+import jop.io.{AllocatedDevice, DeviceTypes}
 
 /**
  * Generates Const.java from JopConfig.
@@ -180,14 +180,18 @@ object ConstGenerator {
     // Build superset devices from all systems for address allocation
     val supersetDevices: Map[String, DeviceInstance] = config.systems.flatMap(_.effectiveDevices).toMap
     val bootName = DeviceTypes.bootDeviceName(supersetDevices)
-    val allocatedDevices = IoAddressAllocator.allocate(
-      DeviceTypes.toDescriptorsForAllocation(supersetDevices, bootName))
-    val addrMap: Map[String, Int] = allocatedDevices.map(ad => ad.descriptor.name -> ad.baseAddr).toMap
+    // The build's ONE allocation, the one every core places its devices by
+    // (status item 122). This file used to run its own, over the union.
+    val addrMap: Map[String, Int] = config.ioAddressMap
 
-    // Helper: get allocated base address for a device, or 0x80 (IO_BASE) as fallback
-    def devAddr(name: String): String = addrMap.get(name) match {
-      case Some(addr) => hexOffset(ioOffset(addr))
-      case None => "0"
+    // A device's constant, by TYPE (status item 121): it used to be by NAME, so
+    // a VGA DMA device named "vga" got no address. A type this build lacks
+    // gets IO_ABSENT, which nothing answers.
+    def devAddr(dt: DeviceType): String = {
+      val of = supersetDevices.filter(_._2.deviceType == dt).keys.toSeq.sorted
+      require(of.size <= 1,
+        s"Const.java has one address for a $dt, and this build has ${of.size}: ${of.mkString(", ")}")
+      of.headOption.fold("IO_ABSENT")(n => s"IO_BASE + ${hexOffset(ioOffset(addrMap(n)))}")
     }
 
     // Feature flags: true if ANY core uses Java (software) for that category
@@ -500,39 +504,37 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
       s"""
          |	// ====================================================================
          |	// Peripheral I/O addresses (dynamically allocated by IoAddressAllocator)
-         |	// All addresses always defined; use HAS_* flags for runtime checks.
+         |	// Every address is defined. A device this build lacks is at IO_ABSENT,
+         |	// which nothing answers; its driver checks the HAS_* flag below.
          |	// ====================================================================
          |
+         |	/** Where every absent device is: a block the allocator never hands
+         |	 *  out, so a driver for one reads 0 and writes nowhere (status item 121) */
+         |	public static final int IO_ABSENT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.ABSENT_BASE))};
+
          |	/** System device base (alias for IO_BASE + SYS offset) */
          |	public static final int IO_SYS_DEVICE = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_BASE))};
          |	/** Ethernet controller base address (MAC at +0, MDIO at +8) */
-         |	public static final int IO_ETH = IO_BASE + ${devAddr("eth")};
+         |	public static final int IO_ETH = ${devAddr(DeviceType.Ethernet)};
          |	/** MDIO PHY management base address (ETH base + 8) */
          |	public static final int IO_MDIO = IO_ETH + 8;
-         |	/** USB port (legacy alias — shares MDIO address slot) */
-         |	public static final int IO_USB = IO_MDIO;
-         |	public static final int IO_USB_STATUS = IO_USB;
-         |	public static final int IO_USB_DATA = IO_USB + 1;
          |
          |	/** SD SPI base address */
-         |	public static final int IO_SD_SPI = IO_BASE + ${devAddr("sdSpi")};
+         |	public static final int IO_SD_SPI = ${devAddr(DeviceType.SdSpi)};
          |	/** VGA DMA framebuffer controller base address */
-         |	public static final int IO_VGA_DMA = IO_BASE + ${devAddr("vgaDma")};
+         |	public static final int IO_VGA_DMA = ${devAddr(DeviceType.VgaDma)};
          |	/** SD Native base address */
-         |	public static final int IO_SD = IO_BASE + ${devAddr("sdNative")};
+         |	public static final int IO_SD = ${devAddr(DeviceType.SdNative)};
          |	/** VGA text controller base address */
-         |	public static final int IO_VGA = IO_BASE + ${devAddr("vgaText")};
+         |	public static final int IO_VGA = ${devAddr(DeviceType.VgaText)};
          |	/** Config flash base address */
-         |	public static final int IO_CFG_FLASH = IO_BASE + ${devAddr("cfgFlash")};
-         |
-         |	// Legacy aliases (referenced by toolchain and older apps)
-         |	public static final int IO_STATUS2 = IO_BASE + 0x30;
-         |	public static final int IO_UART2 = IO_BASE + 0x31;
+         |	public static final int IO_CFG_FLASH = ${devAddr(DeviceType.CfgFlash)};
          |""".stripMargin)
 
     // Per-device register constants for all devices with registerNames
     // Skip boot device (uart/cfgFlash) — already defined in boot device section above
-    val devicesWithRegs = allocatedDevices
+    val devicesWithRegs = DeviceTypes.toDescriptorsForAllocation(supersetDevices, bootName)
+      .map(d => AllocatedDevice(d, addrMap(d.name)))
       .filter(ad => ad.descriptor.registerNames.nonEmpty && !bootName.contains(ad.descriptor.name))
       .sortBy(_.baseAddr)
 
@@ -602,6 +604,11 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	public static final boolean HAS_VGA = ${hasVgaDma || hasVgaText};
          |	/** Board has config flash (EPCS/EPCQ) */
          |	public static final boolean HAS_CONFIG_FLASH = $hasCfgFlash;
+         |	/** Each device by type, for the driver that would touch it (status item 121) */
+         |	public static final boolean HAS_SD_SPI = $hasSdSpi;
+         |	public static final boolean HAS_SD_NATIVE = $hasSdNative;
+         |	public static final boolean HAS_VGA_DMA = $hasVgaDma;
+         |	public static final boolean HAS_VGA_TEXT = $hasVgaText;
          |
          |	// ====================================================================
          |	// Interrupt configuration

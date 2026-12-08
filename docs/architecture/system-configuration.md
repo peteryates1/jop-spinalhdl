@@ -384,7 +384,15 @@ Addresses are dynamically allocated by `IoAddressAllocator`. Fixed addresses:
 |:---:|---|---|
 | `0xEE–0xEF` | Boot device (UART or cfgFlash) | Fixed |
 | `0xF0–0xFF` | Sys (system registers) | Fixed |
-| `0x80–0xED` | Other devices | Dynamically allocated |
+| `0xEC–0xED` | Zero-fill DMA (memory controller) | Fixed |
+| `0xE0–0xE7` | Card table | Fixed |
+| `0x80–0x8F` | `IO_ABSENT`: every device the build lacks | Never allocated |
+| `0x90–0xEB` | Other devices | Dynamically allocated, largest first, then by name |
+
+The allocation runs ONCE per build, over every system's devices
+(`JopConfig.ioAddressMap`, status item 122). Every core places its devices by
+it (`JopCoreConfig.ioBases`) and `Const.java` is written from it, so the RTL
+and the software cannot disagree; they used to run separately.
 
 ## DebugConfig
 

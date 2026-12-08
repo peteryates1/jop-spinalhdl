@@ -292,6 +292,15 @@ object JopIoSpace {
   def ZERO_START   = ZERO_BASE + 0  // write: start word address (latch)
   def ZERO_END     = ZERO_BASE + 1  // write: end word address (launch, exclusive)
 
+  // THE ABSENT BLOCK (status item 121). Never allocated, so nothing answers
+  // it: Const.java gives every device a build lacks this address (IO_ABSENT),
+  // and a driver for an absent device reads 0 and writes nowhere -- by
+  // construction. It used to be IO_BASE + 0 by luck, the LAST address the
+  // downward allocator reaches, so a full I/O space put a real device there.
+  // 16 addresses: the largest device's span, so IO_MDIO (IO_ETH + 8) stays in it.
+  val ABSENT_BASE = 0x80
+  val ABSENT_SIZE = 16
+
   // Card-table registers (generational GC, Stage 1), decoded in JopCore (I/O
   // slave). 8 addrs, 3-bit sub-addr, 8-aligned so a[7:3] selects the block.
   // Reserved in IoAddressAllocator so the auto allocator skips them.

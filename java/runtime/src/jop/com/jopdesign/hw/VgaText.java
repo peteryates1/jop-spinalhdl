@@ -56,7 +56,10 @@ public final class VgaText extends HardwareObject {
 	// Singleton
 	private static VgaText instance = null;
 
+	/** null when this build has no VGA text controller (Const.HAS_VGA_TEXT): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static VgaText getInstance() {
+		if (!Const.HAS_VGA_TEXT) return null;
 		if (instance == null)
 			instance = (VgaText) make(new VgaText(), Const.IO_VGA, 0);
 		return instance;

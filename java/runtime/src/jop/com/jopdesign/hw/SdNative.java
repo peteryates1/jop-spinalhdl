@@ -58,7 +58,10 @@ public final class SdNative extends HardwareObject {
 	// Singleton
 	private static SdNative instance = null;
 
+	/** null when this build has no SD Native controller (Const.HAS_SD_NATIVE): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static SdNative getInstance() {
+		if (!Const.HAS_SD_NATIVE) return null;
 		if (instance == null)
 			instance = (SdNative) make(new SdNative(), Const.IO_SD, 0);
 		return instance;

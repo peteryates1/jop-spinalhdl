@@ -1614,7 +1614,7 @@ case class WatchdogConfig(timeoutMs: Int = 1000) extends MonitorConfig
 
 #### Address allocation
 
-The `IoAddressAllocator` runs once per cluster on the **superset** (union) of all cores' device descriptors. This ensures every device type gets the same address regardless of which core it's on — necessary because all cores in a cluster share one `.jop` binary and one `Const.java`.
+*Status item 122 made this true: until then each core allocated over its own devices and only `Const.java` used the union. It is now one allocation per BUILD, over every system (`JopConfig.ioAddressMap`), which every core takes as `JopCoreConfig.ioBases`.* The `IoAddressAllocator` runs once on the **superset** (union) of all cores' device descriptors. This ensures every device type gets the same address regardless of which core it's on — necessary because all cores in a cluster share one `.jop` binary and one `Const.java`.
 
 A core that doesn't have a particular device simply has dead space at that address. Software uses the per-core existence flags in `Const.java` (or the Sys CPU ID register) to know which devices are available.
 

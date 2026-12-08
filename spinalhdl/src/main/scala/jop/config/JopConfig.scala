@@ -564,8 +564,14 @@ case class JopConfig(
       else cc.memConfig.copy(
         burstLen = burstLen,
         stackRegionWordsPerCore = if (JopBoardSettings.of(assembly.fpgaBoard).useStackCache) 8192 else 0)
-    cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys))
+    cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
+
+  /** The build's one I/O allocation, over every system's devices: what every
+    * built core places its devices by and Const.java is written from (status
+    * item 122). */
+  lazy val ioAddressMap: Map[String, Int] =
+    jop.io.IoAddressAllocator.addressMap(systems.map(_.effectiveDevices))
 
   /** Main memory in WORDS, as built. Derived from [[builtCoreConfig]] so it
     * cannot disagree with what elaborates. Item 130. */

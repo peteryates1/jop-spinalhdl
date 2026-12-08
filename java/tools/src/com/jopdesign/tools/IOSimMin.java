@@ -118,23 +118,12 @@ public class IOSimMin {
 					val |= Const.MSK_UA_RDRF;
 				}
 				break;
-			case Const.IO_USB_STATUS:
-				val = Const.MSK_UA_TDRE;
-				break;
-			case Const.IO_STATUS2:
-				i = 0;
-				val = i;
-				break;
 			case Const.IO_UART:
 				if (System.in.available() != 0) {
 					val = System.in.read();
 				} else {
 					val = '_';
 				}
-				break;
-			case Const.IO_UART2:
-				i = 0;
-				val = i;
 				break;
 			case Const.IO_CNT:
 				val = (int)js.clkCnt;
@@ -217,12 +206,6 @@ public class IOSimMin {
 			if (new String(exitBuf).equals(exitStr)) {
 				JopSim.exit();
 			}
-			break;
-		case Const.IO_USB_DATA:
-			break;
-		case Const.IO_UART2:
-			break;
-		case Const.IO_STATUS2:
 			break;
 		case Const.IO_INT_ENA:
 			intEna = (val == 0) ? false : true;

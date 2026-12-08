@@ -35,7 +35,10 @@ public final class EthMac extends HardwareObject {
 	// Singleton
 	private static EthMac instance = null;
 
+	/** null when this build has no Ethernet MAC (Const.HAS_ETHERNET): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static EthMac getInstance() {
+		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
 			instance = (EthMac) make(new EthMac(), Const.IO_ETH, 0);
 		return instance;

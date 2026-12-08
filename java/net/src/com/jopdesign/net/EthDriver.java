@@ -76,6 +76,9 @@ public class EthDriver {
 	 * flush MAC buffers. Returns true if link is up.
 	 */
 	public static boolean init() {
+		// No Ethernet in this build: IO_ETH is IO_ABSENT, which nothing
+		// answers, so there is nothing to drive (status item 121).
+		if (!Const.HAS_ETHERNET) return false;
 		// PHY hardware reset via MDIO reset pin
 		Native.wr(1, Const.IO_MDIO + 3);
 		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
@@ -167,6 +170,7 @@ public class EthDriver {
 	 * @param pkt the packet with frame data
 	 */
 	public static void send(Packet pkt) {
+		if (!Const.HAS_ETHERNET) return;
 		int byteLen = pkt.len;
 		// Minimum Ethernet frame = 60 bytes (excl. FCS)
 		if (byteLen < 60) byteLen = 60;
@@ -203,6 +207,7 @@ public class EthDriver {
 	 * @return true if a frame was received
 	 */
 	public static boolean receive(Packet pkt) {
+		if (!Const.HAS_ETHERNET) return false;
 		// Check RX valid
 		if ((Native.rd(Const.IO_ETH + 0) & (1 << 5)) == 0) {
 			return false;

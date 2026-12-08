@@ -334,7 +334,10 @@ case class JopCore(
   // ---------- Pluggable I/O: allocate addresses and instantiate devices ----------
   val ctx = DeviceContext(vgaCd, ethTxCd, ethRxCd)
   val allDescriptors = config.effectiveDeviceDescriptors(ctx)
-  val allocatedDevices = IoAddressAllocator.allocate(allDescriptors)
+  // Placed by the build's one allocation, the one Const.java is written from
+  // (status item 122). This core used to allocate over its own devices alone.
+  val ioBases = IoAddressAllocator.placement(config)
+  val allocatedDevices = allDescriptors.map(d => AllocatedDevice(d, ioBases(d.name)))
   IoAddressAllocator.printAllocation(allocatedDevices)
 
   // Instantiate all devices and wire HasBusIo interface

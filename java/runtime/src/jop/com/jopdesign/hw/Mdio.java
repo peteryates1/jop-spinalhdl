@@ -33,7 +33,10 @@ public final class Mdio extends HardwareObject {
 	// Singleton
 	private static Mdio instance = null;
 
+	/** null when this build has no Ethernet (MDIO) (Const.HAS_ETHERNET): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static Mdio getInstance() {
+		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
 			instance = (Mdio) make(new Mdio(), Const.IO_MDIO, 0);
 		return instance;

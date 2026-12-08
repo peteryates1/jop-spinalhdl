@@ -37,12 +37,16 @@ All hardware object classes are in `java/runtime/src/jop/com/jopdesign/hw/`.
 
 A device is present when the preset lists it in its `devices` map, e.g.
 `"eth" -> DeviceInstance(DeviceType.Ethernet, ...)` in `JopConfig.scala`. The
-generated `Const.java` gives every device an address, and the optional ones a
-presence flag (`HAS_ETHERNET`, `HAS_SD_CARD`, `HAS_VGA`, `HAS_CONFIG_FLASH`). An
-absent device's address resolves to `IO_BASE + 0`, which decodes to nothing and
-reads 0, so check the flag before driving one (status
-[item 121](current-status.md#item-121)). SD SPI and SD Native are mutually
-exclusive. VGA Text and VGA DMA are mutually exclusive (same output pins).
+generated `Const.java` gives every device an address, and each optional one a
+presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
+`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`; `HAS_SD_CARD` and `HAS_VGA`
+are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), a
+block the allocator never hands out, so it decodes to nothing and reads 0. The
+drivers check the flag: `getInstance()` returns null and `EthDriver.init()`
+false when the device is absent (status [item 121](current-status.md#item-121)).
+Const.java finds each device by its TYPE, whatever the preset names it, and a
+build can have one device of each of these types. SD SPI and SD Native are
+mutually exclusive. VGA Text and VGA DMA are mutually exclusive (same output pins).
 
 ---
 

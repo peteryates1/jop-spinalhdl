@@ -34,7 +34,10 @@ public final class SdSpi extends HardwareObject {
 	// Singleton
 	private static SdSpi instance = null;
 
+	/** null when this build has no SD SPI controller (Const.HAS_SD_SPI): its address is
+	 *  then IO_ABSENT, which nothing answers (status item 121). */
 	public static SdSpi getInstance() {
+		if (!Const.HAS_SD_SPI) return null;
 		if (instance == null)
 			instance = (SdSpi) make(new SdSpi(), Const.IO_SD_SPI, 0);
 		return instance;

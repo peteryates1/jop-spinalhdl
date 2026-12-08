@@ -6,6 +6,7 @@
 package jop.io
 
 import spinal.core._
+import jop.config.{DeviceInstance, JopCoreConfig}
 
 /**
  * Result of address allocation for one device.
@@ -79,8 +80,17 @@ object IoAddressAllocator {
     // so the address map is stable across configs.
     markRange(0xE0, 8)
 
-    // Sort auto devices by size (largest first for best packing)
-    val sortedAuto = auto.sortBy(-_.size)
+    // Reserve the absent block (JopIoSpace.ABSENT_BASE, status item 121):
+    // Const.java points every device a build lacks here, so nothing may be.
+    markRange(jop.memory.JopIoSpace.ABSENT_BASE, jop.memory.JopIoSpace.ABSENT_SIZE)
+
+    // Sort auto devices by size (largest first for best packing), then by
+    // NAME. The order used to be the device Map's, which is hash order past
+    // four entries, so two same-size devices could swap places between two
+    // runs over different sets (status item 122). No fixed order reproduces
+    // every preset's old map; this one moves only xc7a100tDbFull's SD Native
+    // and VGA text controllers (0xB0 <-> 0xC0).
+    val sortedAuto = auto.sortBy(d => (-d.size, d.name))
 
     // Allocate auto devices packing downward from 0xED
     val autoAllocated = sortedAuto.map { d =>
@@ -100,6 +110,46 @@ object IoAddressAllocator {
     }
 
     fixedAllocated ++ autoAllocated
+  }
+
+  /**
+   * ONE ALLOCATION FOR THE WHOLE BUILD -- status item 122.
+   *
+   * Every system's devices, allocated together: name -> base address. Each
+   * system's boot device sits at the fixed boot address, so the boot devices
+   * share that one slot here. JopConfig.builtCoreConfig hands this to every
+   * core (`JopCoreConfig.ioBases`), and ConstGenerator writes Const.java from
+   * it, so the RTL and the software cannot place a device differently. They
+   * used to allocate separately -- each core over its own devices,
+   * Const.java over the union -- and agreed only while every system had the
+   * same devices.
+   */
+  def addressMap(systems: Seq[Map[String, DeviceInstance]]): Map[String, Int] = {
+    val boots = systems.flatMap(DeviceTypes.bootDeviceName(_)).toSet
+    val all = systems.flatten
+    for ((name, insts) <- all.groupBy(_._1); types = insts.map(_._2.deviceType).distinct)
+      require(types.size == 1, s"device '$name' is a ${types.mkString(" in one system and a ")} in another")
+    val others = all.toMap -- boots
+    val bootSlot = boots.headOption.map(b => b -> all.toMap.apply(b)).toMap
+    val placed = allocate(DeviceTypes.toDescriptorsForAllocation(others ++ bootSlot, bootSlot.keys.headOption))
+      .map(ad => ad.descriptor.name -> ad.baseAddr).toMap
+    placed ++ boots.map(_ -> jop.memory.JopIoSpace.UART_BASE)
+  }
+
+  /** Where a core's devices sit: name -> base address. A built core takes them
+    * from the build's one allocation (`ioBases`); a core built alone, as the
+    * test harnesses build one, allocates over its own devices. */
+  def placement(cc: JopCoreConfig): Map[String, Int] = {
+    val devs = cc.effectiveDevices
+    if (cc.ioBases.isEmpty) addressMap(Seq(devs))
+    else {
+      val boot = DeviceTypes.bootDeviceName(devs)
+      devs.keys.map { n =>
+        n -> (if (boot.contains(n)) jop.memory.JopIoSpace.UART_BASE
+              else cc.ioBases.getOrElse(n, throw new IllegalArgumentException(
+                s"device '$n' is not in the build's I/O allocation (${cc.ioBases.keys.mkString(", ")})")))
+      }.toMap
+    }
   }
 
   /** Print allocation map for debugging */

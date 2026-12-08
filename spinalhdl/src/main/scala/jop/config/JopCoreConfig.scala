@@ -420,6 +420,11 @@ case class JopCoreConfig(
   useSyncRam:   Option[Boolean]  = None,
   memoryStyle:  Option[MemoryStyle] = None,
   devices:      Map[String, DeviceInstance] = Map.empty,
+  /** Where this core's devices sit (name -> I/O base): the build's ONE
+    * allocation, which JopConfig.builtCoreConfig fills in and Const.java is
+    * written from (status item 122). Empty for a core built alone, which then
+    * allocates over its own devices. */
+  ioBases:      Map[String, Int] = Map.empty,
   bytecodes:    Map[String, String] = Map.empty
 ) {
   import Implementation._
