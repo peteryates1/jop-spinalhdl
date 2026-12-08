@@ -28,10 +28,53 @@ class BytecodeFetchStageTest extends AnyFunSuite {
     )
   }
 
+  /** EVERY input to zero/false, then `irqPending` high (the vectors drive
+    * `irq` as a bare pulse). The inputs come from `io` itself, not a list:
+    * the hand-written lists this replaced, fourteen of them, all missed
+    * `gcStop`, added with item 165, so it powered up at whatever the simulator
+    * chose -- random under JOP_SIM_XINIT=random, and then a dispatch went to
+    * `sys_gcstop` and `jpc` did not advance (item 45). */
+  def driveInputDefaults(dut: BytecodeFetchStage): Unit = {
+    dut.io.flatten.filter(_.isInput).foreach {
+      case b: Bool      => b #= false
+      case v: BitVector => v #= 0
+      case other        => fail(s"driveInputDefaults: no default for ${other.getName()}")
+    }
+    dut.io.irqPending #= true
+  }
+
+  /** The all-NOP image `compiledZero` is built with. */
+  val zeroImage: Seq[Int] = Seq.fill(2048)(0x00)
+
+  /** Write `image` (bytes, padded to the full 2 KB) into the JBC RAM through
+    * its write port, one word per clock, as the memory controller fills it --
+    * called with reset held, so the cycles after reset are unchanged.
+    *
+    * WHY NOT RELY ON THE `jbcInit` CONTENTS. They are intact at power-up, but
+    * the write port is an input, and nothing a testbench does runs before
+    * Verilator's first evaluation. Under JOP_SIM_XINIT=random that evaluation
+    * clocks the RAM once (`--x-initial-edge`, which SpinalSim always passes)
+    * with `jbcWrEn`/`jbcWrAddr`/`jbcWrData` at their random power-up values.
+    * Seed 360571106 draws wrEn=1, wrAddr=0, wrData=0xe03e8376: word 0 holds
+    * 0xe03e8376 at time zero, before the first `#=`, and NOP reads as 0x76
+    * (item 45). A testbench that loads what it reads does not care. */
+  def loadJbc(dut: BytecodeFetchStage, image: Seq[Int]): Unit = {
+    val bytes = image.padTo(zeroImage.size, 0)
+    for ((word, addr) <- bytes.grouped(4).zipWithIndex) {
+      dut.io.jbcWrAddr #= addr
+      dut.io.jbcWrData #= word.zipWithIndex.map { case (b, i) => BigInt(b & 0xff) << (8 * i) }.sum
+      dut.io.jbcWrEn #= true
+      dut.clockDomain.waitSampling()
+    }
+    dut.io.jbcWrEn #= false
+    dut.io.jbcWrAddr #= 0
+    dut.io.jbcWrData #= 0
+  }
+
   // Compile zero-fill DUT once for tests that don't need specific ROM content
   // createDut pins jpcWidth = 11 and pads to 1 << jpcWidth itself, so this
   // 2048 is this test's own geometry, NOT the global default. Leave it.
-  lazy val compiledZero = bcfSimConfig.compile(createDut(Seq.fill(2048)(0x00)))
+  lazy val compiledZero = bcfSimConfig.compile(createDut(zeroImage))
 
   test("BytecodeFetchStage: reset clears state") {
     compiledZero.doSim { dut =>
@@ -39,20 +82,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Apply reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, zeroImage)
 
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
@@ -71,20 +102,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, zeroImage)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -126,20 +145,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, zeroImage)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -168,32 +175,26 @@ class BytecodeFetchStageTest extends AnyFunSuite {
   )
 
   test("BytecodeFetchStage: JumpTable integration") {
-    // PINNED ADVERSARIAL SEED — this is a regression guard, not a fixture.
-    // 360571106 is the seed that made this test fail in CI (item 29). It passes
-    // only because simWave applies --x-initial 0; remove that flag and THIS
-    // TEST IS THE ALARM, failing with "1868 did not equal 550".
-    //
-    // ROOT CAUSE, measured 2026-08-19 and NOT what this comment used to say.
-    // It is not an unreset register. Verilator's randomising x-initial
-    // DISCARDS THE Mem INITIALISATION: with the write port held inactive and no
-    // write ever issued, jbcRamWord reads back garbage instead of its init()
-    // contents --
-    //     zeroed  raw=0x00a76000 -> bytecode 0x00 (NOP) -> jpaddr 0x226
-    //     random  raw=0xe03e8376 -> bytecode 0x76       -> jpaddr 0x74c
-    // so the "undefined bytecode" is a random RAM word, and the index is 0x76,
-    // not the 0xEC previously recorded. No FPGA behaves this way: block RAM
-    // contents come from the bitstream and survive any reset. See item 45.
-    // Verify the guard still bites:
-    //   JOP_SIM_XINIT=random sbt 'testOnly jop.pipeline.BytecodeFetchStageTest -- -z "JumpTable integration"'
-    bcfSimConfig.compile(createDut(jumpTableProgram)).doSim(seed = 360571106)(jumpTableIntegration)
+    bcfSimConfig.compile(createDut(jumpTableProgram)).doSim(dut => jumpTableIntegration(dut))
   }
 
   // ITEM 45. A testbench that passes only from an all-zero power-up is not
   // testing the DUT. This compiles the same DUT with Verilator's X-state
-  // RANDOMISED -- deliberately, and whatever JOP_SIM_XINIT says -- and runs
-  // the JumpTable scenario from a fixed list of power-up states. The scenario
-  // must not depend on any of them: everything it reads is either reset by the
-  // DUT or driven/loaded by the testbench. 360571106 is the CI seed of item 29.
+  // RANDOMISED -- deliberately, whatever JOP_SIM_XINIT says -- and runs the
+  // JumpTable scenario from a fixed list of power-up states, which must not
+  // matter: everything it reads is reset by the DUT or driven/loaded by the
+  // testbench. A pass therefore holds on any seed and any Verilator build.
+  //
+  // This test failed in CI on seed 360571106 (item 29) and every X-state
+  // sweep since, read as "an unreset register" and then as "Verilator discards
+  // Mem init". Neither: the RTL had no part in it. Both causes were in this
+  // testbench, and RED on 16 states the guard showed them separately --
+  //   9/16 -> sys_gcstop (0x758): `gcStop` was never driven      (driveInputDefaults)
+  //   1/16 -> 0x76's handler: word 0 written at time zero by the
+  //           undriven write port, 360571106 only                 (loadJbc)
+  // In JopCore both are reset registers (RegNext(gcFlushReq) init False, the
+  // memory controller's jbcWrEnReg init False), and the JBC RAM is filled by
+  // the method cache before any bytecode in it runs.
   private val powerUpSeeds = 360571106 +: (1 to 15)
   private lazy val compiledJumpTableRandomX =
     SimConfig.addSimulatorFlag("--x-initial unique").compile(createDut(jumpTableProgram))
@@ -212,20 +213,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
     // Reset
     dut.clockDomain.assertReset()
-    dut.io.jpc_wr #= false
-    dut.io.din #= 0
-    dut.io.jfetch #= false
-    dut.io.jopdfetch #= false
-    dut.io.jbr #= false
-    dut.io.stall #= false
-    dut.io.zf #= false
-    dut.io.nf #= false
-    dut.io.eq #= false
-    dut.io.lt #= false
-    dut.io.irq #= false
-    dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-    dut.io.exc #= false
-    dut.io.ena #= false
+    driveInputDefaults(dut)
+    loadJbc(dut, jumpTableProgram)
     dut.clockDomain.waitSampling()
     dut.clockDomain.deassertReset()
     dut.clockDomain.waitSampling()
@@ -270,20 +259,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, zeroImage)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -306,20 +283,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, zeroImage)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -359,20 +324,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -431,20 +384,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -477,20 +418,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -555,20 +484,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
     bcfSimConfig.compile(createDut(jbcData)).doSim { dut =>
       dut.clockDomain.forkStimulus(period = 10)
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -617,20 +534,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset — same pattern as if_icmplt test (which passes reliably)
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -676,20 +581,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -740,20 +633,8 @@ class BytecodeFetchStageTest extends AnyFunSuite {
 
       // Reset
       dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
+      driveInputDefaults(dut)
+      loadJbc(dut, jbcData)
       dut.clockDomain.waitSampling()
       dut.clockDomain.deassertReset()
       dut.clockDomain.waitSampling()
@@ -877,26 +758,10 @@ class BytecodeFetchStageTest extends AnyFunSuite {
       dut.clockDomain.forkStimulus(period = 10)
 
       // Helper to initialize all inputs to defaults
-      def initInputs(): Unit = {
-        dut.io.jfetch #= false
-        dut.io.jopdfetch #= false
-        dut.io.jbr #= false
-        dut.io.jpc_wr #= false
-        dut.io.din #= 0
-        dut.io.zf #= false
-        dut.io.nf #= false
-        dut.io.eq #= false
-        dut.io.lt #= false
-        dut.io.irq #= false
-        dut.io.irqPending #= true
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-        dut.io.exc #= false
-        dut.io.ena #= false
-        dut.io.stall #= false
-        dut.io.jbcWrAddr #= 0
-        dut.io.jbcWrData #= 0
-        dut.io.jbcWrEn #= false
-      }
+      def initInputs(): Unit = driveInputDefaults(dut)
+      // The vectors' first action is a reset; the RAM is loaded inside it,
+      // once -- a later reset must not undo a `write_jbc`.
+      var jbcLoaded = false
 
       // Initialize before first action
       initInputs()
@@ -941,6 +806,7 @@ class BytecodeFetchStageTest extends AnyFunSuite {
             val cycles = step.cycles.getOrElse(2)
             dut.clockDomain.assertReset()
             initInputs()
+            if (!jbcLoaded) { loadJbc(dut, zeroImage); jbcLoaded = true }
             for (_ <- 0 until cycles) dut.clockDomain.waitRisingEdge()
             dut.clockDomain.deassertReset()
             dut.clockDomain.waitRisingEdge()

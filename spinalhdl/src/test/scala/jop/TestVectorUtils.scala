@@ -60,9 +60,10 @@ object TestVectorUtils {
   def simWave(config: SpinalSimConfig): SpinalSimConfig = {
     // --x-initial 0 as well as the wave flag: Verilator otherwise randomises
     // the ~405 registers in this design that have no reset, from the sim seed,
-    // and a unit test then passes or fails on which seed it drew. That is
-    // item 29 -- "JumpTable integration" sampled an UNDEFINED bytecode on seed
-    // 360571106 because the JBC RAM powered up with garbage. An FPGA powers up
+    // and a unit test then passes or fails on which seed it drew. Randomised,
+    // it also randomises every INPUT a testbench forgets to drive: item 29's
+    // "JumpTable integration" failure on seed 360571106 was two such inputs,
+    // not a register (item 45, BytecodeFetchStageTest). An FPGA powers up
     // at zero; this makes the simulator agree. JOP_SIM_XINIT=random restores
     // the randomisation for deliberately hunting missing resets.
     val base = jop.utils.JopSimDefaults.xInitial(config)
