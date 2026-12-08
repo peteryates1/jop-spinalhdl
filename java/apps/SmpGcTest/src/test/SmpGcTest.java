@@ -787,7 +787,7 @@ public class SmpGcTest {
 	 */
 	/**
 	 * ROOT-CAUSE PROBE. A static IS scanned by getYoungRoots() (via
-	 * addrStaticRefs) no matter which core collects; a core's STACK is not —
+	 * the special block's static-reference slots) no matter which core collects; a core's STACK is not —
 	 * `Native.rdIntMem` reads core-private RAM, so a GC on core 0 cannot see
 	 * core 1's stack at all. Parking `y` here across the window between
 	 * allocating it and storing it makes it reachable to a collector on the

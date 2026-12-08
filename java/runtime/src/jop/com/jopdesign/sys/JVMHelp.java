@@ -255,11 +255,10 @@ wr(' ');
 		CCExc = new ClassCastException();
 		ASExc = new ArrayStoreException();
 
-		// Special-pointer block: 0 boot, 1 jvm, 2 jvmHelp, 3 main,
-		// 4 static refs, 5 static ref count, 6 Cloneable, 7 Serializable.
-		int special = Native.rdMem(1);
-		cloneableAddr = Native.rdMem(special + 6);
-		serializableAddr = Native.rdMem(special + 7);
+		// The special-pointer block's slots are Const.SPECIAL_* (status item 138).
+		int special = Native.rdMem(Const.IMAGE_SPECIAL);
+		cloneableAddr = Native.rdMem(special + Const.SPECIAL_CLONEABLE);
+		serializableAddr = Native.rdMem(special + Const.SPECIAL_SERIALIZABLE);
 		IMSExc = new IllegalMonitorStateException();
 
 		RetryExc = RetryException.instance;
@@ -346,8 +345,8 @@ wr(' ');
 	public static Object makeHWObject(Object o, int address, int idx, int cp) {
 		int ref = Native.toInt(o);
 		int pcl = Native.rdMem(ref+Const.HANDLE_MTAB_ALEN);
-		int p = Native.rdMem(cp-1);
-		p = Native.rdMem(p+1);
+		int p = Native.rdMem(cp+Const.CP_CLASS);		// the factory's class struct
+		p = Native.rdMem(p+Const.CLASS_STATICS);		// its static primitive fields
 		p += idx*2;
 		Native.wrMem(address, p);
 		Native.wrMem(pcl, p+1);
@@ -355,8 +354,8 @@ wr(' ');
 	}
 
 	public static int[] makeHWArray(int len, int address, int idx, int cp) {
-		int p = Native.rdMem(cp-1);
-		p = Native.rdMem(p+1);
+		int p = Native.rdMem(cp+Const.CP_CLASS);		// the factory's class struct
+		p = Native.rdMem(p+Const.CLASS_STATICS);		// its static primitive fields
 		p += idx*2;
 		Native.wrMem(address, p);
 		Native.wrMem(len, p+1);

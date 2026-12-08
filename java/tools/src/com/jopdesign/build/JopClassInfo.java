@@ -31,6 +31,8 @@ import java.util.*;
 import java.util.Map.Entry;
 
 import org.apache.bcel.Constants;
+
+import com.jopdesign.sys.Const;
 import org.apache.bcel.classfile.*;
 
 /**
@@ -785,6 +787,16 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
         }
     }
 
+    /** One class header word, placed by name; two fields on one word is an error. */
+    private void putHeader(int[] hdr, String[] what, int word, int value, String note) {
+        if (what[word] != null) {
+            throw new Error("class header word " + word + " of " + clazz.getClassName()
+                    + " is both '" + what[word] + "' and '" + note + "' -- two CLASS_* fields share it");
+        }
+        hdr[word] = value;
+        what[word] = note;
+    }
+
     public void dump(PrintWriter out, PrintWriter outLinkInfo) {
 
         int i;
@@ -793,7 +805,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
         out.println("//");
         out.println("//\t" + classRefAddress + ": " + clazz.getClassName()+" class info");
         out.println("//");
-        out.println("\t\t" + instSize + ",\t//\tinstance size");
+        // The header is filled BY NAME and then printed in word order, so the
+        // words land where Const (jop.memory.ClassLayout, status item 138)
+        // says -- the microcode, the runtime and JopSim read them from there.
+        int[] hdr = new int[Const.CLASS_HEADR];
+        String[] what = new String[Const.CLASS_HEADR];
 
         // link info: class addresses
         outLinkInfo.println("class "+clazz.getClassName()+" "+methodsAddress+" "+cpoolAddress);
@@ -807,14 +823,14 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             }
         }
 
-        out.println("\t\t" + staticValueVarAddress
-                + ",\t//\tpointer to static primitive fields");
         if (instSize > 31) {
             System.err.println("Error: Object of " + clazz.getClassName()
                     + " to big! Size=" + instSize);
             System.exit(-1);
         }
-        out.println("\t\t" + instGCinfo + ",\t//\tinstance GC info");
+        putHeader(hdr, what, Const.CLASS_SIZE, instSize, "instance size");
+        putHeader(hdr, what, Const.CLASS_STATICS, staticValueVarAddress, "pointer to static primitive fields");
+        putHeader(hdr, what, Const.CLASS_GCINFO, instGCinfo, "instance GC info");
 
         String supname = "null";
         int superAddr = 0;
@@ -823,12 +839,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             superAddr = ((JopClassInfo) appInfo.cliMap.get(supname)).classRefAddress;
         }
         if (!clazz.isInterface()) {
-            out.println("\t\t" + superAddr + ",\t//\tpointer to super class - "
-                    + supname);
+            putHeader(hdr, what, Const.CLASS_SUPER, superAddr, "pointer to super class - " + supname);
             // link info: super address
             outLinkInfo.println(" -super "+superAddr);
         } else {
-            out.println("\t\t" + (-interfaceID) + ",\t//\tinterface ID");
+            putHeader(hdr, what, Const.CLASS_SUPER, -interfaceID, "interface ID");
         }
 
         boolean useSuperInterfaceTable = false;
@@ -836,8 +851,16 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             iftableAddress = ((JopClassInfo) appInfo.cliMap.get(supname)).iftableAddress;
             useSuperInterfaceTable = true;
         }
-        out.println("\t\t" + iftableAddress
-                + ",\t//\tpointer to interface table");
+        putHeader(hdr, what, Const.CLASS_IFTAB, iftableAddress, "pointer to interface table");
+
+        for (i = 0; i < Const.CLASS_HEADR; ++i) {
+            if (what[i] == null) {
+                throw new Error("class header word " + i + " of " + clazz.getClassName()
+                        + " is filled by nothing: Const.CLASS_HEADR is " + Const.CLASS_HEADR
+                        + " but the CLASS_* fields do not cover it");
+            }
+            out.println("\t\t" + hdr[i] + ",\t//\t" + what[i]);
+        }
 
         if (!clazz.isInterface()) {
             out.println("//");

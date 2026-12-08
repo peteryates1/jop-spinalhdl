@@ -24,6 +24,7 @@
  */
 
 package com.jopdesign.build;
+import com.jopdesign.sys.Const;
 import java.io.PrintWriter;
 import java.util.*;
 
@@ -33,8 +34,29 @@ import java.util.*;
  */
 public class StringInfo {
 	
-	// two handles a two word plus reference to char[]
+	/**
+	 * A string literal is laid out PACKED in the image, not as a heap object: a
+	 * 4-word String handle (PTR, MTAB_ALEN, SPACE, TYPE), a 2-word char[]
+	 * handle (PTR, MTAB_ALEN = the length), the String's one field `value`,
+	 * then the characters. The words a full handle would have after TYPE are
+	 * the char[] handle here; a literal lies in the image, outside the handle
+	 * area, so the collector does not treat it as one of its handles.
+	 *
+	 * The packing is a second statement of the handle layout, which
+	 * jop.memory.HandleLayout defines (status item 119 missed it; found under
+	 * item 138). It holds only while a handle's first four words are PTR,
+	 * MTAB_ALEN, SPACE and TYPE in that order, so that is checked here rather
+	 * than assumed: a different layout must fail the link, not the board.
+	 */
 	final static int STR_OBJ_LEN = 4+2+1;
+	static {
+		if (Const.HANDLE_PTR != 0 || Const.HANDLE_MTAB_ALEN != 1
+				|| Const.HANDLE_SPACE != 2 || Const.HANDLE_TYPE != 3) {
+			throw new Error("string literals are packed as handle words PTR, MTAB_ALEN, SPACE, TYPE = 0..3,"
+					+ " but Const has " + Const.HANDLE_PTR + ", " + Const.HANDLE_MTAB_ALEN + ", "
+					+ Const.HANDLE_SPACE + ", " + Const.HANDLE_TYPE + " -- StringInfo.dump must follow HandleLayout");
+		}
+	}
 
 	public static HashMap usedStrings = new HashMap();
 	public static List list = new LinkedList();
@@ -110,16 +132,16 @@ public class StringInfo {
 		out.println("\t//\t"+addrCnt+"\t"+getSaveString());
 	}
 	
-	public void dump(PrintWriter out, JopClassInfo strcli, int arrygcinfo) {
+	public void dump(PrintWriter out, JopClassInfo strcli) {
 
 		int addr = stringTableAddress+startAddress;
 		commentary(string, addr, out);
-		out.println("\t"+(addr+6)+",\t//\tOFF_PTR -> the `value` field");
-		out.println("\t"+strcli.methodsAddress+",\t//\tOFF_MTAB_ALEN: String mtab");
-		out.println("\t0,\t//\tOFF_SPACE");
-		out.println("\t0,\t//\tOFF_TYPE: IS_OBJ");
-		out.println("\t"+(addr+7)+",\t//\tchar[] handle -> first element");
-		out.println("\t"+string.length()+",\t//\tarray length in the handle");
+		out.println("\t"+(addr+6)+",\t//\tHANDLE_PTR -> the `value` field");
+		out.println("\t"+strcli.methodsAddress+",\t//\tHANDLE_MTAB_ALEN: String mtab");
+		out.println("\t0,\t//\tHANDLE_SPACE");
+		out.println("\t0,\t//\tHANDLE_TYPE: IS_OBJ");
+		out.println("\t"+(addr+7)+",\t//\tchar[] HANDLE_PTR -> first element");
+		out.println("\t"+string.length()+",\t//\tchar[] HANDLE_MTAB_ALEN: the length");
 		out.println("\t"+(addr+4)+",\t//\t`value` -> the char[] handle");
 			
 		byte chrsp[] = null;

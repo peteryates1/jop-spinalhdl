@@ -91,7 +91,7 @@ public class Startup {
 
 			// Memory size: use hardware-configured value if available,
 			// otherwise fall back to legacy fixed heap.
-			int appEnd = Native.rdMem(0);
+			int appEnd = Native.rdMem(Const.IMAGE_LEN);
 			int hwMemEnd = Native.rdMem(Const.IO_MEM_SIZE);
 			if (hwMemEnd > appEnd) {
 				mem_size = hwMemEnd;
@@ -100,8 +100,8 @@ public class Startup {
 			}
 
 			JVMHelp.wr("GC init...\n");
-			val = Native.rdMem(1);		// pointer to 'special' pointers
-			GC.init(mem_size, val+4);
+			val = Native.rdMem(Const.IMAGE_SPECIAL);	// pointer to 'special' pointers
+			GC.init(mem_size, val);
 			JVMHelp.wr("GC done\n");
 
 			started = true;
@@ -124,16 +124,16 @@ public class Startup {
 		if (val == 0) {
 			// only CPU 0 invokes main()
 			JVMHelp.wr("M0\n");
-			val = Native.rdMem(1);		// pointer to 'special' pointers
-			val = Native.rdMem(val+3);	// pointer to main method structure
+			val = Native.rdMem(Const.IMAGE_SPECIAL);	// pointer to 'special' pointers
+			val = Native.rdMem(val+Const.SPECIAL_MAIN);	// pointer to main method structure
 			Native.invoke(0, val);		// call main (with null pointer on TOS
 			exit();
 		} else {
 			// Non-zero cores: invoke main() directly.
 			// The microcode cpux_loop already waited for IO_SIGNAL,
 			// so GC, clazzinit, and JVMHelp are initialized by core 0.
-			val = Native.rdMem(1);
-			val = Native.rdMem(val+3);
+			val = Native.rdMem(Const.IMAGE_SPECIAL);
+			val = Native.rdMem(val+Const.SPECIAL_MAIN);
 			Native.invoke(0, val);
 			for (;;) {
 				;			// busy loop for other CPUs exit
@@ -186,10 +186,9 @@ public class Startup {
 	}
 	static void clazzinit() {
 
-		// +8, not +6: two special pointers were appended for the Cloneable and
-		// Serializable class-info addresses. Microcode only reads slots 1 and 2
-		// (jjp/jjhp), so appending is safe, but this offset must follow.
-		int table = Native.rdMem(1)+8;		// start of clinit table
+		// The <clinit> table follows the special-pointer block (Const.SPECIAL_PTRS
+		// words, status item 138; it was a literal 8, and before that a stale 6).
+		int table = Native.rdMem(Const.IMAGE_SPECIAL)+Const.SPECIAL_PTRS;	// start of clinit table
 		int cnt = Native.rdMem(table);		// number of methods
 		++table;
 		for (int i=0; i<cnt; ++i) {

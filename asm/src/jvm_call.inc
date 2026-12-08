@@ -172,8 +172,8 @@ interface_pointer_ok:
 			wait
 			ldmrd		 		// vt on TOS
 
-			ldi	1				// pointer to interface table
-			sub					// befor method table
+			ldi	IFTAB_BELOW_MTAB	// the interface table pointer, in the class
+			sub					// header before the method table
 			stmrac				// read interface table address
 			wait
 			wait
@@ -227,7 +227,7 @@ invokesuper:					// this was invokespecial, replaced in JOPizer when calling sup
 			stm	old_vp
 
 								// cp is already loaded!
-			ldi	1				// at address cp-1 is the pointer to class structure
+			ldi	CLASS_PTR_BELOW_CP	// below cp is the pointer to the class struct (class.inc)
 			sub
 
 			stmraf				// read pointer to class of method
@@ -235,7 +235,7 @@ invokesuper:					// this was invokespecial, replaced in JOPizer when calling sup
 			wait
 			ldmrd		 		// read ext. mem
 
-			ldi	3				// superclass pointer is at offset 3
+			ldi	CLASS_SUPER		// the class struct's super class pointer
 			add
 
 			stmrac				// read pointer to superclass
@@ -243,7 +243,7 @@ invokesuper:					// this was invokespecial, replaced in JOPizer when calling sup
 			wait
 			ldmrd		 		// read ext. mem
 
-			ldi	5				// "super" method table is at superclass+5
+			ldi	CLASS_HEADR		// the super class's method table follows its header
 			add
 
 			jmp	invoke_addoffset

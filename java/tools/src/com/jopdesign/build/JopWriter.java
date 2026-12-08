@@ -27,6 +27,8 @@
  */
 package com.jopdesign.build;
 
+import com.jopdesign.sys.Const;
+
 import java.io.*;
 import java.util.*;
 
@@ -49,10 +51,17 @@ public class JopWriter {
 
 	public void write() {
 
-		out.print("\t"+jz.length+",");
-		out.println("//\tlength of the application in words (including this word)");
-		out.print("\t"+jz.pointerAddr+",");
-		out.println("//\tpointer to special pointers = address of 'special' pointer");
+		// The image header, by name (Const.IMAGE_*, status item 138).
+		int[] head = new int[2];
+		String[] headWhat = new String[2];
+		head[Const.IMAGE_LEN] = jz.length;
+		headWhat[Const.IMAGE_LEN] = "length of the application in words (including this word)";
+		head[Const.IMAGE_SPECIAL] = jz.pointerAddr;
+		headWhat[Const.IMAGE_SPECIAL] = "pointer to special pointers = address of 'special' pointer";
+		for (int i=0; i<2; ++i) {
+			out.print("\t"+head[i]+",");
+			out.println("//\t"+headWhat[i]);
+		}
 
 		System.out.println((((jz.pointerAddr-JopClassInfo.cntValueStatic
 				-JopClassInfo.cntRefStatic)*4-8+512)/1024)+"KB instruction");
@@ -66,30 +75,40 @@ public class JopWriter {
 		out.println("//");
 		out.println("//\tspecial pointer at "+jz.pointerAddr+":");
 		out.println("//");
-		out.println("\t\t"+JopClassInfo.bootAddress+",\t// pointer to boot method struct: "+
-				JOPizer.startupClass+":"+JOPizer.bootMethod);
-//		int jvmptr = appinfo.fistNonObjectMethod(AppInfo.jvmClass);
-//		int helpptr = appinfo.fistNonObjectMethod(AppInfo.helpClass);
-
-		out.println("\t\t"+JopClassInfo.jvmAddress+",\t// pointer to first non Object method struct of class JVM");
-		out.println("\t\t"+JopClassInfo.jvmHelpAddress+",\t// pointer to first non Object method struct of of class JVMHelp");
-		out.println("\t\t"+JopClassInfo.mainAddress+",\t// pointer to main method struct");
-		out.println("\t\t"+JopClassInfo.addrRefStatic+",\t// pointer to static reference fields");
-		out.println("\t\t"+JopClassInfo.cntRefStatic+",\t// number of static reference fields");
+		// The block is filled BY NAME and printed in slot order, so each pointer
+		// lands where Const (jop.memory.ClassLayout, status item 138) says --
+		// Startup, JVMHelp, GC, JopSim and the boot microcode read it there.
+		int[] slot = new int[JOPizer.PTRS];
+		String[] what = new String[JOPizer.PTRS];
+		putSpecial(slot, what, Const.SPECIAL_BOOT, JopClassInfo.bootAddress,
+				"pointer to boot method struct: "+JOPizer.startupClass+":"+JOPizer.bootMethod);
+		putSpecial(slot, what, Const.SPECIAL_JVM, JopClassInfo.jvmAddress,
+				"pointer to first non Object method struct of class JVM");
+		putSpecial(slot, what, Const.SPECIAL_JVMHELP, JopClassInfo.jvmHelpAddress,
+				"pointer to first non Object method struct of of class JVMHelp");
+		putSpecial(slot, what, Const.SPECIAL_MAIN, JopClassInfo.mainAddress,
+				"pointer to main method struct");
+		putSpecial(slot, what, Const.SPECIAL_STATIC_REFS, JopClassInfo.addrRefStatic,
+				"pointer to static reference fields");
+		putSpecial(slot, what, Const.SPECIAL_STATIC_REF_CNT, JopClassInfo.cntRefStatic,
+				"number of static reference fields");
 		// Arrays implement Cloneable and Serializable but have no class struct
 		// to hold an interface table, so the runtime needs these addresses to
 		// answer `(Cloneable) someArray`. 0 when the interface is not linked in,
 		// which is correct: no cast to it can appear either.
-		out.println("\t\t"+JopClassInfo.cloneableAddress+",\t// java.lang.Cloneable class info (0 if absent)");
-		out.println("\t\t"+JopClassInfo.serializableAddress+",\t// java.io.Serializable class info (0 if absent)");
-		// Emitted count must equal JOPizer.PTRS, which is what positions the
-		// string table and every address after it. A mismatch corrupts the whole
-		// image and surfaces only as a download checksum failure.
-		final int emittedPtrs = 8;
-		if (emittedPtrs != JOPizer.PTRS) {
-			throw new Error("special pointer block: emitting " + emittedPtrs
-					+ " words but JOPizer.PTRS is " + JOPizer.PTRS
-					+ " — every address after the block would be wrong");
+		putSpecial(slot, what, Const.SPECIAL_CLONEABLE, JopClassInfo.cloneableAddress,
+				"java.lang.Cloneable class info (0 if absent)");
+		putSpecial(slot, what, Const.SPECIAL_SERIALIZABLE, JopClassInfo.serializableAddress,
+				"java.io.Serializable class info (0 if absent)");
+		// Every slot filled, so the block is exactly JOPizer.PTRS words -- what
+		// positions the string table and every address after it. A gap would
+		// corrupt the whole image and surface only as a download checksum failure.
+		for (int i=0; i<JOPizer.PTRS; ++i) {
+			if (what[i] == null) {
+				throw new Error("special pointer block: slot " + i + " of " + JOPizer.PTRS
+						+ " is filled by nothing -- every address after the block would be wrong");
+			}
+			out.println("\t\t"+slot[i]+",\t// "+what[i]);
 		}
 
 		if (JopClassInfo.mainAddress==0 || JopClassInfo.mainAddress==-1) {
@@ -106,6 +125,16 @@ public class JopWriter {
 
 		out.close();
 
+	}
+
+	/** One special-pointer slot, placed by name; two pointers in one slot is an error. */
+	private static void putSpecial(int[] slot, String[] what, int idx, int value, String note) {
+		if (what[idx] != null) {
+			throw new Error("special pointer block: slot " + idx + " is both '" + what[idx]
+					+ "' and '" + note + "' -- two SPECIAL_* fields share it");
+		}
+		slot[idx] = value;
+		what[idx] = note;
 	}
 
 	private int dumpByteCode() {
@@ -183,7 +212,7 @@ public class JopWriter {
 		Iterator i = StringInfo.list.iterator();
 		while(i.hasNext()) {
 			StringInfo si = (StringInfo)i.next();
-			si.dump(out, strcli, StringInfo.stringTableAddress+JOPizer.CLASSINFO_NONREFARRY);
+			si.dump(out, strcli);
 		}
 	}
 }

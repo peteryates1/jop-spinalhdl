@@ -16,7 +16,7 @@ Sections are ordered by descending risk.
 | 4 | I/O addresses | Partial — generated but microcode hardcoded | High | Reads/writes wrong device |
 | 5 | Memory / heap | **NO** — Startup.java unaware of stack regions | High | Heap/stack collision |
 | 6 | Jopa assembler | **NO** | High | ROM/RAM layout mismatch |
-| 7 | JOPizer linker | **NO** | High | Class struct / method size mismatch |
+| 7 | JOPizer linker | Class structures YES — one definition, `ClassLayoutTest` (item 138); method size per config | Medium | Class struct / method size mismatch |
 | 8 | Device register maps | **NO** | High | Driver misreads device status |
 | 9 | Stack layout | **NO** — STACK_OFF=64 assumed | Medium | Scratch area corruption |
 | 10 | Clock / baud rate | **NO** | Medium | UART garbage, timing drift |
@@ -101,8 +101,12 @@ handle words take it from there:
 | 7 | `MEM` | scoped-memory area (was 5, the grey link's word, until item 119) |
 | — | `SIZE` = 8 | words per handle |
 
-JOPizer has no part in this: it never lays out handles (this section used to
-say it did, and omitted the microcode, the RTL and `OFF_ELEM`).
+JOPizer lays out one kind of handle: string literals, packed in the image as a
+4-word String handle and a 2-word `char[]` handle (`StringInfo.dump`). Item 119
+said it laid out none; item 138 found the packing, and the link now fails
+unless `PTR`, `MTAB_ALEN`, `SPACE` and `TYPE` are words 0-3 (§7). This section
+used to name JOPizer as the other side and omit the microcode, the RTL and
+`OFF_ELEM`.
 
 ### Validation
 
@@ -293,50 +297,57 @@ architecture assumptions about class structure and method sizing.
 | Constant | File | Value | Purpose |
 |----------|------|-------|---------|
 | `METHOD_MAX_SIZE` | `JOPizer.java` | 2048 | Max method bytecode bytes |
-| `CLS_HEAD` | `ClassStructConstants.java` | 5 | Class header size (words) |
-| `METH_STR` | `ClassStructConstants.java` | 2 | Method table entry size (words) |
-| `IMPORTANT_PTRS` | `JOPizer.java` | 12 | **Dead** — see the note below |
+| `CLS_HEAD` | `ClassStructConstants.java` = `Const.CLASS_HEADR` | 5 | Class header size (words) |
+| `METH_STR` | `ClassStructConstants.java` = `Const.METH_STR` | 2 | Method table entry size (words) |
+| `PTRS` | `JOPizer.java` = `Const.SPECIAL_PTRS` | 8 | Special-pointer block size (words) |
 
-### Class structure layout
+### Class structure layout — one definition since item 138
 
-These offsets define the in-memory layout of JOP class/method structures.
-They are used by both JOPizer (linking) and the GC (scanning). Both must
-agree on the layout.
+`spinalhdl/src/main/scala/jop/memory/ClassLayout.scala` defines the three
+structures JOPizer lays out in the image and every other side reads by offset.
+The RTL knows nothing of them.
 
-**Corrected 2026-09-02.** Four of the five rows below named the wrong file, and
-one named a consumer that does not exist. `ClassStructConstants.java` is 44 lines
-and defines exactly **two** constants — `CLS_HEAD` and `METH_STR`. Anyone
-following this table to centralise the layout would have edited the half with no
-effect on the runtime. Verified against the source, not against intent
-([current-status.md item 138](../current-status.md#item-138)).
+| Structure | Words (`Const` name = value) |
+|-----------|------------------------------|
+| Image header | `IMAGE_LEN` 0 (length; the loader takes the first word received), `IMAGE_SPECIAL` 1 (address of the special-pointer block) |
+| Class struct header | `CLASS_SIZE` 0, `CLASS_STATICS` 1, `CLASS_GCINFO` 2, `CLASS_SUPER` 3, `CLASS_IFTAB` 4; `CLASS_HEADR` 5 words, then the method table (`METH_STR` 2 words per entry) |
+| From a method table | `MTAB2CLINFO` -5, `MTAB2GC_INFO` -3, `MTAB2IFTAB` -1 (derived, never restated) |
+| From a constant pool | `CP_CLASS` -1: the pool's class struct |
+| Special-pointer block | `SPECIAL_BOOT` 0, `JVM` 1, `JVMHELP` 2, `MAIN` 3, `STATIC_REFS` 4, `STATIC_REF_CNT` 5, `CLONEABLE` 6, `SERIALIZABLE` 7; `SPECIAL_PTRS` 8 words, then the `<clinit>` table |
 
-| Constant | File | Value | Also in |
-|----------|------|-------|---------|
-| `CLS_HEAD` | `ClassStructConstants.java` | 5 | GC.java header scanning |
-| `METH_STR` | `ClassStructConstants.java` | 2 | Microcode only (`jvm.asm`'s `dup; add`) — **not** the RTL |
-| `MTAB2CLINFO` | `ConstGenerator.scala` → `Const.java` | -5 | **No consumer anywhere** |
-| `MTAB2GC_INFO` | `ConstGenerator.scala` → `Const.java` | -3 | GC.java |
-| `CLINITS_OFFSET` | `JOPizer.java` | 11 | **Dead, and wrong** — the real offset is 8 |
+`ClassLayout` `require`s each structure contiguous and each word used once, and
+`IMAGE_LEN` and `SPECIAL_BOOT` to be 0 — both are read with no offset.
 
-Three of those corrections carry a warning rather than just a filename:
+| Side | How it gets the layout |
+|------|------------------------|
+| Java runtime (`GC`, `JVM`, `JVMHelp`, `Startup`) and JopSim | `Const.java`, written by `ConstGenerator` from `ClassLayout` |
+| JOPizer (the side that lays them out) | `Const.java` too: `JopClassInfo` and `JopWriter` fill the header and the special block BY NAME (`putHeader`/`putSpecial`, which throw on a gap or a collision) and print them in word order; `CLS_HEAD`, `METH_STR` and `PTRS` are `Const` values |
+| Microcode | `asm/src/class.inc` (`jvm.asm` includes it): the boot reads of the image header and the special block, `invokesuper`'s class-struct walk and `invokeinterface`'s interface table. A checked copy: `ClassLayoutTest` requires it to equal `ClassLayout.asmInclude` |
 
-- **`METH_STR` is not in the RTL.** A search for `meth_str|mtab|iftab` across
-  `spinalhdl/src/main` (excluding the generator) returns nothing. The linker
-  pre-scales the method-table index — `JopClassInfo.java:701`, `* METH_STR << 8`
-  — so the hardware only adds an offset it never interprets. "Pipeline method
-  dispatch" was wrong.
-- **`CLINITS_OFFSET = 11` contradicts the live layout.** The clinit table starts
-  at `special + PTRS` = `special + 8` (`Startup.java:270`, `JOPizer.java:59`).
-  The constant is unused; trusting it shifts the table by three words and the
-  symptom is a garbage method-struct pointer at boot.
-- **`IMPORTANT_PTRS = 12` is dead too**, and sits in a block of six stale
-  constants at `JOPizer.java:61-66`, one of which
-  (`CLASSINFO_REFARRY`) is already self-inconsistent with its neighbours.
+**`RAM_CP`** (1) is not in `ClassLayout`: it is where Jopa puts the microcode
+variable `cp`, which it numbers in declaration order. `ClassLayoutTest` reads
+that order from `jvm.asm` and holds `Const.RAM_CP` to it.
 
-The class header's **word 1** — the static-field-block pointer, read at boot by
-`JVMHelp.java:312-313` and `:321-322` as a bare `rdMem(p+1)` — has **no named
-constant in any language**. It is the field a reorder driven by this table would
-silently miss.
+**String literals are packed handles.** `StringInfo.dump` lays each literal out
+as a 4-word String handle, a 2-word `char[]` handle, the `value` field and the
+characters — a second statement of the handle layout (§2) that item 119 missed.
+It now fails the link unless `HANDLE_PTR`..`HANDLE_TYPE` are words 0-3.
+
+Removed with item 138: `JOPizer.IMPORTANT_PTRS`, `CLINITS_OFFSET` (11; the real
+offset was 8) and the four `GCINFO_*`/`CLASSINFO_*` constants, all dead and one
+self-inconsistent.
+
+**`METH_STR` is not in the RTL.** The linker pre-scales the method-table index
+(`* METH_STR << 8`), so the hardware only adds an offset it never interprets.
+
+### Validation (class structures)
+
+`ClassLayoutTest` (unit tests, `jop.memory`): `class.inc` equals
+`asmInclude`; the microcode uses the names, with no bare literal beside a
+class-structure comment; `Const.java` carries every field, public; JOPizer
+fills by name and the dead constants are gone; `StringInfo` checks the handle
+layout; the runtime and JopSim have no numeric offsets; `RAM_CP` matches
+Jopa's numbering.
 
 ### What breaks
 
@@ -345,7 +356,7 @@ silently miss.
 - `METHOD_MAX_SIZE` too large for cache: method loads past cache end,
   bytecode fetch returns garbage.
 
-### Validation
+### Validation (method size)
 
 **NONE** between JOPizer and hardware cache size. JOPizer allows 2048 bytes;
 the hardware cache held 512 words (2048 bytes at 4 bytes/word) until

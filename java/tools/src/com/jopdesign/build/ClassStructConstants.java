@@ -20,6 +20,8 @@
 
 package com.jopdesign.build;
 
+import com.jopdesign.sys.Const;
+
 /**
  * Constant definitions for JOPizer
  * 
@@ -29,16 +31,14 @@ package com.jopdesign.build;
 public class ClassStructConstants {
 
 	/**
-	 * Size of the class header.
-	 * Difference between class pointer and mtab pointer.
-	 * 
-	 * If changed than also change in GC.java and JVM.java
-	 * (checkcast, instanceof). 
+	 * Size of the class header: the method table starts this many words
+	 * after the class struct. From Const (jop.memory.ClassLayout, status
+	 * item 138) -- the runtime, the microcode and JopSim read the same.
 	 */
-	static final int CLS_HEAD = 5;
+	static final int CLS_HEAD = Const.CLASS_HEADR;
 	/**
 	 * Size of a method table entry.
 	 */
-	static final int METH_STR = 2;
+	static final int METH_STR = Const.METH_STR;
 
 }

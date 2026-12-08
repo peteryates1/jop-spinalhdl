@@ -22,6 +22,7 @@
 package com.jopdesign.build;
 
 import com.jopdesign.common.bcel.CustomAttribute;
+import com.jopdesign.sys.Const;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -54,17 +55,10 @@ public class JOPizer extends OldAppInfo implements Serializable {
 	 * MUST match what JopWriter actually emits there — it is what places the
 	 * string table and everything after it. Getting it wrong shifts every
 	 * address in the image and shows up only as a download checksum mismatch,
-	 * with no hint of the cause. Startup's clinit-table offset must follow it
-	 * too. JopWriter asserts the two agree.
+	 * with no hint of the cause. From Const (jop.memory.ClassLayout, status
+	 * item 138), as are the slots JopWriter fills and the readers use.
 	 */
-	public static final int PTRS = 8;
-
-	public static final int IMPORTANT_PTRS = 12;
-	public static final int GCINFO_NONREFARRY = 6; // gci is at -1 from classinfo
-	public static final int CLASSINFO_NONREFARRY = GCINFO_NONREFARRY + 1;
-	public static final int GCINFO_REFARRY = GCINFO_NONREFARRY+2; // gci must be at classinfo-1
-	public static final int CLASSINFO_REFARRY = GCINFO_NONREFARRY + 1;
-	public static final int CLINITS_OFFSET = 11;
+	public static final int PTRS = Const.SPECIAL_PTRS;
 
 	public static final boolean CACHE_INVAL = false;
 	public static final boolean USE_RTTM = false;

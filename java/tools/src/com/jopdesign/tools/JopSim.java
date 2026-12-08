@@ -203,11 +203,12 @@ public class JopSim {
 		// started at STACK_OFF and every getSP() read 2 below the board's
 		// (StackLimitTest's differential, status item 189).
 		sp = Const.STACK_OFF + 2;
-		int ptr = readMem(1, Access.INTERN);
-		jjp = readMem(ptr+1, Access.INTERN);
-		jjhp = readMem(ptr+2, Access.INTERN);
+		// The image header and the special-pointer block, by name (status item 138).
+		int ptr = readMem(Const.IMAGE_SPECIAL, Access.INTERN);
+		jjp = readMem(ptr+Const.SPECIAL_JVM, Access.INTERN);
+		jjhp = readMem(ptr+Const.SPECIAL_JVMHELP, Access.INTERN);
 
-		invokestatic(ptr);
+		invokestatic(ptr+Const.SPECIAL_BOOT);
 	}
 
 	void noim(int instr) {
@@ -345,9 +346,9 @@ public class JopSim {
 
 		checkNullPointer(ref);
 
-		int vt = readMem(cp-1, Access.CLINFO);
-		int sup = readMem(vt+3, Access.CLINFO);
-		vt = sup+5;
+		int vt = readMem(cp+Const.CP_CLASS, Access.CLINFO);		// this class's struct
+		int sup = readMem(vt+Const.CLASS_SUPER, Access.CLINFO);	// its super class
+		vt = sup+Const.CLASS_HEADR;								// whose method table follows its header
 
 		invoke(vt+off);
 	}
@@ -375,7 +376,7 @@ public class JopSim {
 		checkNullPointer(ref);
 
 		int vt = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.MVB);
-		int it = readMem(vt-1, Access.CLINFO);
+		int it = readMem(vt+Const.MTAB2IFTAB, Access.CLINFO);
 
 		int mp = readMem(it+off, Access.IFTAB);
 		invoke(mp);

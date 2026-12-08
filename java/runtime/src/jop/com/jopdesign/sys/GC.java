@@ -268,7 +268,9 @@ public class GC {
 	public static int nurseryAllocPtr;  // bump pointer, grows DOWN from nurseryTop
 	public static int tenureTop;        // top of tenure allocation (== nurseryBase; == heap end when !gen)
 
-	static int addrStaticRefs;
+	/** The special-pointer block (Const.SPECIAL_*, status item 138): the static
+	 *  reference fields' address and count are slots in it. */
+	static int addrSpecial;
 
 	static Object mutex;
 
@@ -543,9 +545,9 @@ public class GC {
 	static int compactDst;     // compaction destination pointer
 	static int newUseList;     // rebuilt use list during compaction
 
-	static void init(int mem_size, int addr) {
-		addrStaticRefs = addr;
-		mem_start = Native.rdMem(0);
+	static void init(int mem_size, int special) {
+		addrSpecial = special;
+		mem_start = Native.rdMem(Const.IMAGE_LEN);
 		// align mem_start to 8 word boundary for the
 		// conservative handle check
 		mem_start = (mem_start+7)&0xfffffff8;
@@ -821,8 +823,8 @@ public class GC {
 	 *
 	 */
 	private static void getStaticRoots() {
-		int addr = Native.rdMem(addrStaticRefs);
-		int cnt = Native.rdMem(addrStaticRefs+1);
+		int addr = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REFS);
+		int cnt = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REF_CNT);
 		int memStart = mem_start, hEnd = handleEnd, markVal = toSpace;
 		for (int i=0; i<cnt; ++i) {
 			pushFast(Native.rdMem(addr+i), memStart, hEnd, markVal);
@@ -2036,8 +2038,8 @@ public class GC {
 				}
 			}
 		}
-		int addr = Native.rdMem(addrStaticRefs);
-		cnt = Native.rdMem(addrStaticRefs+1);
+		int addr = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REFS);
+		cnt = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REF_CNT);
 		for (i = 0; i < cnt; ++i) pushYoung(Native.rdMem(addr+i));
 		// The other cores' stacks — invisible to everything above.
 		scanOtherCoreRoots(true);

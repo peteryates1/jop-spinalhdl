@@ -6,7 +6,7 @@
 package jop.generate
 
 import jop.config._
-import jop.memory.{HandleLayout, JopIoSpace}
+import jop.memory.{ClassLayout, HandleLayout, JopIoSpace}
 import jop.io.{DeviceTypes, IoAddressAllocator}
 
 /**
@@ -238,21 +238,12 @@ object ConstGenerator {
 ${HandleLayout.fields.map { case (n, w) => s"         |\tpublic static final int HANDLE_$n = $w;" }.mkString("\n")}
          |
          |	// ====================================================================
-         |	// Class structure constants (architectural, never change)
+         |	// The linked image's class structures (jop.memory.ClassLayout, item
+         |	// 138): image header, class-struct header, special-pointer block.
+         |	// JOPizer lays them out from these; the microcode's class.inc copies them.
          |	// ====================================================================
          |
-         |	/** Size of class header part (difference between class struct and method table) */
-         |	static final int CLASS_HEADR = 5;
-         |	/** Size of instance relative to class struct */
-         |	public static final int CLASS_SIZE = 0;
-         |	/** Pointer to super class relative to class struct */
-         |	public static final int CLASS_SUPER = 3;
-         |	/** Interface table pointer relative to class struct */
-         |	static final int CLASS_IFTAB = 4;
-         |	/** Class info start relative to start of MTAB */
-         |	public static final int MTAB2CLINFO = -5;
-         |	/** GC_INFO field relative to start of MTAB */
-         |	static final int MTAB2GC_INFO = -3;
+${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic static final int ${f.name} = ${f.value};").mkString("\n")}
          |
          |	// ====================================================================
          |	// Stack configuration

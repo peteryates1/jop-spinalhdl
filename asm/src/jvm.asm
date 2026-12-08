@@ -169,6 +169,10 @@ stack_init	= 64
 // (status item 119).
 #include "handle.inc"
 
+// The linked image's class structures and special-pointer block, a checked
+// copy of jop.memory.ClassLayout (status item 138).
+#include "class.inc"
+
 //
 //	io address are negativ memory addresses
 //
@@ -1111,9 +1115,9 @@ cf_done:
 
 cpux_boot:
 //
-//	Load mp from the second word in ram.
+//	Load mp from the image header's special-pointer word (class.inc).
 //
-			ldi	1
+			ldi	IMAGE_SPECIAL
 			stmra
 			wait
 			wait
@@ -1124,7 +1128,7 @@ cpux_boot:
 //	load pointer to main struct and invoke
 //
 			ldm	mp			// pointer to 'special' pointer list
-			ldi	1
+			ldi	SPECIAL_JVM	// its JVM slot (class.inc)
 			add
 			dup
 
@@ -1134,7 +1138,7 @@ cpux_boot:
 			ldmrd			 	// read ext. mem
 			stm	jjp
 
-			ldi	1
+			ldi	SPECIAL_JVM_TO_JVMHELP	// on to the JVMHelp slot
 			add
 			stmra				// read jjhp
 			wait
