@@ -59,9 +59,14 @@ object MemoryStyle {
     * layer (status item 173), where `FpgaFamily.memoryStyle` stood until
     * 2026-11-03 with the same answer: LPM on every Altera family -- MAX 10's
     * inference cannot initialise a memory from $readmemb, and on Cyclone IV
-    * LPM matches the proven jopmin approach -- and Generic elsewhere. */
-  def of(family: FpgaFamily): MemoryStyle = family.manufacturer match {
-    case Manufacturer.Altera => AlteraLpm()
+    * LPM matches the proven jopmin approach -- and Generic elsewhere.
+    *
+    * Takes the BOOT MODE because an LPM memory names its microcode variant by
+    * path (see [[AlteraLpm]]), and this is the one place that path is made:
+    * `JopConfig.resolvedSystems` calls it for every system, and every
+    * generation path elaborates the resolved systems (status item 124). */
+  def of(family: FpgaFamily, bootMode: BootMode): MemoryStyle = family.manufacturer match {
+    case Manufacturer.Altera => AlteraLpm(MicrocodePaths.mifDirFromQuartus(bootMode))
     case _                   => Generic
   }
 
@@ -133,9 +138,20 @@ object MemoryStyle {
     }
   }
 
-  /** @param mifBasePath  Directory containing rom.mif / ram.mif, relative to Quartus project.
-    *                      Default suits jop-spinalhdl internal builds (fpga/<board>/ projects). */
-  case class AlteraLpm(mifBasePath: String = "../../build/microcode/serial") extends MemoryStyle {
+  /** @param mifBasePath  Directory holding rom.mif / ram.mif, written relative
+    *   to the generated Quartus project. It becomes the megafunctions' LPM_FILE
+    *   generic and Quartus initialises the ROM and stack RAM from it; the
+    *   `initBigInt`/`initData` handed to createRom/createRam are DISCARDED. So
+    *   this path, and nothing else, decides which microcode variant -- serial,
+    *   flash or simulation -- is in an Altera bitstream.
+    *
+    *   NO DEFAULT. It was `../../build/microcode/serial`: the serial variant,
+    *   two levels up where a generated project sits three, and exactly one of
+    *   the three callers of `JopTopVerilog.generate` replaced it. Made by
+    *   `MemoryStyle.of(family, bootMode)`, and `JopConfig.resolvedSystems`
+    *   re-derives it for every LPM core from that core's boot mode, so a path
+    *   an unresolved config carries is never the one built (status item 124). */
+  case class AlteraLpm(mifBasePath: String) extends MemoryStyle {
     def createRom(width: Int, addrWidth: Int, depth: Int,
                   combinationalAddr: UInt, registeredAddr: UInt,
                   initBigInt: Option[Seq[BigInt]],

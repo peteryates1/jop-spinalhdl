@@ -81,6 +81,13 @@ case class BuildLayout(
     instance.fold(javaDir(preset, args))(i => s"${javaDir(preset, args)}/$i")
   def asmDir     = sub(asm) _
 
+  /** A Quartus project directory standing for EVERY configuration's, for a
+    * path that must be written before the configuration is named -- the
+    * microcode `.mif` path baked into the Verilog (status item 124). Exact,
+    * not an approximation: `configName` is one path component (sanitise strips
+    * `/`), so every configuration's project sits at this depth. */
+  def quartusDirOfAnyConfig: String = quartusDir("config", Nil)
+
   /** Where a STANDALONE top goes -- a single component or testbench emitted on
     * its own (`Shift`, `MethodCacheTb`, an exerciser), not part of a preset.
     *

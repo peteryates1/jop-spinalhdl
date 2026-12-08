@@ -537,18 +537,26 @@ chip on the board. Wrong device in config silently produces wrong timing.
 |----------|------|-------|-------|
 | `memoryStyle` | `JopCoreConfig.scala:307` | Generic or AlteraLpm | ROM/RAM instantiation style |
 | FPGA family | `Parts.scala:44-50` | CycloneIV → AlteraLpm, Artix7 → Generic | Auto-derived |
-| ROM .mif path | `MemoryStyle.scala:124` | `../../build/microcode/serial/rom.mif` | Hardcoded relative path |
-| RAM .mif path | `MemoryStyle.scala:141` | `../../build/microcode/serial/ram.mif` | Hardcoded relative path |
+| ROM/RAM .mif directory | `MemoryStyle.of(family, bootMode)` (`JopCoreConfig.scala`) via `MicrocodePaths.mifDirFromQuartus` | `../../../build/microcode/<boot mode>` | Derived from the boot mode at the Quartus project's depth during `JopConfig.resolvedSystems`; no default (item 124) |
 
 ### What breaks
 
 - AlteraLpm on Xilinx: LPM BlackBox instantiation fails at synthesis.
-- Wrong .mif path: ROM initializes to zeros, processor executes garbage.
+- Wrong .mif path: Quartus stops with `Error (127001)` if the path resolves
+  nowhere. The path also chooses the microcode VARIANT: a Simulation-mode design
+  given the serial .mif sits in the download handshake (the `ep4cgx150BramGc`
+  failure). Generated projects carry no `SEARCH_PATH`: Quartus resolves an
+  LPM_FILE literal against each search directory too, which let a nested
+  checkout load its parent's .mif (item 124).
 - Generic on Altera: works but wastes LEs vs LPM (timing may fail).
 
 ### Validation
 
-**NONE** — .mif paths are hardcoded with no existence check.
+`MicrocodeVariantTest` (jop.config): every LPM preset's path resolves from its
+Quartus project to its boot mode's variant, `generate` writes it for any caller,
+the summary records it (`Microcode:` and `MIF:` lines), and no generated project
+has a `SEARCH_PATH`. `JopTopVerilog.generate` checks the path against the real
+project directory.
 
 ---
 

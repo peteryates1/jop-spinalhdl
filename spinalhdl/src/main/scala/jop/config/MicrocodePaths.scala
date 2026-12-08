@@ -49,4 +49,15 @@ object MicrocodePaths {
 
   /** The serial directory, which the FPGA flows load their microcode from. */
   val serialDir: String = dir(BootMode.Serial)
+
+  /** `mode`'s directory written relative to a generated Quartus project -- the
+    * form an LPM megafunction's LPM_FILE generic takes, which is how an Altera
+    * bitstream gets its microcode (`MemoryStyle.AlteraLpm`, status item 124).
+    *
+    * The depth is the layout's, not written down here: every configuration's
+    * project sits at the same depth (`BuildLayout.quartusDirOfAnyConfig`).
+    * `JopTopVerilog.generate` checks it against the real project directory. */
+  def mifDirFromQuartus(mode: BootMode,
+                        layout: jop.generate.BuildLayout = jop.generate.BuildLayout.default): String =
+    layout.relativeTo(layout.quartusDirOfAnyConfig, dir(mode))
 }

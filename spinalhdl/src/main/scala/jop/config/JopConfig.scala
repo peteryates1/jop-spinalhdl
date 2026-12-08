@@ -338,38 +338,6 @@ object BytecodesOverride {
   }
 }
 
-/** Point the LPM ROM/RAM at their .mif files for a project at a given depth.
-  *
-  * `MemoryStyle.AlteraLpm` carries `mifBasePath`, and its default
-  * `../../build/microcode/serial` assumes the Quartus project sits two levels
-  * below the repo root -- true of the in-tree board directories, false once a
-  * project moves under `build/<config>/quartus`. The path is baked into the
-  * generated Verilog as the megafunction's LPM_FILE generic, so getting it
-  * wrong is a synthesis failure:
-  *
-  *   Error (127001): Can't find Memory Initialization File ... rom.mif
-  *
-  * SEARCH_PATH does not rescue it -- Quartus resolves the literal. So the path
-  * is computed from the layout instead of assumed, and the old and new trees
-  * can coexist while boards are converted one at a time.
-  */
-object MifPathOverride {
-  def apply(c: JopConfig, mifBasePath: String): JopConfig =
-    c.copy(systems = c.systems.map { sys =>
-      // Consult the FAMILY, not the core config. The style is normally left
-      // unset on JopCoreConfig and filled in from MemoryStyle.of(family) during
-      // resolution, so testing the raw config sees None and this override
-      // silently did nothing.
-      val familyUsesLpm = MemoryStyle.of(c.fpgaFamily).isInstanceOf[MemoryStyle.AlteraLpm]
-      def on(cc: JopCoreConfig) =
-        if (familyUsesLpm || cc.resolvedMemoryStyle.isInstanceOf[MemoryStyle.AlteraLpm])
-          cc.copy(memoryStyle = Some(MemoryStyle.AlteraLpm(mifBasePath)))
-        else cc
-      sys.copy(coreConfig = on(sys.coreConfig),
-               perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
-    })
-}
-
 /** Method-size limit override: `methodmax=<bytes>`.
   *
   * Lowers the linker's limit below what this hardware could run, so the image
@@ -580,20 +548,28 @@ case class JopConfig(
 
   lazy val resolvedSystems: Seq[JopSystem] = {
     val needsSync = true
-    val autoMemStyle = MemoryStyle.of(fpgaFamily)
-    def resolveCore(cc: JopCoreConfig): JopCoreConfig = {
+    def resolveCore(mode: BootMode)(cc: JopCoreConfig): JopCoreConfig = {
       val r1 = cc.useSyncRam match {
         case Some(_) => cc
         case None    => cc.copy(useSyncRam = Some(needsSync))
       }
+      // THE MICROCODE VARIANT IS THE BOOT MODE'S (status item 124). An LPM
+      // memory loads the .mif its path names, whatever the .dat says, so the
+      // path is DERIVED here for every LPM core -- including one that already
+      // carries a path. `config.system` returns the RESOLVED system, and the
+      // idiom `c.copy(systems = Seq(c.system.copy(bootMode = ...)))` (the JVM
+      // test harness uses it) would otherwise carry the old mode's path into
+      // the new design.
       r1.memoryStyle match {
+        case Some(_: MemoryStyle.AlteraLpm) =>
+          r1.copy(memoryStyle = Some(MemoryStyle.AlteraLpm(MicrocodePaths.mifDirFromQuartus(mode))))
         case Some(_) => r1
-        case None    => r1.copy(memoryStyle = Some(autoMemStyle))
+        case None    => r1.copy(memoryStyle = Some(MemoryStyle.of(fpgaFamily, mode)))
       }
     }
     systems.map { sys =>
-      val resolved = resolveCore(sys.coreConfig)
-      val resolvedPerCore = sys.perCoreConfigs.map(_.map(resolveCore))
+      val resolved = resolveCore(sys.bootMode)(sys.coreConfig)
+      val resolvedPerCore = sys.perCoreConfigs.map(_.map(resolveCore(sys.bootMode)))
       sys.copy(coreConfig = resolved, perCoreConfigs = resolvedPerCore)
     }
   }
@@ -1176,9 +1152,13 @@ object JopConfig {
       // preset still missed by 0.431 ns at 60 when the others had cleared it.
       clkFreq = 50 MHz,
       plls = Seq(ep4cgx150Pll(50, sdram = false)),
+      // LPM microcode memories, the family's style. This said
+      // `memoryStyle = Some(MemoryStyle.Generic)` from March, and every build
+      // since 2026-08-24 was LPM regardless: the board flow's MifPathOverride
+      // replaced the style on any Altera family. The preset now says what is
+      // built (status item 124).
       coreConfig = JopCoreConfig(
-        memConfig = JopMemoryConfig(mainMemSize = 512 * 1024),
-        memoryStyle = Some(MemoryStyle.Generic)),
+        memConfig = JopMemoryConfig(mainMemSize = 512 * 1024)),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N"))))))
 
   /** EP4CGX150 — pre-initialized BRAM (128KB) for GC testing.

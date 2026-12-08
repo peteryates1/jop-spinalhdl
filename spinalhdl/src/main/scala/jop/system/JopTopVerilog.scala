@@ -251,6 +251,16 @@ object JopTopVerilog {
       line(f"${p}Clock:       $mhz MHz")
       line(f"${p}Memory:      ${sys.memory}")
       line(f"${p}Boot mode:   ${sys.bootMode}")
+      // WHICH MICROCODE IS BUILT IN (status item 124). On Altera it is the .mif
+      // the LPM path names -- AlteraLpm discards the .dat contents -- so that
+      // path is recorded here, beside the variant it must name.
+      line(f"${p}Microcode:   ${sys.bootMode.dirName} (${MicrocodePaths.dir(sys.bootMode)})")
+      sys.coreConfig.resolvedMemoryStyle match {
+        case lpm: MemoryStyle.AlteraLpm =>
+          line(f"${p}MIF:         ${lpm.mifBasePath}/rom.mif, ram.mif " +
+            "(LPM_FILE: the bitstream's microcode; the .dat files are not read)")
+        case _ =>
+      }
       // What the clock IP must make on its Ethernet output: check_clk_ip.py
       // reads this line and refuses an IP that does not.
       if (sys.ethRgmii1000)
@@ -313,23 +323,34 @@ object JopTopVerilog {
       Some(data)
     } else None
 
+    val cfgArgs = buildArgs.filterNot(_.equalsIgnoreCase("buildtree"))
+
+    // One microcode image serves every system (romData/ramData above are the
+    // first system's), so their boot modes must agree. main checked this only
+    // through the MifPathOverride it used to apply; every caller checks it now.
+    bootModeOf(jopConfig)
+
+    // THE LPM MICROCODE PATH RESOLVES FROM THIS CONFIGURATION'S PROJECT.
+    // Resolution derived it from the boot mode at the depth every project
+    // shares (MicrocodePaths.mifDirFromQuartus); this holds that depth to the
+    // real directory, so a layout change that breaks the premise fails here
+    // and not as Error (127001) -- or worse, as another checkout's .mif found
+    // through a search path (status item 124).
+    val prjDir = jop.generate.BuildLayout.default.quartusDir(presetName, cfgArgs)
+    for (s <- jopConfig.resolvedSystems; cc <- s.coreConfig +: s.perCoreConfigs.toSeq.flatten)
+      cc.resolvedMemoryStyle match {
+        case lpm: MemoryStyle.AlteraLpm =>
+          val want = jop.generate.BuildLayout.default.relativeTo(prjDir, MicrocodePaths.dir(s.bootMode))
+          require(lpm.mifBasePath == want,
+            s"[${s.name}] LPM microcode path ${lpm.mifBasePath} does not resolve from $prjDir; want $want")
+        case _ =>
+      }
+
+    // The summary names the variant and, on Altera, the .mif (configSummary).
+    // The .dat paths below are what a Generic memory is initialised from; an
+    // LPM one discards them.
     val summary = configSummary(presetName, jopConfig)
-    // NAME THE ARTEFACT THAT IS ACTUALLY IN THE BITSTREAM.
-    //
-    // On every Altera family `resolvedMemoryStyle` is AlteraLpm, and
-    // AlteraLpmRom/Ram build from "$mifBasePath/rom.mif" while DISCARDING the
-    // initBigInt loaded from romPath. So on those boards the .dat paths below
-    // name files that are not in the bitstream, and the .mif that is was
-    // recorded nowhere -- in the one file that exists to make a build
-    // auditable. Boundary review B3, status item 124.
-    val mifLine = sys.coreConfig.resolvedMemoryStyle match {
-      case lpm: MemoryStyle.AlteraLpm =>
-        f"  MIF:           ${lpm.mifBasePath}/rom.mif, ram.mif  " +
-        f"(THIS is what the bitstream reads; the .dat paths below are not)%n"
-      case _ => ""
-    }
     val romRamLines =
-      mifLine +
       f"  ROM:           ${sys.romPath} (${romData.length} entries)%n" +
       f"  RAM:           ${sys.ramPath} (${ramData.length} entries)%n"
 
@@ -398,8 +419,8 @@ object JopTopVerilog {
     // `buildtree` IS STILL ACCEPTED AND STILL FILTERED. Four board Makefiles
     // pass it, and it must keep being stripped from the configuration name: it
     // says WHERE to write, not WHAT to build, so leaving it in would give the
-    // same design two directories depending on how it was invoked.
-    val cfgArgs = buildArgs.filterNot(_.equalsIgnoreCase("buildtree"))
+    // same design two directories depending on how it was invoked. (cfgArgs,
+    // above, is buildArgs without it.)
     val rtlDir = jop.generate.BuildLayout.default.rtlDir(presetName, cfgArgs)
     println(s"  RTL output:  $rtlDir")
     val spinalConfig = JopSpinalConfig(jopConfig, rtlDir)
@@ -456,22 +477,15 @@ object JopTopVerilog {
       case "ep4cgx150BramGc" => "apps/Small/HelloWorld.jop"
       case _                 => "apps/Smallest/HelloWorld.jop"
     }
-    // The .mif path is relative to the QUARTUS PROJECT, which for a converted
-    // config lives under build/<config>/quartus rather than in the board
-    // directory. Computed from the layout so both trees work; see
-    // MifPathOverride.
+    // THE MICROCODE VARIANT is not chosen here. This applied a
+    // MifPathOverride for the boot mode -- the fix for `ep4cgx150BramGc`, which
+    // boots from preloaded BRAM and was handed the SERIAL microcode, so it sat
+    // in the download handshake emitting its sync byte forever ("180 bytes of
+    // garbage"). It was the only caller of `generate` that did; the sweeps
+    // built the class default. Resolution now derives the path from the boot
+    // mode for every caller (MemoryStyle.of, status item 124).
     val layout   = jop.generate.BuildLayout.default
     val bArgs    = args.toSeq.drop(1)
-    val prjDir   = layout.quartusDir(preset, bArgs)
-    // The microcode tree is keyed by BOOT MODE, so read the mode off the
-    // config rather than assuming serial. `ep4cgx150BramGc` boots from
-    // preloaded BRAM (BootMode.Simulation) and was handed the SERIAL microcode,
-    // which does not run the preloaded image -- it sits in the download
-    // handshake emitting its sync byte forever. That is the "180 bytes of
-    // garbage" this preset produced: not a corrupt image and not the timing
-    // violation it also had, but the wrong boot ROM.
-    val withMif  = jop.config.MifPathOverride(
-      config, layout.relativeTo(prjDir, MicrocodePaths.dir(bootModeOf(config))))
     // THE EMBEDDED IMAGE COMES FROM THE BUILD TREE, ALWAYS.
     //
     // This kept an `else Some(s"java/$appRel")` arm -- the source path, which
@@ -485,6 +499,6 @@ object JopTopVerilog {
     // not.
     val jopFile =
       Some(s"${layout.javaDir(preset, bArgs.filterNot(_.equalsIgnoreCase("buildtree")))}/$appRel")
-    generate(withMif, jopFilePath = jopFile, presetName = preset, buildArgs = bArgs)
+    generate(config, jopFilePath = jopFile, presetName = preset, buildArgs = bArgs)
   }
 }

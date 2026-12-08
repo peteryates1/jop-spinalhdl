@@ -156,17 +156,21 @@ object QuartusProject {
     // level these paths follow it.
     val projectDir = layout.quartusDir(preset, buildArgs)
     def up(p: String) = layout.relativeTo(projectDir, p)
-    // The LPM ROM/RAM wrappers name their .mif files with a path relative to
-    // the OLD project location (`../../build/microcode/serial/rom.mif`), baked
-    // into fpga/ip/altera_lpm/*.vhd. Moving the project changed that depth, so
-    // the literal no longer resolves and synthesis fails with
-    //   Error (127001): Can't find Memory Initialization File ... rom.mif
-    // SEARCH_PATH lets Quartus find them by name from wherever the project is,
-    // without editing shared IP that other boards still build against.
-    sb.append("# Where to find memory initialisation files (see comment in the generator)\n")
-    g("SEARCH_PATH", up(MicrocodePaths.serialDir))
-    g("SEARCH_PATH", up("."))
-    sb.append("\n")
+    // NO SEARCH_PATH. Two were emitted here -- the serial microcode directory
+    // and the repo root -- for the LPM .mif files, on the belief that Quartus
+    // finds a file "by name from wherever the project is". It does not, and
+    // what it does instead is worse. Measured with quartus_map 25.1 (status
+    // item 124): Quartus resolves the LPM_FILE literal against the project
+    // directory and then against EACH SEARCH_PATH directory, as a relative
+    // path, never by basename. So a search path never rescued a wrong-depth
+    // literal with the serial .mif, but it could resolve a literal to a file
+    // the literal does not mean: from a checkout nested three levels inside
+    // another (`.claude/worktrees/<name>`), the repo-root entry turned
+    // `../../../build/microcode/simulation/rom.mif` into the OUTER checkout's
+    // .mif when this one had none -- exit 0, no warning. The literal is now
+    // derived from the boot mode at this project's depth (MemoryStyle.of,
+    // checked in JopTopVerilog.generate), so a missing file is the honest
+    // Error (127001).
 
     sb.append("# Sources\n")
     g("VERILOG_FILE", up(s"${layout.rtlDir(preset, buildArgs)}/${config.entityName}.v"))
