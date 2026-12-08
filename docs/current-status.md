@@ -7435,8 +7435,11 @@ was a 60M hang), JopExcIntSim, SpOvAll and DeepAll on the stack cache,
 JopIhluGcBramSim pass; ExcIntTest, TimerIntTest, StackLimitTest differentials
 match; jopsim-* pass; unit 12 + 773; formal 152.
 
-**Not covered:** hardware. The Wukong builds run today have the stack cache;
-this path needs a no-cache board (A-E115FB, i5).
+**Hardware, 2026-12-08: the A-E115FB, `ae115fbDdr2`** (no stack cache; timing
+MET, setup +0.655 ns): **SpOvTwice 3/3** -- three overflows caught each run;
+SpOvWrap reports `Uncaught exception: StackOverflowError`, its trace from
+`saved sp=000478` (the real overflow point), and ends at `JVM exit!` (hw_verify
+scores the uncaught report as a crash, as before); **DoAll 3/3**.
 
 **Guard:** `StackDepthTest`; `SpOvTwice` and `SpOvWrap` (now requiring the
 report to finish) in CI.
@@ -7485,7 +7488,9 @@ the repository -- create them from the tooling.
   generated the same 68 files from both, identical apart from the working
   directory named in one simulation path; so the IP is unchanged and a board
   run tests nothing new. `BoardClockTest` reads the PLL reference from the
-  `.tsv` now (red with 50 MHz in it, green at 25).
+  `.tsv` now (red with 50 MHz in it, green at 25). First used by the real
+  build 2026-12-08 (`make all`, item 198's board run): the IP regenerated from
+  the `.tsv`, timing MET, DoAll 3/3 on the A-E115FB.
 - **`fpga/bringup/ep4cgx150-eth-ref/` removed**: a port of QMTECH's GMII
   Ethernet example, which carries no licence, with a wizard-generated Altera
   RAM. It stays in git history.
