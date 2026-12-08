@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# ORACLE for ConstraintDriftTest (status item 112). Never edit it to make a
+# test pass: a disagreement is recorded in the test as a known gap, with why.
+# The set_location_assignment lines, and nothing else, of jopmin's working
+# MAX1000 project (/srv/git/jopmin/quartus/max1000/jop.qsf on the lab host,
+# not in this repository) -- "the first board JOP ran on", which Board.MAX1000
+# names as one of its two independent pin sources. Quartus's licence
+# boilerplate and the project settings are left out. The port names are the
+# original VHDL JOP's (dram_ctrl.*, dram_data, leds); ConstraintDriftTest maps
+# them to the SpinalHDL top's.
+# ------------------------------------------------------------- verbatim below
+set_location_assignment PIN_C5 -to wd
+set_location_assignment PIN_D8 -to leds[7]
+set_location_assignment PIN_C10 -to leds[6]
+set_location_assignment PIN_C9 -to leds[5]
+set_location_assignment PIN_B10 -to leds[4]
+set_location_assignment PIN_A10 -to leds[3]
+set_location_assignment PIN_A11 -to leds[2]
+set_location_assignment PIN_A9 -to leds[1]
+set_location_assignment PIN_A8 -to leds[0]
+set_location_assignment PIN_A12 -to dram_data[15]
+set_location_assignment PIN_B13 -to dram_data[14]
+set_location_assignment PIN_B12 -to dram_data[13]
+set_location_assignment PIN_C12 -to dram_data[12]
+set_location_assignment PIN_D12 -to dram_data[11]
+set_location_assignment PIN_E13 -to dram_data[10]
+set_location_assignment PIN_E12 -to dram_data[9]
+set_location_assignment PIN_F13 -to dram_data[8]
+set_location_assignment PIN_F8 -to dram_data[7]
+set_location_assignment PIN_G9 -to dram_data[6]
+set_location_assignment PIN_D9 -to dram_data[5]
+set_location_assignment PIN_E10 -to dram_data[4]
+set_location_assignment PIN_F9 -to dram_data[3]
+set_location_assignment PIN_F10 -to dram_data[2]
+set_location_assignment PIN_G10 -to dram_data[1]
+set_location_assignment PIN_D11 -to dram_data[0]
+set_location_assignment PIN_M10 -to dram_ctrl.addr[11]
+set_location_assignment PIN_N4 -to dram_ctrl.addr[10]
+set_location_assignment PIN_N8 -to dram_ctrl.addr[9]
+set_location_assignment PIN_M13 -to dram_ctrl.addr[8]
+set_location_assignment PIN_L10 -to dram_ctrl.addr[7]
+set_location_assignment PIN_N9 -to dram_ctrl.addr[6]
+set_location_assignment PIN_M11 -to dram_ctrl.addr[5]
+set_location_assignment PIN_N10 -to dram_ctrl.addr[4]
+set_location_assignment PIN_J8 -to dram_ctrl.addr[3]
+set_location_assignment PIN_N5 -to dram_ctrl.addr[2]
+set_location_assignment PIN_M5 -to dram_ctrl.addr[1]
+set_location_assignment PIN_K6 -to dram_ctrl.addr[0]
+set_location_assignment PIN_H6 -to clk_in
+set_location_assignment PIN_F12 -to dram_ctrl.dqm[1]
+set_location_assignment PIN_E9 -to dram_ctrl.dqm[0]
+set_location_assignment PIN_K8 -to dram_ctrl.ba[1]
+set_location_assignment PIN_N6 -to dram_ctrl.ba[0]
+set_location_assignment PIN_M7 -to dram_ctrl.ras_n
+set_location_assignment PIN_M9 -to dram_ctrl.clk
+set_location_assignment PIN_M8 -to dram_ctrl.cke
+set_location_assignment PIN_N7 -to dram_ctrl.cas_n
+set_location_assignment PIN_K7 -to dram_ctrl.we_n
+set_location_assignment PIN_M4 -to dram_ctrl.cs_n
+set_location_assignment PIN_E6 -to buttons[0]
+set_location_assignment PIN_E7 -to buttons[1]
+set_location_assignment PIN_J6 -to accelerometer_sclk
+set_location_assignment PIN_K5 -to accelerometer_miso
+set_location_assignment PIN_J7 -to accelerometer_mosi
+set_location_assignment PIN_L5 -to accelerometer_select
+set_location_assignment PIN_B2 -to flash_miso
+set_location_assignment PIN_A2 -to flash_mosi
+set_location_assignment PIN_B3 -to flash_select
+set_location_assignment PIN_A3 -to flash_sclk
+set_location_assignment PIN_A4 -to ser_rxd
+set_location_assignment PIN_B4 -to ser_txd
+set_location_assignment PIN_B5 -to ser_ncts
+set_location_assignment PIN_A6 -to ser_nrts
+set_location_assignment PIN_L12 -to spi_select
+set_location_assignment PIN_J12 -to spi_mosi
+set_location_assignment PIN_J13 -to spi_sclk
+set_location_assignment PIN_K11 -to spi_miso
