@@ -61,36 +61,35 @@ nothing depends on ranks below a measurement that could mislead someone.
 20. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
 21. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
 22. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
-23. **[#70](#item-70)** — The UART baud is stated three times; console.mk now refuses an unknown one, but the i5 still hardcodes its own
-24. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
-25. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-26. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-27. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-28. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-29. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-30. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-31. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-32. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-33. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
-34. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-35. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-36. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-37. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-38. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-39. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-40. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
-41. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-42. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
-43. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
-44. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-45. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
-46. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
-47. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
-48. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
-49. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
-50. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
-51. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-52. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+23. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
+24. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+25. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
+26. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+27. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
+28. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+29. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+30. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+31. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+32. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
+33. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+34. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+35. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+36. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+37. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+38. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+39. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
+40. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+41. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
+42. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
+43. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+44. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
+45. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
+46. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
+47. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
+48. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
+49. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
+50. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+51. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -160,7 +159,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[63](#item-63)** — One Wukong SDR startup crash in six runs, not reproduced — recorded so a second sighting is not treated as the first
 - **[64](#item-64)** — `GcStressTest`'s free memory declines ~0.40 B/round on all seven boards measured; since 2026-09-11 the suspect is the metric, not a leak
 - **[67](#item-67)** — `ep4cgx150DbFull` runs with `useStackCache = false`; the original had it true. Item 14 has closed, so turning it on is now a measurement to make
-- **[70](#item-70)** — UART baud is stated in THREE places that disagree — preset override, a 2 Mbaud default, and 12 Makefile constants. Pick one rate and derive the rest
 - **[73](#item-73)** — `ep4cgx150DbVgaDma` misses by −1.011 ns on SDRAM command-FIFO arbitration between the core and the VGA DMA — OPEN
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
@@ -226,6 +224,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[65](#item-65)** — ~~Both SD exercisers fail on hardware~~ — CLOSED 2026-11-01: SdNative wrote inside NWR, SdSpi moved MOSI with SCLK, the SPI exerciser sent no idle byte before a command and gave up early; both pass on a cold card
 - **[68](#item-68)** — ~~EP4CGX150 Ethernet: link comes up at 1 Gbps but NO packets move~~ — **FIXED** 2026-10-12: two causes. `BmbMemoryController` re-latched every I/O read after its strobe, so the MAC's pop-on-read RX register reached the CPU one word late (every board; Wukong A/B). And on the EP4CGX150 the generated SDC named `e_rxc` in a clock group but never created it: the receive domain went untimed and its placement failed hold by -1.763 ns. ping, UDP, TCP, DHCP and DNS on both GMII boards
 - ~~**[69](#item-69)**~~ — `DoAll` died at `FloatTest` on `wukongFull`. NOT because `"*" -> "hw"` forced hardware for `frem` (it could not — `frem` was absent from the registry): the wildcard drove `SUPPORT_FLOAT` false, which dropped the SoftFloat library `frem` runs in. FIXED 2026-08-31
+- **[70](#item-70)** — ~~UART baud is stated in THREE places that disagree — preset override, a 2 Mbaud default, and 12 Makefile constants~~ — CLOSED 2026-12-08: every flow reads the rate from its build's summary (`fpga/scripts/summary_baud`, items 125/126); `colorlight-i5`, the last board with its own `BAUD := 1000000` and download target, now takes download/monitor/reset from `console.mk`. Guard: `check-console-baud.sh` (no board keeps its own console; the exception list is empty)
 - **[71](#item-71)** — All three EP4CGX150 **BRAM** presets missed timing at 80 MHz; the BRAM read-data path will not close there — FIXED by reclocking, `hw_verify` now refuses violated bitstreams
 - **[72](#item-72)** — `JopTopVerilog` gave every FPGA build the SERIAL microcode regardless of the config's boot mode — FIXED
 - ~~**[74](#item-74)**~~ — item 69's scope was too narrow: `"float" -> "hw"` hits the `frem` trap too, not just `"*" -> "hw"` — and `frem` is absent from the bytecode table
@@ -316,6 +315,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[197](#item-197)** — ~~without a stack cache, one large frame near the limit wraps SP into the microcode scratch: no StackOverflowError, a hang~~ — CLOSED 2026-12-06: the stack RAM is 512 words by default with a 64-word overflow margin (384 usable, was 176); `stack=<words>` sets another size; the cross-core GC root index widened to 16 bits (an 8-bit one lost core 1's deep roots: SmpGcTest STACKROOT LOST, red then green); `SpOvWrap` red then green; A-E115FB, Wukong 4-core and Colorlight i5 on hardware at 512 (DoAll 3/3 each, SmpGcTest 2/2 on the SMP boards); `stack=256` keeps the original 16-word margin and its hole
 - **[198](#item-198)** — ~~without the stack cache a StackOverflowError cannot be caught~~ — CLOSED 2026-12-08: the 512-word stack keeps a 96-word margin, which holds the 47-word handler after the largest invoke, so except() no longer drops SP and the error is caught; the frame walks stop at the recorded boot frame (the STACK_OFF+5 bound was 2 words low); an uncaught report runs from the bottom of the stack; SpOvTwice red then green
 - **[199](#item-199)** — ~~the project stated no licence ("TBD") and carried vendor files~~ — CLOSED 2026-12-07: GPL-3.0-or-later as JOP is, CERN-OHL-S-2.0 for the carrier plan; 749 source files given SPDX headers; Intel's SDRAM controller, the A-E115FB DDR2 variation and a QMTECH-derived jig removed (fetched, generated from our parameters, or retired); `check-licence-headers.sh` in `make check-build`
+- **[201](#item-201)** — ~~a board's `make all` regenerates and refits every time, and an edit to the microcode is not rebuilt by `make build`~~ — CLOSED 2026-12-08: asm's variants are real targets that reassemble only when a source changes and replace an output only when its content changes; `all` assembles each variant once; the board flows' microcode tables depend on asm/src and Jopa's sources, and `microcode` goes through them. Microcode byte-identical. Guard: `check-microcode-incremental.sh` (CI's microcode job)
 
 ### Records
 
@@ -7833,6 +7833,71 @@ reports with the paths above. The default-seed fit's paths are in this item's
 table. Item 197's are under `build/item197-hw/`.
 
 
+<a id="item-201"></a>
+
+### Item 201 — ~~a board's `make all` regenerates and refits every time, and an edit to the microcode is not rebuilt by `make build`~~ — CLOSED 2026-12-08: the microcode build is incremental and the flows depend on its sources
+
+**Filed and closed 2026-12-08**, left open by item 102, whose guard declared
+`microcode` an exception.
+
+**The defects.**
+
+1. **Every asm target was phony and rewrote every output on every call.** A
+   board's `make all` lists `microcode`, so it re-dated the jump tables, and
+   the RTL stamp, which depends on them, regenerated and the board refitted
+   every time.
+2. **`serial` and `flash-altera` each re-ran `simulation`**, so one `all`
+   assembled the simulation variant three times, concurrently under `-j`.
+3. **The other way round: the tables' rule in `fpga/scala.mk` had NO
+   prerequisites.** It ran only when a table was missing. An edit to
+   `jvm.asm` left `make build` compiling the old microcode; only the phony
+   `microcode` target, via `make all`, rebuilt it.
+4. **A cold `make -j all` ran asm twice at once:** once through `microcode`,
+   once through the tables' rule.
+5. **`asm`'s rule for `jopa.jar` made it only when missing**, so an edit to
+   `Jopa.java` never reached the microcode.
+
+**The fix.**
+
+- **`asm/assemble.sh` assembles one variant** into a temporary directory and
+  installs each output only if its content changed. On an error it removes
+  the variant's outputs, as Jopa does (item 191).
+- **`asm/Makefile`:**
+  - each variant is a stamp depending on the sources (`src/*`,
+    `assemble.sh`, `make_ram_mif.py`, the Makefile, `jopa.jar`);
+  - `jopa.jar` is always asked of `java/tools`, which rebuilds it only when
+    its sources change;
+  - `flash-alchitry`, which writes the same directory with other flags,
+    always runs and drops `flash-altera`'s stamp;
+  - the simulation variant's two `sed` patches were no-ops, since Jopa emits
+    both lines, and are gone.
+- **`fpga/scala.mk`:** the tables depend on `asm/src`, the asm scripts and
+  Jopa's sources.
+- **`quartus.mk`/`vivado.mk`:** `microcode: $(UCODE_SCALA)`, the rule the RTL
+  stamp depends on, instead of a second call of the assembler.
+  `check-bitstream-prereqs.sh` then reported its `microcode` exception stale,
+  and it is removed.
+
+**Evidence.**
+
+- All 18 microcode files are byte-identical to the old build's in all three
+  variants.
+- On `qmtech-ep4cgx150-sdram`, `make microcode` leaves an up-to-date RTL
+  stamp up to date. A touched `jvm.asm` runs the tables' rule, which
+  regenerates nothing when the content is the same.
+
+Guard: `.github/scripts/check-microcode-incremental.sh` (CI's microcode job).
+Against a scratch `OUT`, it checks that:
+
+- a second `asm all` is up to date (`make -q`) and re-dates nothing;
+- a touched but unchanged source re-dates nothing;
+- one `all` assembles each variant once;
+- both board flow files' tables depend on `asm/src/jvm.asm`, and their
+  `microcode` reaches asm only through them.
+
+Red on HEAD ae8ffd13 on all four (18 outputs re-dated; simulation assembled
+three times).
+
 <a id="item-69"></a>
 
 ### Item 69 — ~~`"*" -> "hw"` forces hardware for a bytecode that has none~~ — FIXED 2026-08-31, and the premise was wrong
@@ -7907,7 +7972,7 @@ reachability and cost ten JVM tests.
 
 <a id="item-70"></a>
 
-### Item 70 — the UART baud is stated three times and the three disagree
+### Item 70 — ~~the UART baud is stated three times and the three disagree~~ — CLOSED 2026-12-08: every flow reads the rate from its own build's summary
 
 **Raised 2026-08-25**, after two boards in one session refused to download until
 their build's own summary was read.
@@ -7963,6 +8028,33 @@ guard fails too if it stops being one. Red first: on the unfixed tree it named
 `alchitry-au-ddr3-test`. Its `make program` pointed at a bitstream path under
 the board directory that nothing writes since the build moved to
 `build/ddr3Exerciser/`; fixed the same day, with five more like it (item 94).
+
+**Closed 2026-12-08 — one statement of the rate, the config's, read by every
+flow from the build it built.**
+
+- **The Makefile constants are gone.** Items 125 and 126 replaced
+  `console.mk`'s inline lookup and `run_bench`'s per-board rates with one
+  reader, `fpga/scripts/summary_baud`, which takes the rate from the build's
+  own summary.
+- **`download.py` and `monitor.py` have no default rate.** They used to
+  default to 2000000 and 1000000.
+- **`colorlight-i5` was the last board with its own rate.** It kept
+  `BAUD := 1000000` and a download target of its own. It now includes
+  `console.mk`, as `colorlight-db-i5` does: the console by alias, the rate
+  from the summary (1000000 for `colorlightI5Sdram`). Until a module is
+  fitted on its ext board it still refuses to download, because no unit has
+  a console for it.
+- **The preset override and the default remain.** That is the config, the
+  one place a rate is stated.
+
+Guard: `.github/scripts/check-console-baud.sh` (in `make check-build`).
+
+- It checks every board's flow against real summaries, now including
+  `colorlight-i5`.
+- It fails on any board with console targets of its own. Its exception list,
+  which named `colorlight-i5`, is empty.
+- Red with the old `colorlight-i5` Makefile restored: "own console targets,
+  not console.mk's: colorlight-i5".
 
 
 <a id="item-71"></a>

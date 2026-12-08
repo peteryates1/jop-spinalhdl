@@ -56,6 +56,13 @@ jobs:
         # jar this job has just built and that job has no JDK set up.
         run: .github/scripts/check-microcode-toolchain.sh
 
+      - name: Microcode build is incremental, and board flows depend on its sources
+        # Status item 201: a second `asm all` must re-date nothing, one `all`
+        # assembles each variant once, and the board flows' microcode tables
+        # depend on asm/src -- an unchanged microcode must not refit a board,
+        # and a changed one must not be skipped. Needs the JDK, like the above.
+        run: .github/scripts/check-microcode-incremental.sh
+
       - name: Build microcode (superset ROM)
         # `all` covers simulation, serial and flash-altera. It used to build only
         # the first two, which is why this named the others explicitly -- and why

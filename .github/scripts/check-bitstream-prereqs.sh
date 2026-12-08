@@ -203,14 +203,11 @@ print(f'  {len(boards)} boards on quartus.mk/vivado.mk, {checked} stamp rules re
 # ---------------------------------------------------------------------------
 # 2. `all` is an order only if its last step depends on the others.
 # ---------------------------------------------------------------------------
-# DECLARED, not silent. `microcode` runs asm, whose targets are phony and
-# rewrite the microcode on every call, and the tables' rule ($(UCODE_SCALA) in
-# fpga/scala.mk) has no prerequisites, so no edge can order `microcode` before
-# generation without dating the RTL on every build -- which `make all` already
-# does through it, serially. Under -j a cold build runs asm twice at once.
-# Open (reported with items 102/107); remove this entry when the microcode has
-# real prerequisites.
-declared = {'microcode'}
+# DECLARED, not silent: a step `all` lists that no edge orders. There is none.
+# `microcode` was one until item 201 -- asm's targets were phony and the tables'
+# rule had no prerequisites -- and is now `microcode: $(UCODE_SCALA)`, the
+# rule the RTL stamp depends on too.
+declared = set()
 used = set()
 nall = 0
 for b in sorted(os.listdir('fpga')):

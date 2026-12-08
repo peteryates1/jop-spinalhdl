@@ -96,8 +96,10 @@ include $(JOP_FPGA_DIR)app.mk
 # fresh clone. CI already used `all` for exactly this reason -- its comment even
 # records the flash variant going 16 days stale locally while CI stayed green --
 # so the board flows were the half that never got the fix.
-microcode:
-	cd $(PROJECT_ROOT)/asm && $(MAKE) all
+# Through the tables' rule (fpga/scala.mk), not a second call of the
+# assembler: the stamp depends on the same files, and two routes into asm ran
+# it twice at once under a cold `make -j all` (status item 201).
+microcode: $(UCODE_SCALA)
 	@echo "=== Microcode in $(PROJECT_ROOT)/build/microcode ==="
 
 # WHICH GENERATOR RUNS, and whether it emits the project itself.

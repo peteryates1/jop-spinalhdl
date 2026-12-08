@@ -216,7 +216,7 @@ echo "  all console flows refuse an unknown baud and derive a known one"
 #
 # The one exception is named with the item that owns it, so the list cannot
 # grow silently -- and it must still be one, or the entry goes.
-known_own_console="colorlight-i5"   # hardcodes BAUD := 1000000, status item 70
+known_own_console=""   # colorlight-i5 was the last (status item 70, closed 2026-12-08)
 uncovered=""
 for mk in fpga/*/Makefile; do
   board=$(basename "$(dirname "$mk")")

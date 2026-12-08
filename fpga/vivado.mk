@@ -99,8 +99,10 @@ NP_TCL      = $(PROJECT_ROOT)/fpga/scripts/vivado_build_nonproject.tcl
 # failed before it reached Vivado at all. See the long note in quartus.mk for
 # why this is `all` and not `serial`: every sbt compile needs all three
 # variants generated, regardless of which one the board boots from.
-microcode:
-	cd $(PROJECT_ROOT)/asm && $(MAKE) all
+# Through the tables' rule (fpga/scala.mk), not a second call of the
+# assembler: the stamp depends on the same files, and two routes into asm ran
+# it twice at once under a cold `make -j all` (status item 201).
+microcode: $(UCODE_SCALA)
 	@echo "=== Microcode in $(PROJECT_ROOT)/build/microcode ==="
 
 $(GEN_STAMP): $(SCALA_SRC) $(UCODE) $(UCODE_SCALA) $(GEN_APP_PREREQ) | $(GEN_APP_ORDER)

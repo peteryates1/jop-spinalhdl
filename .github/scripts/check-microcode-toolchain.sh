@@ -109,17 +109,18 @@ for s in sys_noim sys_int sys_exc sys_gcstop; do
   expect_error "no-$s" "$(base | command grep -v "^$s:")" "special handler $s: is missing"
 done
 
-# asm/Makefile must not cut gcc's preamble by line count: its length is gcc's,
-# not ours. -nostdinc stops gcc including stdc-predef.h at all.
+# The microcode build (asm/Makefile, and asm/assemble.sh where the preprocessor
+# runs since item 201) must not cut gcc's preamble by line count: its length is
+# gcc's, not ours. -nostdinc stops gcc including stdc-predef.h at all.
 n=$((n + 1))
-if command grep -Eq "sed -i '1,[0-9]+d'" asm/Makefile; then
+if command grep -Eq "sed -i '1,[0-9]+d'" asm/Makefile asm/assemble.sh; then
   echo "  FAIL asm/Makefile deletes a fixed number of leading lines from gcc's output"
   fail=1
 fi
-gcc_lines=$(command grep -c 'gcc -x c -E' asm/Makefile)
-nostd=$(command grep -c 'gcc -x c -E.*-nostdinc' asm/Makefile)
+gcc_lines=$(cat asm/Makefile asm/assemble.sh | command grep -c 'gcc -x c -E')
+nostd=$(cat asm/Makefile asm/assemble.sh | command grep -c 'gcc -x c -E.*-nostdinc')
 if [ "$gcc_lines" -eq 0 ] || [ "$gcc_lines" -ne "$nostd" ]; then
-  echo "  FAIL asm/Makefile: $nostd of $gcc_lines preprocessor runs pass -nostdinc"
+  echo "  FAIL asm/: $nostd of $gcc_lines preprocessor runs pass -nostdinc"
   fail=1
 fi
 

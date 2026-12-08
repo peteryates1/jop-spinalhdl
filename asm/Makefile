@@ -53,42 +53,56 @@ SUPERSET_FLAGS =
 # sed deleting the first 35 lines, which held only while it was exactly that long -- its
 # length is the installed gcc's, not ours (status item 191). jvm.asm includes
 # only local "..." files, which -nostdinc still finds.
-simulation: ../build/java/tools/jopa.jar
-	mkdir -p $(OUT)/simulation
-	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -D$(JVM_TYPE) $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/simulation/$(ASM_SRC).asm
-	java -jar ../build/java/tools/jopa.jar -s $(OUT)/simulation -d $(OUT)/simulation $(ASM_SRC).asm
-	python3 make_ram_mif.py $(OUT)/simulation/mem_ram.dat $(OUT)/simulation/ram.mif
-	sed -i 's/object JumpTableData {/object JumpTableData extends JumpTableSource {/' $(OUT)/simulation/JumpTableData.scala
-	@grep -q 'altEntries' $(OUT)/simulation/JumpTableData.scala || sed -i '/^}/i\  def altEntries: Map[Int, Int] = Map.empty\n  override def dspAltEntries: Map[Int, Int] = Map.empty' $(OUT)/simulation/JumpTableData.scala
+# EACH VARIANT IS A REAL TARGET (status item 201): a stamp that depends on the
+# sources, so an unchanged microcode is not reassembled, and assemble.sh
+# installs only the outputs whose CONTENT changed, so nothing downstream is
+# remade for an assembly that produced the same ROM. These were phony targets
+# that rewrote every file on every call, and `serial` and `flash-altera` each
+# re-ran `simulation`: `all` assembled it three times, concurrently under -j,
+# and a board's `make all` re-dated the tables and refitted every time.
+ASM_DEPS := $(wildcard src/*.asm src/*.inc) assemble.sh make_ram_mif.py Makefile ../build/java/tools/jopa.jar
 
-serial: ../build/java/tools/jopa.jar
-	mkdir -p $(OUT)/serial
-	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DSERIAL $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/serial/$(ASM_SRC).asm
-	java -jar ../build/java/tools/jopa.jar -s $(OUT)/serial -d $(OUT)/serial -n SerialJumpTableData $(ASM_SRC).asm
-	python3 make_ram_mif.py $(OUT)/serial/mem_ram.dat $(OUT)/serial/ram.mif
-	$(MAKE) simulation
+simulation: $(OUT)/simulation/.stamp
+serial: $(OUT)/serial/.stamp
+flash-altera: $(OUT)/flash/.stamp-altera
+
+$(OUT)/simulation/.stamp: $(ASM_DEPS)
+	mkdir -p $(dir $@)
+	./assemble.sh $(OUT)/simulation JumpTableData $(GCC_PARAMS) -D$(JVM_TYPE) $(SUPERSET_FLAGS)
+	touch $@
+
+$(OUT)/serial/.stamp: $(ASM_DEPS)
+	mkdir -p $(dir $@)
+	./assemble.sh $(OUT)/serial SerialJumpTableData $(GCC_PARAMS) -DSERIAL $(SUPERSET_FLAGS)
+	touch $@
 
 # Flash-boot for Altera (Cyclone IV GX, EPCS64 serial flash)
 # FLASH_ADDR_B2=128 (default); clock divider set by hardware init
-flash-altera: ../build/java/tools/jopa.jar
-	mkdir -p $(OUT)/flash
-	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
-	java -jar ../build/java/tools/jopa.jar -s $(OUT)/flash -d $(OUT)/flash -n FlashJumpTableData $(ASM_SRC).asm
-	python3 make_ram_mif.py $(OUT)/flash/mem_ram.dat $(OUT)/flash/ram.mif
-	$(MAKE) simulation
+$(OUT)/flash/.stamp-altera: $(ASM_DEPS)
+	mkdir -p $(dir $@)
+	./assemble.sh $(OUT)/flash FlashJumpTableData $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS)
+	touch $@
 
-# Flash-boot for Xilinx (Artix-7, 4 MB SPI flash, offset 0x240000)
+# Flash-boot for Xilinx (Artix-7, 4 MB SPI flash, offset 0x240000). It writes
+# the SAME directory as flash-altera with other flags, so it is always run when
+# asked for, and it removes flash-altera's stamp: the next `all` puts the
+# Altera variant back rather than trusting the stamp.
 flash-alchitry: ../build/java/tools/jopa.jar
 	mkdir -p $(OUT)/flash
-	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) -DFLASH_ADDR_B2=36 -DSKIP_FLASH_RESET src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
-	java -jar ../build/java/tools/jopa.jar -s $(OUT)/flash -d $(OUT)/flash -n FlashJumpTableData $(ASM_SRC).asm
-	python3 make_ram_mif.py $(OUT)/flash/mem_ram.dat $(OUT)/flash/ram.mif
-	$(MAKE) simulation
+	./assemble.sh $(OUT)/flash FlashJumpTableData $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) -DFLASH_ADDR_B2=36 -DSKIP_FLASH_RESET
+	rm -f $(OUT)/flash/.stamp-altera
 
 # jopa is the CONFIG-INDEPENDENT tool -- it never references Const -- so it
-# lives in the common build tree and needs no preset to build.
-../build/java/tools/jopa.jar:
-	cd ../java/tools && $(MAKE) jopa
+# lives in the common build tree and needs no preset to build. Always asked
+# of java/tools, whose rule rebuilds it only when Jopa's sources changed: this
+# rule used to make it only when MISSING, so an edit to Jopa.java never
+# reached the microcode.
+../build/java/tools/jopa.jar: FORCE
+	cd ../java/tools && $(MAKE) -s jopa
+
+FORCE:
+
+.PHONY: all simulation serial flash-altera flash-alchitry clean FORCE
 
 clean:
 	rm -rf $(OUT)

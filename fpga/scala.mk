@@ -43,7 +43,20 @@ UCODE_SCALA := $(PROJECT_ROOT)/build/microcode/simulation/JumpTableData.scala \
                $(PROJECT_ROOT)/build/microcode/serial/SerialJumpTableData.scala \
                $(PROJECT_ROOT)/build/microcode/flash/FlashJumpTableData.scala
 
-$(UCODE_SCALA) &:
+#
+# AND THEY DEPEND ON THE MICROCODE'S SOURCES (status item 201). This rule had
+# none, so it ran only when a table was MISSING: an edit to jvm.asm left
+# `make build` compiling the old microcode, and only the phony `microcode`
+# target rebuilt it -- unconditionally, re-dating every table and regenerating
+# the RTL each time. The assembler now rewrites a table only when its content
+# changes, so this recipe running is cheap and a same-content assembly remakes
+# nothing downstream.
+UCODE_DEPS := $(wildcard $(PROJECT_ROOT)/asm/src/*.asm $(PROJECT_ROOT)/asm/src/*.inc) \
+              $(PROJECT_ROOT)/asm/Makefile $(PROJECT_ROOT)/asm/assemble.sh \
+              $(PROJECT_ROOT)/asm/make_ram_mif.py \
+              $(shell find $(PROJECT_ROOT)/java/tools/src/com/jopdesign/tools -name '*.java')
+
+$(UCODE_SCALA) &: $(UCODE_DEPS)
 	cd $(PROJECT_ROOT)/asm && $(MAKE) all
 
 endif

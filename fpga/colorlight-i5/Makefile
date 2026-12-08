@@ -81,8 +81,6 @@ include ../ecp5.mk
 # without this a bare `make` runs ../unit.mk's unit-info (before 2026-11-01,
 # this file's own $(APP) rule) and builds no bitstream.
 .DEFAULT_GOAL := all
-TTY         = $(shell $(ROOT)/fpga/scripts/usb_serial_map --by-id $(CONSOLE_ALIAS) 2>/dev/null)
-BAUD       := 1000000
 # THE APP COMES FROM THIS CONFIG'S OWN JAVA TREE, like every other board.
 # It used to read $(ROOT)/java/apps/... -- the legacy in-tree path -- which is
 # why this was the ONLY board that still worked while the .jop prerequisite was
@@ -106,7 +104,7 @@ APP        := $(CFG_DIR)/java/apps/Smallest/HelloWorld.jop
 $(APP): FORCE
 	cd $(ROOT)/java && $(MAKE) all JOP_PRESET=$(PRESET) BUILDTREE=1
 
-.PHONY: all generate synth pnr bitstream program download clean
+.PHONY: all generate synth pnr bitstream program clean
 
 all: bitstream
 
@@ -174,13 +172,15 @@ bitstream: $(BUILD)/$(TOP).bit
 program: $(BUILD)/$(TOP).bit
 	openFPGALoader -b $(LOADER_BRD) $(BUILD)/$(TOP).bit
 
-# --- 6. Download a .jop over the DAPLink serial port ------------------------
+# --- 6. Download / redownload / reset / monitor over the DAPLink serial port
 # The FPGA must be reprogrammed before each download -- the serial bootloader
-# only listens once, right after configuration.
-download: $(UNIT_DESC)
-	@[ -n "$(CONSOLE_ALIAS)" ] || { echo "no unit has a console for $(PRESET) (setup/units.toml): no module is fitted on the ext board" >&2; exit 1; }
-	@[ -n "$(TTY)" ] || { echo "console '$(CONSOLE_ALIAS)' is not attached (fpga/scripts/usb_serial_map --by-id $(CONSOLE_ALIAS))" >&2; exit 1; }
-	python3 $(ROOT)/fpga/scripts/download.py -e $(APP) $(TTY) $(BAUD)
+# only listens once, right after configuration. The console comes by alias and
+# the baud from the build's own summary (fpga/console.mk, fpga/scripts/
+# summary_baud), as on every other board. This board kept its own download
+# target with `BAUD := 1000000` until 2026-12-08, the last of the restated
+# rates (status item 70); console.mk refuses when no unit has a console for
+# the preset, which is still the case until a module is fitted on the ext board.
+include ../console.mk
 
 # Removes the whole configuration -- RTL, place-and-route, bitstream. Before the
 # build-tree move this could only reach $(BUILD), leaving stale Verilog behind.
