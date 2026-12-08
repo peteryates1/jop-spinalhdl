@@ -1,9 +1,95 @@
-# Item 45 — ONE unidentified register is read before it is written; the other ~401 look benign
+# Item 45 — ~~ONE unidentified register is read before it is written; the other ~401 look benign~~ — CLOSED 2026-12-08: no register; two inputs the testbench never drove
 
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 45](../current-status.md#item-45).
 
 ---
+
+**CLOSED 2026-12-08. There was no register, and Verilator does not discard
+`Mem` initialisation. Both causes were inputs `BytecodeFetchStageTest` left
+undriven; the RTL had no part in either, and nothing in it changed.**
+
+Reproduced at HEAD `ae8ffd13`:
+
+```sh
+JOP_SIM_XINIT=random sbt -Dsbt.log.noformat=true \
+  'testOnly jop.pipeline.BytecodeFetchStageTest -- -z "JumpTable integration"'
+# 1880 did not equal 550 NOP should map to 0x226, got 0x758
+```
+
+0x758 is not a bytecode's handler at all: it is `sys_gcstop`. A probe with
+`simPublic` on the RAM, its read word and the four inputs, 13 seeds, three
+arms (as written / `gcStop` driven / all inputs driven before `forkStimulus`):
+
+| seeds | power-up draw | as written | `gcStop` driven | all driven |
+|---|---|---|---|---|
+| 1-3, 8-11 | `gcStop`=0 | 0x226 ✅ | 0x226 ✅ | 0x226 ✅ |
+| 4-7, 12 | `gcStop`=1 | **0x758** | 0x226 ✅ | 0x226 ✅ |
+| 360571106 | `gcStop`=1, `jbcWrEn`=1, `jbcWrAddr`=0, `jbcWrData`=0xe03e8376 | **0x758** | **0x756** | **0x756** |
+
+**Cause 1 — `io.gcStop` (item 165, 2026-11-12) was never driven.** The
+fourteen hand-written input lists in the test predate it. Randomised, it
+powers up high on about half the seeds; the dispatch goes to `sys_gcstop` and
+`jpc` does not advance. This is today's dominant symptom: before the fix one
+randomised run of the file failed four tests on it (JumpTable integration, jpc
+overflow, goto-after-freeze, if_icmplt).
+
+**Cause 2 — the write port, on seed 360571106 only.** Word 0 already holds
+0xe03e8376 when the testbench's first line runs, i.e. before any `#=`:
+
+| seed 360571106, read at sim time 0 | `mem[0]` |
+|---|---|
+| SpinalSim's flags (they include `--x-initial-edge`) | 0xe03e8376 = the random `jbcWrData` |
+| the same plus `--no-x-initial-edge` | 0x00a76000 = the `init()` contents |
+
+Verilator's initial evaluation fires the clock edge once, with `jbcWrEn`=1,
+`jbcWrAddr`=0 and `jbcWrData` at their random power-up values, and the RAM
+takes the write. So the `Mem` init was never discarded — the 2026-08-19 table
+below measured a real write, from an input nobody drove. Driving the inputs
+cannot prevent it: nothing a testbench does runs before that evaluation. The
+0x74c of 2026-08-19 was byte 0x76's handler in that day's microcode (0x756
+now); `gcStop` did not exist yet, so this was the whole failure then. Item
+29's "0xEC" matches neither measurement.
+
+**Not a hardware defect.** In `JopCore` both inputs come from reset registers
+(`pipeline.io.gcStop := RegNext(sys.io.gcFlushReq) init(False)`; the memory
+controller's `jbcWrEnReg` is `init(False)`), an FPGA produces no phantom edge
+at configuration, and the method cache fills the JBC RAM before any bytecode
+in it runs. A testbench artefact, twice over.
+
+**Fix, in the testbench** (`BytecodeFetchStageTest`): `driveInputDefaults`
+drives every input enumerated from `io` (so an input added later cannot be
+missed) and `loadJbc` writes the image the test reads through the write port
+while reset is held, so the cycles after reset are unchanged. The zeroed-X
+"JumpTable integration" no longer pins 360571106; the guard runs that seed
+randomised.
+
+**Guard: `BytecodeFetchStageTest` "JumpTable integration from any power-up
+state (item 45)"** — the same DUT compiled with `--x-initial unique` whatever
+`JOP_SIM_XINIT` says, the scenario run from 16 fixed power-up states
+(360571106 and 1-15). Its pass cannot depend on the Verilator build, because
+after the fix no power-up state matters.
+
+| commit | guard |
+|---|---|
+| `c75041a3` (guard only) | **RED 9/16**, all 0x758 (`sys_gcstop`) |
+| `gcStop` fixed, RAM not loaded (intermediate) | **RED 1/16**, seed 360571106, 0x756 |
+| `2aef1e40` (fix) | GREEN 16/16; 301/301 with the list widened to 1-300 locally |
+
+The whole file under `JOP_SIM_XINIT=random`: 38/42 before, 43/43 on three
+runs after. `jop.pipeline.* jop.core.*` (zeroed): 399 passed, 1 ignored.
+
+**What this does to the item's premise.** The one demonstrated offender of
+the X-state sweep was a testbench. The register class has zero demonstrated
+offenders in the unit suite; the journal's remaining caveat — the long system
+sims were never swept under randomised X-state — stands as a question about
+coverage, not as an open defect, and `--x-initial 0` stays the CI default.
+And a randomised sweep randomises INPUTS too: a test that does not drive every
+input is fuzzing its own stimulus, which is what this was.
+
+---
+
+*The investigation before the close, kept as it was written:*
 
 **RESCOPED 2026-08-19 after the sweep. The "~405 registers" framing is not what
 the evidence supports, and two of my own diagnoses of it were wrong.**
