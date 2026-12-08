@@ -7026,6 +7026,36 @@ Guard: `IoSpaceTest`, `ComputeUnitOpTest`, the new `IhluFormal`,
 `CmpSyncFormal`, `SysFormal` and `BytecodeFetchStageFormal` properties,
 `LockTableFull` in CI.
 
+**On hardware, 2026-12-08, at bd3ea8c2.** This covers this item and the
+items closed after it: 121, 122, 124-126, 75, 102 and 104-107. Each board was
+cold-built in its own clone, then programmed and judged by `hw_verify` one
+board at a time.
+
+| board | build | DoAll | `SmpGcTest` (all cores) |
+|---|---|---|---|
+| Colorlight i5, `colorlightDbI5Sdram` | MET, 51.04 MHz post-route against 40 | 68/68 | -- |
+| A-E115FB, `ae115fbDdr2Smp 2` | MET at seed 4: setup +0.158, hold +0.101 ns, all corners | 68/68 | `SMPGC OK`, 192 verified, `haltLeak 0` every round |
+| Wukong DDR3, `wukongSmp 4` | MET, WNS +0.000, WHS +0.043 ns | 68/68 | `SMPGC OK`, 192 verified, `haltLeak 0` every round |
+
+- **The A-E115FB 2-core still needs a fitter seed.** On the same path as item
+  197's sweep, core 1's `BmbMemoryController.addrReg` into
+  `LruCacheCore.cmdFifo`, the slack was:
+  - default seed: -0.159 ns;
+  - seed 5, which was +0.140 on 2026-12-06: -0.611 ns;
+  - seed 3: -0.291 ns;
+  - seed 4: +0.158 ns.
+
+  No node from this item's Ihlu or halt-counter changes is among the worst
+  paths.
+- **The Wukong 4-core met timing with no margin:** WNS +0.000 ns, against
+  +0.016 on 2026-12-06.
+- **Item 124 held on a real fit.** The A-E115FB's map report shows Quartus
+  loading this clone's own `build/microcode/serial/rom.mif` and `ram.mif`,
+  with no SEARCH_PATH in the project.
+- **`haltLeak` stayed 0 on both SMP boards.** The halt counter now counts a
+  halted core that has not yet stopped, and does not fire across a
+  collection.
+
 
 <a id="item-193"></a>
 
