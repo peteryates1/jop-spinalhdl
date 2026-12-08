@@ -2291,8 +2291,9 @@ object JopConfig {
       // divider. jop.io.UartBaudTick accumulates a fractional phase instead, so
       // 75 MHz reaches 2 Mbaud to within 0.0006 % and the restriction is gone.
       // Brought up at 115200, then 1 M (4.0 s -> 0.5 s for a 44 KB download),
-      // now 2 M. Hosts must match: Makefile UART_BAUD and run_bench both say
-      // 2000000, but a bitstream older than that date still needs 1000000.
+      // now 2 M. The hosts read the rate from the build's summary
+      // (fpga/scripts/summary_baud, items 125/126), so they follow this line;
+      // a bitstream older than that date still needs 1000000, passed by hand.
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CH340"),
         params = Map("baudRate" -> 2000000))))))
 

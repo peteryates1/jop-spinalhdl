@@ -40,65 +40,62 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made
-2. **[#124](#item-124)** — On Altera the microcode comes from the `.mif`, one call site decides which variant, and the summary omits it
-3. **[#125](#item-125)** — `run_bench` hardcodes the baud per board, uses port paths, and can drive the wrong board
-4. **[#126](#item-126)** — The baud derivation is never exercised by its own guard: `check-console-baud.sh` passes `BAUD=` explicitly, so `console.mk`'s grep/awk never runs against a real summary
-5. **[#113](#item-113)** — `cold-check` covers 3 boards of 12, and the primary board is not one of them
-6. **[#112](#item-112)** — `ConstraintDriftTest` covers 2 presets of 46 — the strongest check in the tree, at 4 % coverage
-7. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral
-8. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third
-9. **[#73](#item-73)** — `ep4cgx150DbVgaDma` misses timing by −1.011 ns
-10. **[#168](#item-168)** — `xc7a100tDbEth` closes timing by luck: -0.058 ns on 10-12, +0.007 ns on the 10-28 rebuild, the same core fetch path with the same directives, so any rebuild can miss again
-11. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles -- 28 of 400 random frames, 0 of 400 alternating -- and each loss blacks the receiver out for seconds; TCP fails there. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Open: bounding a frame in the MAC so one glitch costs one frame, and a changed TCP echo at 1 Gb/s that passed the stack's checksum
-12. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-13. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-14. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-15. **[#64](#item-64)** — `GcStressTest`'s free memory falls **~0.40 bytes/round** on all seven boards measured and never recovers at a minor collection. Since 2026-09-11 the lead is the METRIC, not a leak: `GC.freeMemory()` measures the current semispace gap, which only a flip restores, and the one board that visibly collects shows a flat high-water mark. Two leak candidates are already ruled out: [item 131](#item-131)'s dropped card marks and [item 141](#item-141)'s stray barrier writes
-16. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
-17. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-18. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-19. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
-20. **[#45](#item-45)** — ONE unidentified register is read before it is written; the other ~401 look benign
-21. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
-22. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-23. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-24. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
-25. **[#70](#item-70)** — The UART baud is stated three times; console.mk now refuses an unknown one, but the i5 still hardcodes its own
-26. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
-27. **[#75](#item-75)** — `ep4cgx150HwMath` is a byte-identical duplicate of `ep4cgx150Serial`
-28. **[#104](#item-104)** — The generators restate board facts as literals: one board's PLL shape, a device-wide I/O standard, a clock port spelled three ways
-29. **[#105](#item-105)** — Assembly navigation uses `boards.head` where it means `fpgaBoard`; safe only because every composite lists the core board first
-30. **[#106](#item-106)** — The device map is keyed by raw strings in three places — the surviving family of the `"eth"`/`"ethernet"` bug
-31. **[#107](#item-107)** — `alchitry-au`'s `bitstream` has no prerequisite on `project` — racy under `make -j`
-32. **[#102](#item-102)** — Every preset's generate step depends on `HelloWorld.jop` (`quartus.mk:101`, `vivado.mk:117`), so rebuilding it forces a 30-60 minute refit of serial-boot bitstreams that never contain it. The fix is to ask the generator whether a preset embeds an app
-33. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-34. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-35. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-36. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-37. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-38. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-39. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-40. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-41. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
-42. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-43. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-44. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-45. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-46. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-47. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-48. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
-49. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-50. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
-51. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
-52. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-53. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
-54. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
-55. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
-56. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
-57. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
-58. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
-59. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-60. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+2. **[#113](#item-113)** — `cold-check` covers 3 boards of 12, and the primary board is not one of them
+3. **[#112](#item-112)** — `ConstraintDriftTest` covers 2 presets of 46 — the strongest check in the tree, at 4 % coverage
+4. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral
+5. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third
+6. **[#73](#item-73)** — `ep4cgx150DbVgaDma` misses timing by −1.011 ns
+7. **[#168](#item-168)** — `xc7a100tDbEth` closes timing by luck: -0.058 ns on 10-12, +0.007 ns on the 10-28 rebuild, the same core fetch path with the same directives, so any rebuild can miss again
+8. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles -- 28 of 400 random frames, 0 of 400 alternating -- and each loss blacks the receiver out for seconds; TCP fails there. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Open: bounding a frame in the MAC so one glitch costs one frame, and a changed TCP echo at 1 Gb/s that passed the stack's checksum
+9. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+10. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+11. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+12. **[#64](#item-64)** — `GcStressTest`'s free memory falls **~0.40 bytes/round** on all seven boards measured and never recovers at a minor collection. Since 2026-09-11 the lead is the METRIC, not a leak: `GC.freeMemory()` measures the current semispace gap, which only a flip restores, and the one board that visibly collects shows a flat high-water mark. Two leak candidates are already ruled out: [item 131](#item-131)'s dropped card marks and [item 141](#item-141)'s stray barrier writes
+13. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
+14. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+15. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+16. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
+17. **[#45](#item-45)** — ONE unidentified register is read before it is written; the other ~401 look benign
+18. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
+19. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+20. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+21. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
+22. **[#70](#item-70)** — The UART baud is stated three times; console.mk now refuses an unknown one, but the i5 still hardcodes its own
+23. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
+24. **[#75](#item-75)** — `ep4cgx150HwMath` is a byte-identical duplicate of `ep4cgx150Serial`
+25. **[#104](#item-104)** — The generators restate board facts as literals: one board's PLL shape, a device-wide I/O standard, a clock port spelled three ways
+26. **[#105](#item-105)** — Assembly navigation uses `boards.head` where it means `fpgaBoard`; safe only because every composite lists the core board first
+27. **[#106](#item-106)** — The device map is keyed by raw strings in three places — the surviving family of the `"eth"`/`"ethernet"` bug
+28. **[#107](#item-107)** — `alchitry-au`'s `bitstream` has no prerequisite on `project` — racy under `make -j`
+29. **[#102](#item-102)** — Every preset's generate step depends on `HelloWorld.jop` (`quartus.mk:101`, `vivado.mk:117`), so rebuilding it forces a 30-60 minute refit of serial-boot bitstreams that never contain it. The fix is to ask the generator whether a preset embeds an app
+30. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+31. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
+32. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+33. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
+34. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+35. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+36. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+37. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+38. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
+39. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+40. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+41. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+42. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+43. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+44. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+45. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
+46. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+47. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
+48. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
+49. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+50. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
+51. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
+52. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
+53. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
+54. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
+55. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
+56. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+57. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -182,9 +179,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[113](#item-113)** — `cold-check` covers 3 boards of 12
 - **[115](#item-115)** — every simulation reports an elaboration failure and then succeeds
 - **[117](#item-117)** — nothing prevents a preset that no flow selects
-- **[124](#item-124)** — on Altera the microcode comes from the `.mif`, and one call site decides which variant
-- **[125](#item-125)** — `run_bench` hardcodes the baud per board and can address the wrong board
-- **[126](#item-126)** — the baud derivation is never exercised by its own guard
 - **[142](#item-142)** — The linked image's `<clinit>` ORDER comes from hash iteration order; correctness rests on a dependency analysis nothing checks
 - **[143](#item-143)** — `setsid` + process-group kill leaks the serial-holding child, which later looks like dead hardware
 - **[149](#item-149)** — Nine Vivado targets still read TRACKED constraints; item 57 claimed otherwise and the guard's board list hid it
@@ -270,6 +264,9 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[127](#item-127)**~~ — the boundary review — **COMPLETE 2026-09-02: nine boundaries, nine with findings**
 - ~~**[128](#item-128)**~~ — an array-cache hit skipped the bounds check, so out-of-range READS returned adjacent memory — **FIXED 2026-09-01**
 - ~~**[129](#item-129)**~~ — `arraylength` had no null check — FIXED 2026-09-05, one condition in `BmbMemoryController`; DoAll 68/68 on all three boards, costs ~5.6 MHz on the i5 (still PASS at 40)
+- **[124](#item-124)** — ~~on Altera the microcode comes from the `.mif`, and one call site decides which variant~~ — CLOSED 2026-12-08: settled by quartus_map 25.1 — Quartus resolves an `LPM_FILE` literal against the project and each SEARCH_PATH directory as a relative path, never by basename, so a wrong literal never became the serial `.mif`, but the repo-root SEARCH_PATH made a nested checkout load its parent's `.mif` with exit 0; the path is now the boot mode's for every LPM core and every `generate` caller (no default, `MifPathOverride` gone), checked against the real project directory and printed in the summary; generated projects carry no SEARCH_PATH; board-flow Verilog byte-identical. Guard: `MicrocodeVariantTest`
+- **[125](#item-125)** — ~~`run_bench` hardcodes the baud per board and can address the wrong board~~ — CLOSED 2026-12-08: `run_bench` takes a preset; the unit, bitstream, probe and console come from the build (`HwVerifyDescriptorMain`, as `hw_verify`), the rate from its summary through `summary_baud` (as `console.mk`), the port from `usb_serial_map --by-id`; no port path, VID:PID or rate of its own; `--dry-run`, `--system`; `hw_verify`'s descriptor keeps per-system keys. Guard: `check-run-bench.sh` (13 checks, in `make check-build`)
+- **[126](#item-126)** — ~~the baud derivation is never exercised by its own guard~~ — CLOSED 2026-12-08: one reader, `fpga/scripts/summary_baud` (`console.mk` and `run_bench`), takes the first word after the label, selects `[SYSTEM]` instead of the first system, and refuses a non-number; `download.py`/`monitor.py` have no default rate or port. Guards: `ConsoleBaudDerivationTest` (every preset's real summary through make's BAUD = the config's rate, per system) and `check-console-baud.sh` (every board's flow against real generated summaries)
 - **[130](#item-130)** — ~~`JopTop` silently overrides four `memConfig` fields the preset declares~~ — CLOSED 2026-12-03: the overrides live in `JopConfig.builtCoreConfig`, which the RTL, `ConstGenerator` and the harnesses all read; `ep4cgx150DbFull` no longer declares the burst length and spill region it was never built with (RTL identical); the build summary reports the stack cache as built, on the 22 builds it omitted; `PresetIsBuiltTest` guards both
 - ~~**[131](#item-131)**~~ — the card-table clear-all dropped every concurrent mark — **FIXED and hardware-validated 2026-09-02**
 - ~~**[132](#item-132)**~~ — the card-table read port is stolen by any write, and the invariant that makes that safe is deliberately broken elsewhere — **RTL half FIXED 2026-09-11; the STW half is [item 158](#item-158)**
@@ -10473,7 +10470,7 @@ commented out **and** logically dead: it tests `if (staticInfo == IMP_JAVA) { if
 
 <a id="item-124"></a>
 
-### Item 124 — on Altera the microcode comes from the `.mif`, and one call site decides which variant
+### Item 124 — ~~on Altera the microcode comes from the `.mif`, and one call site decides which variant~~ — CLOSED 2026-12-08: the path is the boot mode's for every caller, and no search path can substitute another checkout's
 
 **Boundary review B3 (item 110), 2026-08-31.**
 
@@ -10513,9 +10510,69 @@ the artefacts it selects. The cheapest fix closing all of it: print
 `mifBasePath` into the summary and `require` that the resolved mif directory
 ends in `bootMode.dirName`.
 
+**Closed 2026-12-08 — settled by one Quartus run, then made impossible to get
+wrong.**
+
+- **What Quartus does.** Measured with quartus_map 25.1 on a minimal
+  `lpm_rom` project using the repo's `arom.vhd`. The projects sit three levels
+  down, and the serial and simulation `.mif` files differ. Quartus resolves
+  the `LPM_FILE` literal against the project directory, then against EACH
+  SEARCH_PATH directory, as a relative path and never by basename.
+  - A literal that resolves from nowhere is `Error (127001)`, even with
+    `rom.mif` in a SEARCH_PATH directory.
+  - The old class default, `../../build/microcode/serial`, is
+    `Error (127001)` in the repo's layout. **It never silently became the
+    serial `.mif`.**
+  - **But from a checkout nested three levels inside another**
+    (`.claude/worktrees/<name>`), the repo-root SEARCH_PATH turned a correct
+    `../../../build/microcode/simulation/rom.mif` into the OUTER checkout's
+    file when this one had none: exit 0, no warning. Without the SEARCH_PATH
+    it is `Error (127001)`.
+  - Both comments were wrong: QuartusProject's "find them by name" and
+    `MifPathOverride`'s "Quartus resolves the literal".
+- **The path is the boot mode's, made in one place.**
+  - `AlteraLpm(mifBasePath)` has no default.
+  - `MemoryStyle.of(family, bootMode)` makes the path
+    (`MicrocodePaths.mifDirFromQuartus`).
+  - `JopConfig.resolvedSystems` re-derives it for every LPM core, including
+    one copied from a resolved system with a new boot mode (the idiom
+    `JopConfigJvmTestsSim` uses).
+  - `MifPathOverride` is gone. `generate` checks each path against the real
+    `quartusDir` and calls `bootModeOf` for every caller.
+- **The summary records it:** `Microcode:   <variant>
+  (build/microcode/<variant>)` for every system, and on LPM the `MIF:` line,
+  both from `configSummary`.
+- **No SEARCH_PATH in generated projects.** It existed only for the `.mif`
+  (e5c434d8). The real ep4cgx150BramGc project maps without it and loads this
+  checkout's `build/microcode/simulation/{rom,ram}.mif`.
+- **`ep4cgx150Bram`** declared `memoryStyle = Generic` but has been built LPM
+  since 2026-08-24, because the override replaced the style. That line is
+  removed, so the preset says what is built.
+- **Verilog is byte-identical** for ep4cgx150Serial, ep4cgx150Bram,
+  ep4cgx150BramGc, ae115fbDdr2, max1000Sdram, `ep4cgx150Smp 2`, wukongSdram
+  and colorlightI5Sdram.
+- **Not done:**
+  - `AlteraUtilSweep` cannot run on HEAD: its `no_icu` entry asks for
+    `idiv: mc`, which validation refuses.
+  - The unused `arom_sim.vhd`/`aram_sim.vhd` still name a two-level path.
+
+Guard: `MicrocodeVariantTest` (`jop.config`, in CI's unit job), 7 tests:
+
+- every LPM preset's path resolves from its project to its boot mode's
+  variant;
+- a re-moded resolved system and a hand-set path both build the boot mode's
+  microcode;
+- the summary lines are present;
+- no generated project has a SEARCH_PATH;
+- `generate`, called as the sweeps call it, writes the flash `LPM_FILE`.
+
+Six were red on c921ed68. The seventh checks that the presets are not
+vacuous.
+
+
 <a id="item-125"></a>
 
-### Item 125 — `run_bench` hardcodes the baud per board and can address the wrong board
+### Item 125 — ~~`run_bench` hardcodes the baud per board and can address the wrong board~~ — CLOSED 2026-12-08: it takes a preset and derives everything from the build
 
 **Boundary review B4 (item 110), 2026-08-31.** `fpga/scripts/run_bench:41-44`
 is the twelfth Makefile constant that never got migrated, with three defects in
@@ -10540,9 +10597,50 @@ wukong)    UART=$(... awk '/1a86:7523/{print $1; exit}') BAUD=2000000
 `run_bench` takes a bitstream path rather than a config, so as written it
 cannot reach the summary. Fixing it means taking a preset or a `CFG_DIR`.
 
+**Closed 2026-12-08 — `run_bench` takes a BUILD, not a board name and a
+bitstream.** Reproduced first, with every hardware tool stubbed. The old
+script programmed the Wukong with a `wukongFull` (1 Mbaud) bitstream, then
+downloaded to `ttyUSB0` at 2000000. `ttyUSB0` was the A-E115FB's CH340, listed
+first.
+
+- **The new form** is `run_bench [--dry-run] [--system S] [--instance N]
+  <preset> [args] <app.jop> [seconds]` (Python). It takes:
+  - the unit from `HwVerifyDescriptorMain`, as `hw_verify` and `unit.mk` do;
+  - the bitstream from `build/<config>`, refused if older than the RTL;
+  - the rate from `fpga/scripts/summary_baud`, the same reader as
+    `console.mk` ([item 126](#item-126));
+  - the port from `usb_serial_map --by-id`, using the unit's console alias.
+- **Before a board is touched:**
+  - the IDCODE check runs before programming;
+  - programming goes through `hw_verify.program`, which picks the probe by
+    serial;
+  - `--system` takes one system's console and rate;
+  - `--dry-run` resolves everything and touches nothing.
+- **`hw_verify.descriptor`** kept only `[A-Z_]+` keys, so it silently
+  dropped every per-system key (`CONSOLE_ALIAS_sdr`, `BAUD_ddr3`). Nothing
+  had read them until now.
+- **Not run on hardware.** It now programs as `hw_verify` does: Quartus 25.1
+  and `sudo openFPGALoader`.
+
+Guard: `.github/scripts/check-run-bench.sh`, in `make check-build`.
+
+- It runs `run_bench` in a scratch tree. `usb_serial_map`, `jtag_probe_map`,
+  `download.py`, `sbt`, `sudo`, `openFPGALoader` and `quartus_pgm` are
+  logging stubs. The summaries and descriptors are real, from 2026-12-08.
+- It checks:
+  - no port path, VID:PID or rate in `run_bench`'s code;
+  - the dry-run plan for wukongFull (1000000), wukongDdr3 (2000000),
+    ae115fbDdr2, and the dual build's first system and `--system sdr` (a
+    split-rate summary: 1000000 on wukong-pico-0);
+  - the actual sequence: IDCODE check, then program, then download;
+  - refusals before any board is touched.
+- Red 13/13 on the old script. Also red with the descriptor's BAUD used in
+  place of the summary's, and with the IDCODE check skipped.
+
+
 <a id="item-126"></a>
 
-### Item 126 — the baud derivation is never exercised by its own guard
+### Item 126 — ~~the baud derivation is never exercised by its own guard~~ — CLOSED 2026-12-08: the derivation is one script, held to every preset and every board's flow
 
 **Boundary review B4 (item 110), 2026-08-31.** Two gaps in guards added the
 same day.
@@ -10571,6 +10669,46 @@ same shape the baud guard was written to remove.
 `monitor.py:14` to 1000000 for the same fact. Unreachable through `console.mk`
 now that both are guarded; reachable through `run_bench` ([item 125](#item-125))
 and by hand.
+
+**Closed 2026-12-08 — the derivation is one script, and both halves of it are
+tested.**
+
+- **`fpga/scripts/summary_baud <cfg dir> [system]`** replaces
+  `console.mk`'s inline grep/head/awk, and `run_bench`
+  ([item 125](#item-125)) calls it too.
+  - It takes the first word after `UART baud:`, so neither the per-system
+    prefix nor an added field shifts it.
+  - It selects the `[SYSTEM]` line. `head -1` gave the first system's rate
+    whatever SYSTEM said; that was right only because both halves of every
+    dual build run at 2 Mbaud.
+  - It refuses a missing summary, a missing line, an unknown system or a
+    non-number.
+- **`require-baud`** prints the reason.
+- **`download.py` and `monitor.py`** require a port and a rate, and refuse
+  before opening anything. `monitor.py`'s `/dev/ttyUSB0` default and
+  `download.py`'s port guessing are gone.
+- **Left open:**
+  - `fpga/scripts/download_sizetest.py` still defaults to `/dev/ttyUSB0` at
+    115200; it is a diagnostic.
+  - `colorlight-i5` keeps its own `BAUD := 1000000` (item 70).
+
+Guard: `ConsoleBaudDerivationTest` and `.github/scripts/check-console-baud.sh`.
+
+- **`ConsoleBaudDerivationTest`** (`jop.config`, unit suite) puts every
+  preset's real `configSummary` through make's own BAUD: 48 presets including
+  the three dual ones, 54 derivations. Each must equal the config's stated
+  rate per system. A split-rate dual must select per system and refuse an
+  unknown system.
+  - Red on HEAD: SYSTEM=sdr gave 2000000, want 1000000.
+  - Red under a fixed-third-column lookup, and under the summary label
+    renamed to `UART rate`.
+- **`check-console-baud.sh`** runs every board's flow against real summaries
+  generated 2026-12-08: single, dual, split-rate dual, and none. It also
+  checks that the scripts refuse without a rate.
+  - Red on HEAD on all 13 boards: SYSTEM=sdr gave 2000000, and an unknown
+    system gave 2000000.
+  - The three script calls went on to open `/dev/null`.
+
 
 <a id="item-127"></a>
 
