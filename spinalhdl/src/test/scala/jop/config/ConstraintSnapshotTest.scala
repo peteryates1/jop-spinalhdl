@@ -25,6 +25,12 @@ import org.scalatest.funsuite.AnyFunSuite
  *
  * Which presets ALSO have an independent oracle is listed in
  * `ConstraintDriftTest`.
+ *
+ * PROVED RED 2026-12-08 by the same scratch edits as ConstraintDriftTest: one
+ * EP4CGX150 SDRAM pin moved (11 presets), the A-E115FB's clk_in standard (4),
+ * the board clock doubled (51: all but the A-E115FB's, whose clocks the DDR2
+ * PHY owns), LVCMOS25 on Xilinx LEDs (28), the console crossed (all 55).
+ * Regenerating with nothing changed rewrote all 55 byte-identically.
  */
 class ConstraintSnapshotTest extends AnyFunSuite {
   import ConstraintSnapshots._

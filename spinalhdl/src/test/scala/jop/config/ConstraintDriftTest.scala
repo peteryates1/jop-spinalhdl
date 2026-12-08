@@ -11,10 +11,12 @@ import org.scalatest.funsuite.AnyFunSuite
  * Compare the constraints the GENERATORS produce against hand-verified files
  * that serve as their ORACLES -- for every preset that has one (status item 112).
  *
- * WHY THIS EXISTS. No board build reads a hand-written pin file any more
- * (except the two listed under `buildInputs`): the Quartus projects, XDCs and
- * LPFs are generated from the board definitions. The hand-written files that
- * survive are therefore not what the build reads; they are the known-good
+ * WHY THIS EXISTS. Almost no board build reads a hand-written pin file any
+ * more: the Quartus projects, XDCs and LPFs are generated from the board
+ * definitions. (The exceptions: the Alchitry Au reads alchitry_au_v2.xdc, the
+ * Wukong's DDR3 builds read wukong_ddr3.xdc beside the generated XDC, and its
+ * dual build reads wukong_dual.xdc.) The hand-written files that survive are
+ * therefore, mostly, not what the build reads; they are the known-good
  * reference the generator is checked against. Keep them for that reason --
  * deleting one as "unused" removes the only thing that would notice the
  * generator drifting from a board that worked.
@@ -64,6 +66,19 @@ import org.scalatest.funsuite.AnyFunSuite
  * reason; the test fails if a NEW one appears, and equally if a listed one
  * DISAPPEARS or a listed exclusion goes stale, so fixing one forces the list
  * to be updated rather than leaving a stale excuse behind.
+ *
+ * PROVED RED 2026-12-08, each scratch edit alone and reverted:
+ *   - EP4CGX150 SDRAM A5 moved N23 -> N25 in Board.scala: the 11 EP4CGX150
+ *     presets with SDRAM failed ("pin sdram_ADDR[5]: generated=N25
+ *     oracle=N23"), the 4 BRAM ones did not;
+ *   - the A-E115FB's clk_in standard 1.8 -> 2.5 V in Board.scala: its 4 presets;
+ *   - the board clock doubled in TimingConstraints.boardClock: the 31 Xilinx
+ *     and Lattice presets whose oracle creates a clock;
+ *   - LVCMOS25 on every led in XdcGenerator: all 28 Xilinx presets;
+ *   - the console's TXD/RXD crossed in DeviceInstance (the xc7a100tDbSerial
+ *     bug of 2026-09-10): 52 of 54 -- not ep4cgx150DbV5Eth/Mii, whose console
+ *     has no oracle (`notInOracles`);
+ *   - an unused rename colliding with a used one: the mapping test.
  */
 class ConstraintDriftTest extends AnyFunSuite {
   import PortFacts._
@@ -185,9 +200,12 @@ class ConstraintDriftTest extends AnyFunSuite {
   }
 
   test("every rename is used, names something its oracle has, and maps one port only") {
-    val byOracle = cases.flatMap(c => c.oracles.map(_ -> c)).groupBy(_._1).map { case (o, cs) => o -> cs.map(_._2) }
-    val problems = byOracle.toSeq.flatMap { case (o, cs) =>
-      val used = cs.flatMap(c => evaluate(c).renamesUsed.getOrElse(o, Set.empty)).toSet
+    // One mapping per oracle file, however many scopes it is read with.
+    def unscoped(o: Oracle) = o.copy(scope = None)
+    val byOracle = cases.flatMap(c => c.oracles.map(o => unscoped(o) -> c)).groupBy(_._1)
+      .map { case (o, cs) => o -> cs.map(_._2).distinct }
+    val problems = byOracle.toSeq.sortBy(_._1.path).flatMap { case (o, cs) =>
+      val used = cs.flatMap(c => evaluate(c).renamesUsed.collect { case (k, v) if unscoped(k) == o => v }.flatten).toSet
       val names = parse(readRepoFile(o.path), o.format).pins.keySet
       val dead = (o.rename.keySet -- used).toSeq.sorted.map(k => s"${o.label}: rename $k -> ${o.rename(k)} is used by no generated port")
       val absent = o.rename.toSeq.sortBy(_._1).collect {

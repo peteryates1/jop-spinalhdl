@@ -175,6 +175,15 @@ hardware.
 - Retire hand-written constraint files from `ConstraintDriftTest` deliberately:
   `wukong_jop_sdram.xdc` and `wukong_ddr3_base.xdc` are its ORACLES, and
   deleting one as cleanup silently stops the ratchet checking anything.
+  - Since item 112 (2026-12-08) it checks 54 presets against tracked files,
+    the board references (`fpga/qmtech-ep4cgx150-*.qsf`, the `fpga/bringup/`
+    designs, the A-E115FB document's connector table) and the deleted project
+    files the CYC5000, A-E115FB and i5 ran from, restored verbatim under
+    `spinalhdl/src/test/resources/constraint-oracles/`.
+  - Converting a flow should copy its hand-written file there, not just
+    delete it.
+  - `ConstraintSnapshotTest` freezes every preset's generated output beside
+    it: a drift guard, not an oracle.
 
 ## Why this order
 
