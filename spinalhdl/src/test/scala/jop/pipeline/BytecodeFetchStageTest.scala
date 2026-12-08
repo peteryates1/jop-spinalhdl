@@ -160,14 +160,14 @@ class BytecodeFetchStageTest extends AnyFunSuite {
     }
   }
 
-  test("BytecodeFetchStage: JumpTable integration") {
-    // ROM with known bytecodes
-    val jbcData = Seq(
-      0x00,  // nop at address 0
-      0x60,  // iadd at address 1
-      0xA7   // goto at address 2
-    )
+  // ROM with known bytecodes
+  private val jumpTableProgram = Seq(
+    0x00,  // nop at address 0
+    0x60,  // iadd at address 1
+    0xA7   // goto at address 2
+  )
 
+  test("BytecodeFetchStage: JumpTable integration") {
     // PINNED ADVERSARIAL SEED — this is a regression guard, not a fixture.
     // 360571106 is the seed that made this test fail in CI (item 29). It passes
     // only because simWave applies --x-initial 0; remove that flag and THIS
@@ -185,62 +185,83 @@ class BytecodeFetchStageTest extends AnyFunSuite {
     // contents come from the bitstream and survive any reset. See item 45.
     // Verify the guard still bites:
     //   JOP_SIM_XINIT=random sbt 'testOnly jop.pipeline.BytecodeFetchStageTest -- -z "JumpTable integration"'
-    bcfSimConfig.compile(createDut(jbcData)).doSim(seed = 360571106) { dut =>
-      dut.clockDomain.forkStimulus(period = 10)
+    bcfSimConfig.compile(createDut(jumpTableProgram)).doSim(seed = 360571106)(jumpTableIntegration)
+  }
 
-      // Reset
-      dut.clockDomain.assertReset()
-      dut.io.jpc_wr #= false
-      dut.io.din #= 0
-      dut.io.jfetch #= false
-      dut.io.jopdfetch #= false
-      dut.io.jbr #= false
-      dut.io.stall #= false
-      dut.io.zf #= false
-      dut.io.nf #= false
-      dut.io.eq #= false
-      dut.io.lt #= false
-      dut.io.irq #= false
-      dut.io.irqPending #= true   // vectors drive irq as a bare pulse
-      dut.io.exc #= false
-      dut.io.ena #= false
-      dut.clockDomain.waitSampling()
-      dut.clockDomain.deassertReset()
-      dut.clockDomain.waitSampling()
+  // ITEM 45. A testbench that passes only from an all-zero power-up is not
+  // testing the DUT. This compiles the same DUT with Verilator's X-state
+  // RANDOMISED -- deliberately, and whatever JOP_SIM_XINIT says -- and runs
+  // the JumpTable scenario from a fixed list of power-up states. The scenario
+  // must not depend on any of them: everything it reads is either reset by the
+  // DUT or driven/loaded by the testbench. 360571106 is the CI seed of item 29.
+  private val powerUpSeeds = 360571106 +: (1 to 15)
+  private lazy val compiledJumpTableRandomX =
+    SimConfig.addSimulatorFlag("--x-initial unique").compile(createDut(jumpTableProgram))
 
-      // Wait one more cycle for synchronous RAM read
-      dut.clockDomain.waitSampling()
-      sleep(1)
-
-      // Read NOP at address 0
-      val nopAddr = dut.io.jpaddr.toInt
-      val expectedNop = JumpTableData.entries(0x00).toInt
-      assert(nopAddr == expectedNop, f"NOP should map to 0x$expectedNop%03X, got 0x$nopAddr%03X")
-
-      // Increment to address 1 (iadd)
-      dut.io.jfetch #= true
-      dut.clockDomain.waitSampling()  // jpc increments 0→1, RAM latches addr 1
-      dut.io.jfetch #= false  // Stop incrementing
-      sleep(1)
-      dut.clockDomain.waitSampling()  // RAM outputs data from addr 1
-      sleep(1)
-
-      val iaddAddr = dut.io.jpaddr.toInt
-      val expectedIadd = JumpTableData.entries(0x60).toInt
-      assert(iaddAddr == expectedIadd, f"IADD should map to 0x$expectedIadd%03x, got 0x$iaddAddr%03x")
-
-      // Increment to address 2 (goto)
-      dut.io.jfetch #= true
-      dut.clockDomain.waitSampling()  // jpc increments 1→2, RAM latches addr 2
-      dut.io.jfetch #= false  // Stop incrementing
-      sleep(1)
-      dut.clockDomain.waitSampling()  // RAM outputs data from addr 2
-      sleep(1)
-
-      val gotoAddr = dut.io.jpaddr.toInt
-      val expectedGoto = JumpTableData.entries(0xA7).toInt
-      assert(gotoAddr == expectedGoto, f"GOTO should map to 0x$expectedGoto%03x, got 0x$gotoAddr%03x")
+  test("BytecodeFetchStage: JumpTable integration from any power-up state (item 45)") {
+    val failures = powerUpSeeds.flatMap { seed =>
+      try { compiledJumpTableRandomX.doSim(seed = seed)(jumpTableIntegration); None }
+      catch { case e: Throwable => Some(s"seed $seed: ${e.getMessage}") }
     }
+    assert(failures.isEmpty,
+      s"${failures.size}/${powerUpSeeds.size} power-up states fail:\n  " + failures.mkString("\n  "))
+  }
+
+  private def jumpTableIntegration(dut: BytecodeFetchStage): Unit = {
+    dut.clockDomain.forkStimulus(period = 10)
+
+    // Reset
+    dut.clockDomain.assertReset()
+    dut.io.jpc_wr #= false
+    dut.io.din #= 0
+    dut.io.jfetch #= false
+    dut.io.jopdfetch #= false
+    dut.io.jbr #= false
+    dut.io.stall #= false
+    dut.io.zf #= false
+    dut.io.nf #= false
+    dut.io.eq #= false
+    dut.io.lt #= false
+    dut.io.irq #= false
+    dut.io.irqPending #= true   // vectors drive irq as a bare pulse
+    dut.io.exc #= false
+    dut.io.ena #= false
+    dut.clockDomain.waitSampling()
+    dut.clockDomain.deassertReset()
+    dut.clockDomain.waitSampling()
+
+    // Wait one more cycle for synchronous RAM read
+    dut.clockDomain.waitSampling()
+    sleep(1)
+
+    // Read NOP at address 0
+    val nopAddr = dut.io.jpaddr.toInt
+    val expectedNop = JumpTableData.entries(0x00).toInt
+    assert(nopAddr == expectedNop, f"NOP should map to 0x$expectedNop%03X, got 0x$nopAddr%03X")
+
+    // Increment to address 1 (iadd)
+    dut.io.jfetch #= true
+    dut.clockDomain.waitSampling()  // jpc increments 0→1, RAM latches addr 1
+    dut.io.jfetch #= false  // Stop incrementing
+    sleep(1)
+    dut.clockDomain.waitSampling()  // RAM outputs data from addr 1
+    sleep(1)
+
+    val iaddAddr = dut.io.jpaddr.toInt
+    val expectedIadd = JumpTableData.entries(0x60).toInt
+    assert(iaddAddr == expectedIadd, f"IADD should map to 0x$expectedIadd%03x, got 0x$iaddAddr%03x")
+
+    // Increment to address 2 (goto)
+    dut.io.jfetch #= true
+    dut.clockDomain.waitSampling()  // jpc increments 1→2, RAM latches addr 2
+    dut.io.jfetch #= false  // Stop incrementing
+    sleep(1)
+    dut.clockDomain.waitSampling()  // RAM outputs data from addr 2
+    sleep(1)
+
+    val gotoAddr = dut.io.jpaddr.toInt
+    val expectedGoto = JumpTableData.entries(0xA7).toInt
+    assert(gotoAddr == expectedGoto, f"GOTO should map to 0x$expectedGoto%03x, got 0x$gotoAddr%03x")
   }
 
   test("BytecodeFetchStage: jpc_wr has priority over jfetch") {
