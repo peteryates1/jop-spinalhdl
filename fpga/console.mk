@@ -34,18 +34,20 @@ endif
 # and more than one board of each kind is attached to this host.
 SERIAL_PORT ?= $(shell $(PROJECT_ROOT)/fpga/scripts/usb_serial_map --by-id $(CONSOLE_ALIAS))
 
-# $$NF, not $$3. A single-system summary reads "  UART baud:   2000000" so the
-# rate is field 3, but a MULTI-SYSTEM one prefixes each line with the system
-# name -- "  [ddr3] UART baud:   2000000" -- which shifts it and yielded the
-# literal string "baud:". Nothing caught it because no dual-cluster board used
-# console.mk until the Wukong did. The rate is always the last field.
+# The rate comes from fpga/scripts/summary_baud, which run_bench calls too: one
+# derivation, not a grep here and a constant there (status items 125, 126). It
+# reads the FIRST WORD after the label, so the per-system prefix of a dual
+# summary ("  [ddr3] UART baud:   2000000") cannot shift it -- a fixed $$3 once
+# yielded the literal string "baud:" -- and it refuses anything not a number.
 #
-# head -1 takes the FIRST system's rate. Both halves of the dual build run at
-# 2 Mbaud (JopConfig.wukongDualIndependent sets PICO_UART1 and J11_UART alike),
-# so this is correct today; if a future dual config gives its halves different
-# rates, this needs to select by system rather than take the first.
-BAUD ?= $(shell grep -h 'UART baud' $(CFG_DIR)/rtl/*.summary.txt 2>/dev/null \
-           | head -1 | awk '{print $$NF}')
+# SYSTEM=<name> selects that system's rate, as it selects that system's console
+# (unit.mk). This took `head -1` -- the first system's rate whatever SYSTEM said
+# -- until 2026-12-08, right only because both halves of every dual build run
+# at 2 Mbaud. A system the summary does not name now leaves BAUD empty.
+#
+# Its stderr is dropped here, where an empty BAUD is the signal; require-baud
+# runs it again to say why.
+BAUD ?= $(shell $(PROJECT_ROOT)/fpga/scripts/summary_baud $(CFG_DIR) $(SYSTEM) 2>/dev/null)
 
 JOP_FILE ?= $(CFG_DIR)/java/apps/Smallest/HelloWorld.jop
 
@@ -61,26 +63,27 @@ CONSOLE_TXONLY ?= no
 
 # AN UNKNOWN BAUD MUST STOP THE FLOW, NOT FALL BACK TO A CONSTANT.
 #
-# The BAUD assignment above is a $(shell grep ... 2>/dev/null), so it yields
-# EMPTY whenever the summary is absent or carries no 'UART baud' line -- and
-# StandaloneBuild omits that line by design for a design with no UART. An empty
-# variable expands to nothing, the positional argument vanishes, and
-# download.py substitutes its own 2000000. On a 1 Mbaud design that prints
-# garbage, which is indistinguishable from a board that never booted.
+# The BAUD assignment above is a $(shell ... 2>/dev/null), so it yields EMPTY
+# whenever the summary is absent, carries no 'UART baud' line (StandaloneBuild
+# omits it by design for a design with no UART), or does not name SYSTEM. An
+# empty variable expands to nothing and the positional argument vanishes. Until
+# 2026-12-08 download.py then substituted its own 2000000 (and monitor.py its
+# own 1000000); on a 1 Mbaud design that printed garbage, indistinguishable
+# from a board that never booted. Both scripts now refuse without a rate, and
+# this stops the flow before either is reached.
 #
 # That is the exact failure this file's header says it was written to remove:
 # twelve boards each carried their own BAUD_RATE and two of them refused to
-# download in one session because a constant disagreed with the config. The
-# constant was not eliminated by centralising the derivation -- it survived in
-# download.py, out of sight of anyone reading the Makefile.
+# download in one session because a constant disagreed with the config.
 #
 # Passing BAUD=<rate> explicitly still works; the point is that it must be a
 # choice someone made, not a value nobody chose.
 require-baud:
 	@if [ -z "$(BAUD)" ]; then \
 	  echo "make: the baud rate is not known for this configuration." >&2; \
-	  echo "  BAUD is read from $(CFG_DIR)/rtl/*.summary.txt, which is either" >&2; \
-	  echo "  missing or carries no 'UART baud' line." >&2; \
+	  echo "  BAUD is read from $(CFG_DIR)/rtl/*.summary.txt by fpga/scripts/summary_baud:" >&2; \
+	  $(if $(filter command line environment,$(origin BAUD)),echo "    (BAUD was given empty)" >&2;, \
+	    $(PROJECT_ROOT)/fpga/scripts/summary_baud $(CFG_DIR) $(SYSTEM) 2>&1 >/dev/null | sed 's/^/    /' >&2;) \
 	  echo "  Build this config first, or pass BAUD=<rate> deliberately." >&2; \
 	  exit 1; \
 	fi

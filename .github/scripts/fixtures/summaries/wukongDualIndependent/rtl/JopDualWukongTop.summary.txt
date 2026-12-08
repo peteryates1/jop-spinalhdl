@@ -1,0 +1,29 @@
+=== JOP Build Configuration ===
+  Preset:        wukongDualIndependent
+  Entity:        JopDualWukongTop
+  Board:         qmtech-wukong-xc7a100t
+  FPGA:          XC7A100T-2FGG676C
+  Topology:      2 independent systems
+  [ddr3] Cores:       1
+  [ddr3] Clock:       100 MHz
+  [ddr3] Memory:      ddr3
+  [ddr3] Boot mode:   Serial
+  [ddr3] UART baud:   2000000
+  [ddr3] Console:     PICO_UART1 RXD=H4, TXD=F4
+  [ddr3] HW bytecodes: idiv=hw, irem=hw
+  [ddr3] Stack cache: on
+  [ddr3] Devices:     uart (PICO_UART1)
+  [sdr] Cores:       1
+  [sdr] Clock:       100 MHz
+  [sdr] Memory:      sdr
+  [sdr] Boot mode:   Serial
+  [sdr] UART baud:   2000000
+  [sdr] Console:     J11_UART RXD=A4, TXD=A5
+  [sdr] HW bytecodes: idiv=hw, irem=hw
+  [sdr] Stack cache: on
+  [sdr] Devices:     uart (J11_UART)
+  Generated:     2026-12-08T15:29:55
+  ROM:           build/microcode/serial/mem_rom.dat (4096 entries)
+  RAM:           build/microcode/serial/mem_ram.dat (256 entries)
+  MIG:         Ddr3_400 — 2500 ps, memory 400.0 MHz, ui_clk 100.00 MHz (stock; 4 cores at 100 MHz)
+  MIG check:   ok — 2500 ps -> memory 400.0 MHz -> ui_clk 100.00 MHz

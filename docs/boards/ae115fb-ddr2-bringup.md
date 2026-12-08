@@ -393,7 +393,9 @@ re-closing timing, to fix a problem the clock never caused.
 
 The preset was brought up at 115200 and now runs at **1 Mbaud** (divider 15,
 0.00% error), which takes a 44 KB download from 4.0 s to ~0.5 s. Pass the baud
-explicitly — `download.py` still defaults to 2 Mbaud:
+explicitly. (`download.py` defaulted to 2 Mbaud then; since 2026-12-08 it has no
+default and refuses without a rate. `make download` and `fpga/scripts/run_bench`
+read it from the build's summary, status items 125/126.)
 
 ```bash
 python3 fpga/scripts/download.py -e <app.jop> /dev/ttyUSB0 1000000

@@ -1,0 +1,18 @@
+=== JOP Build Configuration ===
+  Preset:        wukongDdr3
+  Entity:        JopDdr3WukongTop
+  Board:         qmtech-wukong-xc7a100t
+  FPGA:          XC7A100T-2FGG676C
+  Cores:       1
+  Clock:       100 MHz
+  Memory:      ddr3
+  Boot mode:   Serial
+  UART baud:   2000000
+  Console:     CH340N RXD=F3, TXD=E3
+  HW bytecodes: idiv=hw, irem=hw
+  Stack cache: on
+  Devices:     uart (CH340N)
+  Generated:     2026-12-08T15:29:53
+  ROM:           build/microcode/serial/mem_rom.dat (4096 entries)
+  RAM:           build/microcode/serial/mem_ram.dat (256 entries)
+  MIG check:   ok — 2500 ps -> memory 400.0 MHz -> ui_clk 100.00 MHz

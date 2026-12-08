@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# The UART baud a BUILD uses, read from that build's own summary.
+#
+#   summary_baud <config dir> [system]
+#
+# Prints the rate on stdout, or says why there is none on stderr and exits 1.
+# <config dir> is build/<config> -- the summary is <config dir>/rtl/*.summary.txt,
+# written by the generator beside the RTL. [system] picks one system of a
+# multi-system build (the Wukong dual builds: ddr3, sdr); without it, the
+# first system's.
+#
+# THIS IS THE ONE DERIVATION. fpga/console.mk (download, monitor, reset) and
+# fpga/scripts/run_bench both call it; before 2026-12-08 console.mk had the only
+# copy, inline, and run_bench hardcoded a rate per BOARD instead -- wrong for
+# wukongFull, which is 1 Mbaud on the board where wukongDdr3 is 2 (status
+# items 125, 126). The rate is baked in at elaboration, so the summary is the
+# authority on what a built bitstream expects; a Makefile constant or a script
+# default is a guess that goes stale.
+#
+# THE RATE IS THE FIRST WORD AFTER THE LABEL. A single-system summary reads
+#     "  UART baud:   2000000"
+# and a multi-system one prefixes the system:
+#     "  [ddr3] UART baud:   2000000"
+# Taking a fixed column ($3) broke on the prefix and yielded the literal string
+# "baud:"; taking the last ($NF) would break on any field added after the rate.
+# Anything that is not a number is REFUSED rather than passed on: an empty or
+# wrong BAUD reads as a dead board, not as a misconfiguration.
+#
+# A SYSTEM IS SELECTED, NOT ASSUMED. console.mk took `head -1` -- the first
+# system's rate whatever SYSTEM said -- and was right only because both halves
+# of every dual build run at 2 Mbaud. A system the summary does not name is
+# refused, not answered with the first one's rate.
+#
+# Held to the generator by jop.config.ConsoleBaudDerivationTest (every preset)
+# and to every board's flow by .github/scripts/check-console-baud.sh.
+set -uo pipefail
+
+die() { echo "summary_baud: $*" >&2; exit 1; }
+
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: summary_baud <config dir> [system]"
+cfg_dir=$1
+system=${2:-}
+
+shopt -s nullglob
+summaries=("$cfg_dir"/rtl/*.summary.txt)
+[ ${#summaries[@]} -gt 0 ] ||
+  die "no build summary under $cfg_dir/rtl -- build this config first"
+[ ${#summaries[@]} -eq 1 ] ||
+  die "more than one build summary under $cfg_dir/rtl: ${summaries[*]}"
+summary=${summaries[0]}
+
+# The label's line for the system asked for; "" if there is none. The prefix
+# is what precedes the label, blanks removed: "" or "[ddr3]".
+line=$(awk -v want="${system:+[$system]}" -v any="${system:-yes}" '
+  /UART baud:/ {
+    pre = $0; sub(/UART baud:.*/, "", pre); gsub(/[ \t]/, "", pre)
+    if (any == "yes" || pre == want) { print; exit }
+  }' "$summary")
+
+if [ -z "$line" ]; then
+  if [ -n "$system" ]; then
+    systems=$(sed -n 's/^ *\[\([^]]*\)\] UART baud:.*/\1/p' "$summary" | paste -sd' ' -)
+    die "$summary has no '[$system] UART baud' line (${systems:+its systems: $systems}${systems:-it is a single-system build})"
+  fi
+  die "$summary carries no 'UART baud' line -- this design states no UART rate"
+fi
+
+rate=$(sed 's/.*UART baud:[[:blank:]]*//' <<<"$line" | awk '{print $1}')
+[[ "$rate" =~ ^[1-9][0-9]*$ ]] ||
+  die "$summary: the rate in '$(sed 's/^ *//' <<<"$line")' is not a number ('$rate')"
+echo "$rate"

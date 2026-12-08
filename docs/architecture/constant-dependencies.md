@@ -470,8 +470,9 @@ These are architectural constants used by microcode and Java runtime:
 | `uartBaudRate` | `JopCoreConfig.scala:329` | 2000000 (default) | From device params |
 | UART divider | `Uart.scala` | clkFreq / baudRate | Derived — must produce integer |
 | Sys prescaler | `Sys.scala` | clkFreq / 1 MHz | Microsecond counter |
-| download.py | `fpga/scripts/download.py:232` | 2000000 | **Hardcoded — must match** |
-| monitor.py | `fpga/scripts/monitor.py` | Makefile BAUD_RATE | From Makefile variable |
+| download.py | `fpga/scripts/download.py` | required argument | No default since 2026-12-08 (was 2000000) |
+| monitor.py | `fpga/scripts/monitor.py` | required argument | No default since 2026-12-08 (was 1000000) |
+| console flow, run_bench | `fpga/scripts/summary_baud` | the build summary's `UART baud` | Derived — the one reader (items 125, 126) |
 
 ### What breaks
 
@@ -494,7 +495,13 @@ Board oscillator (e.g., 50 MHz)
 
 ### Validation
 
-**NONE** between download.py and hardware config. The PLL output frequency
+The HOST side of the baud is now derived: `make download`/`monitor` (console.mk)
+and `run_bench` read the rate the build recorded in its summary, through
+`fpga/scripts/summary_baud`, and `download.py`/`monitor.py` refuse to run without
+one. `ConsoleBaudDerivationTest` holds that derivation to every preset's config,
+and `check-console-baud.sh` holds every board's flow to it (items 125, 126).
+
+On the hardware side there is still none: the PLL output frequency
 is set in vendor IP (Quartus/Vivado) and must match `JopConfig.clkFreq`
 manually.
 

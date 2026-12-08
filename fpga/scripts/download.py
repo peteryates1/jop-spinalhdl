@@ -16,21 +16,32 @@ The ready handshake solves DDR3 timing: MIG calibration holds the JOP
 processor in reset for several seconds after FPGA programming. The FPGA
 sends 0xAA periodically once ready; the host waits for it before streaming.
 
-Usage: python3 download.py [-e] <jop_file> [serial_port] [baud_rate]
-  Defaults: auto-detect FPGA UART port, 2000000 baud
+Usage: python3 download.py [-e] [-r|-R] <jop_file> <serial_port> <baud_rate>
   -e: Continue monitoring UART output after download
 
-Auto-detection uses usb_serial_map (if available) to find FPGA UART ports,
-filtering out JTAG interfaces. Supports Alchitry Au V2, Arrow USB Blaster,
-and CP2102N UART bridges.
+THE PORT AND THE RATE ARE REQUIRED; there are no defaults (status item 126).
+This defaulted to 2000000 while monitor.py defaulted to 1000000 -- two answers
+to one question, and neither was the build's: the rate is baked in at
+elaboration and recorded in the build summary. A default reached this script
+whenever a caller lost its argument, and on a 1 Mbaud build it printed garbage
+that looked like a dead board. It also guessed the port when none was given,
+taking the only UART usb_serial_map listed; a port is named by its board's
+console alias instead, which usb_serial_map resolves (--by-id).
+
+Use `make download` from a board directory, or fpga/scripts/run_bench, which
+derive both from the build (fpga/scripts/summary_baud, the unit's console).
 """
 
 import os
 import sys
 import struct
 import time
-import subprocess
-import serial
+# Imported here but REQUIRED only once the arguments are known to be complete:
+# a missing rate is refused even where pyserial is not installed (CI's guard).
+try:
+    import serial
+except ImportError:  # pragma: no cover - reported in main()
+    serial = None
 
 
 MAX_RETRIES = 3
@@ -38,48 +49,6 @@ CHUNK_SIZE = 4096  # bytes per write() call for efficient buffering
 READY_BYTE = 0xAA  # FPGA sends this when ready
 READY_ACK = 0x55   # Host sends this to acknowledge
 READY_TIMEOUT = 30  # seconds to wait for FPGA ready
-
-
-def find_uart_port():
-    """Auto-detect FPGA UART port using usb_serial_map."""
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    map_script = os.path.join(script_dir, "usb_serial_map")
-    if not os.path.isfile(map_script):
-        return None
-
-    try:
-        result = subprocess.run(
-            [map_script, "--if01-only"],
-            capture_output=True, text=True, timeout=5
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError):
-        return None
-
-    if result.returncode != 0:
-        return None
-
-    ports = []
-    for line in result.stdout.strip().splitlines():
-        if line.startswith("SerialPort") or line.startswith("-"):
-            continue
-        fields = line.split()
-        if fields and fields[0].startswith("/dev/"):
-            ports.append((fields[0], " ".join(fields[4:6]) if len(fields) > 5 else ""))
-
-    if len(ports) == 1:
-        port, desc = ports[0]
-        print(f"Auto-detected: {port} ({desc})")
-        return port
-
-    if len(ports) > 1:
-        print("Multiple UART ports detected:", file=sys.stderr)
-        for port, desc in ports:
-            print(f"  {port}  {desc}", file=sys.stderr)
-        print("Specify port explicitly, e.g.: download.py <file> /dev/ttyUSB2",
-              file=sys.stderr)
-        return None
-
-    return None
 
 
 def parse_jop_file(filepath):
@@ -273,6 +242,17 @@ def send_reset(ser, baud, settle=0.4):
     ser.reset_input_buffer()
 
 
+USAGE = (
+    "Usage: python3 download.py [-e] [-r|-R] <jop_file> <serial_port> <baud_rate>\n"
+    "  -e  monitor UART output after download\n"
+    "  -r  reset the core over UART first (no FPGA reprogram needed)\n"
+    "  -R  reset only, then exit (no jop_file needed)\n"
+    "  The port and the rate are required: the rate is the build's (its\n"
+    "  summary, fpga/scripts/summary_baud), the port its board's console\n"
+    "  alias resolved by usb_serial_map (--by-id). `make download` derives both."
+)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     flags = {a for a in sys.argv[1:] if a.startswith("-")}
@@ -285,11 +265,7 @@ def main():
 
     if len(args) < 1 and not reset_only:
         print(
-            "Usage: python3 download.py [-e] [-r|-R] <jop_file> [serial_port] [baud_rate]\n"
-            "  -e  monitor UART output after download\n"
-            "  -r  reset the core over UART first (no FPGA reprogram needed)\n"
-            "  -R  reset only, then exit (no jop_file needed)\n"
-            "  Port auto-detected via usb_serial_map if not specified.",
+            USAGE,
             file=sys.stderr,
         )
         sys.exit(1)
@@ -297,16 +273,25 @@ def main():
     # With -R there is no file argument, so the positional slots shift down.
     jop_file = args[0] if not reset_only else None
     pos = args if not reset_only else [None] + args
-    baud = int(pos[2]) if len(pos) > 2 else 2000000
-
-    if len(pos) > 1 and pos[1]:
-        port = pos[1]
-    else:
-        port = find_uart_port()
-        if port is None:
-            print("Error: no UART port detected; specify port explicitly",
-                  file=sys.stderr)
-            sys.exit(1)
+    # NO DEFAULTS (status item 126): the rate is the build's, the port the
+    # board's. Refuse before opening anything.
+    port = pos[1] if len(pos) > 1 and pos[1] else None
+    if port is None:
+        print("download.py: no serial port given.\n" + USAGE, file=sys.stderr)
+        sys.exit(1)
+    if len(pos) < 3 or not pos[2]:
+        print(f"download.py: no baud rate given for {port}.\n" + USAGE, file=sys.stderr)
+        sys.exit(1)
+    try:
+        baud = int(pos[2])
+    except ValueError:
+        print(f"download.py: the baud rate '{pos[2]}' is not a number.\n" + USAGE,
+              file=sys.stderr)
+        sys.exit(1)
+    if serial is None:
+        print("download.py: pyserial is not installed (python3 -m pip install pyserial)",
+              file=sys.stderr)
+        sys.exit(1)
 
     if reset_only:
         # exclusive=True -- item 143. pyserial defaults to a NON-exclusive open,

@@ -3,17 +3,41 @@
 # Copyright (C) 2026 Peter Yates
 """UART monitor for JOP FPGA boards.
 
-Usage: ./monitor.py [PORT [BAUDRATE]]
-  Default: /dev/ttyUSB0 at 1000000 baud
+Usage: ./monitor.py <PORT> <BAUDRATE>
   Press Ctrl+C to exit.
+
+THE PORT AND THE RATE ARE REQUIRED; there are no defaults (status item 126).
+This defaulted to /dev/ttyUSB0 at 1000000 while download.py defaulted to
+2000000 -- two answers to one question, neither of them the build's, and a
+port path that moves on every replug. `make monitor` derives both from the
+build: the rate from its summary (fpga/scripts/summary_baud), the port from
+its unit's console alias (usb_serial_map --by-id).
 """
 
 import sys
-import serial
+
+# Required only once the arguments are known to be complete: a missing rate
+# is refused even where pyserial is not installed (CI's guard).
+try:
+    import serial
+except ImportError:  # pragma: no cover - reported in main()
+    serial = None
+
+USAGE = "Usage: monitor.py <port> <baud_rate>   (`make monitor` derives both from the build)"
+
 
 def main():
-    port = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB0"
-    baud = int(sys.argv[2]) if len(sys.argv) > 2 else 1000000
+    if len(sys.argv) < 2 or not sys.argv[1]:
+        sys.exit("monitor.py: no serial port given.\n" + USAGE)
+    port = sys.argv[1]
+    if len(sys.argv) < 3 or not sys.argv[2]:
+        sys.exit(f"monitor.py: no baud rate given for {port}.\n" + USAGE)
+    try:
+        baud = int(sys.argv[2])
+    except ValueError:
+        sys.exit(f"monitor.py: the baud rate '{sys.argv[2]}' is not a number.\n" + USAGE)
+    if serial is None:
+        sys.exit("monitor.py: pyserial is not installed (python3 -m pip install pyserial)")
 
     # exclusive=True -- item 143: a non-exclusive open lets a leaked reader
     # share the stream, and the resulting partial reads look like dead
