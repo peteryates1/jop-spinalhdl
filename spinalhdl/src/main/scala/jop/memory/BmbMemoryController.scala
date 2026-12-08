@@ -1333,7 +1333,7 @@ case class BmbMemoryController(
       // Read handle[1] (array length). addrReg still holds handle base address.
       io.bmb.cmd.valid := True
       io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-      io.bmb.cmd.fragment.address := ((addrReg + 1) << 2).resized  // handle[1]
+      io.bmb.cmd.fragment.address := ((addrReg + HandleLayout.MTAB_ALEN) << 2).resized  // the length word
       when(io.bmb.cmd.fire) {
         state := State.HANDLE_BOUND_WAIT
       }

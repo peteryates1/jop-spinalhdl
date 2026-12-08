@@ -165,7 +165,7 @@ invokeinterface:
 			nop				// delay slot 2
 
 interface_pointer_ok:
-			ldi	1				// at address ref+1 (in the handle) is the pointer to method table
+			ldi	HANDLE_MTAB_ALEN	// handle word 1 is the pointer to the method table
 			add
 			stmraf				// read pointer to method table
 			wait
@@ -309,7 +309,7 @@ invokevirtual:
 			nop				// delay slot 2
 
 invoke_pointer_ok:
-			ldi	1				// at address ref+1 (in the handle) is the pointer to method table
+			ldi	HANDLE_MTAB_ALEN	// handle word 1 is the pointer to the method table
 			add
 
 			stmraf				// read pointer to method table

@@ -6,7 +6,7 @@
 package jop.generate
 
 import jop.config._
-import jop.memory.JopIoSpace
+import jop.memory.{HandleLayout, JopIoSpace}
 import jop.io.{DeviceTypes, IoAddressAllocator}
 
 /**
@@ -228,6 +228,14 @@ object ConstGenerator {
          | * @author martin
          | */
          |public class Const {
+         |
+         |	// ====================================================================
+         |	// The object handle's layout -- from jop.memory.HandleLayout, the one
+         |	// definition (status item 119). GC.java's OFF_* are these; the RTL and
+         |	// the microcode (asm/src/handle.inc) take the same numbers.
+         |	// ====================================================================
+         |
+${HandleLayout.fields.map { case (n, w) => s"         |\tpublic static final int HANDLE_$n = $w;" }.mkString("\n")}
          |
          |	// ====================================================================
          |	// Class structure constants (architectural, never change)

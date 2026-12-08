@@ -19,7 +19,11 @@ public class System {
 	public static final PrintStream out = new PrintStream(new JOPOutputStream());
 	public static final PrintStream err = out;
 	
-	public static final int OFF_MTAB_ALEN = 1;
+	// The handle's length word, from the one definition (jop.memory.HandleLayout
+	// via Const). This was a DISCONNECTED copy, `= 1`, read below as
+	// `/*GC.*/OFF_MTAB_ALEN`: change the layout and arraycopy took the wrong
+	// word as its length -- a silent overrun (status item 119).
+	public static final int OFF_MTAB_ALEN = com.jopdesign.sys.Const.HANDLE_MTAB_ALEN;
 	
 	public static void exit(int i) {
 		Startup.exit();

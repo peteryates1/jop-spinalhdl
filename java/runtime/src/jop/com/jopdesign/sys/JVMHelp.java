@@ -345,7 +345,7 @@ wr(' ');
 	 */
 	public static Object makeHWObject(Object o, int address, int idx, int cp) {
 		int ref = Native.toInt(o);
-		int pcl = Native.rdMem(ref+1);
+		int pcl = Native.rdMem(ref+Const.HANDLE_MTAB_ALEN);
 		int p = Native.rdMem(cp-1);
 		p = Native.rdMem(p+1);
 		p += idx*2;

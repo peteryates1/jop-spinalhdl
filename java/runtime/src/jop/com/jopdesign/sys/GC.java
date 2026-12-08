@@ -67,7 +67,7 @@ public class GC {
 	 * WARNING: Don't change the size as long
 	 * as we do conservative stack scanning.
 	 */
-	static final int HANDLE_SIZE = 8;
+	static final int HANDLE_SIZE = Const.HANDLE_SIZE;
 	/**
 	 * Maximum handle count.  Caps the handle table to avoid O(N) GC sweep
 	 * time explosion on large memories (256 MB+).  65536 handles = 512 K
@@ -84,13 +84,16 @@ public class GC {
 	 * 4 pointer to next handle of same type (used or free)
 	 * 5 gray list
 	 *
-	 * !!! be carefule when changing the handle structure, it's
-	 * used in System.arraycopy() and probably in jvm.asm!!!
+	 * THE HANDLE LAYOUT IS jop.memory.HandleLayout's (status item 119):
+	 * Const.HANDLE_* is generated from it, and the RTL and the microcode
+	 * (asm/src/handle.inc) take the same numbers. Change it there, never here.
+	 * Word 0 cannot move: the RTL and the microcode read the data pointer as
+	 * the handle itself.
 	 */
-	public static final int OFF_PTR = 0;
-	public static final int OFF_MTAB_ALEN = 1;
-	public static final int OFF_SPACE = 2;
-	public static final int OFF_TYPE = 3;
+	public static final int OFF_PTR = Const.HANDLE_PTR;
+	public static final int OFF_MTAB_ALEN = Const.HANDLE_MTAB_ALEN;
+	public static final int OFF_SPACE = Const.HANDLE_SPACE;
+	public static final int OFF_TYPE = Const.HANDLE_TYPE;
 	/**
 	 * Array descriptor: `(dim << 24) | elem`, where elem is a primitive type
 	 * code 4..11 or the element class's struct address (always >= 16).
@@ -105,14 +108,15 @@ public class GC {
 	 * deliberately NOT folded into OFF_TYPE, which stays a small code so the
 	 * GC's tracing paths are untouched.
 	 */
-	public static final int OFF_ELEM = 6;
+	public static final int OFF_ELEM = Const.HANDLE_ELEM;
 
 	// Scope level shares the to/from pointer
 	public static final int OFF_SCOPE_LEVEL = OFF_SPACE;
 
-	// Offset with memory reference. Can we use this field?
-	// Does not work for arrays
-	public static final int OFF_MEM = 5;
+	// The scoped-memory area (Config.USE_SCOPES). It was word 5, which is the
+	// grey-list link: Memory.getMemoryArea() read a grey-list successor as a
+	// Memory. Word 7 was free (status item 119).
+	public static final int OFF_MEM = Const.HANDLE_MEM;
 
 
 	// size != array length (think about long/double)
@@ -127,12 +131,12 @@ public class GC {
 	/**
 	 * Free and Use list.
 	 */
-	static final int OFF_NEXT = 4;
+	static final int OFF_NEXT = Const.HANDLE_NEXT;
 	/**
 	 * Threading the gray list. End of list is 'special' value -1.
 	 * 0 means not in list.
 	 */
-	static final int OFF_GREY = 5;
+	static final int OFF_GREY = Const.HANDLE_GREY;
 	/**
 	 * Special end of list marker -1
 	 */

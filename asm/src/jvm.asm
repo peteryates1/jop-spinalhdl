@@ -165,6 +165,10 @@ version		= 20130708
 //
 stack_init	= 64
 
+// The object handle's layout, a checked copy of jop.memory.HandleLayout
+// (status item 119).
+#include "handle.inc"
+
 //
 //	io address are negativ memory addresses
 //
@@ -2001,7 +2005,7 @@ jopsys_putfield:				// Version from Native
 
 arraylength:
 
-			ldi	1
+			ldi	HANDLE_MTAB_ALEN	// the array's length: handle word 1 (handle.inc)
 			add					// arrayref+1 (in handle)
 			stmraf				// read ext. mem, mem_bsy comes one cycle later
 			wait

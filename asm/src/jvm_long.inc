@@ -329,7 +329,7 @@ lastore:
 			// we do the following in the
 			// branch slot -> one more element
 			// from the former dup on the stack
-			ldi	1
+			ldi	HANDLE_MTAB_ALEN	// the array's length: handle word 1
 			add					// arrayref+1
 			stmraf				// read ext. mem, mem_bsy comes one cycle later
 			wait				// is this ok? - wait in branch slot
@@ -408,7 +408,7 @@ laload:
 			bz	long_null_pointer_arr			// we do the following in the
 			// branch slot -> one more element
 			// from the former dup on the stack
-			ldi	1
+			ldi	HANDLE_MTAB_ALEN	// the array's length: handle word 1
 			add					// arrayref+1
 
 			stmraf				// read array length

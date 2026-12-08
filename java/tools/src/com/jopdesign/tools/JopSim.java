@@ -360,7 +360,7 @@ public class JopSim {
 		int ref = stack[sp-args];
 		checkNullPointer(ref);
 
-		int vt = readMem(ref+1, Access.MVB);
+		int vt = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.MVB);
 		invoke(vt+off);
 	}
 
@@ -374,7 +374,7 @@ public class JopSim {
 		int ref = stack[sp-args];
 		checkNullPointer(ref);
 
-		int vt = readMem(ref+1, Access.MVB);
+		int vt = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.MVB);
 		int it = readMem(vt-1, Access.CLINFO);
 
 		int mp = readMem(it+off, Access.IFTAB);
@@ -769,7 +769,7 @@ public class JopSim {
 					ref = stack[sp--];	// ref
 					checkNullHandle(ref, "iaload");
 					checkNullPointer(ref);
-					a = readMem(ref+1, Access.ALEN);
+					a = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.ALEN);
 					if (idx<0 || idx>=a) throw new JopSimRtsException("saload: index out of bounds",Const.EXC_AB);
 					ref = readMem(ref, Access.HANDLE);
 					stack[++sp] = readMem(ref+idx, Access.ARRAY);
@@ -780,7 +780,7 @@ public class JopSim {
 					ref = stack[sp--];	// ref
 					checkNullHandle(ref, "laload");
 					checkNullPointer(ref);
-					a = readMem(ref+1, Access.ALEN);
+					a = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.ALEN);
 					if (idx<0 || idx>=a) throw new JopSimRtsException("laload: index out of bounds",Const.EXC_AB);
 					ref = readMem(ref, Access.HANDLE);
 					stack[++sp] = readMem(ref+idx*2, Access.ARRAY);
@@ -855,7 +855,7 @@ public class JopSim {
 					ref = stack[sp--];	// ref
 					checkNullHandle(ref, "iastore");
 					checkNullPointer(ref);
-					a = readMem(ref+1, Access.ALEN);
+					a = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.ALEN);
 					if (idx<0 || idx>=a) throw new JopSimRtsException("sastore: index out of bounds",Const.EXC_AB);
 					ref = readMem(ref, Access.HANDLE);
 					writeMem(ref+idx, val, Access.ARRAY);
@@ -868,7 +868,7 @@ public class JopSim {
 					ref = stack[sp--];	// ref
 					checkNullHandle(ref, "lastore");
 					checkNullPointer(ref);
-					a = readMem(ref+1, Access.ALEN);
+					a = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.ALEN);
 					if (idx<0 || idx>=a) throw new JopSimRtsException("lastore: index out of bounds",Const.EXC_AB);
 					ref = readMem(ref, Access.HANDLE);
 					writeMem(ref+idx*2, val2, Access.ARRAY);
@@ -1328,7 +1328,7 @@ public class JopSim {
 					ref = stack[sp--];
 					checkNullHandle(ref, "arraylength");
 					checkNullPointer(ref);
-					stack[++sp] = readMem(ref+1, Access.ALEN);
+					stack[++sp] = readMem(ref+Const.HANDLE_MTAB_ALEN, Access.ALEN);
 					break;
 				case 191 :		// athrow
 					noim(191);
