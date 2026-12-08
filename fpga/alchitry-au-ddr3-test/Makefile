@@ -93,7 +93,13 @@ ABS_BUILD  := $(PROJECT_ROOT)/build/ddr3Exerciser/vivado/build
 BIT_FILE    = $(ABS_BUILD)/ddr3_test/ddr3_test.runs/impl_1/Ddr3ExerciserTop.bit
 AU_IP      := $(PROJECT_ROOT)/build/ip/alchitry-au
 
-project:
+# EACH STEP DEPENDS ON THE ONE BEFORE IT (status item 107). `all` lists
+# generate, ips, project and bitstream in order, and none of them named a
+# prerequisite: right when make ran them left to right, but a list is not an
+# order under make -j, where Vivado could build a project another job was still
+# creating. All four are phony, so `make bitstream` now runs the whole chain,
+# as the Wukong's `build` does; `ips` is a no-op once the MIG exists.
+project: generate ips
 	JOP_PROJ=ddr3_test JOP_PART=$(PART) JOP_TOP=Ddr3ExerciserTop \
 	  JOP_BUILD_DIR=$(ABS_BUILD) \
 	  JOP_RTL=$(CURDIR)/$(GENERATED_V) \
@@ -104,7 +110,7 @@ project:
 	  JOP_GEN_HINT="run: make generate" \
 	  $(RUN_VIVADO) $(CREATE_TCL)
 
-bitstream:
+bitstream: project
 	JOP_PROJ=ddr3_test JOP_BUILD_DIR=$(ABS_BUILD) JOP_BIT=Ddr3ExerciserTop.bit \
 	  $(RUN_VIVADO) $(BUILD_TCL)
 

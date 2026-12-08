@@ -120,12 +120,14 @@ cold-check:
 # Structural checks on the build graph, in seconds and with no toolchain: they
 # read make's own rule database and run the guards, rather than building
 # anything. Each guards a defect that let the flow SUCCEED while being wrong:
-# constraints that never regenerated, a baud nobody chose, a board nobody meant
-# (run_bench), and a stray code fence that inverted 2,300 lines of a document
+# constraints that never regenerated, a refit for a program the bitstream does
+# not contain and a step `make -j` ran too early (check-bitstream-prereqs), a
+# baud nobody chose, a board nobody meant (run_bench), and a stray code fence that inverted 2,300 lines of a document
 # without changing its source.
 .PHONY: check-build
 check-build:
 	@.github/scripts/check-generated-deps.sh
+	@.github/scripts/check-bitstream-prereqs.sh
 	@.github/scripts/check-ecp5-bram-timing.sh
 	@.github/scripts/check-board-default-goal.sh
 	@.github/scripts/check-sim-xstate.sh

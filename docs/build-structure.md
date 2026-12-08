@@ -26,6 +26,7 @@ Three rules the whole thing rests on:
 ```
 build/<config>/
   rtl/          generated Verilog + <Top>.summary.txt   ← the build's own record
+                + embedded-image.mk: the program the bitstream contains, or none
   ip/           generated PLLs
   quartus/      setup_proj.tcl, <rev>.sdc, .qsf/.qpf, output_files/<rev>.sof
   vivado/       generated .xdc, build/<Top>.bit, fit_summary.txt
@@ -46,6 +47,7 @@ get a path silently pointing at a stale directory.
 |---|---|
 | `fpga/quartus.mk` | config dir, generate, `.sdc`/`.qsf` generation, map/fit/asm/sta, `program-sof` |
 | `fpga/vivado.mk` | config dir, generate, `program-bit`, clean |
+| `fpga/app.mk` | the preset's `.jop` (built before the RTL, for `download`), and the RTL's dependency on it only when the bitstream contains it |
 | `fpga/console.mk` | `download`, `redownload`, `reset`, `monitor`, `console-info` |
 | `fpga/scripts/vivado_create_project.tcl` | project-mode project creation |
 | `fpga/scripts/vivado_build_project.tcl` | project-mode synth + impl + bitstream |
@@ -75,6 +77,22 @@ Optional knobs, each added because one board genuinely needed it:
 | `GEN_MAKES_PROJECT=yes` | that main already wrote `setup_proj.tcl` and the `.sdc` |
 | `CONSOLE_TXONLY=yes` | UART is transmit-only; `download`/`reset` refuse instead of hanging |
 | `JOP_IP_GEN_TARGET=yes` | pre-generate Vivado IP output products |
+
+## A bitstream depends on what it is built from
+
+**The program is an input only where the bitstream contains it.** Most presets
+boot serially: the program arrives over the UART, and rebuilding an app must
+not refit them. A design that preloads BRAM does contain one. Make does not
+decide which: `JopTopVerilog` writes `rtl/embedded-image.mk` naming the image it
+read, or none, and `fpga/app.mk` makes the RTL depend on it -- through a copy
+replaced only when the bytes change, because `java all` relinks every app on
+every call (status item 102).
+
+**`all` is a list, not an order.** Under `make -j` its steps run at once
+unless the later ones depend on the earlier: `bitstream` on `project`,
+`project` on the RTL and the IP, the `.sof` on any IP the project lists
+(status item 107). `check-bitstream-prereqs.sh` holds both, in `make
+check-build`.
 
 ## Two things that are never constants
 

@@ -72,6 +72,13 @@ ip/ddr2_64bit/ddr2_64bit.qip: $(IP_SRC) ip-src/make_variation.py
 	cd ip/ddr2_64bit && $(QUARTUS_BIN)/qmegawiz -silent ddr2_64bit.v
 	@grep -E "local_if_drate|local_if_dwidth" ip/ddr2_64bit/ddr2_64bit_phy_ddr_timing.sdc | head -2
 
+# THE FIT READS THE IP -- the board lists its .qip (Board.extraIpFiles) -- so
+# the .sof depends on it. `all: microcode ip generate build` put `ip` first
+# only by LIST ORDER, which make -j does not keep: Quartus could start on a
+# project whose controller was still being generated (status item 107). And
+# `smp`, `eth` and `exerciser` reach `build` without naming `ip` at all.
+$(SOF_FILE): ip/ddr2_64bit/ddr2_64bit.qip
+
 # --------------------------------------------------------------------------
 # Programming
 #

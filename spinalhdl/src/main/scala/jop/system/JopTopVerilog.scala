@@ -316,12 +316,14 @@ object JopTopVerilog {
     val ramData = JopFileLoader.loadStackRam(sys.ramPath)
 
     // BRAM with pre-initialized memory (not serial boot — serial fills at runtime)
-    val mainMemInit = if (isBram && sys.bootMode != BootMode.Serial) {
-      val path = jopFilePath.getOrElse(jop.utils.SimApp.jop("Smallest", "HelloWorld"))
+    val embeddedImage =
+      if (embedsImage(jopConfig)) Some(jopFilePath.getOrElse(jop.utils.SimApp.jop("Smallest", "HelloWorld")))
+      else None
+    val mainMemInit = embeddedImage.map { path =>
       val data = JopFileLoader.jopFileToMemoryInit(path, bramSize / 4)
       println(s"  BRAM init: $path (${data.length} words, ${bramSize / 1024}KB)")
-      Some(data)
-    } else None
+      data
+    }
 
     val cfgArgs = buildArgs.filterNot(_.equalsIgnoreCase("buildtree"))
 
@@ -441,9 +443,54 @@ object JopTopVerilog {
     val pw = new java.io.PrintWriter(summaryPath)
     try { pw.print(summary); pw.print(romRamLines); pw.print(pllLines) } finally pw.close()
 
+    // WHICH PROGRAM THE BITSTREAM CONTAINS, for the board flows (fpga/app.mk):
+    // the image read above, or none. Make reads this instead of deciding, so
+    // a serial-boot design's RTL does not depend on a .jop it never holds and
+    // an embedded one depends on the one it does (status item 102).
+    val imagePath = s"$rtlDir/embedded-image.mk"
+    val iw = new java.io.PrintWriter(imagePath)
+    try iw.print(embeddedImageMk(embeddedImage)) finally iw.close()
+
     println(s"Generated: $rtlDir/${jopConfig.entityName}.v")
     println(s"Summary:   $summaryPath")
+    println(s"Image:     ${embeddedImage.getOrElse("none -- downloaded at run time")} ($imagePath)")
   }
+
+  /** Whether the bitstream CONTAINS the program: main memory is BRAM preloaded
+    * at elaboration. A serial-boot design fills it at run time instead.
+    *
+    * The boot mode decides, not BRAM: ep4cgx150Bram preloads and
+    * ep4cgx150BramSerial downloads, and ep4cgx150BramGc preloads because it
+    * inherits ep4cgx150Bram's boot mode. The RTL (`generate`) and the record
+    * the board flows read (`embeddedImageMk`) both ask this, so they cannot
+    * disagree (status item 102). */
+  def embedsImage(jopConfig: JopConfig): Boolean = {
+    val sys = jopConfig.resolvedSystems.head
+    jopConfig.builtMemType(sys) == MemoryType.BRAM && sys.bootMode != BootMode.Serial
+  }
+
+  /** The program image a preset embeds, from the repository root: in the
+    * configuration's own Java tree, where `make -C java all BUILDTREE=1` puts
+    * it and console.mk downloads from. `java all` builds every app below in
+    * one pass. */
+  def appImage(preset: String, cfgArgs: Seq[String]): String = {
+    val appRel = preset match {
+      case "ep4cgx150BramGc" => "apps/Small/HelloWorld.jop"
+      case _                 => "apps/Smallest/HelloWorld.jop"
+    }
+    s"${jop.generate.BuildLayout.default.javaDir(preset, cfgArgs)}/$appRel"
+  }
+
+  /** rtl/embedded-image.mk: one make assignment naming the image this design's
+    * bitstream contains, or nothing. Deterministic -- no date -- so the guard's
+    * fixtures can be held to it byte for byte (EmbeddedImageTest). */
+  def embeddedImageMk(image: Option[String]): String =
+    "# SPDX-License-Identifier: GPL-3.0-or-later\n" +
+    "# Written by jop.system.JopTopVerilog beside the RTL, and read by fpga/app.mk:\n" +
+    "# the program image this design's bitstream CONTAINS, from the repository\n" +
+    "# root. Empty: it contains none -- its program is downloaded at run time -- so\n" +
+    "# no .jop is an input of its RTL (status item 102).\n" +
+    s"JOP_EMBEDDED_IMAGE :=${image.fold("")(" " + _)}\n"
 
   def main(args: Array[String]): Unit = {
     val preset = args.headOption.getOrElse(
@@ -472,11 +519,8 @@ object JopTopVerilog {
     // Under `buildtree` this now reads build/<config>/java/apps/..., which is
     // where `make -C java all BUILDTREE=1` puts it and where console.mk
     // already looks for the download image. The legacy path is kept for a
-    // legacy invocation so the unconverted flows are unaffected.
-    val appRel = preset match {
-      case "ep4cgx150BramGc" => "apps/Small/HelloWorld.jop"
-      case _                 => "apps/Smallest/HelloWorld.jop"
-    }
+    // legacy invocation so the unconverted flows are unaffected. Which app,
+    // and where: appImage.
     // THE MICROCODE VARIANT is not chosen here. This applied a
     // MifPathOverride for the boot mode -- the fix for `ep4cgx150BramGc`, which
     // boots from preloaded BRAM and was handed the SERIAL microcode, so it sat
@@ -484,7 +528,6 @@ object JopTopVerilog {
     // garbage"). It was the only caller of `generate` that did; the sweeps
     // built the class default. Resolution now derives the path from the boot
     // mode for every caller (MemoryStyle.of, status item 124).
-    val layout   = jop.generate.BuildLayout.default
     val bArgs    = args.toSeq.drop(1)
     // THE EMBEDDED IMAGE COMES FROM THE BUILD TREE, ALWAYS.
     //
@@ -494,11 +537,10 @@ object JopTopVerilog {
     // be lying in the source tree, or failed on a clean clone. It is the same
     // legacy branch removed everywhere else, and it survived the sweep because
     // the path is INTERPOLATED: check-no-intree-jop-path.sh matches whole
-    // quoted literals like "java/apps/X/Y.jop" and cannot see s"java/$appRel".
+    // quoted literals like "java/apps/X/Y.jop" and cannot see s"java/$appRel" (now in appImage).
     // The guard now also rejects a string STARTING java/apps, interpolated or
     // not.
-    val jopFile =
-      Some(s"${layout.javaDir(preset, bArgs.filterNot(_.equalsIgnoreCase("buildtree")))}/$appRel")
+    val jopFile = Some(appImage(preset, bArgs.filterNot(_.equalsIgnoreCase("buildtree"))))
     generate(config, jopFilePath = jopFile, presetName = preset, buildArgs = bArgs)
   }
 }

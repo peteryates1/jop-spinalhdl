@@ -150,6 +150,7 @@ jop/
 │   ├── ip/                    # Third-party IP (Altera SDRAM controller)
 │   ├── quartus.mk, vivado.mk, console.mk  # the flow, once per toolchain
 │   ├── unit.mk, scala.mk      # the unit a build runs on; the Scala sources it is built from
+│   ├── app.mk                 # the preset's .jop; an RTL input only if the bitstream holds it
 │   ├── scripts/vivado_*.tcl   # project/non-project build, shared by all Vivado boards
 │   ├── alchitry-au/           # Alchitry Au V2 DDR3 (Vivado)
 │   ├── alchitry-au-ddr3-test/ # DDR3 exerciser — SAME board, second project

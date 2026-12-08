@@ -84,22 +84,38 @@ run:  program download monitor
 # FlashJumpTableData ungenerated and breaks a cold build.
 
 
-ips:
+# EACH STEP NAMES WHAT IT IS BUILT FROM (status item 107). `all` lists
+# microcode, generate, ips, project and bitstream in order, and `bitstream`
+# and `ips` had no prerequisites: right when make ran them left to right, but
+# a list is not an order under make -j, where Vivado could open a project
+# another job was still creating, or create one before its MIG existed.
+#
+# The MIG is a FILE now, remade when its tracked inputs change: `ips`
+# regenerated it -- minutes of Vivado -- on every call, which would have made
+# `project` depending on it cost that too. `make -B ips` forces it.
+MIG_XCI    := $(IP)/mig_7series_0/mig_7series_0.xci
+
+ips: $(MIG_XCI)
+
+$(MIG_XCI): vivado/ip/mig.prj vivado/tcl/create_mig.tcl
 	$(RUN_VIVADO) vivado/tcl/create_mig.tcl
 	@echo "=== MIG IP generated ==="
 
-project: generate
+project: $(GEN_STAMP) $(MIG_XCI)
 	JOP_PROJ=jop_ddr3 JOP_PART=$(PART) JOP_TOP=JopDdr3Top \
 	  JOP_BUILD_DIR=$(CFG_DIR)/vivado/build \
 	  JOP_RTL=$(CFG_DIR)/rtl/JopDdr3Top.v \
 	  JOP_BIN_GLOB='$(CFG_DIR)/rtl/JopDdr3Top*.bin' \
 	  JOP_XDC=$(XDC)/alchitry_au_v2.xdc \
-	  JOP_IP=$(IP)/mig_7series_0/mig_7series_0.xci \
+	  JOP_IP=$(MIG_XCI) \
 	  JOP_PLL_TCL="$(wildcard $(CFG_DIR)/ip/*.tcl)" \
 	  JOP_IP_GEN_TARGET=yes JOP_GEN_HINT="run: make generate" \
 	  $(RUN_VIVADO) $(CREATE_TCL)
 
-bitstream:
+# Builds the project `project` creates, so it depends on that step: a project
+# is created per call (the step is phony, as on the Wukong), and the build
+# must not open it before it exists.
+bitstream: project
 	JOP_PROJ=jop_ddr3 JOP_BUILD_DIR=$(CFG_DIR)/vivado/build \
 	  JOP_BIT=JopDdr3Top.bit \
 	  JOP_SUMMARY=$(CFG_DIR)/rtl/JopDdr3Top.summary.txt \

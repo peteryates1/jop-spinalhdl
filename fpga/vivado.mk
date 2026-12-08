@@ -79,53 +79,10 @@ UCODE      := $(wildcard $(PROJECT_ROOT)/build/microcode/serial/mem_*.dat)
 # UCODE_SCALA, the microcode tables sbt compiles, and the rule that makes them:
 # fpga/scala.mk.
 
-# THE EMBEDDED PROGRAM. A BRAM design that does not serial-boot bakes a .jop
-# into the bitstream, and nothing in any board flow built it -- so those designs
-# could not be built from a clean clone at all. They only worked because someone
-# had once run `make -C java all` WITHOUT BUILDTREE, leaving the artefact in the
-# source tree. Building it here, into build/<config>/java, is what lets the
-# source tree hold no build products.
-#
-# Cheap when up to date, and it is the same file console.mk downloads, so
-# `make all && make download` now works from cold.
-# Smallest is a STAMP, not necessarily the app this config embeds: `java all`
-# builds Smallest, Small and InterruptTest in one pass, so depending on one of
-# them gets all of them. Which app a preset actually bakes in is decided in
-# JopTopVerilog (`appRel`) and is deliberately not restated here -- that mapping
-# is configuration, and configuration lives in the Scala.
-# ONLY FOR PRESETS. A standalone top -- an exerciser, a flash programmer --
-# has no JopConfig preset behind it, so `make -C java ... JOP_PRESET=<cfg>`
-# cannot resolve one and ConstGeneratorMain fails; and it embeds no program
-# anyway. Keyed off the generator because that is exactly what distinguishes
-# the two: JopTopVerilog builds a preset, anything else builds a standalone
-# top.
-# THE DEFAULT MUST PRECEDE THE ifeq BELOW. Make evaluates conditionals at parse
-# time in file order, so testing GEN_MAIN before its `?=` runs compares against
-# an EMPTY value: every preset board fell to the else branch, JOP_APP_FILE came
-# out empty, and the rule that builds the demo .jop never became a prerequisite
-# of anything. Silently -- the builds all succeeded, and only `make download`
-# failed, much later, on a file nothing had created.
-GEN_MAIN    ?= jop.system.JopTopVerilog
-ifeq ($(GEN_MAIN),jop.system.JopTopVerilog)
-JOP_APP_FILE = $(CFG_DIR)/java/apps/Smallest/HelloWorld.jop
-else
-JOP_APP_FILE =
-endif
-
-# ASK EVERY TIME -- the same reasoning as config.mk's `tools-fresh`.
-#
-# This was a file target with NO prerequisites: once the .jop existed, make
-# never re-entered java/ again, so a JOPizer change, a runtime change or a new
-# Const.java was compiled into nothing and the bitstream shipped the PREVIOUS
-# image. That is status item 140's defect one level out, and it is worse here
-# because the stale image is baked into a bitstream rather than merely linked.
-#
-# FORCE rather than a prerequisite list: the inputs are the whole Java tree and
-# the generated Const.java, and enumerating them here would be a second copy of
-# java/'s own dependency graph. The sub-make is incremental, so the cost when
-# nothing changed is one sbt start, against a board build measured in minutes.
-$(JOP_APP_FILE): FORCE
-	cd $(PROJECT_ROOT)/java && $(MAKE) all JOP_PRESET="$(CFG)" BUILDTREE=1
+# THE PROGRAM IMAGE, and whether the RTL depends on it: fpga/app.mk. It is
+# built for every preset, and is an input of the RTL only when the bitstream
+# contains it (status item 102).
+include $(JOP_FPGA_DIR)app.mk
 
 
 GEN_ARGS    ?= $(CFG) buildtree
@@ -146,7 +103,7 @@ microcode:
 	cd $(PROJECT_ROOT)/asm && $(MAKE) all
 	@echo "=== Microcode in $(PROJECT_ROOT)/build/microcode ==="
 
-$(GEN_STAMP): $(SCALA_SRC) $(UCODE) $(UCODE_SCALA) $(JOP_APP_FILE)
+$(GEN_STAMP): $(SCALA_SRC) $(UCODE) $(UCODE_SCALA) $(GEN_APP_PREREQ) | $(GEN_APP_ORDER)
 	cd $(PROJECT_ROOT) && sbt "runMain $(GEN_MAIN) $(GEN_ARGS)"
 	@mkdir -p $(dir $@) && touch $@
 
@@ -192,5 +149,3 @@ include $(JOP_FPGA_DIR)console.mk
 print-cfg-dir:
 	@echo $(CFG_DIR)
 
-# Always-out-of-date prerequisite; see the note above.
-FORCE:
