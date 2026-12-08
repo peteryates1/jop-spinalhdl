@@ -323,4 +323,29 @@ class CmpSyncFormal extends SpinalFormalFunSuite {
         }
       })
   }
+
+  test("haltViolated is asserted while a halted core has not yet stopped") {
+    // `halted` means only that the core freezes at its next microcode wait
+    // (item 165); until it reaches one it executes. The violation counter
+    // counted only cores that were not halted (status item 192).
+    formalConfig
+      .withBMC(6)
+      .doVerify(new Component {
+        val dut = FormalDut(CmpSync(cpuCnt))
+        assumeInitial(ClockDomain.current.isResetActive)
+        dut.io.syncIn(0).req := False
+        dut.io.syncIn(0).s_in := False
+        dut.io.syncIn(0).gcHalt := True
+        dut.io.syncIn(0).stackFlushed := True
+        dut.io.syncIn(0).stopped := True
+        dut.io.syncIn(1).req := False
+        dut.io.syncIn(1).s_in := False
+        dut.io.syncIn(1).gcHalt := False
+        dut.io.syncIn(1).stackFlushed := True
+        anyseq(dut.io.syncIn(1).stopped)
+        when(pastValidAfterReset() && !past(dut.io.syncIn(1).stopped)) {
+          assert(dut.io.syncOut(0).haltViolated)
+        }
+      })
+  }
 }

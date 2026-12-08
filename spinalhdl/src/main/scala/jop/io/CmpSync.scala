@@ -234,10 +234,13 @@ case class CmpSync(cpuCnt: Int) extends Component {
       .map(io.syncIn(_).gcHalt).reduce(_ || _)
   }
   // A core is running-when-it-should-not-be if it is neither the core that
-  // asked for the halt nor halted. The requester is excluded because the
-  // collector is legitimately running -- it is the one doing the collecting.
+  // asked for the halt nor halted AND stopped. The requester is excluded
+  // because the collector is legitimately running -- it is the one doing the
+  // collecting. A halted core runs on until it reaches a microcode wait and
+  // reports `stopped` (item 165); counting only `halted` missed that stretch
+  // (status item 192).
   val someoneRunning = (0 until cpuCnt)
-    .map(j => !io.syncIn(j).gcHalt && !io.syncOut(j).halted).reduce(_ || _)
+    .map(j => !io.syncIn(j).gcHalt && !(io.syncOut(j).halted && io.syncIn(j).stopped)).reduce(_ || _)
   // REGISTERED BEFORE BROADCAST. Combinationally this is
   //   nextState -> halted(j) for every core -> OR reduce -> haltViolated ->
   //   every core's Sys -> 32-bit counter enable

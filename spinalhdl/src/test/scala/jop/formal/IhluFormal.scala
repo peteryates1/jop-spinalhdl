@@ -18,7 +18,8 @@ import jop.io.{Ihlu, IhluConfig, SyncIn, SyncOut}
  * Properties verified:
  * - Signal broadcast: s_out equals core 0's s_in
  * - gcHalt from other core halts non-owner
- * - Lock owner exempt from gcHalt
+ * - Lock owner exempt from gcHalt, and haltViolated/othersHalted while it runs
+ * - A full lock table is reported (item 192)
  * - Valid state machine transitions
  * - Lock allocates slot with correct owner
  * - Mutual exclusion: lock owner not in wait queue
@@ -97,38 +98,6 @@ class IhluFormal extends SpinalFormalFunSuite {
         when(pastValidAfterReset()) {
           assert(dut.io.syncOut(1).halted)
           assert(!dut.io.syncOut(0).halted)
-        }
-      })
-  }
-
-  test("lock owner exempt from gcHalt") {
-    formalConfig
-      .withBMC(12)
-      .doVerify(new Component {
-        val dut = FormalDut(Ihlu(testConfig))
-        assumeInitial(ClockDomain.current.isResetActive)
-        setupDut(dut)
-
-        // Disable all lock requests so we don't get spurious pending states
-        for (i <- 0 until testConfig.cpuCnt) {
-          assume(!dut.io.syncIn(i).reqPulse)
-        }
-
-        when(pastValidAfterReset()) {
-          for (i <- 0 until testConfig.cpuCnt) {
-            // Check if core i owns any lock
-            val isLockOwner = (0 until testConfig.lockSlots).map { s =>
-              dut.valid(s) && dut.owner(s) === U(i, testConfig.cpuIdWidth bits)
-            }.reduce(_ || _)
-
-            val gcHaltFromOthers = (0 until testConfig.cpuCnt).filter(_ != i)
-              .map(j => dut.io.syncIn(j).gcHalt).reduce(_ || _)
-
-            // Lock owner must not be halted by gcHalt alone
-            when(isLockOwner && gcHaltFromOthers && !dut.syncFlag(i) && !dut.hasPending(i)) {
-              assert(!dut.io.syncOut(i).halted)
-            }
-          }
         }
       })
   }
@@ -275,5 +244,151 @@ class IhluFormal extends SpinalFormalFunSuite {
           assert(dut.io.syncOut(0).othersHalted)
         }
       })
+  }
+
+  // ==========================================================================
+  // A LOCK OWNER RUNNING THROUGH A HALT -- status item 192. CmpSyncFormal
+  // proved this for CmpSync; Ihlu, the copy the SMP boards run, had only an
+  // exemption property that assumed no lock request was ever made, so no core
+  // ever owned a lock and it held vacuously.
+  //
+  // The scenario: core 1 takes a lock (key 5) at cycle 1 -- granted by cycle 6
+  // -- and core 0, the collector, asserts gcHalt from cycle 8. `ownerCheck`
+  // asserts that core 1 really owns the lock by then, so none of the
+  // properties below can pass because the lock was never taken.
+  // ==========================================================================
+  class OwnerThroughHalt extends Component {
+    val dut = FormalDut(Ihlu(testConfig))
+    assumeInitial(ClockDomain.current.isResetActive)
+    val cycle = Reg(UInt(5 bits)) init (0)
+    when(cycle =/= cycle.maxValue) { cycle := cycle + 1 }
+    for (i <- 0 until testConfig.cpuCnt) {
+      dut.io.syncIn(i).data := 5
+      dut.io.syncIn(i).op := False             // lock
+      dut.io.syncIn(i).req := False
+      dut.io.syncIn(i).s_in := False
+      dut.io.syncIn(i).stackFlushed := True
+      dut.io.syncIn(i).stopped := True
+    }
+    dut.io.syncIn(0).reqPulse := False
+    dut.io.syncIn(1).reqPulse := cycle === 1
+    dut.io.syncIn(0).gcHalt := cycle >= 8
+    dut.io.syncIn(1).gcHalt := False
+    val late = cycle >= 10
+    when(late) { assert(dut.ownsAny(1)) }     // not vacuous: core 1 owns the lock
+  }
+
+  test("a lock owner keeps running through another core's gcHalt") {
+    formalConfig.withBMC(14).doVerify(new OwnerThroughHalt {
+      when(late) { assert(!dut.io.syncOut(1).halted) }
+    })
+  }
+
+  test("haltViolated is asserted while an exempt lock owner runs through a gcHalt") {
+    formalConfig.withBMC(14).doVerify(new OwnerThroughHalt {
+      when(late) {
+        assert(dut.io.syncOut(0).haltViolated)
+        assert(dut.io.syncOut(1).haltViolated)   // global, the same to all
+      }
+    })
+  }
+
+  test("othersHalted is FALSE while an exempt lock owner is still running") {
+    formalConfig.withBMC(14).doVerify(new OwnerThroughHalt {
+      when(late) { assert(!dut.io.syncOut(0).othersHalted) }
+    })
+  }
+
+  test("haltViolated is LOW when the halt is honoured") {
+    formalConfig
+      .withBMC(6)
+      .doVerify(new Component {
+        val dut = FormalDut(Ihlu(testConfig))
+        assumeInitial(ClockDomain.current.isResetActive)
+        // THE CONTROL: the same collector, nobody owns a lock, and core 1 has
+        // stopped, so the world really has. Without it the property above is
+        // met by tying haltViolated to the request.
+        haltScenario(dut)
+        dut.io.syncIn(1).stopped := True
+        when(pastValidAfterReset()) { assert(!dut.io.syncOut(0).haltViolated) }
+      })
+  }
+
+  test("haltViolated is asserted while a halted core has not yet stopped") {
+    // `halted` means only that the core freezes at its next microcode wait
+    // (item 165); until it reaches one it executes. The violation counter
+    // ignored that and counted only cores that were not halted.
+    formalConfig
+      .withBMC(6)
+      .doVerify(new Component {
+        val dut = FormalDut(Ihlu(testConfig))
+        assumeInitial(ClockDomain.current.isResetActive)
+        haltScenario(dut)
+        anyseq(dut.io.syncIn(1).stopped)
+        when(pastValidAfterReset() && !past(dut.io.syncIn(1).stopped)) {
+          assert(dut.io.syncOut(0).haltViolated)
+        }
+      })
+  }
+
+  test("gcHaltActive is every other core's gcHalt") {
+    formalConfig
+      .withBMC(4)
+      .doVerify(new Component {
+        val dut = FormalDut(Ihlu(testConfig))
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupDut(dut)
+        for (i <- 0 until testConfig.cpuCnt) {
+          dut.io.syncIn(i).gcHalt.removeAssignments()
+          anyseq(dut.io.syncIn(i).gcHalt)
+        }
+        when(pastValidAfterReset()) {
+          assert(dut.io.syncOut(0).gcHaltActive === dut.io.syncIn(1).gcHalt)
+          assert(dut.io.syncOut(1).gcHaltActive === dut.io.syncIn(0).gcHalt)
+        }
+      })
+  }
+
+  // ==========================================================================
+  // A FULL LOCK TABLE IS REPORTED -- status item 192. The table-full branch
+  // set statusReg and the end of EXECUTE cleared it in the same cycle, so the
+  // clear won: a lock request with no slot left was silently not granted,
+  // the core ran on as if it held the lock, and EXC_MON was never raised.
+  //
+  // Two slots. Core 0 locks keys 1 and 2, then asks for key 3.
+  // ==========================================================================
+  class FillTable(requests: Int) extends Component {
+    val dut = FormalDut(Ihlu(IhluConfig(cpuCnt = 2, lockSlots = 2, reentrantBits = 4)))
+    assumeInitial(ClockDomain.current.isResetActive)
+    val cycle = Reg(UInt(5 bits)) init (0)
+    when(cycle =/= cycle.maxValue) { cycle := cycle + 1 }
+    for (i <- 0 until 2) {
+      dut.io.syncIn(i).op := False
+      dut.io.syncIn(i).req := False
+      dut.io.syncIn(i).s_in := False
+      dut.io.syncIn(i).gcHalt := False
+      dut.io.syncIn(i).stackFlushed := True
+      dut.io.syncIn(i).stopped := True
+    }
+    // a request every 6 cycles; each takes 5 (pending, RAM_READ, RAM_DELAY, EXECUTE)
+    val starts = (0 until requests).map(k => 1 + 6 * k)
+    dut.io.syncIn(0).reqPulse := starts.map(c => cycle === c).reduce(_ || _)
+    dut.io.syncIn(0).data := 0
+    for ((c, k) <- starts.zipWithIndex) when(cycle === c) { dut.io.syncIn(0).data := k + 1 }
+    dut.io.syncIn(1).reqPulse := False
+    dut.io.syncIn(1).data := 0
+    val done = cycle >= 6 * requests + 1
+  }
+
+  test("a lock request with every slot taken reports the table full") {
+    formalConfig.withBMC(22).doVerify(new FillTable(3) {
+      when(done) { assert(dut.io.syncOut(0).status) }
+    })
+  }
+
+  test("the table is not reported full while a slot is free") {
+    formalConfig.withBMC(16).doVerify(new FillTable(2) {
+      when(pastValidAfterReset()) { assert(!dut.io.syncOut(0).status) }
+    })
   }
 }

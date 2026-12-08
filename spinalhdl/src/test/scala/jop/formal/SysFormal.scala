@@ -9,6 +9,7 @@ import spinal.core._
 import spinal.core.formal._
 
 import jop.io.{Sys, SyncOut}
+import jop.memory.JopIoSpace.{SysRd, SysWr}
 
 /**
  * Formal verification for the Sys component.
@@ -207,6 +208,46 @@ class SysFormal extends SpinalFormalFunSuite {
         when(pastValidAfterReset()) {
           for (i <- 0 until dut.NUM_INT)
             when(past(dut.intReq(i))) { assert(dut.flag(i)) }
+        }
+      })
+  }
+
+  // ==========================================================================
+  // THE STOP-THE-WORLD REGISTERS -- status item 192. The collector's two Sys
+  // registers had no property: writing IO_GC_HALT must drive the halt request,
+  // and reading IO_GC_HALTED must return the cluster's acknowledgement.
+  // ==========================================================================
+  test("a write to IO_GC_HALT drives the halt request") {
+    formalConfig
+      .withBMC(4)
+      .doVerify(new Component {
+        val dut = FormalDut(Sys(cpuId = 0, cpuCnt = 2, clkFreq = clkFreq))
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupDut(dut)
+        when(pastValidAfterReset()) {
+          when(past(dut.io.wr && dut.io.addr === SysWr.GC_HALT)) {
+            assert(dut.io.syncOut.gcHalt === past(dut.io.wrData(0)))
+          }
+          when(past(!(dut.io.wr && dut.io.addr === SysWr.GC_HALT))) {
+            assert(stable(dut.io.syncOut.gcHalt))
+          }
+        }
+      })
+  }
+
+  test("a read of IO_GC_HALTED returns the cluster's acknowledgement") {
+    formalConfig
+      .withBMC(4)
+      .doVerify(new Component {
+        val dut = FormalDut(Sys(cpuId = 0, cpuCnt = 2, clkFreq = clkFreq))
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupDut(dut)
+        dut.io.syncIn.othersHalted.removeAssignments()
+        anyseq(dut.io.syncIn.othersHalted)
+        when(pastValidAfterReset()) {
+          when(dut.io.addr === SysRd.GC_HALTED) {
+            assert(dut.io.rdData === dut.io.syncIn.othersHalted.asBits.resized)
+          }
         }
       })
   }

@@ -962,6 +962,10 @@ jobs:
           make -C java/apps/Small APP_NAME=TimerIntTest APP_PKG=test
           make -C java/apps/Small APP_NAME=StackLimitTest APP_PKG=test
           make -C java/apps/Small APP_NAME=SmpLockTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=LockTableFull APP_PKG=test
+          make -C java/apps/Small APP_NAME=IntHandlerGcTest APP_PKG=test
+          make -C java/apps/InterruptTest
+          make -C java/apps/JvmTests APP_NAME=ThreadAll
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/StackLimitTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
@@ -1169,6 +1173,34 @@ jobs:
             sbt "Test/runMain jop.system.JopIhluAppSim Small SmpLockTest \"SMPLOCK OK\" $n" 2>&1 | tee smplock$n.log
             grep -q "PASS: SmpLockTest printed \"SMPLOCK OK\" on $n cores" smplock$n.log
           done
+
+      # A FULL LOCK TABLE (status item 192): 33 nested monitors on distinct
+      # objects must throw IllegalMonitorStateException at the 33rd, twice, and
+      # leave the lock count at 0. Red three ways before item 192: IHLU cleared
+      # the table-full status in the cycle it set it (no exception, the lock
+      # silently not taken); f_athrow's lock(0) needed a slot of its own and
+      # recursed; the failed monitorenter kept its count. ~0.5M cycles.
+      - name: A full lock table on the RTL (2 cores)
+        run: |
+          sbt "Test/runMain jop.system.JopIhluAppSim Small LockTableFull \"LOCKFULL OK\" 2" 2>&1 | tee lockfull.log
+          grep -q 'PASS: LockTableFull printed "LOCKFULL OK" on 2 cores' lockfull.log
+
+      # Three interrupt tests no CI job ran (status item 192): the timer
+      # interrupt end to end (~5.4M cycles), the RT scheduler switching threads
+      # with deep stacks (~5.8M), and an interrupt handler reachable only
+      # through JVMHelp.ih surviving minor GCs and a mark-compact. That last one
+      # takes ~175M cycles -- half an hour of RTL -- so it runs in JopSim, whose
+      # generational collector and interrupts are held to the RTL by the
+      # differentials above.
+      - name: Interrupts, threads, and a handler across GC
+        run: |
+          sbt "Test/runMain jop.system.JopInterruptSim" 2>&1 | tee interrupt.log
+          grep -q 'PASS: Timer interrupt end-to-end test passed' interrupt.log
+          sbt "Test/runMain jop.system.JopGenGcAppSim JvmTests ThreadAll \"ThreadAll OK\"" 2>&1 | tee threadall.log
+          grep -q 'PASS: ThreadAll printed "ThreadAll OK"' threadall.log
+          java -cp build/ep4cgx150Serial/java/tools/jopsim.jar com.jopdesign.tools.JopSim \
+            build/ep4cgx150Serial/java/apps/Small/IntHandlerGcTest.jop 400000000 2>&1 | tee inthandlergc.log
+          grep -q '^INTHANDLER GC OK' inthandlergc.log
 
       - name: Upload failure diagnostics
         if: failure()

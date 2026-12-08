@@ -17,6 +17,10 @@ public class DivZero extends TestCase {
 		ok = ok && testIdivZero();
 		ok = ok && testIremZero();
 		ok = ok && testNormalAfterException();
+		// ldiv and lrem by zero were untested (status item 192): they reach
+		// JVM.f_ldiv/f_lrem, not the int path above.
+		ok = ok && testLdivZero();
+		ok = ok && testLremZero();
 		return ok;
 	}
 
@@ -56,5 +60,29 @@ public class DivZero extends TestCase {
 		// verify normal division still works after exception recovery
 		int x = 100 / 5;
 		return caught && (x == 20);
+	}
+
+	private boolean testLdivZero() {
+		boolean caught = false;
+		try {
+			long a = 42L;
+			long b = 0L;
+			long c = a / b;
+		} catch (ArithmeticException e) {
+			caught = true;
+		}
+		return caught;
+	}
+
+	private boolean testLremZero() {
+		boolean caught = false;
+		try {
+			long a = 42L;
+			long b = 0L;
+			long c = a % b;
+		} catch (ArithmeticException e) {
+			caught = true;
+		}
+		return caught;
 	}
 }

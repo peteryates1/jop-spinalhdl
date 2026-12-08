@@ -95,7 +95,7 @@ class ClassLayoutTest extends AnyFunSuite {
       assert(!has(sim, re), s"JopSim still reads a class structure by number: /$re/")
   }
 
-  test("RAM_CP is where Jopa puts the microcode's cp") {
+  test("RAM_CP and RAM_LOCKCNT are where Jopa puts the microcode's cp and lockcnt") {
     // Jopa gives each `name ?` its address in source order (Jopa.java's memcnt).
     val asm = src("asm/src/jvm.asm")
     // A declaration inside #if/#ifdef could change the count, so record depth.
@@ -106,12 +106,17 @@ class ClassLayoutTest extends AnyFunSuite {
       else """^(\w+)\s+\?$""".r.findFirstMatchIn(l).map(m => (m.group(1), depth))
     }
     val firstVars = decls.map(_._1)
-    val upToCp = decls.take(firstVars.indexOf("cp") + 1)
-    assert(upToCp.forall(_._2 == 0), s"a variable at or before cp is declared under a conditional: $upToCp")
+    val upToCp = decls.take(firstVars.indexOf("lockcnt") + 1)
+    assert(upToCp.forall(_._2 == 0), s"a variable at or before lockcnt is declared under a conditional: $upToCp")
     val k = ConstGenerator.generate(jop.system.JopTopVerilog.resolvePreset("ep4cgx150Serial", Array("ep4cgx150Serial")))
     val ramCp = """RAM_CP\s*=\s*(\d+);""".r.findFirstMatchIn(k).map(_.group(1).toInt)
     assert(ramCp.isDefined, "Const.java has no RAM_CP")
     assert(firstVars.indexOf("cp") == ramCp.get,
       s"jvm.asm declares cp as variable ${firstVars.indexOf("cp")} (order: ${firstVars.take(6)}), Const.RAM_CP is ${ramCp.get}")
+    // lockcnt too (status item 192): LockTableFull reads it to check that a
+    // failed monitorenter leaves the count where it found it.
+    val ramLc = """RAM_LOCKCNT\s*=\s*(\d+);""".r.findFirstMatchIn(k).map(_.group(1).toInt)
+    assert(ramLc.contains(firstVars.indexOf("lockcnt")),
+      s"jvm.asm declares lockcnt as variable ${firstVars.indexOf("lockcnt")}, Const.RAM_LOCKCNT is $ramLc")
   }
 }

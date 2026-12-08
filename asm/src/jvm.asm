@@ -2070,7 +2070,17 @@ monitorenter:
 			nop
 			nop
 			
-			// else throw exception
+			// else the lock was NOT taken: IHLU's table is full. Uncount it
+			// first -- the exception is located at this monitorenter, before
+			// the synchronized block's handler range, so no monitorexit will
+			// -- then raise EXC_MON. The uncounted lock leaked one count per
+			// failure, and with it the interrupt hold the count gates
+			// (status item 192, LockTableFull). f_athrow releases the hold
+			// when the count is back to 0.
+			ldm	lockcnt
+			ldi	1
+			sub
+			stm	lockcnt
 			ldi io_excpt
 			stmwa
 			ldi exc_mon
@@ -2082,8 +2092,9 @@ monitorenter_ok:
 			nop nxt
 
 monitorexit:
-			// write lock ref to islu
-			ldi	io_cpu_id
+			// write lock ref to islu (Sys write 6, the unlock; read 6 is the
+			// cpu id, which this used to be called)
+			ldi	io_unlock
 			stmwa				// write ext. mem address
 			stmwd				// write ext. mem data
 			wait

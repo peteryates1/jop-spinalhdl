@@ -309,6 +309,13 @@ case class Ihlu(config: IhluConfig) extends Component {
     is(State.EXECUTE) {
       val curCpuIdx = curCpu.resized.asInstanceOf[UInt]
 
+      // Clear this core's status FIRST, so the table-full branch below can
+      // set it. The clear used to come last in this state, and in the same
+      // cycle the last assignment wins: a lock request with no slot left was
+      // silently not granted, the core ran on as if it held the lock, and
+      // EXC_MON was never raised (status item 192).
+      statusReg(curCpuIdx) := False
+
       when(!opReg(curCpuIdx)) {
         // ================================================================
         // LOCK operation
@@ -387,9 +394,6 @@ case class Ihlu(config: IhluConfig) extends Component {
       // Advance round-robin pointer
       cpuPtr := curCpu
 
-      // Clear status for this core (status is latched, cleared on next request)
-      statusReg(curCpuIdx) := False
-
       state := State.IDLE
     }
   }
@@ -435,8 +439,10 @@ case class Ihlu(config: IhluConfig) extends Component {
     io.syncOut(i).gcHaltActive := (0 until cpuCnt).filter(_ != i)
       .map(io.syncIn(_).gcHalt).reduce(_ || _)
   }
+  // A HALTED core is still running until it reaches a microcode wait and
+  // reports `stopped` (item 165), so it counts too (status item 192).
   val someoneRunning = (0 until cpuCnt)
-    .map(j => !io.syncIn(j).gcHalt && !io.syncOut(j).halted).reduce(_ || _)
+    .map(j => !io.syncIn(j).gcHalt && !(io.syncOut(j).halted && io.syncIn(j).stopped)).reduce(_ || _)
   // REGISTERED BEFORE BROADCAST. Combinationally this is
   //   nextState -> halted(j) for every core -> OR reduce -> haltViolated ->
   //   every core's Sys -> 32-bit counter enable

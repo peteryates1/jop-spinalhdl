@@ -17,7 +17,8 @@ import com.jopdesign.sys.JVMHelp;
  * case and nothing else: `holder` is tenured first (every survivor of a minor
  * GC is promoted), then each round stores fresh young Cells into it, churns
  * through two minor GCs with nothing else referring to the Cells, and checks
- * every Cell's value.
+ * every Cell's value. A Cell in a tenured object's field and one in a static
+ * are checked the same way (status item 192).
  *
  * MultiArrayGcTest does not do this: it passes with the barrier switched off,
  * measured in JopSim 2026-12-07. This one must not.
@@ -35,7 +36,18 @@ public class GenBarrierTest {
 		Cell(int v) { this.v = v; }
 	}
 
-	static Cell[] holder;           // tenured; the ONLY path to the Cells
+	static Cell[] holder;           // tenured; the ONLY path to the Cells (aastore)
+
+	// The same case through the other two reference stores (status item 192):
+	// a tenured object's field (putfield) and a static (putstatic). Statics are
+	// a root of every minor GC, so `solo` checks that; `box.c` needs the card
+	// mark, like holder[].
+	static class Box {
+		Cell c;
+		int pad0, pad1;
+	}
+	static Box box;                 // tenured; the ONLY path to box.c
+	static Cell solo;               // the ONLY path to its Cell
 	static int[] sink;              // churn target, overwritten constantly
 
 	static void wrInt(int val) {
@@ -45,6 +57,15 @@ public class GenBarrierTest {
 			int d = (val / div) % 10;
 			if (d != 0 || lead || div == 1) { JVMHelp.wr((char) ('0' + d)); lead = true; }
 		}
+	}
+
+	/** The putfield and putstatic stores, in a frame of their own: the stack
+	 *  is a conservative root, and in main's frame a stale operand-stack slot
+	 *  kept the new Cells alive whatever the barrier or the static roots did.
+	 *  churnMinors runs in the same stack words next and overwrites them. */
+	static void store(int r) {
+		box.c = new Cell(r * 1000 + 900);           // putfield, tenured -> young
+		solo = new Cell(r * 1000 + 901);            // putstatic
 	}
 
 	/** Allocate garbage until `n` more minor GCs have run. */
@@ -61,13 +82,15 @@ public class GenBarrierTest {
 		JVMHelp.wr("GenBarrierTest start\n");
 
 		holder = new Cell[N];
-		churnMinors(1);             // holder survives one minor GC: promoted
+		box = new Box();
+		churnMinors(1);             // holder and box survive one minor GC: promoted
 
-		int bad = 0, nulls = 0, minors0 = GC.gcMinorCount;
+		int bad = 0, nulls = 0, badField = 0, badStatic = 0, minors0 = GC.gcMinorCount;
 		for (int r = 0; r < ROUNDS; ++r) {
 			for (int i = 0; i < N; ++i) {
 				holder[i] = new Cell(r * 1000 + i);    // tenured -> young store
 			}
+			store(r);
 			churnMinors(2);
 			int badR = 0;
 			for (int i = 0; i < N; ++i) {
@@ -75,6 +98,8 @@ public class GenBarrierTest {
 				if (c == null) { ++nulls; ++badR; continue; }
 				if (c.v != r * 1000 + i) { ++bad; ++badR; }
 			}
+			if (box.c == null || box.c.v != r * 1000 + 900) { ++badField; ++badR; }
+			if (solo == null || solo.v != r * 1000 + 901) { ++badStatic; ++badR; }
 			// What the collector saw this round. None of it is a time, so a
 			// faithful model prints the same numbers as the RTL: the JopSim
 			// differential compares these lines (status item 189).
@@ -94,10 +119,12 @@ public class GenBarrierTest {
 		JVMHelp.wr("minor GCs "); wrInt(minors);
 		JVMHelp.wr(", wrong "); wrInt(bad);
 		JVMHelp.wr(", null "); wrInt(nulls);
+		JVMHelp.wr(", field "); wrInt(badField);
+		JVMHelp.wr(", static "); wrInt(badStatic);
 		JVMHelp.wr("\n");
 		// No minor GC means nothing was tested: classic GC, or a churn that
 		// never filled the nursery.
-		if (minors >= 2 * ROUNDS && bad == 0 && nulls == 0) {
+		if (minors >= 2 * ROUNDS && bad == 0 && nulls == 0 && badField == 0 && badStatic == 0) {
 			JVMHelp.wr("GENBARRIER OK\n");
 		} else {
 			JVMHelp.wr("GENBARRIER FAIL\n");

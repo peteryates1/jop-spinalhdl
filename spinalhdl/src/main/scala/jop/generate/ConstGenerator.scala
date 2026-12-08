@@ -279,6 +279,9 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	public static final int STACK_SPILL_WORDS = $scWords;
          |	/** Constant pool pointer offset in on-chip stack cache */
          |	public static final int RAM_CP = 1;
+         |	/** The microcode's monitor nesting count (jvm.asm's lockcnt), which gates
+         |	 *  the interrupt hold: monitorexit releases it at 0 (status item 192) */
+         |	public static final int RAM_LOCKCNT = 5;
          |	/** Start address of scratchpad RAM */
          |	public static final int SCRATCHPAD_ADDRESS = 0x400000;
          |

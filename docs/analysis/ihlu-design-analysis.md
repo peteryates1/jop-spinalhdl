@@ -677,9 +677,10 @@ In current JOP applications:
 - **PrintStream monitor**: Used by println. On SMP, multiple cores printing
   contend on this lock. IHLU allows other cores to allocate (GC.mutex) while
   one core prints.
-- **f_athrow**: Uses `Native.lock(0)` -- locks on address 0 as a global lock.
-  This is a special case that would still serialize all cores (same lock
-  identifier 0).
+- **f_athrow**: used `Native.lock(0)` -- a lock on address 0 as a global
+  lock -- until status item 192. Under IHLU that lock needed a slot, so the
+  IllegalMonitorStateException for a full lock table could never be thrown.
+  It now holds interrupts through `IO_INT_HOLD` directly and takes no lock.
 
 The primary benefit of IHLU for current workloads is decoupling PrintStream
 locking from GC mutex locking.

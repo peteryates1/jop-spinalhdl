@@ -329,4 +329,44 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
         }
       })
   }
+
+  /**
+   * AN INTERRUPT RAISED DURING A GC STOP IS TAKEN AFTER IT -- status item 192.
+   * The property above proves only that the stop takes no interrupt; nothing
+   * said the interrupt survives the stop and is taken at the first dispatch
+   * after the release. Interrupts are enabled throughout and every cycle is a
+   * fetch, so the stop is the only thing holding it back.
+   */
+  test("an interrupt raised during a GC stop is taken at the first fetch after it") {
+    formalConfig
+      .withBMC(10)
+      .doVerify(new Component {
+        val dut = FormalDut(BytecodeFetchStage())
+        assumeInitial(ClockDomain.current.isResetActive)
+        dut.io.jpc_wr := False
+        dut.io.din := B(0, 32 bits)
+        dut.io.jopdfetch := False
+        dut.io.jbr := False
+        dut.io.zf := False
+        dut.io.nf := False
+        dut.io.eq := False
+        dut.io.lt := False
+        dut.io.jbcWrAddr := U(0)
+        dut.io.jbcWrData := B(0)
+        dut.io.jbcWrEn := False
+        dut.io.stall := False
+        dut.io.exc := False
+        dut.io.ena := True
+        dut.io.jfetch := True
+        dut.io.irqPending := True
+
+        val cycle = Reg(UInt(4 bits)) init (0)
+        when(cycle =/= cycle.maxValue) { cycle := cycle + 1 }
+        dut.io.gcStop := cycle >= 1 && cycle <= 5   // the stop
+        dut.io.irq := cycle === 3                   // Sys's one-cycle pulse, inside it
+
+        when(cycle >= 1 && cycle <= 5) { assert(!dut.io.ack_irq) }
+        when(cycle === 6) { assert(dut.io.ack_irq) }
+      })
+  }
 }

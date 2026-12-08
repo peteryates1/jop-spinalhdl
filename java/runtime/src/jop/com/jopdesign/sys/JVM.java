@@ -746,18 +746,26 @@ public class JVM {
 	}
 	static void f_arraylength() { JVMHelp.noim(); /* jvm.asm */ }
 	static Throwable f_athrow(Throwable t) {
-		// Just lock on address 0 as a form of Global lock.
+		// HOLD INTERRUPTS FOR THE UNWIND, and release the hold where it ends if
+		// no monitor is held (the lock count, RAM_LOCKCNT, is 0) -- inline at
+		// both ends, as a method here would shift the bytecode dispatch. The release is ALSO what ends the
+		// hold a hardware exception sets (status items 186, 196): Sys holds
+		// interrupts when it raises one, and without the release a caught
+		// NullPointerException or bounds exception leaves them held for good
+		// (JopExcIntSim goes red). The program's own enable (IO_INT_ENA) is
+		// never touched, so a program that had interrupts off still has them
+		// off.
 		//
-		// The lock/unlock pair is ALSO what releases the interrupt HOLD a
-		// hardware exception sets (status items 186, 196): Sys holds interrupts
-		// when it raises one, and Native.unlock is the monitorexit microcode,
-		// which releases the hold (IO_INT_HOLD = 0) when the lock count returns
-		// to 0. The program's own enable (IO_INT_ENA) is never touched, so a
-		// program that had interrupts off still has them off. Without this pair
-		// a caught NullPointerException or bounds exception leaves interrupts
-		// held for good (JopExcIntSim goes red). Keep that in mind before
-		// replacing it.
-		Native.lock(0);
+		// This was Native.lock(0)/unlock(0), the monitor microcode, which has
+		// the same effect on the hold through the lock count. But under IHLU a
+		// lock on 0 needs a lock slot, so an IllegalMonitorStateException for a
+		// FULL lock table could never be thrown: its own athrow asked for a
+		// slot, raised EXC_MON again, and recursed until the stack was gone
+		// (status item 192, LockTableFull). Under CmpSync it was the global
+		// lock, which stopped every other core for the length of the unwind;
+		// nothing here needs that -- the walk reads only this core's stack and
+		// the immutable method structures.
+		Native.wr(1, Const.IO_INT_HOLD);
 		int i, j;
 		// get frame pointer
 		int fp = Native.getSP()-4;
@@ -793,20 +801,20 @@ public class JVM {
 						// fake return frame
 						Native.wrIntMem(sp, fp+0);
 						Native.wrIntMem(target, fp+1);
-						// UNLOCK BEFORE setSP, never after (status item 189).
+						// RELEASE BEFORE setSP, never after (status item 189).
 						// After setSP(fp+4) this method's own locals -- t
 						// among them -- lie ABOVE the stack pointer, so
-						// anything pushed there overwrites them.
-						// Native.unlock(0) pushes its 0 into exactly t's
-						// slot. The hardware survived that only because its
-						// top two stack words are registers and the 0 never
-						// reached stack RAM; JopSim keeps the whole stack in
-						// one array and returned null (DoAll stopped at
-						// Except.throw3). Unlocking first leaves nothing
+						// anything pushed there overwrites them: the
+						// release's arguments land in exactly t's slot. The
+						// hardware survived that only because its top two
+						// stack words are registers and they never reached
+						// stack RAM; JopSim keeps the whole stack in one
+						// array and returned null (DoAll stopped at
+						// Except.throw3). Releasing first leaves nothing
 						// between setSP and `aload t; areturn`, as before:
-						// an interrupt after the unlock but before setSP
+						// an interrupt after the release but before setSP
 						// lands above this frame, which is harmless.
-						Native.unlock(0);
+						if (Native.rdIntMem(Const.RAM_LOCKCNT) == 0) Native.wr(0, Const.IO_INT_HOLD);
 						// return with faked frame
 						Native.setSP(fp+4);
 						return t;
@@ -830,18 +838,14 @@ public class JVM {
 			if (next >= fp) break;
 			fp = next;
 		}
-		// RELEASE THE GLOBAL LOCK BEFORE REPORTING.
+		// RELEASE THE HOLD BEFORE REPORTING, as a caught exception does.
 		//
-		// This used to say "no need to unlock if we're about to crash anyway",
-		// which is true on one core and fatal on SMP. `Native.lock(0)` above is
-		// the global lock; CmpSync halts every non-owner while it is held
-		// (CmpSync.scala:141-147), so an uncaught exception on ANY core stopped
-		// the whole cluster — first for the length of the report, then forever,
-		// because System.exit() parks. One core's crash became four.
-		//
-		// Nothing below needs the lock: the unwind is finished and this call
-		// does not return.
-		Native.unlock(0);
+		// Until item 192 this released the global lock (`Native.lock(0)` at
+		// the top). It used to say "no need to unlock if we're about to crash
+		// anyway", which is true on one core and fatal on SMP: CmpSync halted
+		// every non-owner while it was held, so an uncaught exception on ANY
+		// core stopped the whole cluster. f_athrow no longer takes that lock.
+		if (Native.rdIntMem(Const.RAM_LOCKCNT) == 0) Native.wr(0, Const.IO_INT_HOLD);
 		// REPORT FROM THE BOTTOM OF THE STACK, without a stack cache (status
 		// item 198). The report -- printing, then the frame trace -- goes
 		// deeper than the walk above. After a StackOverflowError, which since
