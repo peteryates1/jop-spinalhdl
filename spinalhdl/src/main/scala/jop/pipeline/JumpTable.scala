@@ -24,10 +24,15 @@ case class JumpTableInitData(
   altEntries:  Map[Int, Int] = Map.empty,
   dspAltEntries: Map[Int, Int] = Map.empty
 ) {
-  // Jopa writes 0 for a special address whose label the microcode lacks, and a
-  // GC stop dispatched to microcode address 0 would restart the core from boot.
-  require(sysGcStopAddr != 0,
-    "this microcode has no sys_gcstop handler (asm/src/jvm.asm); rebuild it with `make -C asm`")
+  // Microcode address 0 is the boot code: a special handler dispatched there
+  // restarts the core, and a missing sys_noim sends every unmapped bytecode
+  // there. Jopa used to write 0 for a handler the microcode lacked; since item
+  // 191 it refuses such a source, and this refuses a table that says 0 anyway
+  // (an old generated table, or one built by hand).
+  for ((name, addr) <- Seq("sys_noim" -> sysNoimAddr, "sys_int" -> sysIntAddr,
+                           "sys_exc" -> sysExcAddr, "sys_gcstop" -> sysGcStopAddr))
+    require(addr != 0,
+      s"this microcode has no $name handler (asm/src/jvm.asm); rebuild it with `make -C asm`")
 
   /** Patch specific bytecodes to sys_noim, making their HW handlers unreachable (dead code in ROM). */
   def disable(bytecodes: Int*): JumpTableInitData =

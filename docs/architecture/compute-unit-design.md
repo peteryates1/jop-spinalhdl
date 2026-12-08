@@ -944,7 +944,9 @@ All phases are complete as of 2026-03-10.
 
 - `stop` (0x01F) → `cuPush`, `sthw` (0x140-0x17F) → `cuStart`+`cuOpcode`, `ldop` (0x0E1) → `cuPop`
 - CU busy wired to `fetch.io.bsy` (wait-based stall, not extStall)
-- Old `lastWasFloat` mux, `hwWr` decode, `bcfetch.io.jinstr_out` opcode path all removed
+- Old `lastWasFloat` mux and `bcfetch.io.jinstr_out` opcode path removed. The `hwWr` decode of
+  an `sthw` at `0x040` was listed here as removed but survived, with the disassembler's
+  `sthw`/`ldmul` names, until [item 191](../current-status.md#item-191) (2026-12-08)
 - `ldmulh` (0x0E3) freed — multi-word results use sequential `ldop` calls
 
 ### Phase 3: Assembler + Microcode — DONE

@@ -21,15 +21,17 @@
 package com.jopdesign.tools;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.Serializable;
 import java.io.StreamTokenizer;
+import java.io.StringWriter;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -136,6 +138,11 @@ public class Jopa {
 		String symVal;
 		boolean nxt;
 		boolean opd;
+		/** a number was given (an operand, or the value of '=') */
+		boolean hasNum;
+		/** a second instruction or a second symbol on the line -- an error (item 191) */
+		String extraInstr;
+		String extraSym;
 
 		public boolean hasNxtFlag() {
 			return nxt;
@@ -196,9 +203,12 @@ public class Jopa {
 						} else {
 							Instruction i = Instruction.get(in.sval);
 							if (i==null) {
-								l.symVal = in.sval;
+								if (l.symVal!=null && l.extraSym==null) l.extraSym = in.sval;
+								else l.symVal = in.sval;
 							} else if (l.instr==null) {
 								l.instr = i;
+							} else if (l.extraInstr==null) {
+								l.extraInstr = i.name;
 							}
 						}
 					}
@@ -206,6 +216,7 @@ public class Jopa {
 				} else if (in.ttype == StreamTokenizer.TT_NUMBER) {
 
 					l.intVal = (int) in.nval;
+					l.hasNum = true;
 
 				} else if (in.ttype == '=') {
 					l.special = in.ttype;
@@ -255,6 +266,7 @@ public class Jopa {
 			while (in.nextToken() != StreamTokenizer.TT_EOF) {
 				in.pushBack();
 				Line l = getLine(in);
+				checkLine(in, l);
 				//System.out.println("L"+in.lineno()+" "+l.jinstr+" "+l.label+" "+l.instr+" '"+(char) l.special+"' "+l.intVal+" "+l.symVal);
 
 				if (l.jinstr==-1) {
@@ -302,6 +314,10 @@ public class Jopa {
 					}
 
 				} else {
+					if (jinstrMap.containsKey(l.jinstr)) {
+						error(in, "handler "+JopInstr.name(l.jinstr)+": defined twice"
+							+" (the first is at "+jinstrMap.get(l.jinstr)+")");
+					}
 					jinstrMap.put(l.jinstr,pc);
 				}
 				if (l.instr!=null) {
@@ -313,7 +329,50 @@ public class Jopa {
 			System.out.println(e.getMessage());
 			System.exit(-1);
 		}
+		// A special handler the source lacks used to become address 0, which
+		// restarts the core; a missing sys_noim sent every unmapped bytecode there.
+		for (String s : SPECIAL_HANDLERS) {
+			if (!jinstrMap.containsKey(JopInstr.get(s))) {
+				error(in, "special handler "+s+": is missing");
+			}
+		}
 		//System.out.println(symMap);
+	}
+
+	/** The handlers the jump table needs an address for (JumpTableSource's sys*Addr). */
+	static final String[] SPECIAL_HANDLERS = { "sys_noim", "sys_int", "sys_exc", "sys_gcstop" };
+
+	/**
+	 * Refuse a line Jopa cannot assemble as written (item 191). Each of these
+	 * used to drop the word, or the whole line, without a message.
+	 */
+	private void checkLine(StreamTokenizer in, Line l) {
+		if (l.extraInstr!=null) {
+			error(in, "two instructions on one line: "+l.instr.name+", "+l.extraInstr);
+		}
+		if (l.instr==null) {
+			if (l.special=='=' || l.special=='?') {
+				return;
+			}
+			if (l.symVal!=null) {
+				error(in, "'"+l.symVal+"' is not an instruction");
+			} else if (l.hasNum || l.nxt || l.opd) {
+				error(in, "no instruction on the line");
+			}
+			return;
+		}
+		if (l.special!=0) {
+			error(in, "'"+(char) l.special+"' on an instruction line");
+		}
+		if (l.extraSym!=null) {
+			error(in, "'"+l.extraSym+"': '"+l.instr.name+"' takes one operand");
+		}
+		boolean given = l.symVal!=null || l.hasNum;
+		if (l.instr.opdSize==0 && given) {
+			error(in, "'"+l.instr.name+"' takes no operand");
+		} else if (l.instr.opdSize!=0 && !given) {
+			error(in, "'"+l.instr.name+"' needs an operand");
+		}
 	}
 	/**
 	 * Get the symbol table:
@@ -379,7 +438,7 @@ public class Jopa {
 
 
 		try {
-			FileWriter rom = new FileWriter(dstDir + "rom.mif");
+			StringWriter rom = new StringWriter();
 
 			BufferedReader inraw = new BufferedReader(new FileReader(srcDir + fname));
 
@@ -501,6 +560,7 @@ public class Jopa {
 
 			rom.write( "\nend;\n" );
 			rom.close();
+			outputs.put("rom.mif", rom.toString());
 
 //
 //	Write Scala jump table using data collected in pass1()
@@ -508,18 +568,20 @@ public class Jopa {
 			writeScalaJumpTable(jinstrMap, altJinstrMap, dspAltJinstrMap, noim_address, int_address, exc_address,
 					gcstop_address);
 
-			PrintStream rom_mem = new PrintStream(new FileOutputStream(dstDir + "mem_rom.dat"));
+			ByteArrayOutputStream romBuf = new ByteArrayOutputStream();
+			PrintStream rom_mem = new PrintStream(romBuf);
 			for (int i=0; i<ROM_LEN; ++i) {
 				rom_mem.println(romData[i]+" ");
 			}
 			rom_mem.close();
+			outputs.put("mem_rom.dat", romBuf.toString());
 
 
 
 //
 //	Print symbol table as ram.mif and data for the simulation.
 //
-			FileWriter ram = new FileWriter(dstDir + "ram.mif");
+			StringWriter ram = new StringWriter();
 			for (int i=0; i<RAM_LEN; ++i) {
 				ramData[i] = 0x12345678;
 			}
@@ -562,8 +624,8 @@ public class Jopa {
 			ram.write( line );
 			
 			if (constMap.size()>VER_ADDR-CONST_ADDR) {
-				System.out.println("error: too many constants");
-				System.exit(-1);
+				error(in, "too many constants: "+constMap.size());
+				return;
 			}
 
 			//
@@ -601,12 +663,15 @@ public class Jopa {
 
 			ram.write( "\nend;\n" );
 			ram.close();
+			outputs.put("ram.mif", ram.toString());
 
-			PrintStream ram_mem = new PrintStream(new FileOutputStream(dstDir + "mem_ram.dat"));
+			ByteArrayOutputStream ramBuf = new ByteArrayOutputStream();
+			PrintStream ram_mem = new PrintStream(ramBuf);
 			for (int i=0; i<RAM_LEN; ++i) {
 				ram_mem.println(ramData[i]+" ");
 			}
 			ram_mem.close();
+			outputs.put("mem_ram.dat", ramBuf.toString());
 
 			System.out.println(ji_cnt+" Instructions implemented");
 
@@ -629,7 +694,7 @@ public class Jopa {
 									  int exc_addr,
 									  int gcstop_addr) throws IOException {
 
-		FileWriter scala = new FileWriter(dstDir + objectName + ".scala");
+		StringWriter scala = new StringWriter();
 
 		StringBuilder sb = new StringBuilder();
 
@@ -739,7 +804,31 @@ public class Jopa {
 
 		scala.write(sb.toString());
 		scala.close();
+		outputs.put(objectName + ".scala", scala.toString());
+	}
 
+	/**
+	 * Everything pass2 generates, by file name, written only once the whole
+	 * source has assembled without an error. Until item 191 the files were
+	 * written as they were generated, so an undefined label still left a
+	 * complete-looking ROM and jump table for sbt to compile.
+	 */
+	private Map<String, String> outputs = new LinkedHashMap<String, String>();
+
+	/** Write the outputs, or on an error delete any left by an earlier run. */
+	void finish() throws IOException {
+		if (error) {
+			for (String f : new String[] { "rom.mif", "mem_rom.dat", "ram.mif", "mem_ram.dat", objectName + ".scala" }) {
+				new File(dstDir + f).delete();
+			}
+			System.out.println("Errors in assembler file "+fname+": no output written");
+			System.exit(1);
+		}
+		for (Map.Entry<String, String> e : outputs.entrySet()) {
+			FileWriter w = new FileWriter(dstDir + e.getKey());
+			w.write(e.getValue());
+			w.close();
+		}
 		System.out.println("Generated Scala jump table: " + dstDir + objectName + ".scala");
 	}
 
@@ -773,10 +862,14 @@ public class Jopa {
 		}
 
 		Jopa j = new Jopa(args);
+		Instruction.checkTable();
 		j.pass1();
 		j.pass2();
-		if (j.error) {
-			throw new Error("Errors in assembler file!");
+		try {
+			j.finish();
+		} catch (IOException e) {
+			System.out.println(e.getMessage());
+			System.exit(-1);
 		}
 	}
 }

@@ -48,10 +48,14 @@ all: simulation serial flash-altera
 # SUPERSET_FLAGS kept empty for future use.
 SUPERSET_FLAGS =
 
+# -nostdinc: gcc otherwise includes stdc-predef.h ahead of the source, and -C
+# keeps its licence comment in the output. That preamble used to be cut by a
+# sed deleting the first 35 lines, which held only while it was exactly that long -- its
+# length is the installed gcc's, not ours (status item 191). jvm.asm includes
+# only local "..." files, which -nostdinc still finds.
 simulation: ../build/java/tools/jopa.jar
 	mkdir -p $(OUT)/simulation
-	gcc -x c -E -C -P $(GCC_PARAMS) -D$(JVM_TYPE) $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/simulation/$(ASM_SRC).asm
-	sed -i '1,35d' $(OUT)/simulation/$(ASM_SRC).asm
+	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -D$(JVM_TYPE) $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/simulation/$(ASM_SRC).asm
 	java -jar ../build/java/tools/jopa.jar -s $(OUT)/simulation -d $(OUT)/simulation $(ASM_SRC).asm
 	python3 make_ram_mif.py $(OUT)/simulation/mem_ram.dat $(OUT)/simulation/ram.mif
 	sed -i 's/object JumpTableData {/object JumpTableData extends JumpTableSource {/' $(OUT)/simulation/JumpTableData.scala
@@ -59,8 +63,7 @@ simulation: ../build/java/tools/jopa.jar
 
 serial: ../build/java/tools/jopa.jar
 	mkdir -p $(OUT)/serial
-	gcc -x c -E -C -P $(GCC_PARAMS) -DSERIAL $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/serial/$(ASM_SRC).asm
-	sed -i '1,35d' $(OUT)/serial/$(ASM_SRC).asm
+	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DSERIAL $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/serial/$(ASM_SRC).asm
 	java -jar ../build/java/tools/jopa.jar -s $(OUT)/serial -d $(OUT)/serial -n SerialJumpTableData $(ASM_SRC).asm
 	python3 make_ram_mif.py $(OUT)/serial/mem_ram.dat $(OUT)/serial/ram.mif
 	$(MAKE) simulation
@@ -69,8 +72,7 @@ serial: ../build/java/tools/jopa.jar
 # FLASH_ADDR_B2=128 (default); clock divider set by hardware init
 flash-altera: ../build/java/tools/jopa.jar
 	mkdir -p $(OUT)/flash
-	gcc -x c -E -C -P $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
-	sed -i '1,35d' $(OUT)/flash/$(ASM_SRC).asm
+	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
 	java -jar ../build/java/tools/jopa.jar -s $(OUT)/flash -d $(OUT)/flash -n FlashJumpTableData $(ASM_SRC).asm
 	python3 make_ram_mif.py $(OUT)/flash/mem_ram.dat $(OUT)/flash/ram.mif
 	$(MAKE) simulation
@@ -78,8 +80,7 @@ flash-altera: ../build/java/tools/jopa.jar
 # Flash-boot for Xilinx (Artix-7, 4 MB SPI flash, offset 0x240000)
 flash-alchitry: ../build/java/tools/jopa.jar
 	mkdir -p $(OUT)/flash
-	gcc -x c -E -C -P $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) -DFLASH_ADDR_B2=36 -DSKIP_FLASH_RESET src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
-	sed -i '1,35d' $(OUT)/flash/$(ASM_SRC).asm
+	gcc -x c -E -C -P -nostdinc $(GCC_PARAMS) -DFLASH $(SUPERSET_FLAGS) -DFLASH_ADDR_B2=36 -DSKIP_FLASH_RESET src/$(ASM_SRC).asm > $(OUT)/flash/$(ASM_SRC).asm
 	java -jar ../build/java/tools/jopa.jar -s $(OUT)/flash -d $(OUT)/flash -n FlashJumpTableData $(ASM_SRC).asm
 	python3 make_ram_mif.py $(OUT)/flash/mem_ram.dat $(OUT)/flash/ram.mif
 	$(MAKE) simulation

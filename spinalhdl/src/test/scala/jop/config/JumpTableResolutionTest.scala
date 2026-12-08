@@ -83,6 +83,28 @@ class JumpTableResolutionTest extends AnyFunSuite {
       s"${failures.length} preset(s) failed to resolve:\n" + failures.mkString("\n\n"))
   }
 
+  test("every preset resolves against the serial and flash jump tables too") {
+    // The test above resolves `supersetJumpTable`, which defaults to the
+    // SIMULATION table, but JopTop builds each core with `sys.baseJumpTable` --
+    // the serial table for every board preset, the flash table for flash boot.
+    // Those two were resolved by no test until item 191, so a `_sw` or `_dsp`
+    // handler missing from one of them would have surfaced only at
+    // elaboration -- and for flash, which no preset selects today, not at all.
+    val tables = Seq("simulation" -> JumpTableInitData.simulation,
+                     "serial" -> JumpTableInitData.serial, "flash" -> JumpTableInitData.flash)
+    val failures = for {
+      (name, cfg) <- presets
+      (mode, table) <- tables
+      err <- (try {
+        for (sys <- cfg.resolvedSystems; cc <- sys.coreConfigs)
+          cc.copy(supersetJumpTable = table).resolveJumpTable
+        None
+      } catch { case e: Throwable => Some(e.getMessage) })
+    } yield s"$name on the $mode table: $err"
+    assert(failures.isEmpty,
+      s"${failures.length} preset/table pair(s) failed to resolve:\n" + failures.mkString("\n\n"))
+  }
+
   test("the default JopCoreConfig resolves") {
     // This is what JopCoreTestHarness uses, so the JVM-test simulations depend
     // on it independently of any preset.

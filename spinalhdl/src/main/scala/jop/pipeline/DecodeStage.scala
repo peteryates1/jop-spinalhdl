@@ -44,7 +44,7 @@ case class DecodeConfig(
 object MmuInstructions {
   // MMU instructions with stack pop (prefix 0x04x)
   // Note: Using 'def' instead of 'val' to avoid netlist reuse across multiple generators
-  def STHW   = B"4'b0000"  // Start hardware compute unit
+  // 4'b0000 (0x040) is no instruction: sthw is 0x140-0x17F (status item 191)
   def STMWA  = B"4'b0001"  // Store memory write address
   def STMRA  = B"4'b0010"  // Start memory read
   def STMWD  = B"4'b0011"  // Start memory write
@@ -195,9 +195,6 @@ object DecodePayloads {
   /** MMU instruction select */
   val MMU_INSTR = Payload(Bits(4 bits))
 
-  /** Multiplier write */
-  val HW_WR = Payload(Bool())
-
   /** Write delay */
   val WR_DLY = Payload(Bool())
 }
@@ -248,7 +245,6 @@ case class DecodeStage(
     val memIn    = out(MemoryControl())
     val mmuInstr = out Bits(mmuWidth bits)
     val dirAddr  = out Bits(ramWidth bits)  // Direct RAM Address
-    val hwWr     = out Bool()
     val wrDly    = out Bool()
 
     // ALU Control Outputs
@@ -555,7 +551,6 @@ case class DecodeStage(
       }
 
       // MMU Operations (0x040-0x04F)
-      is(B"10'b0001000000") { /* sthw */ }
       is(B"10'b0001000001") { /* stmwa */ }
       is(B"10'b0001000010") { /* stmra */ }
       is(B"10'b0001000011") { /* stmwd */ }
@@ -574,7 +569,7 @@ case class DecodeStage(
 
       // Load Operations (0x0E0-0x0FF)
       is(B"10'b0011100000") { /* ldmrd */ }
-      is(B"10'b0011100001") { /* ldmul */ }
+      is(B"10'b0011100001") { /* ldop */ }
       is(B"10'b0011100010") { /* ldbcstart */ }
       is(B"10'b0011101000") { /* ld0 */ }
       is(B"10'b0011101001") { /* ld1 */ }
@@ -777,7 +772,6 @@ case class DecodeStage(
     val memWrfReg       = Reg(Bool()) init(False)
     val memCopyReg      = Reg(Bool()) init(False)
     val memCinvalReg    = Reg(Bool()) init(False)
-    val hwWrReg        = Reg(Bool()) init(False)
     val wrDlyReg        = Reg(Bool()) init(False)
 
     // Gate all registered MMU decode during stall (hold previous values)
@@ -801,7 +795,6 @@ case class DecodeStage(
     memWrfReg := False
     memCopyReg := False
     memCinvalReg := False
-    hwWrReg := False
     wrDlyReg := False
 
     // ========================================================================
@@ -810,7 +803,6 @@ case class DecodeStage(
     when(ir(9 downto 4) === B"6'b000100") {
       wrDlyReg := True
       switch(ir(config.mmuWidth - 1 downto 0)) {
-        is(MmuInstructions.STHW) { hwWrReg := True }
         is(MmuInstructions.STMWA) { memAddrWrReg := True }
         is(MmuInstructions.STMRA) { memRdReg := True }
         is(MmuInstructions.STMWD) { memWrReg := True }
@@ -873,8 +865,7 @@ case class DecodeStage(
       memWrfReg := False
       memCopyReg := False
       memCinvalReg := False
-      hwWrReg := False
-      wrDlyReg := False
+        wrDlyReg := False
     }
 
     // ========================================================================
@@ -897,7 +888,6 @@ case class DecodeStage(
     io.memIn.wrf := memWrfReg
     io.memIn.copy := memCopyReg
     io.memIn.cinval := memCinvalReg
-    io.hwWr := hwWrReg
     io.wrDly := wrDlyReg
   }
 
@@ -938,7 +928,6 @@ case class DecodeStage(
   outputNode(DecodePayloads.ENA_VP) := io.enaVp
   outputNode(DecodePayloads.ENA_JPC) := io.enaJpc
   outputNode(DecodePayloads.ENA_AR) := io.enaAr
-  outputNode(DecodePayloads.HW_WR) := io.hwWr
   outputNode(DecodePayloads.WR_DLY) := io.wrDly
   outputNode(DecodePayloads.MMU_INSTR) := io.mmuInstr
 

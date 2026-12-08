@@ -208,6 +208,48 @@ public class Instruction implements Serializable {
 		}
 	}
 
+	/**
+	 * The table's own consistency, checked on every assembly (item 191). These
+	 * checks existed only inside printTable() and printVhdl(), whose calls in
+	 * main() are commented out, so nothing ran them:
+	 *  - no two instructions claim the same 10-bit word, operands included;
+	 *  - one stack effect per 4-bit group (ir[9:6]), which is how the decode
+	 *    stage tells push from pop;
+	 *  - no two instructions share a name.
+	 */
+	public static void checkTable() {
+		Instruction[] word = new Instruction[1 << INSTLEN];
+		StackType[] group = new StackType[16];
+		Map<String, Instruction> names = new HashMap<String, Instruction>();
+		for (Instruction ins : ia) {
+			if (names.put(ins.name, ins) != null) {
+				throw new Error("Instruction table: two instructions named " + ins.name);
+			}
+			if ((ins.opcode & ((1 << ins.opdSize) - 1)) != 0 || ins.opcode >= (1 << INSTLEN)) {
+				throw new Error("Instruction table: " + ins.name + " at 0x" + Integer.toHexString(ins.opcode)
+						+ " does not leave its " + ins.opdSize + " operand bits clear");
+			}
+			for (int j = 0; j < (1 << ins.opdSize); j++) {
+				int code = ins.opcode | j;
+				if (word[code] != null) {
+					throw new Error("Instruction table: word 0x" + Integer.toHexString(code)
+							+ " is both " + word[code].name + " and " + ins.name);
+				}
+				word[code] = ins;
+			}
+			int g = ins.opcode >>> (INSTLEN - 4);
+			int last = (ins.opcode | ((1 << ins.opdSize) - 1)) >>> (INSTLEN - 4);
+			for (; g <= last; g++) {
+				if (group[g] == null) {
+					group[g] = ins.sType;
+				} else if (group[g] != ins.sType) {
+					throw new Error("Instruction table: " + ins.name + " is " + ins.sType
+							+ " in group 0x" + Integer.toHexString(g) + ", which is " + group[g]);
+				}
+			}
+		}
+	}
+
 	public static Instruction get(String name) {
 		return map.get(name);
 	}

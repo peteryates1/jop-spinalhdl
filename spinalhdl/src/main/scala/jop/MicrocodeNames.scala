@@ -10,6 +10,12 @@ package jop
 //
 // Note: This is for elaboration-time utilities, debug, simulation, disassembly, etc.
 // Strings/Scala Maps are not synthesizable into RTL.
+//
+// A COPY of Jopa's instruction table (java/tools/.../Instruction.java), which is
+// the definition. MicrocodeToolchainTest requires every word to be named as Jopa
+// names it, and nothing else to be named (status item 191: sthw had been left
+// at 0x040, ldop was called ldmul, and lddsp, lddsph, stop and dspmul were
+// missing).
 
 
 object MicrocodeNamesTest extends App {
@@ -38,6 +44,8 @@ object MicrocodeNames {
     add(0x003, "xor")
     add(0x004, "add")
     add(0x005, "sub")
+    add(0x008, "lddsp")
+    add(0x009, "lddsph")
 
     add(0x014, "st")
     add(0x015, "stmi")
@@ -50,8 +58,8 @@ object MicrocodeNames {
     add(0x01C, "ushr")
     add(0x01D, "shl")
     add(0x01E, "shr")
+    add(0x01F, "stop")
 
-    add(0x040, "sthw")
     add(0x041, "stmwa")
     add(0x042, "stmra")
     add(0x043, "stmwd")
@@ -69,7 +77,7 @@ object MicrocodeNames {
     add(0x04F, "stpfr")
 
     add(0x0E0, "ldmrd")
-    add(0x0E1, "ldmul")
+    add(0x0E1, "ldop")
     add(0x0E2, "ldbcstart")
     add(0x0EC, "ld")
     add(0x0ED, "ldmi")
@@ -86,6 +94,7 @@ object MicrocodeNames {
     add(0x100, "nop")
     add(0x101, "wait")
     add(0x102, "jbr")
+    add(0x103, "dspmul")
 
     add(0x110, "stgs")
     add(0x111, "cinval")
@@ -105,6 +114,9 @@ object MicrocodeNames {
 
     // ld[n] : 00111010nn (n = 0..3) => 0xE8..0xEB
     for (n <- 0 until 4) add(0x0E8 | n, s"ld$n")
+
+    // sthw : 0101uuoooo (unit, op) => 0x140..0x17F
+    for (n <- 0 until 64) add(0x140 | n, s"sthw $n")
 
     // bz   : 0110nnnnnn (imm6) => 0x180..0x1BF
     for (imm <- 0 until 64) add(0x180 | imm, "bz")

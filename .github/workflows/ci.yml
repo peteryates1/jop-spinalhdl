@@ -49,6 +49,13 @@ jobs:
       - name: Build Java tools (jopa.jar)
         run: make -C java/tools jopa
 
+      - name: The assembler refuses what it cannot assemble (item 191)
+        # Jopa used to drop unknown words, take two handlers for one bytecode,
+        # write 0 for a missing special handler and leave its outputs behind
+        # after an error. Here, not in `make check-build`, because it runs the
+        # jar this job has just built and that job has no JDK set up.
+        run: .github/scripts/check-microcode-toolchain.sh
+
       - name: Build microcode (superset ROM)
         # `all` covers simulation, serial and flash-altera. It used to build only
         # the first two, which is why this named the others explicitly -- and why

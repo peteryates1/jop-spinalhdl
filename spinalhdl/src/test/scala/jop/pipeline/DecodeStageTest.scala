@@ -228,7 +228,6 @@ class DecodeStageTest extends AnyFunSuite {
                 case "ena_vp"   => checkBool(dut.io.enaVp.toBoolean, expected, cycle, "ena_vp")
                 case "ena_jpc"  => checkBool(dut.io.enaJpc.toBoolean, expected, cycle, "ena_jpc")
                 case "ena_ar"   => checkBool(dut.io.enaAr.toBoolean, expected, cycle, "ena_ar")
-                case "mul_wr"   => checkBool(dut.io.hwWr.toBoolean, expected, cycle, "mul_wr")
                 case "wr_dly"   => checkBool(dut.io.wrDly.toBoolean, expected, cycle, "wr_dly")
 
                 // Bits outputs
@@ -291,7 +290,9 @@ class DecodeStageTest extends AnyFunSuite {
     println(s"Module: ${testVectors.module}")
     println(s"Version: ${testVectors.version}")
     println(s"Total test cases: ${testVectors.testCases.length}")
-    assert(testVectors.testCases.length == 59,
-      s"Expected 59 test cases, got ${testVectors.testCases.length}")
+    // 58 since item 191 dropped the vector for an `sthw` at 0x040, a word Jopa
+    // never emits (sthw is 0x140-0x17F)
+    assert(testVectors.testCases.length == 58,
+      s"Expected 58 test cases, got ${testVectors.testCases.length}")
   }
 }

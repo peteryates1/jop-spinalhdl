@@ -296,19 +296,6 @@
       "cycles": 2
     },
     {
-      "name": "stmul_instruction",
-      "type": "mmu",
-      "description": "STMUL instruction (0x040) - start multiplier",
-      "tags": ["mmu", "mul"],
-      "inputs": [
-        {"cycle": 0, "signals": {"reset": "0x0", "instr": "0x040", "zf": "0x0", "bcopd": "0x0000"}}
-      ],
-      "expected_outputs": [
-        {"cycle": 1, "signals": {"mul_wr": "0x1", "wr_dly": "0x1"}}
-      ],
-      "cycles": 2
-    },
-    {
       "name": "stmwa_instruction",
       "type": "mmu",
       "description": "STMWA instruction (0x041) - store memory write address",
@@ -467,10 +454,10 @@
       "cycles": 2
     },
     {
-      "name": "ldmul_instruction",
+      "name": "ldop_instruction",
       "type": "load",
-      "description": "LDMUL instruction (0x0E1) - load multiplier result",
-      "tags": ["load", "mul"],
+      "description": "LDOP instruction (0x0E1) - load compute-unit result",
+      "tags": ["load", "cu"],
       "inputs": [
         {"cycle": 0, "signals": {"reset": "0x0", "instr": "0x0E1", "zf": "0x0", "bcopd": "0x0000"}}
       ],
