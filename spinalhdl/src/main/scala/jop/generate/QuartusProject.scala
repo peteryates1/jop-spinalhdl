@@ -26,11 +26,12 @@ import hw._
  * PRO. This project builds on Lite/Standard, where the synthesis executable is
  * `quartus_map`. The Tcl project API is the same in all editions.
  *
- * WHAT IS STILL NOT DERIVED. Junction temperatures, core supply voltage and the
- * device I/O standard are PART properties and the configuration-pin settings are
- * BOARD properties; both are keyed by family here rather than modelled on
- * FpgaDevice/Board, because inventing values for parts nobody has built would be
- * worse than a narrow table. Widen it when a board needs different ones.
+ * WHAT IS STILL NOT DERIVED. The configuration-pin settings are BOARD
+ * properties keyed by family here rather than modelled on Board, because
+ * inventing values for boards nobody has built would be worse than a narrow
+ * table. Widen it when a board needs different ones. (The device I/O standard
+ * was in this list too; it is the FPGA board's `ioStandard` since status item
+ * 104.)
  */
 object QuartusProject {
 
@@ -73,9 +74,11 @@ object QuartusProject {
     // carries, which is how a wrong temperature grade would go unnoticed.
     //
     // What Quartus CANNOT know stays here: which I/O voltage the board wires
-    // its banks to, and whether the CRC error-check circuitry is wanted.
+    // its banks to, and whether the CRC error-check circuitry is wanted. The
+    // voltage is the FPGA board's (`Board.ioStandard`); this line wrote 3.3 V
+    // for every board until 2026-12-08 (status item 104).
     sb.append("# Board properties (the part's own come from its ordering code)\n")
-    g("STRATIX_DEVICE_IO_STANDARD", "\"3.3-V LVCMOS\"")
+    g("STRATIX_DEVICE_IO_STANDARD", "\"" + QsfGenerator.deviceIoStandard(config).quartusName + "\"")
     g("ERROR_CHECK_FREQUENCY_DIVISOR", "1")
     sb.append("\n")
 

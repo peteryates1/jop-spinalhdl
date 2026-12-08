@@ -99,8 +99,11 @@ case class Board(
     * inverts accordingly, instead of everyone assuming active-low. */
   resetActiveLow: Boolean = true,
   ddr3HasCs: Boolean = false,
-  /** Default I/O standard for this board's user I/O. */
-  ioStandard: String = "LVCMOS33",
+  /** Default I/O standard for this board's user I/O: on the FPGA's board, the
+    * standard of every pin no board gives one of its own (`portIoStandards`),
+    * and Quartus's device-wide standard. Each generator spells it in its own
+    * toolchain's name (`IoStandard`, status item 104). */
+  ioStandard: IoStandard = IoStandard.Lvcmos33,
   /** Release the dedicated nCEO pin as regular I/O (Cyclone families).
     *
     * Needed only by a board that assigns a user signal to it -- the A-E115FB
@@ -118,8 +121,10 @@ case class Board(
     * The A-E115FB's clock, reset and LEDs sit in banks shared with the 1.8 V
     * DDR2 interface while its CH340 is 3.3 V, so the board has no single
     * answer. Keyed by top-level port name; a bare name covers a bus, so `led`
-    * applies to `led[0]`..`led[3]`. */
-  portIoStandards: Map[String, String] = Map.empty,
+    * applies to `led[0]`..`led[3]`, and `reset` covers the design's reset
+    * port, whatever the design calls it. Read by every pin generator, QSF,
+    * XDC and LPF alike (`PinResolver.ioStandard`). */
+  portIoStandards: Map[String, IoStandard] = Map.empty,
   /** Vendor IP this board always needs, beyond the system PLL, as
     * repo-relative paths. The Quartus assignment is inferred from the
     * extension -- `.qip` -> QIP_FILE, `.vhd` -> VHDL_FILE, `.v`/`.sv` ->
@@ -648,14 +653,15 @@ object Board {
     // wherever it liked. The hand-written jop_ddr2.qsf had both. Nothing
     // compared the two until the generated project was diffed against it.
     portIoStandards = Map(
-      "clk_in" -> "1.8 V", "reset" -> "1.8 V",
+      "clk_in" -> IoStandard.Lvcmos18, "reset" -> IoStandard.Lvcmos18,
       // The jumpered banks, at 2.5 V (J1, J2). These read "1.8 V" and
       // "3.3-V LVTTL" until 2026-10-12: neither matched the jumpers, and
       // bank 8 holds no DDR2 pin, so nothing forced 1.8 V there.
-      "led" -> "2.5 V", "ser_txd" -> "2.5 V", "ser_rxd" -> "2.5 V",
-      "e_mdc" -> "2.5 V", "e_mdio" -> "2.5 V", "e_resetn" -> "2.5 V",
-      "e_gtxc" -> "2.5 V", "e_txc" -> "2.5 V", "e_txen" -> "2.5 V", "e_txd" -> "2.5 V",
-      "e_rxc" -> "2.5 V", "e_rxdv" -> "2.5 V", "e_rxd" -> "2.5 V"),
+      "led" -> IoStandard.Lvcmos25, "ser_txd" -> IoStandard.Lvcmos25, "ser_rxd" -> IoStandard.Lvcmos25,
+      "e_mdc" -> IoStandard.Lvcmos25, "e_mdio" -> IoStandard.Lvcmos25, "e_resetn" -> IoStandard.Lvcmos25,
+      "e_gtxc" -> IoStandard.Lvcmos25, "e_txc" -> IoStandard.Lvcmos25, "e_txen" -> IoStandard.Lvcmos25,
+      "e_txd" -> IoStandard.Lvcmos25,
+      "e_rxc" -> IoStandard.Lvcmos25, "e_rxdv" -> IoStandard.Lvcmos25, "e_rxd" -> IoStandard.Lvcmos25),
     reserveNceoAsIo = true,   // mem_addr[10] is on nCEO (K22)
     // Two clocks, named as the board doc names them. The DDR2 PHY's PLL and
     // pll_125 are built for CLK25M (40000 ps), which until 2026-11-02 was

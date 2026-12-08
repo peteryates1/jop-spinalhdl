@@ -48,6 +48,35 @@ object PinResolver {
       s"${design.designName}: clock ${c.name} is on ${c.pin}, which is no FPGA pin of ${design.assembly.name}"))
   }
 
+  /** The I/O standard a board states for top-level `port` itself, if any
+    * (`Board.portIoStandards`): by the port's own name, else by its bus (`led`
+    * for `led[2]`), else -- for the design's reset port, whatever the design
+    * calls it -- by the board's `reset` entry. Every board of the assembly may
+    * state one, and two that disagree are refused rather than resolved by
+    * board order (status item 105).
+    *
+    * The reset fallback is the A-E115FB's DDR2 exerciser, which calls its
+    * reset `rst_n`: keyed only by name, the pin got no standard and inherited
+    * the device-wide 3.3 V in a 1.8 V bank (Error 169029). */
+  def explicitIoStandard(design: BoardDesign, port: String): Option[IoStandard] = {
+    val stated = design.assembly.boards.flatMap(_.portIoStandards).groupBy(_._1)
+    val stds = stated.map { case (p, kvs) =>
+      val distinct = kvs.map(_._2).distinct
+      require(distinct.size == 1,
+        s"${design.assembly.name}: its boards give port $p different I/O standards (${distinct.mkString(", ")})")
+      p -> distinct.head
+    }
+    val bus = port.takeWhile(_ != '[')
+    val viaReset = if (design.resetInput.exists(_.port == port)) stds.get("reset") else None
+    stds.get(port).orElse(stds.get(bus)).orElse(viaReset)
+  }
+
+  /** The I/O standard of top-level `port`: the one a board states for it, else
+    * the FPGA board's default (status item 104). The FPGA's board, not the
+    * first board: on a module + base board the banks are the module's. */
+  def ioStandard(design: BoardDesign, port: String): IoStandard =
+    explicitIoStandard(design, port).getOrElse(design.assembly.fpgaBoard.ioStandard)
+
   /** Resolve reset FPGA pin from SWITCH device's "reset" mapping */
   def resetFpgaPin(assembly: SystemAssembly): Option[String] =
     assembly.allDevices

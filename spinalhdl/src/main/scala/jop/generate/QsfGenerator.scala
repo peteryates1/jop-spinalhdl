@@ -23,7 +23,7 @@ object QsfGenerator {
         s"${config.fpga.name} (${config.fpgaFamily.manufacturer})")
     val assembly = config.assembly
     
-    val clock = Seq(PinAssignment(PinResolver.clockFpgaPin(config), "clk_in"))
+    val clock = Seq(PinAssignment(PinResolver.clockFpgaPin(config), config.clockPort))
     val sdramClk =
       if (config.usesSdr)
         PinResolver.sdramClockFpgaPin(assembly).map(PinAssignment(_, "sdram_clk")).toSeq
@@ -71,23 +71,14 @@ object QsfGenerator {
     * single board-wide default cannot describe it. Keyed by port name; a bare
     * name covers a bus, so `led` applies to `led[0]`..`led[3]`. */
   def toIoStandards(config: BoardDesign, assignments: Seq[PinAssignment]): String = {
-    val stds = config.assembly.boards.flatMap(_.portIoStandards).toMap
-    // A DESIGN NAMES ITS OWN RESET PORT; the board only knows that the reset
-    // PIN needs a particular I/O standard. Boards spell it "reset", which
-    // matched every JopConfig flow and nothing else -- the DDR2 exerciser calls
-    // it `rst_n`, got no standard, and inherited the global 3.3-V LVCMOS on a
-    // pin sitting in the 1.8 V DDR2 bank:
-    //
-    //   Error (169029): Pin rst_n is incompatible with I/O bank 5
-    //
-    // So a reset port falls back to the board's "reset" entry whatever it is
-    // called.
-    val resetPort = config.resetInput.map(_.port)
-    if (stds.isEmpty) "" else assignments.flatMap { a =>
-      val base = a.verilogPort.takeWhile(_ != '[')
-      val viaReset = if (resetPort.contains(a.verilogPort)) stds.get("reset") else None
-      stds.get(a.verilogPort).orElse(stds.get(base)).orElse(viaReset).map { std =>
-        s"""set_instance_assignment -name IO_STANDARD "$std" -to ${a.verilogPort}"""
+    // Only the ports a board states a standard for: the rest take the
+    // device-wide one (globalAssignments, QuartusProject), which is the FPGA
+    // board's default. The lookup is the one the XDC and LPF use, including
+    // the fallback that gives a reset port the board's "reset" entry whatever
+    // the design calls it (PinResolver.explicitIoStandard).
+    assignments.flatMap { a =>
+      PinResolver.explicitIoStandard(config, a.verilogPort).map { std =>
+        s"""set_instance_assignment -name IO_STANDARD "${std.quartusName}" -to ${a.verilogPort}"""
       }
     }.mkString("\n")
   }
@@ -126,9 +117,13 @@ object QsfGenerator {
       s"""set_global_assignment -name FAMILY "$family"""",
       s"set_global_assignment -name DEVICE ${fpga.name}",
       s"set_global_assignment -name TOP_LEVEL_ENTITY ${config.entityName}",
-      """set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVCMOS""""
+      s"""set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "${deviceIoStandard(config).quartusName}""""
     ).mkString("\n")
   }
+
+  /** Quartus's device-wide I/O standard: the FPGA board's default, which a
+    * per-port standard overrides (status item 104). */
+  def deviceIoStandard(config: BoardDesign): IoStandard = config.assembly.fpgaBoard.ioStandard
 
   /** Generate complete QSF pin assignment file */
   def generate(config: BoardDesign): String = {

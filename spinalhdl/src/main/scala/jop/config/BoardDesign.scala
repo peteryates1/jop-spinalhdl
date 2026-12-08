@@ -71,6 +71,10 @@ trait BoardDesign {
     * took a board's first clock, and the A-E115FB's 25 MHz clock read as 50. */
   def inputClock: BoardClock = BoardDesign.inputClock(assembly, clockName)
 
+  /** The top-level port `inputClock` arrives on, which every constraint
+    * generator names (status item 104): see `BoardDesign.clockPort`. */
+  def clockPort: String = BoardDesign.clockPort(fpgaFamily.manufacturer)
+
   /** The PLLs this design defines (status item 173), each built by its FPGA
     * family's builder. What the generators read to write the PLLs' IP, list
     * it in a project and name its clocks in constraints. No board declares a
@@ -87,6 +91,19 @@ trait BoardDesign {
 }
 
 object BoardDesign {
+
+  /** The top-level port a design on `m`'s parts takes its board clock in on.
+    *
+    * `Manufacturer.explicitClockPort` is the fact: where it holds, the top
+    * declares an explicit `clk_in` input (JopTop and every exerciser top);
+    * where it does not (Xilinx), the board clock is SpinalHDL's default clock
+    * domain, whose port is `clk`. The generators said this three ways until
+    * 2026-12-08 -- `TimingConstraints` wrote `clk_in` for every vendor, so its
+    * Vivado rendering constrained a port no Xilinx top has, `XdcGenerator`
+    * wrote `clk` beside it, and `LpfGenerator` and `QsfGenerator` their own
+    * `clk_in` (status item 104). ConstraintFactsTest holds every port the
+    * constraints name to the elaborated top. */
+  def clockPort(m: Manufacturer): String = if (m.explicitClockPort) "clk_in" else "clk"
 
   /** The clock a design on `assembly` takes in: the one it names, or the
     * assembly's only clock. Refuses an assembly with several clocks when the
