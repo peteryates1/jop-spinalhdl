@@ -212,29 +212,72 @@ case class WatchdogConfig(timeoutMs: Int = 1000) extends MonitorConfig
 /** Move the UART onto a different board connector by swapping the device part.
   *
   * `JopTopVerilog <preset> uart=PICO_UART0` retargets without duplicating a
-  * preset. The pins come from the board definition, so a part that the board
-  * does not define is a hard error rather than a silently unconnected UART.
+  * preset; `uart=<system>:<part>` retargets one system of a multi-system
+  * design (`wukongDualIndependent uart=ddr3:CH340N`).
+  *
+  * The part is checked the way the constraint generators will use it
+  * (`PinResolver.devicePins`): every signal the UART takes must resolve,
+  * through the ASSEMBLY, to an FPGA ball. Any board's part qualifies -- the
+  * Wukong's J11 adapter is a second board, and on a module + base board the
+  * console is the base board's -- and a part that does not resolve is a hard
+  * error rather than a silently unconnected UART. Until 2026-10-10 the check
+  * was the FPGA board's devices only, which refused J11_UART; until
+  * 2026-12-08 it was the part's NAME, which passed an LED and moved both
+  * systems of a dual design onto one pair of balls (status item 105).
   */
 object UartPartOverride {
-  def apply(c: JopConfig, part: String): JopConfig = {
-    // Any board of the assembly: on a module + base board the console is the
-    // base board's.
-    require(c.assembly.allDevices.exists(_.part == part),
-      s"assembly ${c.assembly.name} defines no device part '$part'; " +
-      s"known: ${c.assembly.allDevices.map(_.part).distinct.mkString(", ")}")
-    c.copy(systems = c.systems.map { sys =>
-      def on(cc: JopCoreConfig) = cc.copy(devices = cc.devices.map {
-        case (k, d) if d.deviceType == DeviceType.Uart => k -> d.copy(devicePart = Some(part))
-        case other => other
-      })
-      sys.copy(
-        devices = sys.devices.map {
+  def apply(c: JopConfig, arg: String): JopConfig = {
+    val (only, part) = arg.split(":", 2) match {
+      case Array(sys, p) => (Some(sys), p)
+      case _             => (None, arg)
+    }
+    val names = c.systems.map(_.name)
+    only.foreach(s => require(names.contains(s),
+      s"uart=$arg: this design has no system '$s'; its systems are ${names.mkString(", ")}"))
+    def targeted(sys: JopSystem) = only.forall(_ == sys.name)
+    def uarts(sys: JopSystem) = sys.devices.values.filter(_.deviceType == DeviceType.Uart).toSeq
+
+    // The balls `p` gives UART `d`, if every signal `d` takes resolves.
+    def balls(p: String, d: DeviceInstance): Option[Set[String]] = {
+      val mapping = c.assembly.pinMapping(p)
+      val signals = d.deviceType.verilogPins(d.params).values.toSet
+      if (signals.nonEmpty && signals.forall(mapping.contains)) Some(signals.map(mapping)) else None
+    }
+    val moved = c.systems.filter(targeted).flatMap(uarts)
+    require(moved.nonEmpty, s"uart=$arg: ${only.getOrElse("this design")} has no UART to move")
+    for (d <- moved) require(balls(part, d).isDefined, {
+      val usable = c.assembly.allDevices.map(_.part).distinct.filter(p => balls(p, d).isDefined)
+      s"uart=$arg: '$part' is no UART on assembly ${c.assembly.name} -- its " +
+        s"${d.deviceType.verilogPins(d.params).values.toSeq.sorted.mkString(" and ")} must reach FPGA balls; " +
+        s"parts that do: ${usable.mkString(", ")}"
+    })
+
+    val out = c.copy(systems = c.systems.map { sys =>
+      if (!targeted(sys)) sys
+      else {
+        def on(cc: JopCoreConfig) = cc.copy(devices = cc.devices.map {
           case (k, d) if d.deviceType == DeviceType.Uart => k -> d.copy(devicePart = Some(part))
           case other => other
-        },
-        coreConfig = on(sys.coreConfig),
-        perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
+        })
+        sys.copy(
+          devices = sys.devices.map {
+            case (k, d) if d.deviceType == DeviceType.Uart => k -> d.copy(devicePart = Some(part))
+            case other => other
+          },
+          coreConfig = on(sys.coreConfig),
+          perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
+      }
     })
+
+    // Two systems' consoles cannot share balls, whatever their parts are
+    // called: PICO_UART0 reaches the Wukong's J11 header, where J11_UART is.
+    val used = out.systems.map(s =>
+      s.name -> uarts(s).flatMap(d => d.devicePart.flatMap(p => balls(p, d))).flatten.toSet)
+    for (Seq((a, ba), (b, bb)) <- used.combinations(2); shared = ba intersect bb)
+      require(shared.isEmpty,
+        s"uart=$arg puts systems $a and $b on the same balls (${shared.toSeq.sorted.mkString(", ")}); " +
+          s"move one system's console with uart=<system>:<part>")
+    out
   }
 }
 
