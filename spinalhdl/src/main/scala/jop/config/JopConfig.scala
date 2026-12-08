@@ -1425,13 +1425,13 @@ object JopConfig {
     *
     *   sbt "runMain jop.system.JopTopVerilog wukongDdr3 uart=PICO_UART0"
     *
-    * `UartPartOverride` checks the part exists on the board, so a typo is a
-    * hard error rather than a silently unconnected UART.
+    * `UartPartOverride` checks that the part's TXD and RXD reach FPGA balls
+    * through the assembly, so a typo or a non-UART part is a hard error rather
+    * than a silently unconnected UART.
     *
-    * THE DUAL BUILDS ARE THE EXCEPTION and cannot use this: one CH340N cannot
-    * serve two systems, so they take one Pico UART each. A way to switch the
-    * CH340N between the two systems on the FPGA would remove that exception --
-    * worth looking at, not done.
+    * THE DUAL BUILDS move one system at a time, `uart=<system>:<part>`
+    * (`wukongDualIndependent uart=ddr3:CH340N`): one connector cannot serve
+    * two systems, and two systems on the same balls are refused (item 105).
     *
     * Getting this wrong is expensive and silent: the config said CH340N while
     * the DDR3 XDC routed to J11, so the build summary named a connector the

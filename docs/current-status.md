@@ -62,38 +62,34 @@ nothing depends on ranks below a measurement that could mislead someone.
 21. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
 22. **[#70](#item-70)** — The UART baud is stated three times; console.mk now refuses an unknown one, but the i5 still hardcodes its own
 23. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
-24. **[#104](#item-104)** — The generators restate board facts as literals: one board's PLL shape, a device-wide I/O standard, a clock port spelled three ways
-25. **[#105](#item-105)** — Assembly navigation uses `boards.head` where it means `fpgaBoard`; safe only because every composite lists the core board first
-26. **[#107](#item-107)** — `alchitry-au`'s `bitstream` has no prerequisite on `project` — racy under `make -j`
-27. **[#102](#item-102)** — Every preset's generate step depends on `HelloWorld.jop` (`quartus.mk:101`, `vivado.mk:117`), so rebuilding it forces a 30-60 minute refit of serial-boot bitstreams that never contain it. The fix is to ask the generator whether a preset embeds an app
-28. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-29. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-30. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-31. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-32. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-33. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-34. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-35. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-36. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
-37. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-38. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-39. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-40. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-41. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-42. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-43. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
-44. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-45. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
-46. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
-47. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-48. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
-49. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
-50. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
-51. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
-52. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
-53. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
-54. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-55. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+24. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+25. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
+26. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+27. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
+28. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+29. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+30. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+31. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+32. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
+33. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+34. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+35. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+36. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+37. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+38. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+39. **[#13](#item-13)** — `java/apps/Small` `make clean` deletes `HelloWorld.jop`
+40. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+41. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
+42. **[#115](#item-115)** — Every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained
+43. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+44. **[#142](#item-142)** — The linked image's `<clinit>` ORDER is decided by hash iteration order in `OldClinitOrder.findOrder()`; any classpath change reshuffles it, and correctness then rests on a dependency analysis that misses `invokeinterface`
+45. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
+46. **[#149](#item-149)** — Nine Vivado targets read TRACKED constraints, including the DB V5 flagship; item 57 claimed the opposite and the constraint guard reaches only 7 of 12 boards
+47. **[#150](#item-150)** — Four test apps and `JopIhluGcBramSim` are executed by nothing, and items 2, 23, 24 and 26 cite them as evidence
+48. **[#153](#item-153)** — The Alchitry Au V2's tracked XDC contains no `create_clock`, so its top-level `clk` may be entirely unconstrained; the clk_wiz IP constrains only its own `clk_in` boundary. Any reported timing on that board is suspect until checked
+49. **[#159](#item-159)** — The generated Wukong SDR XDC declares no asynchronous clock groups, so every core-to-`sys_clk` crossing is timed; the single-core SDR flows get away with it only because the MMCM happens to give exactly 2x the input clock. Fixed for the SMP flow, latent for the rest
+50. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+51. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -167,10 +163,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[73](#item-73)** — `ep4cgx150DbVgaDma` misses by −1.011 ns on SDRAM command-FIFO arbitration between the core and the VGA DMA — OPEN
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
-- **[102](#item-102)** — the bitstream depends on a `.jop` it does not contain
-- **[104](#item-104)** — the generators restate board facts as literals
-- **[105](#item-105)** — assembly navigation assumes the first board is the FPGA
-- **[107](#item-107)** — `alchitry-au`'s bitstream has no prerequisite on its project
 - **[112](#item-112)** — `ConstraintDriftTest` covers 2 presets of 46
 - **[113](#item-113)** — `cold-check` covers 3 boards of 12
 - **[115](#item-115)** — every simulation reports an elaboration failure and then succeeds
@@ -245,9 +237,13 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[99](#item-99)**~~ — `JopDebugProtocolSim` NPEs during **elaboration** — `JopCluster.gcRootRamAddr()` is null
 - ~~**[100](#item-100)**~~ — The EP4CGX150's intermittent level-shifted Pico cable — **CLOSED 2026-10-15**: a Pico cable on the pico-usb-debug-jtag carrier reads 30/30 single-try and configures 10/10; the old cable-or-plug confound died with that Pico
 - **[101](#item-101)** — ~~every hardware record before 2026-08-26 was taken when the declared clock could differ from the silicon~~ — LARGELY RESOLVED 2026-08-31
+- **[102](#item-102)** — ~~the bitstream depends on a `.jop` it does not contain~~ — CLOSED 2026-12-08: the generator records the image it embeds (`rtl/embedded-image.mk`, from one `embedsImage` predicate that also gates the BRAM preload); `fpga/app.mk` builds the .jop before the RTL for every preset but makes it an input only when recorded, through a copy keyed on content because `java all` relinks every app on every call. Before, EVERY build of every preset regenerated and refitted, and ep4cgx150BramGc's stamp named the wrong app. Guard: `check-bitstream-prereqs.sh` (in `make check-build`), `EmbeddedImageTest`
 - **[103](#item-103)** — ~~the A-E115FB's JTAG bank is not 3.3 V~~ — CORRECTED 2026-10-13: VTREF is 3.3 V, the JTAG pins run at 2.5 V, and a bare Pico is fine either way
 - ~~**[108](#item-108)**~~ — README's 16-core claim rested on figures README itself withdrew — **CLOSED 2026-10-13**: the README and the board doc state the validated 12 and that 16 does not fit
+- **[104](#item-104)** — ~~the generators restate board facts as literals~~ — CLOSED 2026-12-08: the board clock's port is `BoardDesign.clockPort` (from `Manufacturer.explicitClockPort`) and its constraint `TimingConstraints.boardClock`, which the XDC now writes; I/O standards are `hw.IoStandard` on the board, resolved per port by one lookup (`PinResolver.ioStandard`) for QSF, XDC and LPF, and Quartus's device-wide standard is the FPGA board's; the PLL clocks were already the design's PLL's (item 173). Generated constraints and RTL byte-identical for 27 presets. Guard: `ConstraintFactsTest`
+- **[105](#item-105)** — ~~assembly navigation assumes the first board is the FPGA~~ — CLOSED 2026-12-08: the `boards.head` reads had gone with a87ea06e (2026-10-10), untested; `uart=` now requires the part's TXD/RXD to resolve through the assembly, takes `<system>:<part>`, and refuses two systems on the same balls (`wukongDualIndependent uart=J11_UART` put both on A5/A4). Guards: `AssemblyOrderTest`, `UartPartOverrideTest`
 - **[106](#item-106)** — ~~the device map is keyed by raw strings in three places~~ — CLOSED 2026-12-08: every lookup goes by TYPE — `DeviceTypes.nameOf`, `devicePinOf`/`hasDeviceOf` on JopCore and JopCluster, `uartOnly` and `replaceDevice` in JopConfig; there were 23 sites, not 3, and the UART pin wiring in JopCore, JopCoreWithSdram, JopCluster and JopTop was among them (a UART named otherwise left its RX pin undriven). Guard: `DeviceNameTest`
+- **[107](#item-107)** — ~~`alchitry-au`'s bitstream has no prerequisite on its project~~ — CLOSED 2026-12-08: `bitstream: project`, `project: $(GEN_STAMP) $(MIG_XCI)`, and the MIG is a file target; alchitry-au-ddr3-test had the same shape and the A-E115FB's .sof did not depend on its DDR2 .qip, both fixed; cyc5000-sdram and max1000 were not racy. Guard: `check-bitstream-prereqs.sh`, part 2 (every board's `all`)
 - **[109](#item-109)** — ~~`wukongFull` has never been rebuilt since the frem fix~~ — CLOSED 2026-08-31, DoAll 66/66
 - **[110](#item-110)** — ~~three corpora have never been reviewed~~ — CLOSED 2026-12-03: reviewed by boundary in sixteen rounds; the last seven (B10-B16) filed items 181-192, and B12 found no live defect
 - ~~**[111](#item-111)**~~ — checks that cannot fail, and checks that never ran — **CLOSED 2026-09-04**
@@ -9427,7 +9423,7 @@ to the Terasic blaster.
 
 <a id="item-102"></a>
 
-### Item 102 — the bitstream depends on a `.jop` it does not contain
+### Item 102 — ~~the bitstream depends on a `.jop` it does not contain~~ — CLOSED 2026-12-08: the generator says which program a bitstream contains, and only that one is an input
 
 > **Ranked 2026-10-13** (§1, after item 107) after a check against the tree: it
 > still holds. `quartus.mk:101` and `vivado.mk:117` make every preset's generate
@@ -9486,6 +9482,47 @@ knows whether it embeds an app; Make should not have to guess.
 
 **Workaround until then:** build the apps BEFORE the bitstream, not after.
 
+**Closed 2026-12-08 — the generator records the image, and Make reads the
+record.**
+
+- **Worse than filed.**
+  - `java all` relinks every app on every call, since each app's `jop`
+    target is phony. Through the FORCE rule that re-dated the `.jop` each
+    time, so every build of every preset regenerated its RTL. With the old
+    `quartus.mk`, two plain re-runs of the `ep4cgx150Serial` stamp both
+    regenerated.
+  - `ep4cgx150BramGc` embeds `apps/Small`, which the stamp never named.
+- **`JopTopVerilog.embedsImage`** (BRAM, not serial boot) gates the preload.
+  `generate` writes `rtl/embedded-image.mk` naming the image it read, or
+  none, the way a compiler writes a `.d` file.
+- **`fpga/app.mk`**, shared by the Quartus and Vivado flows:
+  - it builds the `.jop` before the RTL for every preset, order-only;
+  - the `.jop` is a normal prerequisite only when the record names it, and
+    then through `rtl/embedded-image.jop`, a copy replaced only when the
+    bytes differ (relinks are byte-identical);
+  - with no record, the old edge stays.
+- **End to end:**
+  - serial re-runs stay up to date;
+  - BramGc reads Small, stays up to date across relinks, and regenerates once
+    when the program differs.
+- **The RTL is unchanged** for ep4cgx150Serial, ep4cgx150Bram and
+  ep4cgx150BramGc (normalised Verilog against a9ee8c1a).
+- **Left open:** asm rewrites the microcode on every call, so `make all`
+  still regenerates through `microcode`, and a cold `make -j all` runs asm
+  twice. `make build` and `make program` no longer regenerate.
+
+Guard: `.github/scripts/check-bitstream-prereqs.sh` (in `make check-build`)
+and `EmbeddedImageTest`.
+
+- **The guard** reads every board's rule database, with `CFG_DIR` at real
+  generator records: serial, embedded and none.
+  - Red on the unfixed tree on all 11 boards.
+  - Also red with an order-only edge for everyone, with the record ignored,
+    and with a timestamp edge.
+- **`EmbeddedImageTest`** holds the fixtures to the generator byte for byte,
+  and the deciding cases: Bram/BramGc embed, BramSerial does not.
+
+
 <a id="item-103"></a>
 
 ### Item 103 — ~~the A-E115FB's JTAG bank is not 3.3 V~~ — CORRECTED 2026-10-13: VTREF is 3.3 V, the JTAG pins run at 2.5 V, and a bare Pico is fine either way
@@ -9536,7 +9573,7 @@ review.
 
 <a id="item-104"></a>
 
-### Item 104 — the generators restate board facts as literals
+### Item 104 — ~~the generators restate board facts as literals~~ — CLOSED 2026-12-08: the clock port, the I/O standard and the PLL clocks come from the config
 
 From the 2026-08-30 review, "suspected" tier. Three findings, one fix pass —
 each restates in a generator something the config already knows.
@@ -9564,9 +9601,49 @@ Board voltages in this project have been wrong in the docs for weeks at a time,
 and a generator that hardcodes one is a place that cannot be corrected by
 measuring.
 
+**Closed 2026-12-08.**
+
+- **The PLL third was already gone.** Item 173 made every constraint name the
+  design's PLL by its instance and output order (`designPll`,
+  `PllVendor.clockPath`).
+- **The clock port was live.** `TimingConstraints` put the board clock on
+  `clk_in` for every vendor, so its Vivado rendering named a port no Xilinx
+  top has, and `XdcGenerator` wrote its own `create_clock` on `clk` beside it.
+  - `BoardDesign.clockPort` is now the one answer, from
+    `Manufacturer.explicitClockPort`.
+  - `TimingConstraints.boardClock` is the one constraint. On Vivado it is
+    still named `sys_clk`, the name the tracked `sdr_cdc.xdc` files use.
+- **The I/O standard was live.**
+  - `Board.ioStandard`/`portIoStandards` are `hw.IoStandard`, rendered per
+    toolchain. They used to be each toolchain's own spelling: "LVCMOS33" in
+    one field, "2.5 V" in another.
+  - One lookup, `PinResolver.ioStandard`, serves QSF, XDC and LPF. Two
+    boards disagreeing on a port are refused.
+  - The XDC no longer writes LVCMOS33 on every pin, nor the Quartus project
+    "3.3-V LVCMOS" device-wide.
+- **Output:**
+  - QSF, project Tcl, XDC, LPF and hw_verify descriptor are byte-identical
+    for 27 presets.
+  - The RTL is byte-identical for 11.
+  - Only `TimingConstraints`' own Xilinx rendering changes, and no flow reads
+    it.
+- **Left open:**
+  - `XdcGenerator` still writes `CFGBVS VCCO`/`CONFIG_VOLTAGE 3.3` for every
+    board.
+  - `MeshPrbsTop` writes its own XDC with LVCMOS33.
+  - `TimingConstraints`' DDR2 false paths name ports as literals. They are
+    held to the real top by the new port test.
+
+Guard: `ConstraintFactsTest` (`jop.config`), 10 tests.
+
+- 5 were red on the unfixed code: the port check on wukongSdram, and the four
+  I/O-standard checks.
+- The PLL check was proved red by restoring the pre-173 literal.
+
+
 <a id="item-105"></a>
 
-### Item 105 — assembly navigation assumes the first board is the FPGA
+### Item 105 — ~~assembly navigation assumes the first board is the FPGA~~ — CLOSED 2026-12-08: board order is held irrelevant; uart= resolves per system
 
 `HwVerifyDescriptor.scala:124` and `LpfGenerator.scala:70` use
 `assembly.boards.head`; everything else uses `fpgaBoard`
@@ -9582,6 +9659,37 @@ Same root: `UartPartOverride` (`JopConfig.scala:179`) validates against
 `fpgaBoard.devices` only, so `JopTopVerilog wukongDualIndependent uart=J11_UART`
 is refused even though `assembly.pinMapping` resolves it — `J11UartAdapter` is a
 second board in the assembly. Loud rather than silent, but wrong.
+
+**Closed 2026-12-08.**
+
+- **The `boards.head` reads were already gone.** `HwVerifyDescriptor` and
+  `LpfGenerator` had used `fpgaBoard` since a87ea06e (2026-10-10), with no
+  test.
+- **`uart=` still answered a weaker question than the constraints ask.** It
+  checked for a part NAME on any board.
+  - That passed an LED and an SDRAM chip.
+  - On a two-system design it moved both consoles onto one part:
+    `wukongDualIndependent uart=J11_UART` put both UARTs on balls A5/A4
+    without complaint.
+- **Now the part's TXD and RXD must resolve through the assembly**, which is
+  the question `PinResolver` asks.
+  - `uart=<system>:<part>` moves one system's console.
+  - Two systems sharing a ball are refused, and so is `ddr3:PICO_UART0`: it
+    reaches J11 too, under another name.
+  - An unknown system is refused.
+  - The comment at `wukongConsolePart` that said the dual builds "cannot use"
+    `uart=` is corrected.
+
+Guard: `AssemblyOrderTest` and `UartPartOverrideTest` (`jop.config`).
+
+- **`AssemblyOrderTest`.** Every multi-board preset, with its FPGA board
+  listed last, must generate identical timing, QSF/project, XDC, LPF and
+  descriptor. A base-board-first i5 is checked too, with a distinguishing I/O
+  standard. Red with `boards.head` restored: colorlightDbI5Eth's descriptor
+  said `BOARD=colorlight-atari800-base-v1.0`.
+- **`UartPartOverrideTest`.** 5 of 7 were red on the unfixed code. The other
+  2 are red with the `fpgaBoard.devices` check restored.
+
 
 <a id="item-106"></a>
 
@@ -9640,13 +9748,37 @@ Guard: `DeviceNameTest` (`jop.config`), 4 tests, all red first:
 
 <a id="item-107"></a>
 
-### Item 107 — `alchitry-au`'s bitstream has no prerequisite on its project
+### Item 107 — ~~`alchitry-au`'s bitstream has no prerequisite on its project~~ — CLOSED 2026-12-08: every board's `all` builds in dependency order
 
 `fpga/alchitry-au/Makefile:73` — `all: microcode generate ips project bitstream`
 — and `bitstream:` at line 96 does not depend on `project`. Correct when make
 runs them in order; racy under `make -j`. Same shape at `cyc5000-sdram:43` and
 `max1000:81`, though those bottom out in `$(SOF_FILE)`, which does carry its
 prerequisites.
+
+**Closed 2026-12-08 — prerequisites, not list order.**
+
+- **`alchitry-au`:**
+  - `bitstream: project`;
+  - `project: $(GEN_STAMP) $(MIG_XCI)`;
+  - the MIG is a file remade from `mig.prj` and `create_mig.tcl`, where
+    `ips` regenerated it on every call.
+- **Reading every board's `all`, not the three named, found two more of the
+  same shape:**
+  - `alchitry-au-ddr3-test` (`project: generate ips`, `bitstream: project`);
+  - the A-E115FB, whose `.sof` did not depend on the DDR2 `.qip` its project
+    lists. `smp`, `eth` and `exerciser` never ran `ip` at all.
+- **Not racy:** `cyc5000-sdram` and `max1000`, where `generate` and `build`
+  meet at the RTL stamp.
+- **`microcode` is a declared exception:** a cold `make -j all` runs asm
+  twice.
+
+Guard: `.github/scripts/check-bitstream-prereqs.sh`, part 2. On every board,
+the last step of `all` must reach every earlier step through prerequisites.
+
+- Red on alchitry-au, alchitry-au-ddr3-test and a-e115fb-ddr2.
+- Also red on a stale declared exception.
+
 
 <a id="item-108"></a>
 
