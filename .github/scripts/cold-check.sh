@@ -3,8 +3,24 @@
 # Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "never accept an exit status as
 # evidence" and "verify against the artefact, not the build".
-# PROVED RED 2026-12-09 (status item 113), each defect alone in the working
-# tree, which cold-check carries into its clones; see the item for the runs.
+# PROVED RED 2026-12-09 (status item 113). On its first run, on a real
+# defect: wukong-sdram-exerciser, `sdram-generate` had no microcode
+# prerequisite and a cold clone failed to compile (fixed in the next commit).
+# Then five scratch edits in one working tree, each reaching different flows,
+# 9 of 12 red and each for its own edit (4m6s):
+#   QuartusProject names `<pll>_x.v`, which no generator writes
+#       -> ep4cgx150-sdram, cyc5000-sdram, max1000, ep4cgx150-sd-native:
+#          stub "MISSING ../../../build/<cfg>/ip/<pll>_x.v (VERILOG_FILE)"
+#   Board.constraintFiles names ddr2_pins_x.qsf
+#       -> a-e115fb-ddr2 and its exerciser: stub "MISSING ... (source)"
+#   wukong `jop-sdram-generate` without $(UCODE_SCALA)
+#       -> wukong-sdr: the Java build's sbt cannot compile
+#   the i9+ XDC rule writes $(GEN_XDC), board-relative, not its abspath (the
+#       defect its comment records: the file lands two directories above the
+#       repo) -> colorlight-db-i9plus: stub "MISSING ... (JOP_XDC)"
+#   the i5's LpfGeneratorMain renamed -> colorlight-i5
+# and the three flows no edit reached stayed ok. Separately, wukong-ddr3 with
+# `ddr3-build` depending on ddr3-create-ip: red, "stale exception".
 # If you change this check, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------

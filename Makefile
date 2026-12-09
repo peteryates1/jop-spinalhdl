@@ -52,7 +52,7 @@ mostlyclean:
 #
 # Clones HEAD (plus the working tree's uncommitted changes) and runs every
 # primary board's flow -- EP4CGX150, Wukong DDR3 and SDR, A-E115FB DDR2,
-# Colorlight i5 and i9+ -- with the MAX1000, CYC5000, Alchitry Au and two
+# Colorlight i5 and i9+ -- with the MAX1000, CYC5000, Alchitry Au and three
 # exercisers, up to the recipe that hands their files to the vendor tool. No
 # Quartus, no Vivado, no yosys or nextpnr: those are stubbed
 # (.github/scripts/cold-check-stub.sh), and each stub checks that every file
@@ -81,10 +81,17 @@ mostlyclean:
 # COVERAGE (status item 113). Until 2026-12-09 it ran three boards, one per
 # toolchain, and only the CYC5000 got past RTL; the EP4CGX150, the Wukong, the
 # A-E115FB, the MAX1000, the i9+ and every exerciser were never cold-built.
-# Now 11 flows, on 3 clones in parallel (one clone per worker: sbt locks
-# target/ and build/microcode/ is shared), each flow from an empty build/.
+# Now 12 flows, on 3 clones in parallel (one clone per worker: sbt locks
+# target/ and build/microcode/ is shared), each flow from an empty build/:
+# 4m53s and 4m6s measured on this 12-core host under load (the old 3 boards
+# took 2m32s).
 #   DISCIPLINE: assert on artefacts, never an exit status (docs/testing-discipline.md).
-#   PROVED RED 2026-12-09 -- see the script's header and item 113.
+#   PROVED RED 2026-12-09: first on a real defect (the Wukong SDRAM
+#   exerciser had no microcode prerequisite and could not build cold), then
+#   on five scratch edits -- a PLL the project names but nothing writes, the
+#   A-E115FB pin script renamed, a Wukong generate without its microcode, the
+#   i9+ XDC written board-relative, the i5's LPF main renamed: 9 of 12 flows
+#   red, each for its own edit. Details in the script's header.
 #   NOT COVERED: the A-E115FB's `make ip` (qmegawiz, Quartus 18.1 and an X
 #   display) and the Xilinx MIGs: vendor-tool steps, like the fit.
 #
@@ -131,7 +138,7 @@ check-build:
 
 help:
 	@echo "make check-build  assert the build graph's guards hold (seconds)"
-	@echo "make cold-check   clone HEAD and run every board flow up to the vendor tool (~4 min)"
+	@echo "make cold-check   clone HEAD and run every board flow up to the vendor tool (~5 min)"
 	@echo "make clean        remove everything generated, including vendor IP"
 	@echo "make mostlyclean  the same, but keep build/ip (slow to regenerate)"
 	@echo

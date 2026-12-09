@@ -3,9 +3,11 @@
 # Copyright (C) 2026 Peter Yates
 # DISCIPLINE: docs/testing-discipline.md — "verify against the artefact, not the build".
 # PROVED RED 2026-12-09 through cold-check.sh (status item 113), which is what
-# runs it: QuartusProjectMain made to name a PLL file `ep4cgx150_pll_x.v` that
-# no generator writes -- the quartus_sh stub named it MISSING and cold-check
-# failed ep4cgx150-sdram; reverted, clean. See cold-check.sh's header.
+# runs it: QuartusProject made to name `<pll>_x.v`, which no generator writes
+# -- the quartus_sh stub named it MISSING on four flows; the A-E115FB's pin
+# script renamed -- MISSING `source`; the i9+ XDC written board-relative --
+# the vivado stub, MISSING JOP_XDC; the Wukong DDR3 MIG made by the flow --
+# "stale exception". All reverted, clean. See cold-check.sh's header.
 # If you change this stub, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
