@@ -703,8 +703,13 @@ jobs:
       # DoAll just built under three identity-hash modes and both <clinit>
       # tie-breaks; once, on the baseline entry, since every DoAll entry links
       # the same image.
+      # TARGET_JDK_HOME: its fixture is built through java/apps/Small, which
+      # otherwise falls back to setup/host.toml's JDK path -- present on the
+      # dev host, absent here (the first push failed with javac not found).
       - name: Check the <clinit> order is reproducible and dependencies-first
         if: matrix.sim == 'JopJvmTestsBramSim'
+        env:
+          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: .github/scripts/check-clinit-order.sh
 
       # Hash the sim's inputs on EVERY run, passing or failing. Chasing the
