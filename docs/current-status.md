@@ -1289,6 +1289,9 @@ alone.
   lcmp; an lneg-only pipeline built the compare) and on the intermediate
   1d7187b5 (`lneg` → CU_LADD named on every microcode-lneg preset).
 
+- **On the board:** CYC5000 (`cyc5000Serial`, lcmp in microcode, so the LCMP
+  state is gone) DoAll 68/68, timing MET, at fde3424c.
+
 Guard: `spinalhdl/src/test/scala/jop/core/LongAluFlagTest.scala` and
 `spinalhdl/src/test/scala/jop/config/MicrocodeCuReachabilityTest.scala` -- the
 latter walks the microcode from every `_sw` handler (fall-through, branches and
@@ -2878,6 +2881,9 @@ twice.
   `console.mk` was caught.
 - **Not done:** the item's other idea, `download.py` naming a port's holder --
   it already opens with `exclusive=True`.
+
+- **On the board:** `hw_verify` ran the CYC5000's DoAll through the new runner
+  at fde3424c -- 68/68, timing MET, nothing left holding the port.
 
 Guard: `.github/scripts/check-console-session.sh` (in `make check-build`) and
 `test_a_timed_out_download_leaves_nothing_running` in
