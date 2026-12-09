@@ -64,8 +64,11 @@ class SdramCommandRegisterTest extends AnyFunSuite {
    * anywhere in an `always @(*)` block is taken to drive every signal that
    * block assigns.
    */
-  private def adapterCmdCone(v: String): Set[String] = {
+  private def adapterCmdCone(v: String): (Set[String], Set[String]) = {
     val m = module(v, "BmbSdramCtrl32")
+    // The bridge's INPUT ports -- the m2sPipe's own registers are named
+    // io_bmb_cmd_rData_* / io_bmb_cmd_rValid, so a name prefix is not enough.
+    val inputs = """\binput\s+(?:wire\s+)?(?:\[[^\]]*\]\s*)?(\w+)""".r.findAllMatchIn(m).map(_.group(1)).toSet
 
     val inst = """(?s)AlteraSdramAdapter\s+\w+\s*\((.*?)\);""".r.findFirstMatchIn(m)
       .getOrElse(fail("BmbSdramCtrl32 instantiates no AlteraSdramAdapter"))
@@ -92,11 +95,16 @@ class SdramCommandRegisterTest extends AnyFunSuite {
       val s = todo.head; todo = todo.tail
       if (seen.add(s)) todo = drivers(s).toList ++ todo
     }
-    seen.toSet
+    (seen.toSet, inputs)
   }
 
-  private def bmbCmdInputs(cone: Set[String]): Set[String] =
-    cone.filter(s => s.startsWith("io_bmb_cmd_") && s != "io_bmb_cmd_ready")
+  /** The bridge's BMB command inputs the cone reaches. */
+  private def bmbCmdInputs(coneAndInputs: (Set[String], Set[String])): Set[String] = {
+    val (cone, inputs) = coneAndInputs
+    assert(inputs.contains("io_bmb_cmd_payload_fragment_address"),
+      s"the port scan found no io_bmb_cmd_payload_fragment_address input among ${inputs.size} inputs")
+    cone.intersect(inputs).filter(_.startsWith("io_bmb_cmd_"))
+  }
 
   test("an Altera bridge registers the BMB command: no combinational path from io_bmb_cmd into the adapter") {
     val cone = adapterCmdCone(verilog(bridge(None), "BmbSdramCtrl32"))

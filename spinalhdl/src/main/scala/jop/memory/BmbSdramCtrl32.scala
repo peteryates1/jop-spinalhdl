@@ -112,10 +112,34 @@ case class BmbSdramCtrl32(
   // Command side: split 32-bit BMB into two 16-bit SDRAM commands
   // ==========================================================================
 
+  // --------------------------------------------------------------------------
+  // THE BMB COMMAND IS REGISTERED ON AN ALTERA BUILD -- status item 73.
+  //
+  // Unregistered, a command ran from its master (BmbMemoryController's
+  // addrReg/bcFillCount, or VgaBmbDma's clock-crossing FIFO), through the BMB
+  // arbiter, through the split below -- including the `sdramWordAddr + 1`
+  // adder for the high half -- and through AlteraSdramAdapter into the Altera
+  // controller's input FIFO (efifo_module|entry_1) in ONE cycle.
+  // ep4cgx150DbVgaDma missed setup by 1.011 ns on exactly that path, the
+  // arbitration mux in the middle of it.
+  //
+  // m2sPipe registers valid and payload and keeps full throughput (its ready
+  // is `!valid || downstream.ready`), so the cost is one cycle of latency per
+  // BMB command, not bandwidth. It is the Altera controller's input FIFO the
+  // path ended in, so only `useAlteraCtrl` takes it by default; the
+  // SdramCtrlNoCke path (every simulation, every non-Altera 16-bit board) is
+  // unchanged.
+  // SdramCommandRegisterTest holds the property; `registerCmd = Some(..)`
+  // overrides the default for a test or a measurement.
+  // --------------------------------------------------------------------------
+  val registersCmd: Boolean = registerCmd.getOrElse(useAlteraCtrl)
+  val bmbCmd: Stream[Fragment[BmbCmd]] =
+    if (registersCmd) io.bmb.cmd.m2sPipe() else io.bmb.cmd
+
   val sendingHigh = RegInit(False)
 
   // SDRAM word address = BMB byte address >> 1 (for 16-bit SDRAM)
-  val sdramWordAddr = (io.bmb.cmd.address >> log2Up(layout.bytePerWord)).resize(layout.wordAddressWidth)
+  val sdramWordAddr = (bmbCmd.address >> log2Up(layout.bytePerWord)).resize(layout.wordAddressWidth)
 
   // --------------------------------------------------------------------------
   // Burst read state: handles multi-word BMB reads (length > 3)
@@ -169,12 +193,12 @@ case class BmbSdramCtrl32(
   }
 
   // Detect burst read (length > 3 means more than one 32-bit word)
-  val isBurstRead = io.bmb.cmd.valid && !io.bmb.cmd.isWrite &&
-                    io.bmb.cmd.fragment.length > 3
+  val isBurstRead = bmbCmd.valid && !bmbCmd.isWrite &&
+                    bmbCmd.fragment.length > 3
 
   when(fillActive) {
     // Block-fill: stream write commands into the SDRAM controller at full speed.
-    io.bmb.cmd.ready := False
+    bmbCmd.ready := False
     ctrlBus.cmd.write := True
     ctrlBus.cmd.context.source := 0
     ctrlBus.cmd.context.context := 0
@@ -200,7 +224,7 @@ case class BmbSdramCtrl32(
 
   }.elsewhen(burstActive) {
     // Burst mode: issue SDRAM read commands from latched state
-    io.bmb.cmd.ready := False
+    bmbCmd.ready := False
     ctrlBus.cmd.write := False
     ctrlBus.cmd.data := 0
     ctrlBus.cmd.mask := 0
@@ -226,14 +250,14 @@ case class BmbSdramCtrl32(
 
   }.elsewhen(isBurstRead) {
     // Accept burst BMB cmd, latch parameters, start burst next cycle
-    io.bmb.cmd.ready := True
+    bmbCmd.ready := True
     ctrlBus.cmd.valid := False
     ctrlBus.cmd.write := False
     ctrlBus.cmd.address := 0
     ctrlBus.cmd.data := 0
     ctrlBus.cmd.mask := 0
-    ctrlBus.cmd.context.source := io.bmb.cmd.source
-    ctrlBus.cmd.context.context := io.bmb.cmd.context
+    ctrlBus.cmd.context.source := bmbCmd.source
+    ctrlBus.cmd.context.context := bmbCmd.context
     ctrlBus.cmd.context.isHigh := False
     ctrlBus.cmd.context.isBurst := False
     ctrlBus.cmd.context.isFill := False
@@ -241,38 +265,38 @@ case class BmbSdramCtrl32(
     burstActive := True
     burstBaseAddr := sdramWordAddr
     burstCmdIdx := 0
-    val totalBytes = io.bmb.cmd.fragment.length +^ 1  // +^ expands by 1 bit
+    val totalBytes = bmbCmd.fragment.length +^ 1  // +^ expands by 1 bit
     burstCmdTotal := (totalBytes >> 1).resized         // 16-bit SDRAM reads
     burstWordTotal := (totalBytes >> 2).resized        // 32-bit BMB words
     burstWordsSent := 0
-    burstSource := io.bmb.cmd.source
-    burstContext := io.bmb.cmd.context
+    burstSource := bmbCmd.source
+    burstContext := bmbCmd.context
 
   }.otherwise {
     // Single-word path (existing logic unchanged)
-    ctrlBus.cmd.valid := io.bmb.cmd.valid
-    ctrlBus.cmd.write := io.bmb.cmd.isWrite
-    ctrlBus.cmd.context.source := io.bmb.cmd.source
-    ctrlBus.cmd.context.context := io.bmb.cmd.context
+    ctrlBus.cmd.valid := bmbCmd.valid
+    ctrlBus.cmd.write := bmbCmd.isWrite
+    ctrlBus.cmd.context.source := bmbCmd.source
+    ctrlBus.cmd.context.context := bmbCmd.context
     ctrlBus.cmd.context.isBurst := False
     ctrlBus.cmd.context.isFill := False
 
     when(!sendingHigh) {
       // Low half: even SDRAM word
       ctrlBus.cmd.address := sdramWordAddr
-      ctrlBus.cmd.data := io.bmb.cmd.data(15 downto 0)
-      ctrlBus.cmd.mask := io.bmb.cmd.mask(1 downto 0)
+      ctrlBus.cmd.data := bmbCmd.data(15 downto 0)
+      ctrlBus.cmd.mask := bmbCmd.mask(1 downto 0)
       ctrlBus.cmd.context.isHigh := False
     } otherwise {
       // High half: odd SDRAM word (address + 1)
       ctrlBus.cmd.address := sdramWordAddr + 1
-      ctrlBus.cmd.data := io.bmb.cmd.data(31 downto 16)
-      ctrlBus.cmd.mask := io.bmb.cmd.mask(3 downto 2)
+      ctrlBus.cmd.data := bmbCmd.data(31 downto 16)
+      ctrlBus.cmd.mask := bmbCmd.mask(3 downto 2)
       ctrlBus.cmd.context.isHigh := True
     }
 
     // Accept BMB command only after both halves sent
-    io.bmb.cmd.ready := ctrlBus.cmd.ready && sendingHigh
+    bmbCmd.ready := ctrlBus.cmd.ready && sendingHigh
 
     when(ctrlBus.cmd.fire) {
       sendingHigh := !sendingHigh

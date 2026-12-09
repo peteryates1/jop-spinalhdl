@@ -40,7 +40,12 @@ case class JopSmpSdramTestHarness(
     * EP4CGX150 default below — `JopSmpStackCacheSdramSim` passes the Wukong's,
     * which is the only SMP configuration that carries a stack cache. It must be
     * the AS-BUILT config (`JopConfig.builtCoreConfig`), not the preset's wish. */
-  coreCfg: Option[JopCoreConfig] = None
+  coreCfg: Option[JopCoreConfig] = None,
+  /** BmbSdramCtrl32's command register (status item 73). The EP4CGX150 this
+    * harness models runs with it ON (every Altera board does), but the bridge's
+    * default follows `useAlteraCtrl`, false here; so the default is the
+    * property `jop.sdram.registerCmd` (true/false), else the bridge's own. */
+  registerCmd: Option[Boolean] = scala.sys.props.get("jop.sdram.registerCmd").map(_.toBoolean)
 ) extends Component {
   require(cpuCnt >= 1)
 
@@ -187,7 +192,8 @@ case class JopSmpSdramTestHarness(
     layout = SdramDeviceInfo.layoutFor(md),
     timing = SdramDeviceInfo.timingFor(md),
     CAS = md.casLatency,
-    useAlteraCtrl = false
+    useAlteraCtrl = false,
+    registerCmd = registerCmd
   )
 
   sdramCtrl.io.bmb <> cluster.io.bmb

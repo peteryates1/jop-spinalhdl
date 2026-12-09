@@ -33,7 +33,11 @@ case class JopCoreWithSdram(
   clockFreqHz: Long = 100000000L,
   romInit: Option[Seq[BigInt]] = None,
   ramInit: Option[Seq[BigInt]] = None,
-  jbcInit: Option[Seq[BigInt]] = None
+  jbcInit: Option[Seq[BigInt]] = None,
+  /** BmbSdramCtrl32's command register (status item 73); None = its default,
+    * which follows `useAlteraCtrl`. A simulation sets Some(true) to run the
+    * Altera boards' command timing against SdramCtrlNoCke. */
+  registerSdramCmd: Option[Boolean] = None
 ) extends Component {
 
   val io = new Bundle {
@@ -108,7 +112,8 @@ case class JopCoreWithSdram(
     timing = SdramDeviceInfo.timingFor(memDevice),
     CAS = memDevice.casLatency,
     useAlteraCtrl = useAlteraCtrl,
-    clockFreqHz = clockFreqHz
+    clockFreqHz = clockFreqHz,
+    registerCmd = registerSdramCmd
   )
 
   // Connect JOP BMB directly to SDRAM controller

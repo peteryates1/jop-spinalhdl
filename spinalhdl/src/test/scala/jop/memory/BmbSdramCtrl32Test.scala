@@ -20,7 +20,10 @@ import jop.utils.JopSimDefaults
  * Test harness for BmbSdramCtrl32 with exposed SDRAM interface
  */
 case class BmbSdramCtrl32TestHarness(
-  md: MemoryDevice = MemoryDevice.W9825G6JH6
+  md: MemoryDevice = MemoryDevice.W9825G6JH6,
+  /** BmbSdramCtrl32's command register (status item 73) -- on for every Altera
+    * board, so every test below runs both ways. */
+  registerCmd: Boolean = false
 ) extends Component {
 
   val bmbParam = BmbParameter(
@@ -44,7 +47,8 @@ case class BmbSdramCtrl32TestHarness(
     bmbParameter = bmbParam,
     layout = SdramDeviceInfo.layoutFor(md),
     timing = SdramDeviceInfo.timingFor(md),
-    CAS = md.casLatency
+    CAS = md.casLatency,
+    registerCmd = Some(registerCmd)
   )
 
   io.bmb <> ctrl.io.bmb
@@ -164,202 +168,206 @@ class BmbSdramCtrl32Test extends AnyFunSuite {
     dut.clockDomain.waitSampling()
   }
 
-  test("BmbSdramCtrl32: read pre-initialized SDRAM data") {
-    JopSimDefaults.config
-      .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-      .compile(BmbSdramCtrl32TestHarness())
-      .doSim { dut =>
-        dut.clockDomain.forkStimulus(10)
-        initBmb(dut)
+  // Every test twice: the bridge as simulations and non-Altera boards build it,
+  // and with the BMB command register every Altera board has (status item 73).
+  for ((reg, tag) <- Seq(false -> "", true -> " [registered cmd]")) {
+    test(s"BmbSdramCtrl32$tag: read pre-initialized SDRAM data") {
+      JopSimDefaults.config
+        .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
+        .compile(BmbSdramCtrl32TestHarness(registerCmd = reg))
+        .doSim { dut =>
+          dut.clockDomain.forkStimulus(10)
+          initBmb(dut)
 
-        // Create SDRAM model
-        val sdramModel = SdramModel(
-          io = dut.io.sdram,
-          layout = SdramDeviceInfo.layoutFor(md),
-          clockDomain = dut.clockDomain
-        )
+          // Create SDRAM model
+          val sdramModel = SdramModel(
+            io = dut.io.sdram,
+            layout = SdramDeviceInfo.layoutFor(md),
+            clockDomain = dut.clockDomain
+          )
 
-        // Initialize SDRAM with known 32-bit words (little-endian byte order)
-        val testWords = Seq(
-          0xDEADBEEFL, 0x12345678L, 0xCAFEBABEL, 0x00000001L,
-          0xFFFFFFFFL, 0x00000000L, 0x80000000L, 0x7FFFFFFFL
-        )
-        for ((word, idx) <- testWords.zipWithIndex) {
-          val base = idx * 4
-          sdramModel.write(base + 0, ((word >> 0) & 0xFF).toByte)
-          sdramModel.write(base + 1, ((word >> 8) & 0xFF).toByte)
-          sdramModel.write(base + 2, ((word >> 16) & 0xFF).toByte)
-          sdramModel.write(base + 3, ((word >> 24) & 0xFF).toByte)
-        }
-
-        // Wait for SDRAM init sequence
-        dut.clockDomain.waitSampling(40000)
-
-        // Read back each word and verify
-        for ((expected, idx) <- testWords.zipWithIndex) {
-          val data = bmbRead(dut, idx)
-          println(f"Word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
-          assert(data == expected, f"Word $idx: expected 0x$expected%08X, got 0x$data%08X")
-        }
-
-        println("=== Read pre-initialized SDRAM: PASSED ===")
-      }
-  }
-
-  test("BmbSdramCtrl32: write then read back") {
-    JopSimDefaults.config
-      .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-      .compile(BmbSdramCtrl32TestHarness())
-      .doSim { dut =>
-        dut.clockDomain.forkStimulus(10)
-        initBmb(dut)
-
-        val sdramModel = SdramModel(
-          io = dut.io.sdram,
-          layout = SdramDeviceInfo.layoutFor(md),
-          clockDomain = dut.clockDomain
-        )
-
-        dut.clockDomain.waitSampling(40000)
-
-        // Write patterns to addresses 0-7
-        val testPatterns = Seq(
-          0xDEADBEEFL, 0x12345678L, 0xCAFEBABEL, 0xA5A5A5A5L,
-          0x5A5A5A5AL, 0x01020304L, 0xF0F0F0F0L, 0x0F0F0F0FL
-        )
-
-        for ((pattern, idx) <- testPatterns.zipWithIndex) {
-          bmbWrite(dut, idx, pattern)
-        }
-        println("All writes complete")
-
-        // Read back and verify
-        for ((expected, idx) <- testPatterns.zipWithIndex) {
-          val data = bmbRead(dut, idx)
-          println(f"Word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
-          assert(data == expected, f"Word $idx: expected 0x$expected%08X, got 0x$data%08X")
-        }
-
-        println("=== Write then read: PASSED ===")
-      }
-  }
-
-  test("BmbSdramCtrl32: sequential reads (BC_FILL pattern)") {
-    JopSimDefaults.config
-      .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-      .compile(BmbSdramCtrl32TestHarness())
-      .doSim { dut =>
-        dut.clockDomain.forkStimulus(10)
-        initBmb(dut)
-
-        val sdramModel = SdramModel(
-          io = dut.io.sdram,
-          layout = SdramDeviceInfo.layoutFor(md),
-          clockDomain = dut.clockDomain
-        )
-
-        // Initialize 128 consecutive words (simulates a method's bytecodes)
-        val numWords = 128
-        val baseAddr = 100  // Start at word address 100 (not aligned to 0)
-        val testData = (0 until numWords).map(i => ((i * 0x01010101L + 0xABCD0000L) & 0xFFFFFFFFL))
-
-        for ((word, i) <- testData.zipWithIndex) {
-          val byteAddr = (baseAddr + i) * 4
-          sdramModel.write(byteAddr + 0, ((word >> 0) & 0xFF).toByte)
-          sdramModel.write(byteAddr + 1, ((word >> 8) & 0xFF).toByte)
-          sdramModel.write(byteAddr + 2, ((word >> 16) & 0xFF).toByte)
-          sdramModel.write(byteAddr + 3, ((word >> 24) & 0xFF).toByte)
-        }
-
-        dut.clockDomain.waitSampling(40000)
-
-        // Read all words sequentially (like BC_FILL does)
-        var failures = 0
-        for (i <- 0 until numWords) {
-          val data = bmbRead(dut, baseAddr + i)
-          val expected = testData(i)
-          if (data != expected) {
-            println(f"FAIL Word ${baseAddr + i}: read=0x$data%08X expected=0x$expected%08X")
-            failures += 1
+          // Initialize SDRAM with known 32-bit words (little-endian byte order)
+          val testWords = Seq(
+            0xDEADBEEFL, 0x12345678L, 0xCAFEBABEL, 0x00000001L,
+            0xFFFFFFFFL, 0x00000000L, 0x80000000L, 0x7FFFFFFFL
+          )
+          for ((word, idx) <- testWords.zipWithIndex) {
+            val base = idx * 4
+            sdramModel.write(base + 0, ((word >> 0) & 0xFF).toByte)
+            sdramModel.write(base + 1, ((word >> 8) & 0xFF).toByte)
+            sdramModel.write(base + 2, ((word >> 16) & 0xFF).toByte)
+            sdramModel.write(base + 3, ((word >> 24) & 0xFF).toByte)
           }
+
+          // Wait for SDRAM init sequence
+          dut.clockDomain.waitSampling(40000)
+
+          // Read back each word and verify
+          for ((expected, idx) <- testWords.zipWithIndex) {
+            val data = bmbRead(dut, idx)
+            println(f"Word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
+            assert(data == expected, f"Word $idx: expected 0x$expected%08X, got 0x$data%08X")
+          }
+
+          println("=== Read pre-initialized SDRAM: PASSED ===")
         }
+    }
 
-        println(s"Sequential read: $numWords words, $failures failures")
-        assert(failures == 0, s"$failures words read back incorrectly")
-        println("=== Sequential reads (BC_FILL pattern): PASSED ===")
-      }
-  }
+    test(s"BmbSdramCtrl32$tag: write then read back") {
+      JopSimDefaults.config
+        .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
+        .compile(BmbSdramCtrl32TestHarness(registerCmd = reg))
+        .doSim { dut =>
+          dut.clockDomain.forkStimulus(10)
+          initBmb(dut)
 
-  test("BmbSdramCtrl32: verify actual JOP memory data") {
-    // Test with the actual first few words from HelloWorld.jop
-    // to ensure the real program data survives the SDRAM roundtrip
-    JopSimDefaults.config
-      .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-      .compile(BmbSdramCtrl32TestHarness())
-      .doSim { dut =>
-        dut.clockDomain.forkStimulus(10)
-        initBmb(dut)
+          val sdramModel = SdramModel(
+            io = dut.io.sdram,
+            layout = SdramDeviceInfo.layoutFor(md),
+            clockDomain = dut.clockDomain
+          )
 
-        val sdramModel = SdramModel(
-          io = dut.io.sdram,
-          layout = SdramDeviceInfo.layoutFor(md),
-          clockDomain = dut.clockDomain
-        )
+          dut.clockDomain.waitSampling(40000)
 
-        // First words of HelloWorld.jop (from sim log verification)
-        val jopData = Seq(
-          0x00000848L, 0x00000400L, 0x00000000L, 0x00000000L,
-          0x00000000L, 0x00000000L, 0x2AB70001L, 0xB1000000L,
-          0x00000000L, 0x2ADD3604L
-        )
+          // Write patterns to addresses 0-7
+          val testPatterns = Seq(
+            0xDEADBEEFL, 0x12345678L, 0xCAFEBABEL, 0xA5A5A5A5L,
+            0x5A5A5A5AL, 0x01020304L, 0xF0F0F0F0L, 0x0F0F0F0FL
+          )
 
-        for ((word, idx) <- jopData.zipWithIndex) {
-          val base = idx * 4
-          sdramModel.write(base + 0, ((word >> 0) & 0xFF).toByte)
-          sdramModel.write(base + 1, ((word >> 8) & 0xFF).toByte)
-          sdramModel.write(base + 2, ((word >> 16) & 0xFF).toByte)
-          sdramModel.write(base + 3, ((word >> 24) & 0xFF).toByte)
+          for ((pattern, idx) <- testPatterns.zipWithIndex) {
+            bmbWrite(dut, idx, pattern)
+          }
+          println("All writes complete")
+
+          // Read back and verify
+          for ((expected, idx) <- testPatterns.zipWithIndex) {
+            val data = bmbRead(dut, idx)
+            println(f"Word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
+            assert(data == expected, f"Word $idx: expected 0x$expected%08X, got 0x$data%08X")
+          }
+
+          println("=== Write then read: PASSED ===")
         }
+    }
 
-        dut.clockDomain.waitSampling(40000)
+    test(s"BmbSdramCtrl32$tag: sequential reads (BC_FILL pattern)") {
+      JopSimDefaults.config
+        .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
+        .compile(BmbSdramCtrl32TestHarness(registerCmd = reg))
+        .doSim { dut =>
+          dut.clockDomain.forkStimulus(10)
+          initBmb(dut)
 
-        for ((expected, idx) <- jopData.zipWithIndex) {
-          val data = bmbRead(dut, idx)
-          println(f"JOP word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
-          assert(data == expected, f"JOP word $idx: expected 0x$expected%08X, got 0x$data%08X")
+          val sdramModel = SdramModel(
+            io = dut.io.sdram,
+            layout = SdramDeviceInfo.layoutFor(md),
+            clockDomain = dut.clockDomain
+          )
+
+          // Initialize 128 consecutive words (simulates a method's bytecodes)
+          val numWords = 128
+          val baseAddr = 100  // Start at word address 100 (not aligned to 0)
+          val testData = (0 until numWords).map(i => ((i * 0x01010101L + 0xABCD0000L) & 0xFFFFFFFFL))
+
+          for ((word, i) <- testData.zipWithIndex) {
+            val byteAddr = (baseAddr + i) * 4
+            sdramModel.write(byteAddr + 0, ((word >> 0) & 0xFF).toByte)
+            sdramModel.write(byteAddr + 1, ((word >> 8) & 0xFF).toByte)
+            sdramModel.write(byteAddr + 2, ((word >> 16) & 0xFF).toByte)
+            sdramModel.write(byteAddr + 3, ((word >> 24) & 0xFF).toByte)
+          }
+
+          dut.clockDomain.waitSampling(40000)
+
+          // Read all words sequentially (like BC_FILL does)
+          var failures = 0
+          for (i <- 0 until numWords) {
+            val data = bmbRead(dut, baseAddr + i)
+            val expected = testData(i)
+            if (data != expected) {
+              println(f"FAIL Word ${baseAddr + i}: read=0x$data%08X expected=0x$expected%08X")
+              failures += 1
+            }
+          }
+
+          println(s"Sequential read: $numWords words, $failures failures")
+          assert(failures == 0, s"$failures words read back incorrectly")
+          println("=== Sequential reads (BC_FILL pattern): PASSED ===")
         }
+    }
 
-        println("=== JOP memory data roundtrip: PASSED ===")
-      }
-  }
+    test(s"BmbSdramCtrl32$tag: verify actual JOP memory data") {
+      // Test with the actual first few words from HelloWorld.jop
+      // to ensure the real program data survives the SDRAM roundtrip
+      JopSimDefaults.config
+        .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
+        .compile(BmbSdramCtrl32TestHarness(registerCmd = reg))
+        .doSim { dut =>
+          dut.clockDomain.forkStimulus(10)
+          initBmb(dut)
 
-  test("BmbSdramCtrl32: block fill zeroes a range and leaves neighbours intact") {
-    JopSimDefaults.config
-      .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-      .compile(BmbSdramCtrl32TestHarness())
-      .doSim { dut =>
-        dut.clockDomain.forkStimulus(10)
-        initBmb(dut)
-        SdramModel(io = dut.io.sdram, layout = SdramDeviceInfo.layoutFor(md), clockDomain = dut.clockDomain)
-        dut.clockDomain.waitSampling(40000)
+          val sdramModel = SdramModel(
+            io = dut.io.sdram,
+            layout = SdramDeviceInfo.layoutFor(md),
+            clockDomain = dut.clockDomain
+          )
 
-        // Dirty words [0,32) plus a guard word at 32 with distinct values.
-        for (i <- 0 until 33) bmbWrite(dut, i, 0xA5A50000L | i)
-        for (i <- 0 until 33) assert(bmbRead(dut, i) == (0xA5A50000L | i), s"pre-fill word $i wrong")
+          // First words of HelloWorld.jop (from sim log verification)
+          val jopData = Seq(
+            0x00000848L, 0x00000400L, 0x00000000L, 0x00000000L,
+            0x00000000L, 0x00000000L, 0x2AB70001L, 0xB1000000L,
+            0x00000000L, 0x2ADD3604L
+          )
 
-        // Empty fill must complete (not hang) and change nothing.
-        fillRange(dut, 8, 8)
-        assert(bmbRead(dut, 8) == (0xA5A50000L | 8), "empty fill must not modify memory")
+          for ((word, idx) <- jopData.zipWithIndex) {
+            val base = idx * 4
+            sdramModel.write(base + 0, ((word >> 0) & 0xFF).toByte)
+            sdramModel.write(base + 1, ((word >> 8) & 0xFF).toByte)
+            sdramModel.write(base + 2, ((word >> 16) & 0xFF).toByte)
+            sdramModel.write(base + 3, ((word >> 24) & 0xFF).toByte)
+          }
 
-        // HW fill zeroes [4, 20) only.
-        fillRange(dut, 4, 20)
+          dut.clockDomain.waitSampling(40000)
 
-        for (i <- 0 until 33) {
-          val got = bmbRead(dut, i)
-          val exp = if (i >= 4 && i < 20) 0L else (0xA5A50000L | i)
-          assert(got == exp, f"word $i: expected 0x$exp%08X got 0x$got%08X")
+          for ((expected, idx) <- jopData.zipWithIndex) {
+            val data = bmbRead(dut, idx)
+            println(f"JOP word $idx: read=0x$data%08X expected=0x$expected%08X ${if (data == expected) "OK" else "FAIL"}")
+            assert(data == expected, f"JOP word $idx: expected 0x$expected%08X, got 0x$data%08X")
+          }
+
+          println("=== JOP memory data roundtrip: PASSED ===")
         }
-        println("=== SDR block fill: PASSED ===")
-      }
+    }
+
+    test(s"BmbSdramCtrl32$tag: block fill zeroes a range and leaves neighbours intact") {
+      JopSimDefaults.config
+        .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
+        .compile(BmbSdramCtrl32TestHarness(registerCmd = reg))
+        .doSim { dut =>
+          dut.clockDomain.forkStimulus(10)
+          initBmb(dut)
+          SdramModel(io = dut.io.sdram, layout = SdramDeviceInfo.layoutFor(md), clockDomain = dut.clockDomain)
+          dut.clockDomain.waitSampling(40000)
+
+          // Dirty words [0,32) plus a guard word at 32 with distinct values.
+          for (i <- 0 until 33) bmbWrite(dut, i, 0xA5A50000L | i)
+          for (i <- 0 until 33) assert(bmbRead(dut, i) == (0xA5A50000L | i), s"pre-fill word $i wrong")
+
+          // Empty fill must complete (not hang) and change nothing.
+          fillRange(dut, 8, 8)
+          assert(bmbRead(dut, 8) == (0xA5A50000L | 8), "empty fill must not modify memory")
+
+          // HW fill zeroes [4, 20) only.
+          fillRange(dut, 4, 20)
+
+          for (i <- 0 until 33) {
+            val got = bmbRead(dut, i)
+            val exp = if (i >= 4 && i < 20) 0L else (0xA5A50000L | i)
+            assert(got == exp, f"word $i: expected 0x$exp%08X got 0x$got%08X")
+          }
+          println("=== SDR block fill: PASSED ===")
+        }
+    }
   }
 }

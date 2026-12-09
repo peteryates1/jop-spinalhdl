@@ -37,11 +37,19 @@ import jop.utils.{JopFileLoader, JopSimDefaults}
  * takes longer.
  *
  *   sbt "Test/runMain jop.system.DoAppMemTimeSdrSim"
+ *   sbt "Test/runMain jop.system.DoAppMemTimeSdrSim registered"
+ *
+ * `registered` (or `direct`) sets BmbSdramCtrl32's command register (status
+ * item 73) on or off; with no argument the bridge takes its default, which for
+ * this SdramCtrlNoCke harness is off. The Altera boards run with it ON, so a
+ * `registered` run is their command timing, and the pair is that register's
+ * cost on the DoApp scores.
  */
 case class DoAppSdrHarness(
   romInit: Seq[BigInt],
   ramInit: Seq[BigInt],
-  clockFreqHz: Long = 80000000L
+  clockFreqHz: Long = 80000000L,
+  registerCmd: Option[Boolean] = None
 ) extends Component {
   val md = MemoryDevice.W9825G6JH6
   val layout: SdramLayout = SdramDeviceInfo.layoutFor(md)
@@ -67,7 +75,8 @@ case class DoAppSdrHarness(
     romInit = Some(romInit),
     ramInit = Some(ramInit),
     jbcInit = Some(Seq.fill(config.jbcDepth)(BigInt(0))),
-    clockFreqHz = clockFreqHz
+    clockFreqHz = clockFreqHz,
+    registerSdramCmd = registerCmd
   )
 
   io.sdram <> sys.io.sdram
@@ -83,6 +92,11 @@ case class DoAppSdrHarness(
 }
 
 object DoAppMemTimeSdrSim extends App {
+  val registerCmd: Option[Boolean] = args.headOption.map {
+    case "registered" => true
+    case "direct"     => false
+    case other        => sys.error(s"argument must be `registered` or `direct`, got `$other`")
+  }
   val jopFilePath = jop.utils.SimApp.jop("JbeBench", "JbeBench")   // entry point is jbe.DoApp
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
   val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
@@ -103,7 +117,8 @@ object DoAppMemTimeSdrSim extends App {
   // of a ClockDomain that doesn't know it".
   JopSimDefaults.config
     .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(80 MHz)))
-    .compile(DoAppSdrHarness(romData, ramData, CLK_HZ))
+    .workspaceName("doapp_memtime_sdr_" + registerCmd.fold("default")(r => if (r) "registered" else "direct"))
+    .compile(DoAppSdrHarness(romData, ramData, CLK_HZ, registerCmd))
     .doSim("doapp_memtime_sdr", 42) { dut =>
       dut.clockDomain.forkStimulus(period = 12500) // 12.5 ns = 80 MHz
 
@@ -143,7 +158,8 @@ object DoAppMemTimeSdrSim extends App {
         if (cycle % 20000000 == 0) println(f"  [$cycle%,d cycles] ${uart.toString.takeRight(60)}")
       }
 
-      buckets.report("SDR 80 MHz (W9825G6JH6)", cycle)
+      buckets.report("SDR 80 MHz (W9825G6JH6), BMB command register " +
+        registerCmd.fold("default (off)")(r => if (r) "ON" else "off"), cycle)
       println("UART tail: " + uart.toString.takeRight(220))
     }
 }
