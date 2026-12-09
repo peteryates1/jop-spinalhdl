@@ -127,8 +127,19 @@ project: $(GEN_STAMP) $(GEN_XDC) $(MIG_XCI)
 # Builds the project `project` creates, so it depends on that step: a project
 # is created per call (the step is phony, as on the Wukong), and the build
 # must not open it before it exists.
+#
+# ON THE CLOSURE DIRECTIVES (status item 203), as the Wukong's JOP flows are.
+# This was the one JOP flow on Vivado's defaults, and at 100 MHz the defaults
+# are a coin toss: item 153's builds missed setup inside the core (-0.258, then
+# -0.145 ns); at ce37f84b the defaults met by +0.091 ns, and the defaults with
+# only the placer changed to Explore MISSED by -0.212 ns over 16 endpoints. On
+# these, every one of six runs met (placer and synthesis directives varied,
+# four distinct results, +0.047 to +0.261 ns). The margin is thin: the cone
+# is decode -> the stack cache's bank check -> the pipeline's freeze enable
+# -> the microcode ROM's address, so read the routed report of every build.
 bitstream: project
 	JOP_PROJ=jop_ddr3 JOP_BUILD_DIR=$(CFG_DIR)/vivado/build \
+	  $(CLOSURE_DIRECTIVES) \
 	  JOP_BIT=JopDdr3Top.bit \
 	  JOP_SUMMARY=$(CFG_DIR)/rtl/JopDdr3Top.summary.txt \
 	  $(RUN_VIVADO) $(PRJ_TCL)

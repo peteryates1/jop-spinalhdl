@@ -9,6 +9,19 @@
 #   JOP_JOBS       parallel jobs, default 8                  (optional)
 #   JOP_BIT        bitstream file name, for the closing line (optional)
 #   JOP_SUMMARY    path to write a fit summary to            (optional)
+#   JOP_SYNTH_DIRECTIVE, JOP_SYNTH_RETIMING                  (optional)
+#   JOP_OPT_DIRECTIVE, JOP_PLACE_DIRECTIVE, JOP_ROUTE_DIRECTIVE (optional)
+#   JOP_PHYS_OPT_DIRECTIVE  set => phys_opt_design runs after place AND route
+#
+# THE DIRECTIVES MEAN WHAT THEY MEAN IN vivado_build_nonproject.tcl, applied
+# here as the runs' step properties. Until status item 203 this script read
+# none of them, so the Alchitry Au's flow -- the one JOP build in project mode
+# -- ran Vivado's defaults while the Wukong's non-project flows closed the same
+# core on Explore/ExtraTimingOpt/AggressiveExplore. A variable a script does
+# not read is silently ignored; .github/scripts/check-vivado-directives.sh
+# fails any flow that passes one. Unset, each step keeps the project's default
+# (which, unlike a bare non-project flow, already runs phys_opt_design after
+# place, on its Default directive).
 #
 # WHY THIS EXISTS. Eight of these existed across four boards. They differed in
 # the project name and the closing message -- and in one thing that was never a
@@ -54,6 +67,31 @@ open_project $proj_xpr
 # Always a full synthesis -- see the header.
 set_property AUTO_INCREMENTAL_CHECKPOINT 0 [get_runs synth_1]
 catch {set_property INCREMENTAL_CHECKPOINT {} [get_runs synth_1]}
+
+# The directives -- see the header. `-retiming` is synth_design's per-module
+# retiming, the flag the non-project flow passes; the run has no property for
+# it (GLOBAL_RETIMING is a different option), so it goes in MORE OPTIONS.
+proc jop_run_arg {run prop var} {
+  set v [jop_env $var]
+  if {$v ne ""} {
+    set_property $prop $v [get_runs $run]
+    puts "INFO: $run $prop = $v ($var)"
+  }
+}
+jop_run_arg synth_1 STEPS.SYNTH_DESIGN.ARGS.DIRECTIVE JOP_SYNTH_DIRECTIVE
+if {[jop_env JOP_SYNTH_RETIMING] eq "yes"} {
+  set_property -name {STEPS.SYNTH_DESIGN.ARGS.MORE OPTIONS} -value {-retiming} -objects [get_runs synth_1]
+  puts "INFO: synth_1 synth_design -retiming (JOP_SYNTH_RETIMING)"
+}
+jop_run_arg impl_1 STEPS.OPT_DESIGN.ARGS.DIRECTIVE   JOP_OPT_DIRECTIVE
+jop_run_arg impl_1 STEPS.PLACE_DESIGN.ARGS.DIRECTIVE JOP_PLACE_DIRECTIVE
+jop_run_arg impl_1 STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE JOP_ROUTE_DIRECTIVE
+if {[jop_env JOP_PHYS_OPT_DIRECTIVE] ne ""} {
+  set_property STEPS.PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+  set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+  jop_run_arg impl_1 STEPS.PHYS_OPT_DESIGN.ARGS.DIRECTIVE            JOP_PHYS_OPT_DIRECTIVE
+  jop_run_arg impl_1 STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE JOP_PHYS_OPT_DIRECTIVE
+}
 
 reset_run synth_1
 launch_runs synth_1 -jobs $jobs

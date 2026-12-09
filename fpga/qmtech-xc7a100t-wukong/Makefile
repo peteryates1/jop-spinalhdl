@@ -60,10 +60,9 @@ SHARED_XDC := $(REPO_ROOT)/fpga/constraints
 SDR_EX_DIR := $(REPO_ROOT)/build/sdramExerciserWukong
 
 # Every JOP build here uses the same timing-closure directives; the exercisers
-# and the SDR JOP builds have margin and run the default flow.
-TIMING_DIRECTIVES := JOP_SYNTH_DIRECTIVE=PerformanceOptimized JOP_SYNTH_RETIMING=yes \
-                    JOP_OPT_DIRECTIVE=Explore JOP_PLACE_DIRECTIVE=ExtraTimingOpt \
-                    JOP_PHYS_OPT_DIRECTIVE=AggressiveExplore JOP_ROUTE_DIRECTIVE=AggressiveExplore
+# and the SDR JOP builds have margin and run the default flow. The set itself
+# is ../vivado.mk's CLOSURE_DIRECTIVES (status item 203).
+TIMING_DIRECTIVES := $(CLOSURE_DIRECTIVES)
 # WHICH CONSOLE EACH FLOW USES.
 #
 # The SINGLE-SYSTEM builds come out of the board's own CH340N -- they use

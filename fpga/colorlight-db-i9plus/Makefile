@@ -64,13 +64,11 @@ $(GEN_XDC): $(GEN_STAMP)
 # old `PRIMITIVE=PLL` lever moved the frequency to reach a lead, 80.357 MHz
 # for -3.0 ns at 80.)
 
-# The Wukong's closure directives (its Makefile, TIMING_DIRECTIVES): what holds
+# The Wukong's closure directives (../vivado.mk, CLOSURE_DIRECTIVES): what holds
 # that board's same core at 100 MHz. `make CLOSURE=1` to use them; the 50 MHz
 # build needs none.
 ifeq ($(CLOSURE),1)
-TIMING_DIRECTIVES := JOP_SYNTH_DIRECTIVE=PerformanceOptimized JOP_SYNTH_RETIMING=yes \
-                    JOP_OPT_DIRECTIVE=Explore JOP_PLACE_DIRECTIVE=ExtraTimingOpt \
-                    JOP_PHYS_OPT_DIRECTIVE=AggressiveExplore JOP_ROUTE_DIRECTIVE=AggressiveExplore
+TIMING_DIRECTIVES := $(CLOSURE_DIRECTIVES)
 endif
 
 # The generated XDC is the only constraint file (status item 159): it declares
