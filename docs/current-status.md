@@ -42,45 +42,40 @@ nothing depends on ranks below a measurement that could mislead someone.
 1. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made
 2. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral
 3. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third
-4. **[#73](#item-73)** — `ep4cgx150DbVgaDma` misses timing by −1.011 ns
+4. **[#204](#item-204)** — `cyc5000Smp` no longer fits at 2 cores (its Makefile's default): 11,605 ALMs of 9,430 (123 %); single core uses 42 %. It probably fitted once, before the base core grew. Fix: cut the cores back -- the user suggests a big/little pair -- then SmpGcTest on the board (attached) and a cold-check entry
 5. **[#168](#item-168)** — `xc7a100tDbEth` closes timing by luck: -0.058 ns on 10-12, +0.007 ns on the 10-28 rebuild, the same core fetch path with the same directives, so any rebuild can miss again
-6. **[#203](#item-203)** — The Alchitry Au (`auSerial`) misses timing inside the core: −0.145 ns with the generated XDC, −0.258 at the previous HEAD, on `clk_pll_i` only, with Vivado's default directives
-7. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles -- 28 of 400 random frames, 0 of 400 alternating -- and each loss blacks the receiver out for seconds; TCP fails there. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Open: bounding a frame in the MAC so one glitch costs one frame, and a changed TCP echo at 1 Gb/s that passed the stack's checksum
-8. **[#202](#item-202)** — After an `OutOfMemoryError`, GcObjSizeTest leaves an `int[40]` handle whose data runs past the heap (JopSim at 1 MB; not yet seen on the RTL)
-9. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-10. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-11. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-12. **[#64](#item-64)** — `GcStressTest`'s free memory falls **~0.40 bytes/round** on all seven boards measured and never recovers at a minor collection. Since 2026-09-11 the lead is the METRIC, not a leak: `GC.freeMemory()` measures the current semispace gap, which only a flip restores, and the one board that visibly collects shows a flat high-water mark. Two leak candidates are already ruled out: [item 131](#item-131)'s dropped card marks and [item 141](#item-141)'s stray barrier writes
-13. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
-14. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-15. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-16. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
-17. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
-18. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-19. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-20. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
-21. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
-22. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-23. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-24. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-25. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-26. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-27. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-28. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-29. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-30. **[#12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
-31. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-32. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-33. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-34. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-35. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-36. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-37. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-38. **[#117](#item-117)** — Nothing prevents an eighth preset that no flow selects
-39. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-40. **[#143](#item-143)** — `setsid` + process-group kill leaks the downloader holding the serial port; the leftover reader then looks exactly like dead hardware
-41. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-42. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+6. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles -- 28 of 400 random frames, 0 of 400 alternating -- and each loss blacks the receiver out for seconds; TCP fails there. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Open: bounding a frame in the MAC so one glitch costs one frame, and a changed TCP echo at 1 Gb/s that passed the stack's checksum
+7. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+8. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+9. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+10. **[#64](#item-64)** — `GcStressTest`'s free memory falls **~0.40 bytes/round** on all seven boards measured and never recovers at a minor collection. Since 2026-09-11 the lead is the METRIC, not a leak: `GC.freeMemory()` measures the current semispace gap, which only a flip restores, and the one board that visibly collects shows a flat high-water mark. Two leak candidates are already ruled out: [item 131](#item-131)'s dropped card marks and [item 141](#item-141)'s stray barrier writes
+11. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
+12. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+13. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+14. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
+15. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
+16. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+17. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+18. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
+19. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
+20. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+21. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
+22. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+23. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
+24. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+25. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+26. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+27. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+28. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+29. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+30. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+31. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+32. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+33. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+34. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+35. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+36. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+37. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -126,7 +121,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
 - **[8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
 - **[11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-- **[12](#item-12)** — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
 - **[17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
 - **[18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
 - **[19](#item-19)** — Write the missing `_sw` microcode handlers
@@ -148,11 +142,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[63](#item-63)** — One Wukong SDR startup crash in six runs, not reproduced — recorded so a second sighting is not treated as the first
 - **[64](#item-64)** — `GcStressTest`'s free memory declines ~0.40 B/round on all seven boards measured; since 2026-09-11 the suspect is the metric, not a leak
 - **[67](#item-67)** — `ep4cgx150DbFull` runs with `useStackCache = false`; the original had it true. Item 14 has closed, so turning it on is now a measurement to make
-- **[73](#item-73)** — `ep4cgx150DbVgaDma` misses by −1.011 ns on SDRAM command-FIFO arbitration between the core and the VGA DMA — OPEN
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
-- **[117](#item-117)** — nothing prevents a preset that no flow selects
-- **[143](#item-143)** — `setsid` + process-group kill leaks the serial-holding child, which later looks like dead hardware
 - **[155](#item-155)** — Item 116's split decayed — past 11,000 lines by 2026-10-13 — and nothing guards section size
 - **[163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions for timing margin
 - **[167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is 13.5 % slower than in August
@@ -160,8 +151,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[170](#item-170)** — the XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s when the data toggles, and each loss blacks the receiver out
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
-- **[202](#item-202)** — after an `OutOfMemoryError`, a handle's data runs past the heap (GcObjSizeTest, JopSim at 1 MB)
-- **[203](#item-203)** — the Alchitry Au misses timing inside the core on default directives
+- **[204](#item-204)** — `cyc5000Smp` no longer fits at 2 cores, its Makefile's default (123 % of the 5CEBA2's ALMs); cut the cores back, perhaps big/little
 
 ### Closed
 
@@ -198,6 +188,7 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[51](#item-51)**~~ — Method cache — **CLOSED 2026-08-23. DEFAULT 8 KB/64 blocks, +35 % Kfl / +27.7 % UdpIp on four boards** (DDR2, SDR, DDR3; Quartus/Vivado/nextpnr). Fragmentation, not capacity. Both design options it left open were measured away; the remainder became [54](#item-54) and [55](#item-55)
 - ~~**[57](#item-57)**~~ — The XDC/QSF generators exist and nothing uses them — DONE 2026-08-31; every board reads generated constraints, and the tracked files are now ConstraintDriftTest's oracles
 - ~~**[58](#item-58)**~~ — `source` inside an XDC was silently ignored by Vivado — **CLOSED 2026-10-12**: the GMII constraints are generated and the shared files deleted
+- **[12](#item-12)** — ~~`LongComputeUnitConfig` has no enable flag for its base 64-bit ALU~~ — CLOSED 2026-12-09: `withAdd` (ladd/lsub/lneg) and `withLcmp` (lcmp), set from `needsLongAdd`/`needsLongCmp`; the LCMP compare is no longer built where lcmp is microcode (63 of 74 configs). Gating the adder found item 17's cause: `lneg_sw` falls into `ladd_hw`'s `sthw CU_LADD`, so the adder stays on every preset. Guard: `LongAluFlagTest`, `MicrocodeCuReachabilityTest`
 - **[13](#item-13)** — ~~`java/apps/Small` `make clean` deletes `HelloWorld.jop`~~ — CLOSED 2026-12-09: each Small app builds in `work/$(APP_NAME)`; `clean` removes only that, its `.jop` and JOPizer's side files, and `clean-all` (used by `java/Makefile clean`) removes the directory. Guard: `.github/scripts/check-app-clean.sh` (`make check-build`)
 - **[45](#item-45)** — ~~ONE unidentified register is read before it is written; the other ~401 look benign~~ — CLOSED 2026-12-08: no register, and Verilator does not discard Mem init. `BytecodeFetchStageTest` never drove `gcStop` (added by item 165; with X-state randomised it started high on about half the seeds and dispatched `sys_gcstop`), and its JBC write port took a random write at time zero (SpinalSim's `--x-initial-edge` clocks the undriven port once before the test sets any input). The test now drives every input it finds in `io` and loads the RAM it reads through the write port; no RTL change. Guard: `BytecodeFetchStageTest` "JumpTable integration from any power-up state (item 45)"
 - **[59](#item-59)** — ~~the Colorlight i5 SDRAM build does not meet timing~~ — WITHDRAWN, it passes. I read the wrong line
@@ -213,6 +204,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[72](#item-72)** — `JopTopVerilog` gave every FPGA build the SERIAL microcode regardless of the config's boot mode — FIXED
 - ~~**[74](#item-74)**~~ — item 69's scope was too narrow: `"float" -> "hw"` hits the `frem` trap too, not just `"*" -> "hw"` — and `frem` is absent from the bytecode table
 - ~~**[80](#item-80)**~~ — `PerfCounterVerifySim` fails on an unassigned ICU register — pre-existing, confirmed by bisect
+- **[73](#item-73)** — ~~`ep4cgx150DbVgaDma` misses by −1.011 ns on SDRAM command-FIFO arbitration between the core and the VGA DMA~~ — CLOSED 2026-12-09: `BmbSdramCtrl32` registers its BMB command on every Altera SDR build; VgaDma meets on 5 of 5 seeds (+0.170..+0.545 ns, against −0.950..+0.035), `ep4cgx150Serial` no worse; one cycle per transaction (Kfl −3.1 %). CYC5000 DoAll 68/68 on the board with it. Guard: `SdramCommandRegisterTest`
 - **[75](#item-75)** — ~~`ep4cgx150HwMath` generates byte-identical RTL to `ep4cgx150Serial` — a preset that expresses nothing, with a test that passes trivially~~ — CLOSED 2026-12-08: fixed 2026-08-26 (619b844d) and never closed: the preset takes the whole integer group in hardware (`int -> hw`, so `imul` too) and its Verilog differs from Serial's by the multiplier; `JopConfigTest` asserts what it ADDS. Guard: `JopConfigTest` "ep4cgx150HwMath differs from its base"
 - **[94](#item-94)** — Nothing generates into the source tree any more (CLOSED)
 - ~~**[95](#item-95)**~~ — The README advertises 13 simulation commands; CI watched a different set, and the gap is where four broken sims were hiding — **CLOSED: CI executes the README itself**
@@ -238,6 +230,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[115](#item-115)** — ~~every simulation reports `Elaboration failed (2 errors)` and then succeeds; pre-existing, deterministic, unexplained~~ — CLOSED 2026-12-09: SpinalHDL's first pass refused registers nothing assigns in that configuration (`IntegerComputeUnit.resultReg` without hardware multiply or divide; LruCacheCore's four registers without fill), which the traced restart only warns about; tagged `allowUnsetRegToAvoidLatch`. ep4cgx150Serial Verilog byte-identical; DoAll 68/68 at 44,477,651 cycles with no banner; `JopSmpDdr3Sim`, which did not elaborate at all, fixed. Guard: `FirstPassElaborationTest` (`jop.sim`)
 - **[116](#item-116)** — ~~`current-status.md` is 491 KB and cannot be read~~ — DONE 2026-08-31
 - ~~**[118](#item-118)**~~ — a CANCELLED nightly is silent; a failed one is not — **CLOSED 2026-09-04**
+- **[117](#item-117)** — ~~nothing prevents a preset that no flow selects~~ — CLOSED 2026-12-09: every name `resolveBase` accepts must be named by a flow or listed in `docs/measurement-presets.md`; the audit found 23 unlisted, not 7, now a "Presets driven by hand" table. Guard: `PresetSelectionTest`
 - **[119](#item-119)** — ~~the object handle layout has no single definition and no coverage~~ — CLOSED 2026-12-08: `jop.memory.HandleLayout` is the one definition; the RTL uses it, `ConstGenerator` writes it into Const.java as `HANDLE_*` (GC, System, JVMHelp and JopSim read those), the microcode includes `asm/src/handle.inc`, which `HandleLayoutTest` holds to it; System.java's disconnected copy is gone and `OFF_MEM` has word 7 instead of sharing the grey link's; word 0 is a `require`, not a parameter. HandleLayoutTest 7/7 red then green; microcode and Verilog identical, DoAll 68/68 at the same cycle count
 - **[120](#item-120)** — ~~`Const.java`'s dependencies omit every file that decides an I/O address~~ — FIXED 2026-08-31
 - **[121](#item-121)** — ~~absent devices collapse to one address, and the HAS_* flags guarding them are never read~~ — CLOSED 2026-12-08: an absent device is at `IO_ABSENT` (0x80-0x8F), a block the allocator never hands out, where it shared 0x80 with whatever a full I/O space put there; Const.java finds each device by TYPE, not name (a VGA DMA named "vga" had no address); per-type `HAS_*` flags gate every driver (`getInstance()` null, `EthDriver.init()` false); JopSim's dead `IO_STATUS2`/`IO_UART2`/`IO_USB` aliases gone. Guard: `IoAllocationTest`
@@ -261,6 +254,7 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[141](#item-141)**~~ — the GC write barrier pushed references BELOW `mem_start` onto the grey list — **FIXED 2026-09-03**
 - ~~**[144](#item-144)**~~ — The Java tools were config-dependent because javac inlines `Const` — DONE 2026-09-05: JOPizer reads its four values at runtime and is now built once into `build/java/tools`; JopSim stays per-config on purpose
 - **[142](#item-142)** — ~~the linked image's `<clinit>` ORDER is decided by hash iteration order~~ — CLOSED 2026-12-09: `OldClinitOrder.findOrder()` takes the ready class whose name sorts first (dependencies first, then by name), so the table depends only on the classes and their dependencies; a superclass `<clinit>` is now a dependency of its subclass (JLS 12.4.2); `-Djop.clinit.tiebreak=reverse` gives the opposite tie-break to probe the analysis. Every image's table reordered and no dependency set changed; DoAll 68/68 in JopSim under both tie-breaks and on the RTL at an unchanged 44,477,651 cycles. Guard: `.github/scripts/check-clinit-order.sh` (CI, baseline DoAll entry)
+- **[143](#item-143)** — ~~`setsid` + process-group kill leaks the serial-holding child, which later looks like dead hardware~~ — CLOSED 2026-12-09: the leak needs job control (setsid forks, `$!` exits, `kill -TERM -$!` gets ESRCH); `fpga/scripts/run_session.py` runs a console command in its own session and stops all of it, and `hw_verify` uses it. Guard: `check-console-session.sh`
 - **[146](#item-146)** — ~~64 simulations built a Verilator model without the X-state defence, and one of them flaked CI~~ — **FIXED**
 - **[147](#item-147)** — ~~The nightly GC sim ends when the heap exhausts, so making the program SMALLER made it slower until it blew CI's 90-minute wall~~ — **FIXED**
 - **[148](#item-148)** — ~~The A-E115FB's Pico blaster failed and the board is powered off, so DDR2 has no hardware coverage~~ — **BACK** 2026-10-12 on the Terasic: DoAll 68/68 and Ethernet at 1 Gb/s.
@@ -309,6 +303,8 @@ Marked closed in the heading or here, sorted by ID.
 - **[199](#item-199)** — ~~the project stated no licence ("TBD") and carried vendor files~~ — CLOSED 2026-12-07: GPL-3.0-or-later as JOP is, CERN-OHL-S-2.0 for the carrier plan; 749 source files given SPDX headers; Intel's SDRAM controller, the A-E115FB DDR2 variation and a QMTECH-derived jig removed (fetched, generated from our parameters, or retired); `check-licence-headers.sh` in `make check-build`
 - **[200](#item-200)** — ~~the A-E115FB 2-core misses timing on the default seed, on core 1's address into the L2 command FIFO; the passing seed moves with every edit~~ — CLOSED 2026-12-09: the L2 cache registers each request before its command FIFO (`CacheConfig.registerRequest`, default on); seeds 1-5 all meet (+0.815/+0.149/+0.309/+0.323/+0.332 ns, against -0.159/-0.046/-0.291/+0.158/-0.611 without), DoAll 68/68 and SMPGC OK on the board at the default seed; one cycle per L2 request (+3.0 % on DoAll through a zero-latency cache, the worst case). Guard: `CacheRequestRegisterTest`
 - **[201](#item-201)** — ~~a board's `make all` regenerates and refits every time, and an edit to the microcode is not rebuilt by `make build`~~ — CLOSED 2026-12-08: asm's variants are real targets that reassemble only when a source changes and replace an output only when its content changes; `all` assembles each variant once; the board flows' microcode tables depend on asm/src and Jopa's sources, and `microcode` goes through them. Microcode byte-identical. Guard: `check-microcode-incremental.sh` (CI's microcode job)
+- **[202](#item-202)** — ~~after an `OutOfMemoryError`, a handle's data runs past the heap (GcObjSizeTest, JopSim at 1 MB)~~ — CLOSED 2026-12-09: `allocGen` chose nursery or tenure BEFORE its collections, and a major GC on a nearly full heap shrinks the nursery; the object went into a nursery smaller than itself. Red then green in JopSim and on the RTL (GcOomTest, identical counts). Guard: `GcOomTest` in `make -C java jopsim-gc`
+- **[203](#item-203)** — ~~the Alchitry Au misses timing inside the core on default directives~~ — CLOSED 2026-12-09: the Au's project flow never read the closure directives; it now runs `CLOSURE_DIRECTIVES` (one set in `fpga/vivado.mk`, shared with the Wukong and the i9+), and all six closure runs met (+0.047..+0.261 ns) where defaults met or missed by luck (+0.091 / −0.212). No RTL change; not run on the board. Guard: `check-vivado-directives.sh`
 
 ### Records
 
@@ -1259,13 +1255,46 @@ step involved reading the code.
 
 <a id="item-12"></a>
 
-### Item 12 — `LongComputeUnitConfig` has no enable flag for its base 64-bit ALU
+### Item 12 — ~~`LongComputeUnitConfig` has no enable flag for its base 64-bit ALU~~ — CLOSED 2026-12-09: flags for the adder and the compare; the microcode's reach is now tested
 
 **`LongComputeUnitConfig` has no enable flag** for its base 64-bit ALU
 (`ladd/lsub/lneg/lcmp`), unlike `FloatComputeUnitConfig.withAdd`. Worked
 around at the `ComputeUnitTop` level (conditional instantiation), but the
 config asymmetry remains and would bite anyone relying on the `with*` flags
 alone.
+
+**Closed 2026-12-09** (agent, then merged).
+
+- `LongComputeUnitConfig` gains `withAdd` (ladd/lsub/lneg) and `withLcmp`
+  (lcmp), both default true. `JopPipeline` sets them from the new
+  `JopCoreConfig.needsLongAdd` / `needsLongCmp`, as it sets the FCU's
+  `withAdd`.
+- **Gating the adder on "ladd/lsub/lneg in hardware" broke the JVM suite**:
+  JopJvmTestsBramSim and JopJvmTestsMcFallbackSim fell to 58/68, failing
+  exactly [item 17](#item-17)'s ten tests. The cause: `lneg_sw` in
+  `asm/src/jvm_long.inc` ends "fall through to ladd_sw", but what follows is
+  `ladd:`/`ladd_hw:`, which issues `sthw CU_LADD`. So a microcode `lneg` -- the
+  default everywhere -- runs on the long unit's adder. `needsLongAdd` therefore
+  also counts `lneg = mc`, which keeps the adder on every preset as before;
+  only the compare follows its bytecode. Both sims 68/68 after.
+- **Not byte-identical defaults, deliberately.** All 74 core configs have
+  identical jump tables and untouched microcode. The 11 with lcmp in hardware
+  generate identical Verilog (normalised); the other 63 differ only in
+  LongComputeUnit, where the LCMP state and its 64-bit signed compare -- which
+  no microcode reaches -- are gone.
+- **Left for item 17:** make `lneg_sw` reach `ladd_sw` (or sit next to it), then
+  let `needsLongAdd` go back to hardware-only, recovering the ~400 LE adder per
+  core on microcode-long presets. It changes every ROM.
+- **Proved red** on ce37f84b (the default pipeline built LCMP for a microcode
+  lcmp; an lneg-only pipeline built the compare) and on the intermediate
+  1d7187b5 (`lneg` → CU_LADD named on every microcode-lneg preset).
+
+Guard: `spinalhdl/src/test/scala/jop/core/LongAluFlagTest.scala` and
+`spinalhdl/src/test/scala/jop/config/MicrocodeCuReachabilityTest.scala` -- the
+latter walks the microcode from every `_sw` handler (fall-through, branches and
+their delay slots, up to `nxt`) and fails on any compute-unit operation the
+configuration does not build.
+
 
 <a id="item-13"></a>
 
@@ -1478,6 +1507,16 @@ understate it:
 config reaches no CU at all, so removing them should be free. Reproduce with
 `JopJvmTestsBramSim` (default config, no board involved); it fails in ~15 min.
 Do not re-land the optimisation without that sim passing 66/66.
+
+**2026-12-09, from [item 12](#item-12): the dispatch path is found.** `lneg_sw`
+(`asm/src/jvm_long.inc`) ends "fall through to ladd_sw", but what follows is
+`ladd:`/`ladd_hw:`, which issues `sthw CU_LADD` -- so a microcode `lneg`, the
+default everywhere, runs on the long unit's adder. Gating the adder on "ladd/
+lsub/lneg in hardware" failed exactly this item's ten JVM tests (58/68).
+`needsLongAdd` now counts `lneg = mc`, and `MicrocodeCuReachabilityTest` walks
+every `_sw` handler and fails on any compute-unit operation the build lacks.
+Left here: make `lneg_sw` reach `ladd_sw`, then return `needsLongAdd` to
+hardware-only (~400 LE per core on microcode-long presets; changes every ROM).
 
 <a id="item-18"></a>
 
@@ -2778,7 +2817,7 @@ removed, and the analysis emptied.
 
 <a id="item-143"></a>
 
-### Item 143 — `setsid` + process-group kill leaks the child holding the serial port
+### Item 143 — ~~`setsid` + process-group kill leaks the child holding the serial port~~ — CLOSED 2026-12-09: a session runner that stops the whole session
 
 **Raised 2026-09-04.** Board tests run the downloader as
 
@@ -2816,6 +2855,33 @@ same self-match trap as `pgrep -f`.
 the console flow could refuse to start when the port is already held and say by
 what. A leaked holder that presents as broken hardware is expensive to diagnose
 twice.
+
+**Closed 2026-12-09** (agent, then merged).
+
+- **Why it leaked, and why it sometimes did not.** No script contains
+  `setsid`; the line was typed by hand. Under job control (`set -m`) `$!`
+  leads its own process group, so setsid(1) forks, the parent exits at once,
+  and `kill -TERM -$!` fails with ESRCH while the downloader runs on. Without
+  job control the same line works -- which is why it looked fine.
+- **The fix.** `fpga/scripts/run_session.py` starts a command with
+  `start_new_session=True` -- its PID is its session and group -- and stops
+  every process in that session (TERM, then KILL): `for N -- cmd` (bounded
+  foreground), `start --pidfile F -- cmd` and `stop --pidfile F`.
+  `hw_verify.run_app` uses it (`subprocess.run`'s timeout killed only its
+  direct child) and refuses a run that leaves processes behind. `console.mk`
+  documents it.
+- **Proved red** with a dummy downloader that holds a file and starts a
+  helper, through a real `make`: the item's line under `set -m` leaves it
+  running (the control); on HEAD there was no tool; a scratch `stop` that
+  signalled only the PID left the helper alive; the old `run_app` let the
+  helper outlive the run; a hand-written `setsid make download &` in
+  `console.mk` was caught.
+- **Not done:** the item's other idea, `download.py` naming a port's holder --
+  it already opens with `exclusive=True`.
+
+Guard: `.github/scripts/check-console-session.sh` (in `make check-build`) and
+`test_a_timed_out_download_leaves_nothing_running` in
+`fpga/scripts/test_hw_verify.py`.
 
 
 <a id="item-146"></a>
@@ -8139,7 +8205,7 @@ three times).
 
 <a id="item-202"></a>
 
-### Item 202 — after an `OutOfMemoryError`, GcObjSizeTest leaves a handle whose data runs past the heap
+### Item 202 — ~~after an `OutOfMemoryError`, GcObjSizeTest leaves a handle whose data runs past the heap~~ — CLOSED 2026-12-09: allocation decided where the data goes before collecting
 
 **Filed 2026-12-09** from item 150's work. Seen in JopSim only so far.
 
@@ -8163,9 +8229,44 @@ three times).
 - Find which allocation leaves the pointer, and fix it.
 - Red first: the small test must fail on today's collector.
 
+**Closed 2026-12-09.**
+
+- **The cause.** `GC.allocGen` decided `tenure = size > nursery size` FIRST,
+  then collected. A minor GC that cannot promote the whole nursery runs a major
+  one, and `carveNursery` on a nearly full heap shrinks the nursery to half of
+  what is left. An object that fitted the old nursery but not the new one was
+  still put in it: its data ran below `nurseryBase` into tenure, the next minor
+  GC found a survivor larger than the nursery and left it unpromoted
+  (`gcBadYoungCnt`) to be overwritten, and at a 1 MB heap the collector's own
+  statics were overwritten too (`GC.totalMemory()` read 0; JopSim reported
+  reads outside memory). The fix decides after every collection; any
+  collection leaves the nursery empty, so an object no bigger than it fits.
+- **The test.** `test.GcOomTest` (java/apps/Small) fills the heap to
+  `OutOfMemoryError` at 2, 10, 40, 100, 200 and 3000 words, checks every array,
+  asks the compactor for bad handles and the minor GC for unpromotable
+  survivors, then allocates again. Two traps in writing it, both from JOP's
+  CONSERVATIVE stack scan: a dead local in `main` holding the list kept the
+  whole heap alive, so the fill is its own method and the check cuts every
+  link behind it. Verdict `GCOOM OK 6 sizes`.
+- **Red, then green, on both models** (1 MB, default geometry):
+
+  | runtime | JopSim | RTL (`JopGenGcAppSim`) |
+  |---|---|---|
+  | before (9ad2dea7) | uncaught `OutOfMemoryError` in the 40-word case | the same, after 190M cycles |
+  | fixed (aa20a993) | `GCOOM OK 6 sizes`, 321M cycles | `GCOOM OK 6 sizes`, 275M cycles; every count identical to JopSim's |
+
+  GcObjSizeTest at 1 MB: `OBJSIZE FAIL` (bad handle, ptr 262142) before,
+  `OBJSIZE OK 1 rows` after.
+- **Not in per-push CI on the RTL** -- about 50 minutes of Verilator. JopSim
+  runs it in `jopsim-gc` (~25 s), and JopSim's collector model is held to the
+  RTL by the item 189 differentials.
+
+Guard: `GcOomTest` in `make -C java jopsim-gc` (CI's jopsim-gc step).
+
+
 <a id="item-203"></a>
 
-### Item 203 — the Alchitry Au (`auSerial`) misses timing inside the core
+### Item 203 — ~~the Alchitry Au (`auSerial`) misses timing inside the core~~ — CLOSED 2026-12-09: its flow now runs the closure directives; six of six runs meet
 
 **Filed 2026-12-09** from item 153's before/after Vivado builds. Both builds
 miss setup, on `clk_pll_i` only, with no board-clock path involved:
@@ -8189,6 +8290,84 @@ miss setup, on `clk_pll_i` only, with no board-clock path involved:
    microcode ROM's address.
 3. Judge over several seeds or directive runs, not one. Then DoAll on the
    board.
+
+**Closed 2026-12-09** (agent, then merged; 430c78e9, d26c4e43).
+
+- **The cause was the flow, not the design.** `vivado_build_project.tcl`, used
+  only by the Au (the one JOP build in project mode), read none of the
+  `JOP_*_DIRECTIVE` variables, so the Au ran Vivado's defaults while the
+  Wukong's non-project flows closed the same core on
+  Explore/ExtraTimingOpt/AggressiveExplore. It now applies them as run
+  properties (`-retiming` in synth_1's MORE OPTIONS; phys_opt after place and
+  route). `CLOSURE_DIRECTIVES` is defined once in `fpga/vivado.mk`; the
+  Wukong's `TIMING_DIRECTIVES` and the i9+'s `CLOSURE=1` take it from there
+  (expansion unchanged, checked with `make --eval`).
+- **Results**, final routed reports, auSerial at ce37f84b, all `clk_pll_i`,
+  hold met everywhere:
+
+  | run | WNS (ns) | endpoints failing |
+  |---|---|---|
+  | defaults | +0.091 | 0 |
+  | defaults, placer Explore | −0.212 (TNS −1.462) | 16 |
+  | `CLOSURE_DIRECTIVES` (the make flow) | +0.104 | 0 |
+  | closure, placer ExtraNetDelay_high | +0.047 | 0 |
+  | closure, placer Explore / ExtraPostPlacementOpt | +0.261 | 0 |
+  | closure, opt Default, placer Explore | +0.228 | 0 |
+  | closure, synth Default | +0.104 | 0 |
+
+- **The margin stays thin.** Every worst path is one cone: fetch `ir` →
+  decode → the stack cache's bank check → the pipeline freeze enable (fanout
+  241) → the microcode ROM's address, 14 levels, 73 % routing. Widening it
+  means computing the freeze a cycle earlier -- design work under items
+  133/160/193, not a timing fix. Read the routed report of every Au build.
+- **The filed −0.145 ns did not reproduce at HEAD**: item 153's "after" build
+  had a slightly different netlist (12,947 LUT / 11,381 FF against HEAD's
+  12,815 / 11,541) with the same config. The placer-Explore run reproduces the
+  same failure shape.
+- **Not run on the board** (not in the primary set).
+
+Guard: `.github/scripts/check-vivado-directives.sh` (in `make check-build`).
+It fails a flow that passes a `JOP_*` variable its Vivado script never reads,
+or a declared closure flow (the Au's bitstream, the Wukong's five) that does
+not pass exactly `CLOSURE_DIRECTIVES`. Proved red on ce37f84b (the Au passed
+none), with the Tcl unchanged (all six named as unread), and with one Wukong
+recipe overriding `JOP_PLACE_DIRECTIVE`.
+
+
+<a id="item-204"></a>
+
+### Item 204 — `cyc5000Smp` does not fit at 2 cores
+
+**Filed 2026-12-09** from item 73's hardware check on the CYC5000.
+
+- **What happens.** `make -C fpga/cyc5000-sdram smp` (CORES=2, the Makefile's
+  default) fails in the fitter on the 5CEBA2U15C8: `Fitter requires 1206 LABs
+  ... the device contains only 943`, 11,605 ALMs of 9,430 (123 %), at
+  ce37f84b. With item 73's command register: 1,175 LABs -- still out.
+- **Single-core `cyc5000Serial` uses 3,952 ALMs (42 %)** and passed DoAll
+  68/68 on the board the same day, so two cores plus the SMP fabric (arbiter,
+  lock unit, card table, per-core method caches) roughly triple it.
+- **It probably fitted once.** The user recalls a dual core on this board, and
+  the SMP flow existed by February (`JopSmpCyc5000Top`, generated with
+  `cyc5000Smp 2`); no fit result was recorded, and no CI or cold-check flow
+  builds it, so the growth of the base core went unnoticed -- the method cache
+  default became 8 KB / 64 blocks (850-869 LUTs per core, item 53), plus the
+  compute units and the stack cache since. The same blind spot as
+  [item 84](#item-84) (MAX1000) and [item 117](#item-117).
+
+**What to do:**
+
+- **Cut the cores back for this device.** The user's suggestion: a
+  **big/little dual core** -- core 0 the full configuration, core 1 a lean one
+  (small method cache, compute units off, microcode/Java fallbacks), since in
+  SMP only one core needs to be fast for most apps. Check what the cluster
+  assumes is uniform (`JopCluster` builds N identical cores; the GC's stop
+  handshake and lock unit do not care about a core's compute units, but the
+  method cache geometry and Const.java's per-build constants might).
+- Simpler alternative: one lean configuration for both cores on this preset.
+- Then fit it, run DoAll and SmpGcTest on the board (it is attached), and add
+  the 2-core build to `cold-check` so the next growth is caught at build time.
+
 
 <a id="item-69"></a>
 
@@ -8461,7 +8640,7 @@ the symptom.
 
 <a id="item-73"></a>
 
-### Item 73 — `ep4cgx150DbVgaDma` misses by −1.011 ns (OPEN)
+### Item 73 — ~~`ep4cgx150DbVgaDma` misses by −1.011 ns~~ — CLOSED 2026-12-09: the Altera SDR bridge registers its command; every seed meets
 
 Not the BRAM path of item 71 -- a different subsystem. The four worst paths all
 END at the same node:
@@ -8476,6 +8655,52 @@ SDRAM controller's command FIFO, with the arbitration mux on the critical path.
 Lowering the clock would close it, but that is a workaround for a real
 arbitration path rather than a fix, so it is left open and the preset is
 **unverified**. It is the board's only remaining violated flow.
+
+**Closed 2026-12-09** (agent, then merged; 0b631514, 5096eb46).
+
+- **The path, as described:** one cycle from the masters (BmbMemoryController
+  `addrReg`/`bcFillCount`, the stack's `a`, VgaBmbDma's clock-crossing FIFO)
+  through the BMB arbiter, `BmbSdramCtrl32`'s 32→16 split and its `+1`
+  address adder, and AlteraSdramAdapter into `efifo_module|entry_*` (the
+  address field).
+- **The fix:** `BmbSdramCtrl32` registers its BMB command
+  (`io.bmb.cmd.m2sPipe()`, in front of the split) whenever `useAlteraCtrl` --
+  **every Altera SDR preset**, the scope chosen by the user: every EP4CGX150
+  preset including SMP, `minimum`, CYC5000, MAX1000 SDR and EP4CE6.
+  SdramCtrlNoCke (every sim, non-Altera 16-bit SDR), `BmbSdramCtrlWide`
+  (Colorlight), DDR2/DDR3 and BRAM builds are unchanged. `registerCmd =
+  Some(true|false)` forces it for measurement. Throughput is unchanged (m2sPipe
+  ready is `!valid || ready`); latency is one cycle per BMB command.
+- **Timing**, final STA, worst corner Slow 1200 mV 100 C, Unconstrained Clocks 0:
+
+  | `ep4cgx150DbVgaDma` | seed 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|
+  | before, WNS (ns) | −0.289 | +0.035 | −0.950 | −0.867 | −0.816 |
+  | after, WNS (ns) | **+0.170** | **+0.499** | **+0.190** | **+0.545** | **+0.333** |
+
+  Into the efifo: −0.95 → +4.7..+5.1 ns; the arbiter path now ends at the new
+  register with ~+0.93 ns. `ep4cgx150Serial` over seeds 1-4: +0.463..+0.790
+  off, +0.462..+1.180 on -- not worse (worst path there is fetch RAM →
+  microcode ROM, unrelated).
+- **Cost:** DoApp on SDR at 80 MHz, Kfl 12,941 → 12,545/s (−3.1 %); every
+  transaction category exactly +1.00 cycle. 2-core SMP SDRAM boot +4.8 %.
+- **Hardware:** the EP4CGX150 has no blaster attached. The CYC5000 (Cyclone V,
+  Altera SDR controller, so it carries the register) ran **DoAll 68/68,
+  timing MET** at d26c4e43. Its 2-core preset does not fit the device, with or
+  without the register -- filed as [item 204](#item-204).
+- **Watch:** VgaDma's new worst path is unrelated to the SDRAM -- StackStage
+  `a` → the Ethernet `MacRxBuffer` read address, +0.170 ns at seed 1 (−0.289
+  there before the fix too).
+- `DoAppMemTimeSdrSim`'s 400M-cycle cap stops it inside UdpIp, so it gives no
+  UdpIp or Lift score (its comment's ~260M estimate is wrong).
+
+Guard: `spinalhdl/src/test/scala/jop/memory/SdramCommandRegisterTest.scala`. It
+walks the generated `BmbSdramCtrl32` backwards from the adapter's
+`io_bus_cmd_*` inputs through `assign`s and `always @(*)`, stopping at
+flip-flops, and fails if it reaches an `io_bmb_cmd_*` input port. Red on the
+parent (address, data, mask, valid, opcode, length and context all reached); a
+`registerCmd = Some(false)` control shows the walk reaches the address.
+`BmbSdramCtrl32Test` runs its five tests with the register off and on.
 
 
 <a id="item-74"></a>
@@ -10796,7 +11021,7 @@ and the guard was extended to assert every journal is present and linked.
 
 <a id="item-117"></a>
 
-### Item 117 — nothing prevents a preset that no flow selects
+### Item 117 — ~~nothing prevents a preset that no flow selects~~ — CLOSED 2026-12-09: a test requires a flow or a listed row for every preset
 
 Seven presets are reachable only by typing their names — recorded in
 `docs/measurement-presets.md` on 2026-08-31, with the finding that all seven
@@ -10807,6 +11032,33 @@ Documenting them does not stop an eighth. A test could assert that every name
 `resolveBase` accepts is either referenced by a flow or listed as a measurement
 vehicle, which would make the choice explicit at the moment a preset is added
 rather than discovered by an audit months later.
+
+**Closed 2026-12-09** (agent, then merged).
+
+- `jop.config.PresetSelectionTest` reads every name `resolveBase` accepts.
+  Each must be named by a flow -- a Makefile, a `.mk`, `ci.yml`, a CI guard
+  script, or a script under `fpga/scripts` or `tools/`; comment lines do not
+  count -- or appear in a table row of `docs/measurement-presets.md`. A listed
+  preset must still exist and must not be selected by a flow. Adding a preset
+  is now an explicit choice: wire it in, or write its row.
+- **The audit found 23 unselected presets, not 7.** Five were named only in
+  Makefile comments (e.g. "CFG=colorlightDbI5Eth on each of the above"). They
+  are in a second table, "Presets driven by hand" -- board variants built with
+  `CFG=`, debug-isolation builds, `minimum`/`ep4ce6Sdram` (sizing),
+  `wukongSdrSmpSim` (simulation) -- each saying how it is driven.
+- **Proved red** on ce37f84b (23 named), and with the table in place by four
+  scratch edits, each failing its own case: a new unselected preset, a removed
+  flow reference, a listed preset written into a Makefile, and a row for a
+  preset that does not exist.
+- **First merged run, red in the lead's tree:** it read the A-E115FB's
+  generated DDR2 IP Tcl (gitignored, present only where that IP was built),
+  whose prose says "minimum", as a flow selecting the `minimum` preset. The
+  test now scans only source -- `git ls-files --cached --others
+  --exclude-standard` -- so a new, uncommitted Makefile still counts and build
+  output never does (fde3424c).
+
+Guard: `spinalhdl/src/test/scala/jop/config/PresetSelectionTest.scala`
+
 
 <a id="item-118"></a>
 
