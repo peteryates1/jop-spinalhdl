@@ -142,10 +142,11 @@ object TimingConstraints {
   /** The board clock, at the oscillator's frequency, on the port the design's
     * top takes it in on (`BoardDesign.clockPort`, status item 104).
     *
-    * Vivado's clock is NAMED `sys_clk`: the hand-written clock-group
-    * exclusions read beside the generated XDC (the Wukong's
-    * `wukong_sdr_cdc.xdc`, the i9+'s `sdr_cdc.xdc`) name it so. The other
-    * toolchains name it by its port. */
+    * Vivado's clock is NAMED `sys_clk`, the name the hand-written clock-group
+    * exclusions used (the Wukong's `wukong_sdr_cdc.xdc` and `wukong_ddr3.xdc`,
+    * the i9+'s `sdr_cdc.xdc`); since status item 159 `XdcGenerator` declares
+    * that group itself, by this name. The other toolchains name it by its
+    * port. */
   def boardClock(config: BoardDesign): ClockConstraint =
     ClockConstraint(config.clockPort, config.inputClock.freq.toBigDecimal,
       name = if (config.fpgaFamily.manufacturer == Manufacturer.Xilinx) Some("sys_clk") else None)

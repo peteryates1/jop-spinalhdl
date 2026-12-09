@@ -182,7 +182,13 @@ bram-monitor:
 # XdcGenerator writes e_rxc's clock and IOB capture into the base file for any
 # GMII design. The hand-written rtl8211eg_gmii.xdc it replaced was read by this
 # flow only -- the DB_FPGA V5 flow never read it (status item 68).
-# wukong_ddr3.xdc stays hand-written: it carries the TIMING EXCEPTIONS.
+# And since 2026-12-09 so are the TIMING EXCEPTIONS (status item 149): the
+# hand-written wukong_ddr3.xdc, read beside the base file until then, held
+# three clock groups -- e_rxc, the PLL's Ethernet clock and sys_clk, each
+# against MIG's clk_pll_i -- and copies of the Ethernet and SD pins. The
+# generated file makes each of those three clocks asynchronous to every other
+# (XdcGenerator; sys_clk's since item 159), so no build reads wukong_ddr3.xdc
+# now. It stays as ConstraintDriftTest's oracle for the peripheral pins.
 # wukongDdr3 by default, not wukongFull -- a choice about which config is the
 # routine one, NOT a defect any more. wukongFull passes DoAll 66/66 on hardware
 # as of 2026-08-31 (timing MET, WNS +0.349 ns); it had died at FloatTest until
@@ -209,19 +215,18 @@ ddr3-generate: $(UCODE_SCALA) $(call APP_JOP,$(DDR3_CFG))
 ddr3-create-ip:
 	$(VIVADO_ENV) && $(VIVADO) -mode batch -source vivado/tcl/create_mig.tcl
 
-# BASE FILE FIRST. For a GMII design wukong_ddr3_base.xdc does
-# `create_clock -name e_rxc`, and wukong_ddr3.xdc references [get_clocks e_rxc]
-# in its set_clock_groups. Read the other way round that get_clocks matches
-# nothing -- "No clocks matched 'e_rxc'" -- the asynchronous exclusion silently
-# does not apply, and the build reports a violation it should not. JOP_XDC is
-# an ordered list for this reason.
+# ONE FILE. Until 2026-12-09 this read the base file and then wukong_ddr3.xdc,
+# IN THAT ORDER: the second referenced [get_clocks e_rxc], which the first
+# creates for a GMII design, and read the other way round that matched nothing
+# ("No clocks matched 'e_rxc'") and the exclusion silently did not apply. The
+# generated file creates each clock before the group naming it.
 ddr3-build: ddr3-generate
 	$(VIVADO_ENV) && JOP_TOP=JopDdr3WukongTop JOP_PART=$(PART) \
 	  JOP_BUILD_DIR=$(DDR3_CFG_DIR)/vivado/build \
 	  JOP_RTL=$(DDR3_CFG_DIR)/rtl/JopDdr3WukongTop.v \
 	  JOP_IP=$(IP)/mig_7series_0/mig_7series_0.xci \
 	  JOP_PLL_TCL="$(call PLL_TCL,$(DDR3_CFG_DIR))" \
-	  JOP_XDC="$(DDR3_CFG_DIR)/vivado/wukong_ddr3_base.xdc $(XDC)/wukong_ddr3.xdc" \
+	  JOP_XDC=$(DDR3_CFG_DIR)/vivado/wukong_ddr3_base.xdc \
 	  $(TIMING_DIRECTIVES) JOP_DRC_WAIVE=LUTLP-1 \
 	  JOP_SUMMARY=$(DDR3_CFG_DIR)/rtl/JopDdr3WukongTop.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
@@ -278,7 +283,7 @@ ddr3-smp-bitstream: ddr3-smp-xdc
 	  JOP_RTL=$(DDR3_SMP_DIR)/rtl/JopSmpDdr3WukongTop.v \
 	  JOP_IP=$(IP)/mig_7series_0/mig_7series_0.xci \
 	  JOP_PLL_TCL="$(call PLL_TCL,$(DDR3_SMP_DIR))" \
-	  JOP_XDC="$(DDR3_SMP_DIR)/vivado/wukong_ddr3_base.xdc $(XDC)/wukong_ddr3.xdc" \
+	  JOP_XDC=$(DDR3_SMP_DIR)/vivado/wukong_ddr3_base.xdc \
 	  $(TIMING_DIRECTIVES) JOP_DRC_WAIVE=LUTLP-1 \
 	  JOP_SUMMARY=$(DDR3_SMP_DIR)/rtl/JopSmpDdr3WukongTop.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
@@ -416,13 +421,14 @@ jop-sdram-generate: $(UCODE_SCALA) jop-sdram-app
 # 80 MHz met every constraint and the board then never printed a line -- the
 # SDRAM interface has only ever run at 100 MHz with its -3.0 ns clock lead.
 #
-# AND IT READS THE CDC CONSTRAINTS, at every frequency (status item 159). The
+# AND ITS XDC DECLARES THE CDC, at every frequency (status item 159). The
 # debug crossings to the 50 MHz `sys_clk` (pc, jpc, memState -> the hang
 # detector, all through BufferCC) were only analysable because 100 MHz is
 # exactly 2x the input; at 80 MHz Vivado demands 0.091 ns of them and the first
 # 80 MHz build reported WNS -3.616 ns -- every failing path one of those
-# crossings. The SMP flow below already read the file; this one now does too,
-# so it no longer depends on the 2:1 ratio.
+# crossings. Both SDR flows read a hand-written wukong_sdr_cdc.xdc for it from
+# 2026-10-03; since 2026-12-09 the generated file declares sys_clk's domain
+# asynchronous itself (XdcGenerator), for every Xilinx design.
 jop-sdram-build: jop-sdram-generate
 	$(VIVADO_ENV) && JOP_TOP=JopSdramWukongTop JOP_PART=$(PART) \
 	  $(TIMING_DIRECTIVES) \
@@ -430,7 +436,7 @@ jop-sdram-build: jop-sdram-generate
 	  JOP_RTL=$(SDRAM_CFG_DIR)/rtl/JopSdramWukongTop.v \
 	  JOP_BIN_GLOB='$(SDRAM_CFG_DIR)/rtl/JopSdramWukongTop.v_*.bin' \
 	  JOP_PLL_TCL="$(call PLL_TCL,$(SDRAM_CFG_DIR))" \
-	  JOP_XDC="$(SDRAM_CFG_DIR)/vivado/wukong_jop_sdram.xdc $(XDC)/wukong_sdr_cdc.xdc" \
+	  JOP_XDC=$(SDRAM_CFG_DIR)/vivado/wukong_jop_sdram.xdc \
 	  JOP_SUMMARY=$(SDRAM_CFG_DIR)/rtl/JopSdramWukongTop.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
 
@@ -493,7 +499,7 @@ jop-sdram-smp-bitstream: sdr-smp-generate
 	  JOP_RTL=$(SDR_SMP_DIR)/rtl/JopSmpSdramWukongTop.v \
 	  JOP_BIN_GLOB='$(SDR_SMP_DIR)/rtl/JopSmpSdramWukongTop.v_*.bin' \
 	  JOP_PLL_TCL="$(call PLL_TCL,$(SDR_SMP_DIR))" \
-	  JOP_XDC="$(SDR_SMP_DIR)/vivado/wukong_jop_sdram.xdc $(XDC)/wukong_sdr_cdc.xdc" \
+	  JOP_XDC=$(SDR_SMP_DIR)/vivado/wukong_jop_sdram.xdc \
 	  JOP_SUMMARY=$(SDR_SMP_DIR)/rtl/JopSmpSdramWukongTop.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
 

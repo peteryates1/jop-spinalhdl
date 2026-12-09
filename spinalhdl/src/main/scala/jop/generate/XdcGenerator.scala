@@ -48,7 +48,21 @@ object XdcGenerator {
       val clk = TimingConstraints.boardClock(config)
       sb.append("# System clock\n")
       sb.append(pinConstraint(PinResolver.clockFpgaPin(config), clk.port))
-      sb.append(clk.toXdc).append("\n")
+      sb.append(clk.toXdc)
+      // THE BOARD CLOCK'S OWN DOMAIN IS ASYNCHRONOUS TO EVERY OTHER (status
+      // item 159). A Xilinx JopTop runs on a PLL output or MIG's ui_clk; the
+      // board input clocks only the heartbeat, the hang detector and the
+      // BufferCCs that feed them. Undeclared, Vivado timed those crossings as
+      // synchronous: harmless only while the system clock was an exact multiple
+      // of the input (the Wukong SDR at 100 MHz from 50), and -3.616 ns at 80.
+      // One group, so it names no clock but the one created above: alone, it is
+      // asynchronous to all others -- the PLL outputs Vivado derives from it,
+      // and MIG's clocks. SpinalHDL refuses an untagged crossing between
+      // ClockDomains at elaboration (BoardClockDomainTest), so this masks no
+      // crossing that lacks a synchroniser. It replaced the hand-written
+      // wukong_sdr_cdc.xdc, the i9+'s sdr_cdc.xdc and wukong_ddr3.xdc's
+      // `sys_clk`/`clk_pll_i` group; the DB V5 and the Alchitry Au had none.
+      sb.append(s"set_clock_groups -asynchronous -group [get_clocks ${clk.clockName}]\n\n")
     }
 
     // Reset, from the same config predicate JopTop and QsfGenerator use, so

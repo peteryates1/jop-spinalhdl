@@ -3,6 +3,14 @@
 
 # Board-level constraints for JopDdr3Top ports on Alchitry AU V2.
 # DDR3 constraints are provided by the MIG IP XDC files.
+#
+# NO JOP BUILD READS THIS FILE since 2026-12-09 (status items 149, 153): the
+# auSerial flow takes XdcGenerator's file, which also clocks `clk` -- this one
+# has no create_clock, and the flow that read it timed 197 register pins with
+# no clock at all. It stays for two reasons: the stand-alone
+# FlashProgrammerDdr3Top reads it (`make flash-programmer`, the usb_* names,
+# still with no clock constraint), and ConstraintDriftTest holds the
+# generated auSerial pins to the ser_* lines below.
 
 set_property PACKAGE_PIN N14 [get_ports {clk}]
 set_property IOSTANDARD LVCMOS33 [get_ports {clk}]

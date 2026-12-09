@@ -101,12 +101,24 @@ $(MIG_XCI): vivado/ip/mig.prj vivado/tcl/create_mig.tcl
 	$(RUN_VIVADO) vivado/tcl/create_mig.tcl
 	@echo "=== MIG IP generated ==="
 
-project: $(GEN_STAMP) $(MIG_XCI)
+# THE XDC IS GENERATED (status items 149, 153), from the config the RTL comes
+# from, so it rides on the same stamp. This flow read the tracked
+# alchitry_au_v2.xdc, which has no create_clock: `clk` was no clock at all,
+# 197 register pins had none, and the build reported MET over what was left.
+# The generated file clocks it (sys_clk) and declares its domain asynchronous
+# (item 159). The tracked file stays: the flash programmer reads it, and
+# ConstraintDriftTest holds the generated pins to it. ABSOLUTE path: the
+# recipe runs from the repo root.
+GEN_XDC    = $(VIVADO_PRJ)/alchitry_au_v2.xdc
+$(GEN_XDC): $(GEN_STAMP)
+	cd $(PROJECT_ROOT) && sbt "runMain jop.generate.XdcGeneratorMain $(CFG) --write $(abspath $(GEN_XDC))"
+
+project: $(GEN_STAMP) $(GEN_XDC) $(MIG_XCI)
 	JOP_PROJ=jop_ddr3 JOP_PART=$(PART) JOP_TOP=JopDdr3Top \
 	  JOP_BUILD_DIR=$(CFG_DIR)/vivado/build \
 	  JOP_RTL=$(CFG_DIR)/rtl/JopDdr3Top.v \
 	  JOP_BIN_GLOB='$(CFG_DIR)/rtl/JopDdr3Top*.bin' \
-	  JOP_XDC=$(XDC)/alchitry_au_v2.xdc \
+	  JOP_XDC=$(GEN_XDC) \
 	  JOP_IP=$(MIG_XCI) \
 	  JOP_PLL_TCL="$(wildcard $(CFG_DIR)/ip/*.tcl)" \
 	  JOP_IP_GEN_TARGET=yes JOP_GEN_HINT="run: make generate" \

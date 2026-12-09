@@ -225,10 +225,10 @@ class XilinxDesignPllTest extends AnyFunSuite {
     // A constraint naming one the design does not make matches nothing, and
     // Vivado only warns.
     val old = """clk_(100|125|200)(_shift)?_(sdr|ddr3|bram)_clk""".r
-    for (f <- Seq("fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_sdr_cdc.xdc",
-                  "fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_ddr3.xdc",
-                  "fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_dual_post_synth.tcl",
-                  "fpga/colorlight-db-i9plus/constraints/sdr_cdc.xdc"))
+    // wukong_sdr_cdc.xdc and the i9+'s sdr_cdc.xdc were deleted 2026-12-09:
+    // XdcGenerator declares their group (status item 159).
+    for (f <- Seq("fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_ddr3.xdc",
+                  "fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_dual_post_synth.tcl"))
       assert(old.findFirstIn(read(f)).isEmpty, s"$f still names ${old.findFirstIn(read(f)).getOrElse("")}")
   }
 }

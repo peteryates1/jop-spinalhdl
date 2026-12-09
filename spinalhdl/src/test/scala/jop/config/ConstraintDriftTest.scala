@@ -13,9 +13,11 @@ import org.scalatest.funsuite.AnyFunSuite
  *
  * WHY THIS EXISTS. Almost no board build reads a hand-written pin file any
  * more: the Quartus projects, XDCs and LPFs are generated from the board
- * definitions. (The exceptions: the Alchitry Au reads alchitry_au_v2.xdc, the
- * Wukong's DDR3 builds read wukong_ddr3.xdc beside the generated XDC, and its
- * dual build reads wukong_dual.xdc.) The hand-written files that survive are
+ * definitions. (The exception: the Wukong's dual build reads wukong_dual.xdc.
+ * Since 2026-12-09 the Alchitry Au's JOP flow no longer reads
+ * alchitry_au_v2.xdc, nor the Wukong's DDR3 builds wukong_ddr3.xdc -- items 149
+ * and 153; check-generated-deps.sh declares every tracked read by flow.) The
+ * hand-written files that survive are
  * therefore, mostly, not what the build reads; they are the known-good
  * reference the generator is checked against. Keep them for that reason --
  * deleting one as "unused" removes the only thing that would notice the
@@ -343,8 +345,8 @@ object ConstraintDriftTest {
   private val dbV5SdVga = Seq("sd_clk", "sd_cmd", "sd_dat_0", "sd_dat_1", "sd_dat_2", "sd_dat_3",
     "vga_hs", "vga_vs", "vga_r", "vga_g", "vga_b")
 
-  /** The DDR3 build's own hand-written XDC, read BESIDE the generated one: it
-    * still carries a copy of the Ethernet and SD pins, so the two must agree. */
+  /** The DDR3 builds' hand-written XDC, read BESIDE the generated one until
+    * 2026-12-09 (item 149): it carries a copy of the Ethernet and SD pins. */
   private val wukongDdr3Xdc = Oracle(s"$wukongDir/wukong_ddr3.xdc", Vivado)
   /** The Wukong's Ethernet and SD pins, extracted from wukong_ddr3.xdc for the
     * SDR flow (dropped from the build 2026-09-10, item 57). Names from a top
@@ -353,8 +355,9 @@ object ConstraintDriftTest {
     rename = Map("e_mdio" -> "e_mdio[0]", "sd_cmd" -> "sd_cmd[0]", "sd_dat_0" -> "sd_dat_0[0]",
       "sd_dat_1" -> "sd_dat_1[0]", "sd_dat_2" -> "sd_dat_2[0]", "sd_dat_3" -> "sd_dat_3[0]"))
 
-  /** The Alchitry Au build still READS this file; the generator's XDC is
-    * compared with it, not used. */
+  /** The Alchitry Au's JOP build read this file until 2026-12-09 (items 149,
+    * 153) and now reads the generator's; the stand-alone flash programmer
+    * still reads it. */
   private val alchitryAu = Oracle("fpga/alchitry-au/vivado/constraints/alchitry_au_v2.xdc", Vivado,
     complete = true, notInDesign = Map(
       "usb_rx" -> "an alias of ser_rxd on the same ball, for tops that name it so",

@@ -3,6 +3,12 @@
 
 # QMTECH XC7A100T Wukong V3 — JOP DDR3 constraints (full: base + Ethernet + SD)
 # DDR3 pin constraints are handled by the MIG IP XDC files.
+#
+# NO BUILD READS THIS FILE since 2026-12-09 (status item 149). The DDR3 flows
+# read it beside the generated base file for its three clock groups below;
+# XdcGenerator now makes e_rxc, the PLL's Ethernet clock and sys_clk each
+# asynchronous to every other clock, and places the same Ethernet and SD pins.
+# It stays as ConstraintDriftTest's oracle for those pins (wukongFull).
 
 # Base constraints (clk, reset, UART, LEDs, config)
 # NO `source` HERE. Vivado does not support it inside a file read by read_xdc:

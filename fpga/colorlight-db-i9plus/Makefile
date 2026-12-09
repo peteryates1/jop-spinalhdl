@@ -73,13 +73,16 @@ TIMING_DIRECTIVES := JOP_SYNTH_DIRECTIVE=PerformanceOptimized JOP_SYNTH_RETIMING
                     JOP_PHYS_OPT_DIRECTIVE=AggressiveExplore JOP_ROUTE_DIRECTIVE=AggressiveExplore
 endif
 
+# The generated XDC is the only constraint file (status item 159): it declares
+# the board clock's domain asynchronous, which constraints/sdr_cdc.xdc, a copy
+# of the Wukong's hand-written exclusion, did until 2026-12-09.
 build: $(GEN_STAMP) $(GEN_XDC)
 	$(VIVADO_ENV) && JOP_TOP=$(TOP) JOP_PART=$(PART) $(TIMING_DIRECTIVES) \
 	  JOP_BUILD_DIR=$(VIVADO_BUILD) \
 	  JOP_RTL=$(CFG_DIR)/rtl/$(TOP).v \
 	  JOP_BIN_GLOB='$(CFG_DIR)/rtl/$(TOP).v_*.bin' \
 	  JOP_PLL_TCL="$(wildcard $(CFG_DIR)/ip/*.tcl)" \
-	  JOP_XDC="$(GEN_XDC) $(CURDIR)/constraints/sdr_cdc.xdc" \
+	  JOP_XDC="$(GEN_XDC)" \
 	  JOP_SUMMARY=$(SUMMARY) \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
 
