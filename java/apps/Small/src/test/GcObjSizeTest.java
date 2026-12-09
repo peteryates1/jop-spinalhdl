@@ -82,6 +82,11 @@ public class GcObjSizeTest {
 		JVMHelp.wr("obj_words live_handles live_words pause_ms mark_ms compact_ms sort_ms slide_ms copy_ms passes\n");
 
 		int bad = 0;
+		// Rows that fitted and were checked. The verdict line carries it, so a
+		// run whose heap held fewer sizes than intended cannot read as a full
+		// pass: `make -C java jopsim-gc` wants "OBJSIZE OK 5 rows" (status
+		// item 150).
+		int rows = 0;
 
 		for (int s = 0; s < SIZES.length; ++s) {
 			int size = SIZES[s];
@@ -134,6 +139,7 @@ public class GcObjSizeTest {
 					++bad;
 				}
 			}
+			++rows;
 		}
 
 		live = null;
@@ -141,8 +147,17 @@ public class GcObjSizeTest {
 		JVMHelp.wr("corrupt "); wrInt(bad);
 		JVMHelp.wr(", bad handles "); wrInt(GC.gcBadHandleCnt);
 		JVMHelp.wr("\n");
+		if (GC.gcBadHandleCnt != 0) {
+			// What the compactor dropped: the first bad handle's details.
+			JVMHelp.wr("first bad handle "); wrInt(GC.gcBadHandle);
+			JVMHelp.wr(" size "); wrInt(GC.gcBadHandleSize);
+			JVMHelp.wr(" type "); wrInt(GC.gcBadHandleType);
+			JVMHelp.wr(" alen "); wrInt(GC.gcBadHandleAlen);
+			JVMHelp.wr(" ptr "); wrInt(GC.gcBadHandlePtr);
+			JVMHelp.wr("\n");
+		}
 		if (bad == 0 && GC.gcBadHandleCnt == 0) {
-			JVMHelp.wr("OBJSIZE OK\n");
+			JVMHelp.wr("OBJSIZE OK "); wrInt(rows); JVMHelp.wr(" rows\n");
 		} else {
 			JVMHelp.wr("OBJSIZE FAIL\n");
 		}

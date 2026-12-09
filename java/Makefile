@@ -192,8 +192,11 @@ jopsim-doall: tools runtime
 #                     ~71M cycles, too long for the RTL in CI -- status item 150)
 #   GcObjSizeTest     12,024 live arrays of 2 to 200 words, every one intact
 #                     after each major collection (item 24). 32 MB, so all five
-#                     sizes fit: at JopSim's default 1 MB only the first does
-#                     and the verdict is "1 rows". ~213M bytecodes, ~45 s.
+#                     sizes fit. ~213M bytecodes, ~45 s. At JopSim's default
+#                     1 MB only the first fits, the rest throw OutOfMemoryError,
+#                     and the compactor then finds a bad handle (an int[40]
+#                     whose data pointer runs past the heap): OBJSIZE FAIL.
+#                     Found 2026-12-09, JopSim only, not yet seen on the RTL.
 # Each entry is app:VERDICT[:memwords[:budget]] (VERDICT's _ are spaces). A
 # verdict carries its own COUNT where the app has one -- checks, or rows
 # measured -- so a test that silently loses a case cannot print it (status

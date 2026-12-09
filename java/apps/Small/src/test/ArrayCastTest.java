@@ -27,8 +27,12 @@ public class ArrayCastTest {
 
 	static Object obj;          // kept in a static so nothing is folded away
 	static int fails;
+	/** Checks run. The verdict line carries it, so a deleted check cannot
+	 *  pass silently: CI wants "ARRAYCAST OK 36 checks" (status item 150). */
+	static int checks;
 
 	static void check(String what, boolean got, boolean want) {
+		++checks;
 		JVMHelp.wr(what);
 		if (got == want) {
 			JVMHelp.wr(" ok\n");
@@ -209,10 +213,14 @@ public class ArrayCastTest {
 		check("StringBuf inst Cloneable", obj instanceof Cloneable, false);
 
 		JVMHelp.wr("fails ");
+		JVMHelp.wr(Integer.toString(fails));
+		JVMHelp.wr("\n");
 		if (fails == 0) {
-			JVMHelp.wr("0\nARRAYCAST OK\n");
+			JVMHelp.wr("ARRAYCAST OK ");
+			JVMHelp.wr(Integer.toString(checks));
+			JVMHelp.wr(" checks\n");
 		} else {
-			JVMHelp.wr("some\nARRAYCAST FAIL\n");
+			JVMHelp.wr("ARRAYCAST FAIL\n");
 		}
 		JVMHelp.wr("ArrayCastTest done\n");
 	}

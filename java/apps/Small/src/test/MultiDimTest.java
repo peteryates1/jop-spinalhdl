@@ -28,6 +28,10 @@ import com.jopdesign.sys.*;
 public class MultiDimTest {
 
 	static int fails;
+	/** Checks run. The verdict line carries it, so a deleted check cannot
+	 *  pass silently: `make -C java jopsim-gc` wants "MULTIDIM OK 10 checks"
+	 *  (status item 150). */
+	static int checks;
 
 	// Held in statics so the nests are traced as roots across collections.
 	static int[][][] i3;
@@ -38,6 +42,7 @@ public class MultiDimTest {
 	static class Cell { int v; }
 
 	static void check(String what, boolean ok) {
+		++checks;
 		JVMHelp.wr(what);
 		if (ok) {
 			JVMHelp.wr(" ok\n");
@@ -173,7 +178,9 @@ public class MultiDimTest {
 		check("2-D int, after GC ", ok2b);
 
 		if (fails == 0 && GC.gcBadHandleCnt == 0) {
-			JVMHelp.wr("MULTIDIM OK\n");
+			JVMHelp.wr("MULTIDIM OK ");
+			JVMHelp.wr(Integer.toString(checks));
+			JVMHelp.wr(" checks\n");
 		} else {
 			JVMHelp.wr("MULTIDIM FAIL\n");
 		}

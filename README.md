@@ -230,8 +230,10 @@ make -C java jopsim-hello
 make -C java jopsim-doall
 
 # 3d. Run the generational collector in JopSim: the card-marking barrier, typed
-#     arrays across minor GCs, and young objects reachable only from tenure.
-#     Prints "PASS: JopSim ran the generational collector: 3 apps"
+#     arrays across minor GCs, young objects reachable only from tenure,
+#     multi-dimensional arrays after churn and mark-compacts, and 12,024 live
+#     arrays of 2 to 200 words in 32 MB. About 2 minutes.
+#     Prints "PASS: JopSim ran the generational collector: 5 apps"
 make -C java jopsim-gc
 
 # 3e. JopSim's timer and interrupts decide as the RTL's do, and two runs agree.

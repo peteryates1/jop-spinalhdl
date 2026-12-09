@@ -340,7 +340,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | JopSmpCacheStressSim | 2 | SmpCacheTest | Cross-core A$/O$ snoop invalidation (20 rounds) |
 | JopJvmTestsSmpBramSim | 2 | JvmTests (DoAll) | 52/53 JVM tests under arbitration pressure |
 | JopIhluNCoreHelloWorldSim | 2 | NCoreHelloWorld | IHLU per-object locking |
-| JopIhluGcBramSim | 2 | HelloWorld (GC) | IHLU + GC drain mechanism |
+| JopIhluGcBramSim | 2 | SmpGcTest | IHLU + GC drain mechanism; `verified != 0` proves core 1 ran; deep-stack root (CI, DeepAll entry) |
 
 ### 3.2 Missing SMP Tests
 
@@ -471,7 +471,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | JopSmpBramSim | BRAM | Small (GC) | 20M | SMP GC |
 | JopSmpCacheStressSim | BRAM (2-core) | SmpCacheTest | 20M | Cross-core A$/O$ snoop (20 rounds) |
 | JopIhluNCoreHelloWorldSim | BRAM | NCoreHelloWorld | 40M | IHLU per-object locking (2-core) |
-| JopIhluGcBramSim | BRAM (2-core) | HelloWorld (GC) | 100M | IHLU + GC drain mechanism |
+| JopIhluGcBramSim | BRAM (2-core) | SmpGcTest | 100M | IHLU + GC drain mechanism (CI, DeepAll entry) |
 
 #### FPU Simulations
 
