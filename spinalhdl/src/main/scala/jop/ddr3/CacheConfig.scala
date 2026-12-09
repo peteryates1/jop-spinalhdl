@@ -26,7 +26,13 @@ case class CacheConfig(
     // miss is outstanding; larger values let the misses themselves overlap.
     // Only reachable when idWidth > 0 — an id-less master gets in-order
     // responses, and that means one request at a time. See LruCacheCore.
-    mshrCount: Int = 1
+    mshrCount: Int = 1,
+    // Register each request before the command FIFO (status item 200). The
+    // request arrives combinationally from a core's memory controller through
+    // the BMB arbiter and the bridge; unregistered, that route ended in the
+    // FIFO's write port in the same cycle and was the A-E115FB 2-core's
+    // critical path at every failing seed. One cycle on each request.
+    registerRequest: Boolean = true
 ) {
   require(dataWidth % 8 == 0, "dataWidth must be byte-aligned")
   require(setCount > 0 && ((setCount & (setCount - 1)) == 0), "setCount must be a power of two")

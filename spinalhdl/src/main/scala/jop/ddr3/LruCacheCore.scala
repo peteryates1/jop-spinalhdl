@@ -102,7 +102,15 @@ class LruCacheCore(config: CacheConfig = CacheConfig()) extends Component {
 
   // --- FIFOs ---
   val cmdFifo = StreamFifo(CacheReq(addrWidth, dataWidth, config.idWidth), 4)
-  cmdFifo.io.push << io.frontend.req
+  // REGISTERED BEFORE THE FIFO (status item 200). A request came straight from
+  // a core's memory controller, through the BMB arbiter and the bridge, into
+  // the FIFO's write port in one cycle: core 1's `addrReg` -> `cmdFifo` was the
+  // A-E115FB 2-core's worst path at every failing fitter seed, and which seed
+  // passed moved with unrelated edits. The FIFO's read side stays synchronous
+  // (its head feeds the tag RAM's address, already a critical path), so this
+  // costs one cycle per request rather than trading one path for another.
+  val reqIn = if (config.registerRequest) io.frontend.req.stage() else io.frontend.req
+  cmdFifo.io.push << reqIn
 
   // Frontend responses are queued, not held in a single register: a hit served
   // under an outstanding miss and the miss's own completion are produced by
@@ -548,7 +556,9 @@ class LruCacheCore(config: CacheConfig = CacheConfig()) extends Component {
         // No frontend work pending: service a block-fill request if one is held.
         // It takes over memRsp wholesale, so nothing else may be outstanding.
         if (config.hasFill) {
-          when(io.fill.get.cmd && io.fill.get.end > io.fill.get.start && !outstandingWork) {
+          // ...and none on its way into the FIFO either (item 200's register):
+          // a fill must not overtake a request already accepted.
+          when(io.fill.get.cmd && io.fill.get.end > io.fill.get.start && !outstandingWork && !reqIn.valid) {
             fillActive    := True
             fillStartWord := io.fill.get.start
             fillEndWord   := io.fill.get.end
