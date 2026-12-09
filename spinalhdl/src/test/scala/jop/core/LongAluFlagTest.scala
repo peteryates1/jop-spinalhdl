@@ -17,31 +17,31 @@ import jop.JopPipeline
 import jop.config.{JopCoreConfig, TestPresets}
 
 /**
- * THE LONG COMPUTE UNIT'S BASE ALU IS BUILT ONLY WHEN SOMETHING DISPATCHES TO
- * IT -- status item 12.
+ * THE LONG COMPUTE UNIT'S BASE ALU HAS ITS OWN FLAGS, AND THE PIPELINE SETS
+ * THEM FROM WHAT DISPATCHES TO IT -- status item 12.
  *
  * `LongComputeUnitConfig` had a flag for each of `lmul`, `ldiv`, `lrem` and the
  * shifts, but none for its base ALU: `ladd`/`lsub`/`lneg` (the 64-bit adder) and
- * `lcmp` (the signed compare). Those two states were unconditional. So a
- * pipeline whose long bytecodes all ran in microcode still built them, and
- * anyone who set every `with*` flag false expecting an empty unit got the ALU
- * anyway. `FloatComputeUnitConfig.withAdd` and the DCU's `withAdd`/`withDcmp`
- * had no such hole.
+ * `lcmp` (the signed compare). Those two states were unconditional, so anyone
+ * who set every `with*` flag false expecting an empty unit got the ALU anyway.
+ * `FloatComputeUnitConfig.withAdd` and the DCU's `withAdd`/`withDcmp` had no
+ * such hole.
  *
- * The flags are `withAdd` (ladd, lsub, lneg -- `lneg_hw` is `0 - x` through
- * the LCU's subtract) and `withLcmp` (lcmp). Both default true, so a
- * `LongComputeUnitConfig()` is the unit it always was. `JopPipeline` sets them
- * from `JopCoreConfig.needsLongAdd`/`needsLongCmp`, the same way it sets the
- * FCU's `withAdd` from `needsFloatCompute`. The jump table reads the same
- * `bytecodes` map, so the hardware and the routing cannot disagree. A bytecode
- * routed to its `_hw` handler has its unit state built. One routed to `_sw`
- * runs pure microcode that never issues `sthw`, and its state is not built.
+ * The flags are `withAdd` (ladd, lsub, lneg) and `withLcmp` (lcmp). Both
+ * default true, so a `LongComputeUnitConfig()` is the unit it always was.
+ * `JopPipeline` sets them from `JopCoreConfig.needsLongAdd`/`needsLongCmp`, as
+ * it sets the FCU's `withAdd` from `needsFloatCompute`.
+ *
+ * THE ADDER STAYS ON EVERY PRESET. `lneg_sw` falls through into `ladd_hw`
+ * (`sthw CU_LADD`), so `lneg = mc` needs the adder, and `lneg` is IMP_ASM:
+ * always mc or hw. Only the compare follows its bytecode. With the adder gated
+ * on `isHw` alone, the JVM suite fell from 68/68 to 58/68, item 17's failures.
+ * MicrocodeCuReachabilityTest holds the predicates to the microcode.
  *
  * PROVED RED 2026-12-09 on ce37f84b: the default-config pipeline's
- * LongComputeUnit carried both LADD_EXEC and LCMP_EXEC, so "a pipeline whose
- * long ops are microcode builds no base ALU" failed. The `lneg`-only and
- * `lcmp`-only pipelines carried the state they should not have. The other
- * tests did not compile there: the flags and predicates did not exist.
+ * LongComputeUnit carried LCMP_EXEC although lcmp routes to lcmp_sw, and an
+ * lneg-only pipeline carried the compare as well. The flag tests did not
+ * compile there: the flags and predicates did not exist.
  */
 class LongAluFlagTest extends AnyFunSuite {
 
@@ -114,11 +114,12 @@ class LongAluFlagTest extends AnyFunSuite {
     assert(run(empty, CuOp.Lcu.LCMP) == ((BigInt(0), 0)), "the empty unit still compares")
   }
 
-  test("a pipeline whose long ops are microcode builds no base ALU, and routes them to _sw") {
+  test("a pipeline whose long ops are microcode builds the adder lneg_sw needs and no compare, and routes to _sw") {
     val cfg = JopCoreConfig()   // ladd/lsub/lneg/lcmp default to Microcode
-    assert(!cfg.needsLongAdd && !cfg.needsLongCmp)
+    assert(cfg.needsLongAdd, "lneg = mc falls through into ladd_hw: the adder is needed")
+    assert(!cfg.needsLongCmp)
     val lcu = pipelineLcu(cfg)
-    assert(!hasAdd(lcu), "LADD_EXEC is built, though no bytecode dispatches to it")
+    assert(hasAdd(lcu), "LADD_EXEC is missing, but lneg_sw reaches it")
     assert(!hasCmp(lcu), "LCMP_EXEC is built, though no bytecode dispatches to it")
     val jt = cfg.resolveJumpTable
     for ((name, op) <- addOps :+ ("lcmp" -> LCMP))
@@ -141,7 +142,7 @@ class LongAluFlagTest extends AnyFunSuite {
     val negOnly = pipelineLcu(JopCoreConfig(bytecodes = Map("lneg" -> "hw")))
     assert(hasAdd(negOnly) && !hasCmp(negOnly), "lneg = hw needs the subtractor and nothing else")
     val cmpOnly = pipelineLcu(JopCoreConfig(bytecodes = Map("lcmp" -> "hw")))
-    assert(!hasAdd(cmpOnly) && hasCmp(cmpOnly), "lcmp = hw needs the compare and nothing else")
+    assert(hasCmp(cmpOnly), "lcmp = hw needs the compare")
   }
 
   test("every preset builds the base ALU for each long op it routes to _hw") {
