@@ -53,7 +53,13 @@ case class IntegerComputeUnit(config: IntegerComputeUnitConfig = IntegerComputeU
   // ========================================================================
   // Registers — all declared unconditionally; unused ones optimized away
   // ========================================================================
-  val resultReg = Reg(UInt(64 bits)) init (0)
+  // Assigned only by the multiply and divide states, so a unit with neither
+  // (the default core: imul in microcode) never assigns it and it is the
+  // constant 0 it is initialised to. Without the tag SpinalHDL's first
+  // elaboration pass refused it as an UNASSIGNED REGISTER and restarted with
+  // scala trace, which made it a warning -- the "Elaboration failed (2
+  // errors)" banner every simulation printed (status item 115).
+  val resultReg = Reg(UInt(64 bits)).init(0).allowUnsetRegToAvoidLatch()
   val opcodeReg = Reg(UInt(2 bits)) init (0)
   val opaReg    = Reg(UInt(32 bits)) init (0)
   val opbReg    = Reg(UInt(32 bits)) init (0)
