@@ -192,18 +192,22 @@ jopsim-doall: tools runtime
 #                     ~71M cycles, too long for the RTL in CI -- status item 150)
 #   GcObjSizeTest     12,024 live arrays of 2 to 200 words, every one intact
 #                     after each major collection (item 24). 32 MB, so all five
-#                     sizes fit. ~213M bytecodes, ~45 s. At JopSim's default
-#                     1 MB only the first fits, the rest throw OutOfMemoryError,
-#                     and the compactor then finds a bad handle (an int[40]
-#                     whose data pointer runs past the heap): OBJSIZE FAIL.
-#                     Found 2026-12-09, JopSim only, not yet seen on the RTL.
+#                     sizes fit. ~213M bytecodes, ~45 s. (At JopSim's default
+#                     1 MB only the first fits; that run found item 202.)
+#   GcOomTest         the heap survives OutOfMemoryError: filled to it at six
+#                     sizes from 2 to 3000 words, at the default 1 MB, every
+#                     array intact, no bad handle, no survivor too big to
+#                     promote, and the next allocation works. RED before item
+#                     202's fix (allocGen chose the nursery before a collection
+#                     shrank it). ~88M bytecodes, ~25 s.
 # Each entry is app:VERDICT[:memwords[:budget]] (VERDICT's _ are spaces). A
 # verdict carries its own COUNT where the app has one -- checks, or rows
 # measured -- so a test that silently loses a case cannot print it (status
 # item 150: ArrayCastTest's "36 checks" was a claim no output could falsify).
 JOPSIM_GC_BUDGET ?= 200000000
 JOPSIM_GC_APPS   := CardMarkTest:CARD_OK MultiArrayGcTest:MULTIARRAY_GC_OK GenBarrierTest:GENBARRIER_OK \
-	MultiDimTest:MULTIDIM_OK_10_checks GcObjSizeTest:OBJSIZE_OK_5_rows:8388608:400000000
+	MultiDimTest:MULTIDIM_OK_10_checks GcObjSizeTest:OBJSIZE_OK_5_rows:8388608:400000000 \
+	GcOomTest:GCOOM_OK_6_sizes
 
 jopsim-gc: tools runtime
 	@fail=0; for t in $(JOPSIM_GC_APPS); do \

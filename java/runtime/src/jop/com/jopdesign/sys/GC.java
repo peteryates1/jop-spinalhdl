@@ -2408,11 +2408,10 @@ public class GC {
 	 * OFF_TYPE and OFF_MTAB_ALEN.
 	 */
 	static int allocGen(int size) {
-		boolean tenure = size > (nurseryTop - nurseryBase);   // bigger than the whole nursery
 		// Collect when the nursery is full OR when enough young objects have
 		// accumulated to put the sweep over budget — whichever comes first. The
 		// second condition is what actually bounds the pause.
-		if (!tenure && (nurseryAllocPtr - size < nurseryBase
+		if (size <= (nurseryTop - nurseryBase) && (nurseryAllocPtr - size < nurseryBase
 				|| (MINOR_TARGET_US > 0 && youngObjects >= MAX_YOUNG_OBJECTS))) {
 			minorGc();                                        // reclaim nursery (+ dead young handles)
 		}
@@ -2420,6 +2419,18 @@ public class GC {
 			minorGc();
 			if (freeList == 0) { majorGc(); if (freeList == 0) throw OOMError; }
 		}
+		// WHERE THE DATA GOES IS DECIDED ONLY NOW, after every collection above
+		// (status item 202). A minor GC that cannot promote the whole nursery
+		// runs a major one, and a major one on a nearly full heap re-carves the
+		// nursery SMALLER -- half of what is left. Decided before the
+		// collections, an object bigger than that new nursery was still put in
+		// it: its data ran below nurseryBase into tenure, the next minor GC
+		// found a survivor larger than the nursery and left it there
+		// (gcBadYoungCnt) to be overwritten, and at a 1 MB heap the collector's
+		// own statics were overwritten too. GcOomTest is the guard.
+		// Every collection leaves the nursery empty, and if none ran the first
+		// test above found room, so an object no bigger than the nursery fits.
+		boolean tenure = size > (nurseryTop - nurseryBase);   // bigger than the whole nursery
 		int data;
 		if (tenure) {
 			if (allocPtr - size < copyPtr) { majorGc(); }
