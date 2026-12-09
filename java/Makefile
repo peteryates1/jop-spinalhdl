@@ -270,5 +270,5 @@ clean:
 	$(MAKE) -C tools clean
 	$(MAKE) -C runtime clean
 	$(MAKE) -C apps/Smallest clean
-	$(MAKE) -C apps/Small clean
+	$(MAKE) -C apps/Small clean-all
 	$(MAKE) -C apps/InterruptTest clean

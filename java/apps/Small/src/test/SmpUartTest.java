@@ -15,7 +15,7 @@ import com.jopdesign.sys.Native;
  * toggling the watchdog LED. Core 0 also drives ser_txd (CP2102N) as usual.
  * All cores' TXD lines are routed to JP1 header pins for the Pico debug probe.
  *
- * Build: cd java/apps/Small && make clean && make all APP_NAME=SmpUartTest
+ * Build: make -C java/apps/Small clean all APP_NAME=SmpUartTest
  */
 public class SmpUartTest implements Runnable {
 	private static final int WD_INTERVAL = 500000;  // ~500ms in microseconds

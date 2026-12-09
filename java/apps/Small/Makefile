@@ -29,11 +29,23 @@ APP_SRC := src
 # because config.mk always sets JAVA_OUT -- but `make ... JAVA_OUT=` put the
 # build straight back beside the source. An unreachable fallback to the old
 # layout is still a way back into it.
+#
+# ONE WORK DIRECTORY PER APP (status item 13). This directory holds many apps
+# -- HelloWorld by default, GcStressTest, NCoreHelloWorld, CardMarkTest and the
+# rest by APP_NAME= -- and their images sit side by side in BUILD_DIR, where
+# other flows read them (HelloWorld.jop is the BRAM GC presets' embedded
+# image). The intermediates used to be shared too, and `clean` was
+# `rm -rf $(BUILD_DIR)`: cleaning any one app deleted every app's image. Each
+# app now compiles into its own APP_WORK_DIR, so `clean` can remove exactly
+# what this app's build made; `clean-all` removes the lot.
 BUILD_DIR := $(JAVA_OUT)/apps/$(APP_DIR_NAME)
-CLASSES_DIR := $(BUILD_DIR)/classes
-PP_DIR := $(BUILD_DIR)/pp
+APP_WORK_DIR := $(BUILD_DIR)/work/$(APP_NAME)
+CLASSES_DIR := $(APP_WORK_DIR)/classes
+PP_DIR := $(APP_WORK_DIR)/pp
 PP_CLASSES_DIR := $(PP_DIR)/classes
 JOP_OUT := $(JAVA_OUT)/apps/$(APP_DIR_NAME)/$(APP_NAME).jop
+# JOPizer writes these beside the image.
+JOP_SIDE := $(JOP_OUT).txt $(JOP_OUT).link.txt $(JOP_OUT).stats.txt
 
 # Classpath for tools
 LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
@@ -46,7 +58,7 @@ SRCPATH := $(subst $() $(),:,$(strip $(APP_SRC) $(GEN_SRC) $(RUNTIME_SRCS) $(EXT
 # the comment on `classes` for why it is this way round.
 BULK_SRCS := $(TARGET_SRCS) $(EXTRA_SRC)
 
-.PHONY: all classes preprocess jop clean
+.PHONY: all classes preprocess jop clean clean-all
 
 all: jop
 
@@ -69,12 +81,12 @@ all: jop
 # optional source root happens to be supplied. Hence the split -- bulk-compile
 # the runtime, name the app, and let -sourcepath pull in what it uses.
 classes:
-	mkdir -p $(CLASSES_DIR) $(BUILD_DIR)
-	find $(BULK_SRCS) -name '*.java' $(CONST_EXCLUDE) > $(BUILD_DIR)/sources.txt
+	mkdir -p $(CLASSES_DIR) $(APP_WORK_DIR)
+	find $(BULK_SRCS) -name '*.java' $(CONST_EXCLUDE) > $(APP_WORK_DIR)/sources.txt
 	$(TARGET_JAVAC) -source 1.6 -target 1.6 \
 		-sourcepath $(SRCPATH) \
 		-d $(CLASSES_DIR) \
-		@$(BUILD_DIR)/sources.txt $(APP_SRC)/$(APP_PKG)/$(APP_NAME).java
+		@$(APP_WORK_DIR)/sources.txt $(APP_SRC)/$(APP_PKG)/$(APP_NAME).java
 
 preprocess: classes
 	mkdir -p $(PP_DIR)
@@ -87,5 +99,10 @@ jop: preprocess
 		com.jopdesign.build.JOPizer \
 		-cp $(PP_CLASSES_DIR) -o $(JOP_OUT) $(APP_PKG).$(APP_NAME)
 
+# This app's products only -- see APP_WORK_DIR. `make clean APP_NAME=X` cleans X.
 clean:
-	rm -rf $(BUILD_DIR) $(JOP_OUT)
+	rm -rf $(APP_WORK_DIR) $(JOP_OUT) $(JOP_SIDE)
+
+# Every app built here (java/Makefile's `clean` uses this).
+clean-all:
+	rm -rf $(BUILD_DIR)
