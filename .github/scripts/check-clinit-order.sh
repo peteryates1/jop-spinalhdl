@@ -7,6 +7,11 @@
 #   lines, all in the <clinit> table -- the same 18 classes in another order;
 #   and the reverse tie-break link equalled the default, because HEAD's JOPizer
 #   ignored the property (this guard's anti-vacuity check).
+#   And against two scratch edits of the fixed OldClinitOrder: with the
+#   superclass dependency removed, fx-rev put ClinitSub (#1) before ClinitBase
+#   (#2); with the analysis emptied, seven of the eight DoAll edge checks and
+#   the fixture failed -- Clinit2 before Clinit2_X only in the reverse image,
+#   which is why that image exists.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
@@ -28,6 +33,9 @@
 #   3. In both images, the dependencies DoAll's sources state (below) hold.
 #      The name order alone satisfies the Clinit2 ones by accident (Clinit2 <
 #      Clinit2_X), so only the reverse image proves the analysis found them.
+#   4. A superclass's <clinit> runs before its subclass's even when the
+#      subclass's never names it (JLS 12.4.2): fixtures/clinit-order, built
+#      through java/apps/Small and linked under both tie-breaks.
 #
 # Needs the DoAll build first:
 #   make -C java JOP_PRESET=ep4cgx150Serial tools runtime
@@ -52,11 +60,20 @@ trap 'rm -rf "$scratch"' EXIT
 fail=0
 bad() { echo "  FAIL $*"; fail=1; }
 
-link() {  # link <out.jop> [jvm options...]
+link() {  # link <out.jop> [jvm options...] -- DoAll, or $MAIN from $PPDIR if set
   local o=$1; shift
   java "$@" -Dmgci=false -Djop.linker.config="$PWD/$PROPS" -classpath "$JAR:$LIBS" \
-    com.jopdesign.build.JOPizer -cp "$PP" -o "$o" jvm.DoAll >"$o.log" 2>&1 ||
+    com.jopdesign.build.JOPizer -cp "${PPDIR:-$PP}" -o "$o" "${MAIN:-jvm.DoAll}" >"$o.log" 2>&1 ||
     { tail -n 20 "$o.log"; echo "check-clinit-order: JOPizer failed for $o"; exit 1; }
+}
+before() {  # before <image> <A> <B>: A's <clinit> is in the table, ahead of B's
+  local o ia ib
+  o=$(order "$1")
+  ia=$(command grep -nxF "$2" <<<"$o" | cut -d: -f1)
+  ib=$(command grep -nxF "$3" <<<"$o" | cut -d: -f1)
+  if [ -z "$ia" ] || [ -z "$ib" ]; then bad "$(basename "$1"): $2 or $3 is not in the <clinit> table"
+  elif [ "$ia" -ge "$ib" ]; then bad "$(basename "$1"): $3's <clinit> (#$ib) runs before $2's (#$ia), which it depends on"
+  fi
 }
 order() {  # the <clinit> table's class names, one per line
   awk '/number of methods/{p=1; next} p&&!/^\t\t[0-9]+,\t\/\/\t/{exit} p{print $NF}' "$1"
@@ -97,19 +114,24 @@ com.jopdesign.sys.GC com.jopdesign.io.IOFactory
 com.jopdesign.io.IOFactory com.jopdesign.sys.RtThreadImpl
 com.jopdesign.io.IOFactory com.jopdesign.sys.Scheduler"
 for img in default rev; do
-  o=$(order "$scratch/$img.jop")
-  while read -r a b; do
-    ia=$(command grep -nxF "$a" <<<"$o" | cut -d: -f1)
-    ib=$(command grep -nxF "$b" <<<"$o" | cut -d: -f1)
-    if [ -z "$ia" ] || [ -z "$ib" ]; then bad "$img: $a or $b is not in DoAll's <clinit> table"
-    elif [ "$ia" -ge "$ib" ]; then bad "$img: $b's <clinit> (#$ib) runs before $a's (#$ia), which it depends on"
-    fi
-  done <<<"$edges"
+  while read -r a b; do before "$scratch/$img.jop" "$a" "$b"; done <<<"$edges"
 done
+
+# 4. the superclass, built through the app flow (whose clean takes only this app)
+fx=ClinitOrderFixture
+small=(make -s -C java/apps/Small JOP_CFG_DIR="build/$PRESET"
+       APP_SRC="$PWD/.github/scripts/fixtures/clinit-order" APP_PKG=test APP_NAME=$fx)
+"${small[@]}" >"$scratch/fixture.log" 2>&1 ||
+  { tail -n 20 "$scratch/fixture.log"; echo "check-clinit-order: cannot build $fx"; exit 1; }
+fxpp=java/apps/Small/$("${small[@]}" -p -n clean 2>/dev/null | sed -n 's/^PP_CLASSES_DIR := //p' | head -n 1)
+PPDIR=$fxpp MAIN=test.$fx link "$scratch/fx.jop"
+PPDIR=$fxpp MAIN=test.$fx link "$scratch/fx-rev.jop" -Djop.clinit.tiebreak=reverse
+"${small[@]}" clean >/dev/null 2>&1
+for img in fx fx-rev; do before "$scratch/$img.jop" test.ClinitBase test.ClinitSub; done
 
 if [ "$fail" -ne 0 ]; then
   echo "check-clinit-order: FAIL -- the <clinit> order must be a function of the"
   echo "       classes and their dependencies alone (OldClinitOrder, status item 142)."
   exit 1
 fi
-echo "check-clinit-order: OK -- DoAll's $n <clinit> entries are identical under 3 hash modes, dependencies first under both tie-breaks"
+echo "check-clinit-order: OK -- DoAll's $n <clinit> entries are identical under 3 hash modes; dependencies, a superclass included, first under both tie-breaks"

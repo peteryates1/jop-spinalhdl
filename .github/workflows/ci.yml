@@ -699,6 +699,14 @@ jobs:
           make -C java/apps/JvmTests APP_NAME=${{ matrix.app }}
           ls -l build/ep4cgx150Serial/java/apps/JvmTests/${{ matrix.app }}.jop
 
+      # THE IMAGE MUST NOT DEPEND ON HASHING (status item 142). Relinks the
+      # DoAll just built under three identity-hash modes and both <clinit>
+      # tie-breaks; once, on the baseline entry, since every DoAll entry links
+      # the same image.
+      - name: Check the <clinit> order is reproducible and dependencies-first
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: .github/scripts/check-clinit-order.sh
+
       # Hash the sim's inputs on EVERY run, passing or failing. Chasing the
       # item 30 intermittent failure, the only evidence that the failing run's
       # DoAll.jop matched the passing run's was `ls -l` size — and equal size is

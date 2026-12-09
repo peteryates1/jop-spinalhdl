@@ -42,6 +42,7 @@ import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.util.InstructionFinder;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -49,6 +50,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Find a correct order of static class initializers (<clinit>)
@@ -69,6 +71,16 @@ public class OldClinitOrder extends AppVisitor {
 		OldMethodInfo mi = getCli().getMethodInfo(OldAppInfo.clinitSig);
 		if (mi!=null) {
 			Set depends = findDependencies(getCli(), mi, false);
+			// A SUPERCLASS IS INITIALISED FIRST (JLS 12.4.2, step 7). The
+			// analysis above sees only what the <clinit> itself references,
+			// and a subclass initialiser need not mention its superclass at
+			// all -- so this ordering, which every JVM guarantees, was left
+			// to chance (status item 142).
+			for (OldClassInfo sup = getCli().superClass; sup != null; sup = sup.superClass) {
+				if (sup != getCli() && sup.getMethodInfo(OldAppInfo.clinitSig) != null) {
+					depends.add(sup);
+				}
+			}
 			clinit.put(getCli(), depends);
 		}
 	}	
@@ -201,68 +213,109 @@ public class OldClinitOrder extends AppVisitor {
 		return depends;
 	}
 	/**
-	 * Print the dependency for debugging. Not used at the moment.
-	 *
+	 * The classes with a <clinit>, by name: the one order in this class that
+	 * does not depend on hashing.
+	 */
+	private TreeMap byName() {
+		TreeMap m = new TreeMap();
+		Iterator it = clinit.keySet().iterator();
+		while (it.hasNext()) {
+			OldClassInfo c = (OldClassInfo) it.next();
+			m.put(c.clazz.getClassName(), c);
+		}
+		return m;
+	}
+
+	/**
+	 * Print the dependencies, sorted by name so a build log is reproducible
+	 * too.
 	 */
 	private void printDependency() {
 
-		Set cliSet = clinit.keySet();
-		Iterator itCliSet = cliSet.iterator();
+		Iterator itCliSet = byName().values().iterator();
 		while (itCliSet.hasNext()) {
 		
 			OldClassInfo clinf = (OldClassInfo) itCliSet.next();
 			System.out.println("Class "+clinf.clazz.getClassName());
-			Set depends = (Set) clinit.get(clinf);
-				
-			Iterator it = depends.iterator();
-			while(it.hasNext()) {
+			TreeMap deps = new TreeMap();
+			Iterator it = ((Set) clinit.get(clinf)).iterator();
+			while (it.hasNext()) {
 				OldClassInfo clf = (OldClassInfo) it.next();
-				System.out.println("\tdepends "+clf.clazz.getClassName());
+				deps.put(clf.clazz.getClassName(), clf);
+			}
+			it = deps.keySet().iterator();
+			while(it.hasNext()) {
+				System.out.println("\tdepends "+it.next());
 			}
 		}
 	}
 	
 	/**
-	 * Find a 'correct' oder for the static <clinit>.
+	 * Find a 'correct' order for the static <clinit>.
 	 * Throws an error on cyclic dependencies.
-	 * 
+	 *
+	 * THE ORDER IS A FUNCTION OF THE CLASS NAMES AND THEIR DEPENDENCIES ONLY
+	 * (status item 142). It used to append ready classes in the iteration order
+	 * of a HashMap keyed by OldClassInfo, which hashes by identity, so a change
+	 * to the tool's own classpath (d31ee3b) reordered every image's <clinit>
+	 * table. Now: repeatedly take the ready class -- every dependency already
+	 * placed -- whose name sorts first. That is the lexicographically least
+	 * topological order, the same for any JVM, classpath or hash.
+	 *
+	 * -Djop.clinit.tiebreak=reverse takes the name that sorts LAST instead.
+	 * Both are valid orders for the dependencies the analysis FOUND; an app
+	 * that passes under one and fails under the other has a dependency the
+	 * analysis missed. .github/scripts/check-clinit-order.sh uses it so that a
+	 * dependency it checks cannot be satisfied by the name order alone.
+	 *
 	 * @return the ordered list of classes
 	 */
 	public List findOrder() {
 
 		printDependency();
-		
-		Set cliSet = clinit.keySet();
+
+		String tiebreak = System.getProperty("jop.clinit.tiebreak", "name");
+		boolean reverse;
+		if (tiebreak.equals("name")) {
+			reverse = false;
+		} else if (tiebreak.equals("reverse")) {
+			reverse = true;
+		} else {
+			throw new Error("-Djop.clinit.tiebreak=" + tiebreak
+					+ ": expected name or reverse");
+		}
+
+		List pending = new ArrayList(byName().values());
+		if (reverse) {
+			java.util.Collections.reverse(pending);
+		}
+		Set placed = new HashSet();
 		List order = new LinkedList();
-		int maxIter = cliSet.size();
 
-		// maximum loop bound detects cyclic dependency
-		for (int i=0; i<maxIter && cliSet.size()!=0; ++i) {
-
-			Iterator itCliSet = cliSet.iterator();
-			while (itCliSet.hasNext()) {			
-				OldClassInfo clinf = (OldClassInfo) itCliSet.next();
-				Set depends = (Set) clinit.get(clinf);
-				if (depends.size()==0) {
-					order.add(clinf);
-					// check all depends sets and remove the added
-					// element (a leave in the dependent tree
-					Iterator itCliSetInner = clinit.keySet().iterator();
-					while (itCliSetInner.hasNext()) {
-						OldClassInfo clinfInner = (OldClassInfo) itCliSetInner.next();
-						Set dep = (Set) clinit.get(clinfInner);
-						dep.remove(clinf);
-					}
-					itCliSet.remove();
+		while (!pending.isEmpty()) {
+			OldClassInfo next = null;
+			Iterator it = pending.iterator();
+			while (it.hasNext()) {
+				OldClassInfo c = (OldClassInfo) it.next();
+				if (placed.containsAll((Set) clinit.get(c))) {
+					next = c;
+					it.remove();
+					break;
 				}
 			}
+			if (next == null) {
+				printDependency();
+				StringBuffer names = new StringBuffer();
+				it = pending.iterator();
+				while (it.hasNext()) {
+					names.append(' ').append(((OldClassInfo) it.next()).clazz.getClassName());
+				}
+				throw new Error("Cyclic dependency in <clinit> among:" + names);
+			}
+			order.add(next);
+			placed.add(next);
 		}
-		
-		if (cliSet.size()!=0) {
-			printDependency();
-			throw new Error("Cyclic dependency in <clinit>");
-		}
-		
+
 		return order;
 	}
 
