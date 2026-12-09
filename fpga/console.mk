@@ -131,6 +131,14 @@ download redownload reset:
 
 else
 
+# `download` and `monitor` run until killed. To bound one, or to run it in the
+# background and stop it later, use fpga/scripts/run_session.py, which stops
+# everything the run started:
+#   fpga/scripts/run_session.py for 60 -- make download
+#   fpga/scripts/run_session.py start --pidfile dl.pid --log dl.log -- make download
+#   fpga/scripts/run_session.py stop --pidfile dl.pid
+# NOT `setsid make download &` followed by `kill -TERM -$$!`. Under job control
+# that kill misses, and download.py keeps the port open (status item 143).
 download: require-baud require-port
 	python3 $(PROJECT_ROOT)/fpga/scripts/download.py -e $(JOP_FILE) $(SERIAL_PORT) $(BAUD)
 

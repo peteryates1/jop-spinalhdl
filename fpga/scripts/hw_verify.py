@@ -35,6 +35,7 @@ of being averaged into a boolean.
 
 import argparse, os, re, subprocess, sys, time
 import jop_setup  # this host's tools (setup/host.toml); same directory
+import run_session  # stops a console run's whole session (item 143); same directory
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -230,12 +231,14 @@ def monitor_only(d, timeout):
 def run_app(d, jop, timeout):
     tty = resolve("usb_serial_map", "--by-id", d["CONSOLE_ALIAS"], "console")
     cmd = ["python3", os.path.join(SCRIPTS, "download.py"), "-e", jop, tty, d["BAUD"]]
-    try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
-        out = r.stdout + r.stderr
-    except subprocess.TimeoutExpired as e:
-        # Expected: -e monitors until killed. Whatever arrived is the result.
-        out = (e.stdout or b"").decode(errors="replace") + (e.stderr or b"").decode(errors="replace")
+    # Ending on the timeout is expected: -e monitors until killed, and whatever
+    # arrived is the result. The run gets its own session, and the WHOLE
+    # session is stopped at the end (status item 143). subprocess.run's timeout
+    # killed only the process it started, so anything that process had started
+    # -- download.py under a `make download`, say -- kept the port open.
+    _, out, left = run_session.run_bounded(cmd, timeout, cwd=ROOT)
+    if left:
+        die(f"the console run left processes holding {tty}: {left}")
     return out
 
 
