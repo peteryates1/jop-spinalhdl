@@ -335,7 +335,11 @@ dual-sdr-download:
 
 # === SDRAM Exerciser targets ===
 
-sdram-generate:
+# The microcode tables are sbt SOURCES (build.sbt), so this needs them like
+# every other generate: without them a cold clone failed to compile,
+# "object JumpTableData is not a member of package jop" (found by cold-check,
+# status item 113).
+sdram-generate: $(UCODE_SCALA)
 	cd $(REPO_ROOT) && sbt "runMain jop.system.SdramExerciserWukongTopVerilog"
 
 # Default directives: this exerciser has timing margin to spare and does not
