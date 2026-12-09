@@ -43,8 +43,11 @@ case class JopSmpDdr3TestHarness(
 
   val io = new Bundle {
     // Per-core pipeline outputs
-    val pc  = out Vec(UInt(12 bits), cpuCnt)
-    val jpc = out Vec(UInt(12 bits), cpuCnt)
+    // From the default core, as JopIhluTestHarness: hard-coded 12/12 stopped
+    // elaborating when jpcWidth grew (WIDTH MISMATCH 12 <- 14 on io_jpc_*),
+    // found by FirstPassElaborationTest (status item 115).
+    val pc  = out Vec(UInt(JopCoreConfig().pcWidth bits), cpuCnt)
+    val jpc = out Vec(UInt((JopCoreConfig().jpcWidth + 1) bits), cpuCnt)  // JopCluster exposes jpcWidth+1
 
     // Per-core stack outputs
     val aout = out Vec(Bits(32 bits), cpuCnt)
