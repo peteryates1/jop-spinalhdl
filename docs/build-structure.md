@@ -94,6 +94,19 @@ unless the later ones depend on the earlier: `bitstream` on `project`,
 (status item 107). `check-bitstream-prereqs.sh` holds both, in `make
 check-build`.
 
+**A flow must build from a clean clone.** A warm tree hides a step that reads
+a file nothing makes any more, because last month's copy is still there.
+`make cold-check` (repo root) clones HEAD plus your uncommitted changes and
+runs every primary board's flow -- EP4CGX150, Wukong DDR3 and SDR, A-E115FB
+DDR2, Colorlight i5 and i9+ -- with the CYC5000, MAX1000, Alchitry Au and three
+exercisers, each from an empty `build/`, up to the step that hands its files to
+Quartus, Vivado or yosys/nextpnr. The vendor tools are stubs that check every
+file they would read exists, so no synthesis or fit runs and the check needs
+no vendor install. It takes a few minutes on three parallel clones; run it
+after any change to `fpga/*.mk`, a board Makefile or `build.sbt` (status item
+113). Vendor IP generation -- the Xilinx MIGs, the A-E115FB's `make ip` --
+is not covered: it needs the vendor tool.
+
 ## Two things that are never constants
 
 **The baud comes from the build, not the Makefile.** Every build writes
