@@ -979,6 +979,7 @@ jobs:
           make -C java/apps/Small APP_NAME=SmpLockTest APP_PKG=test
           make -C java/apps/Small APP_NAME=LockTableFull APP_PKG=test
           make -C java/apps/Small APP_NAME=IntHandlerGcTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=ArrayCastTest APP_PKG=test
           make -C java/apps/InterruptTest
           make -C java/apps/JvmTests APP_NAME=ThreadAll
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
@@ -1178,6 +1179,16 @@ jobs:
           .github/scripts/jopsim-differential.sh Small ExcIntTest "ExcIntTest done" 2>&1 | tee differential-excint.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-excint.log
 
+      # checkcast, instanceof and aastore with arrays on either side (status
+      # items 26 and 150): 36 checks, and the verdict line carries the count, so
+      # a deleted check fails here instead of leaving item 26's "36 checks" a
+      # claim nothing could falsify. Both sides must print every line the same.
+      # ~0.25M cycles.
+      - name: JopSim against the RTL (array casts)
+        run: |
+          .github/scripts/jopsim-differential.sh Small ArrayCastTest "ARRAYCAST OK 36 checks" 2>&1 | tee differential-arraycast.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-arraycast.log
+
       # The RTL half of JopSim's multi-core check (`make -C java jopsim-smp`,
       # README step 3f): SmpLockTest's shared counter is exact only under
       # mutual exclusion. Two and four cores on IHLU. Compared by verdict, not
@@ -1228,6 +1239,8 @@ jobs:
             differential-timer-frac.log
             differential-stack.log
             differential-excint.log
+            differential-arraycast.log
+            build/sim-logs/ArrayCastTest.*
             smplock2.log
             smplock4.log
             build/sim-logs/GenBarrierTest.*

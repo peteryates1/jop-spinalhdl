@@ -187,16 +187,30 @@ jopsim-doall: tools runtime
 #   GenBarrierTest    young objects reachable ONLY from tenure survive -- the
 #                     one that needs the barrier inside a collection (red
 #                     with marking off; MultiArrayGcTest stays green then)
+#   MultiDimTest      3-D/4-D/reference/zero-length multianewarray nests intact
+#                     after 30k rounds of churn and two mark-compacts (item 23;
+#                     ~71M cycles, too long for the RTL in CI -- status item 150)
+#   GcObjSizeTest     12,024 live arrays of 2 to 200 words, every one intact
+#                     after each major collection (item 24). 32 MB, so all five
+#                     sizes fit: at JopSim's default 1 MB only the first does
+#                     and the verdict is "1 rows". ~213M bytecodes, ~45 s.
+# Each entry is app:VERDICT[:memwords[:budget]] (VERDICT's _ are spaces). A
+# verdict carries its own COUNT where the app has one -- checks, or rows
+# measured -- so a test that silently loses a case cannot print it (status
+# item 150: ArrayCastTest's "36 checks" was a claim no output could falsify).
 JOPSIM_GC_BUDGET ?= 200000000
-JOPSIM_GC_APPS   := CardMarkTest:CARD_OK MultiArrayGcTest:MULTIARRAY_GC_OK GenBarrierTest:GENBARRIER_OK
+JOPSIM_GC_APPS   := CardMarkTest:CARD_OK MultiArrayGcTest:MULTIARRAY_GC_OK GenBarrierTest:GENBARRIER_OK \
+	MultiDimTest:MULTIDIM_OK_10_checks GcObjSizeTest:OBJSIZE_OK_5_rows:8388608:400000000
 
 jopsim-gc: tools runtime
 	@fail=0; for t in $(JOPSIM_GC_APPS); do \
-		app=$${t%%:*}; want=$$(echo "$${t#*:}" | tr _ ' '); \
+		set -- $$(echo "$$t" | tr : ' '); \
+		app=$$1; want=$$(echo "$$2" | tr _ ' '); \
+		mw=$${3:+-Dmemwords=$$3}; budget=$${4:-$(JOPSIM_GC_BUDGET)}; \
 		log=$(JAVA_OUT)/apps/Small/$$app.jopsim.log; \
 		$(MAKE) -s -C apps/Small APP_NAME=$$app APP_PKG=test >/dev/null || exit 1; \
-		java -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
-			$(JAVA_OUT)/apps/Small/$$app.jop $(JOPSIM_GC_BUDGET) > $$log 2>&1; \
+		java $$mw -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
+			$(JAVA_OUT)/apps/Small/$$app.jop $$budget > $$log 2>&1; \
 		rc=$$?; \
 		gen=$$(grep -c '^GC: generational' $$log); \
 		got=$$(tr -d '\r' < $$log | grep -cx "$$want"); \
