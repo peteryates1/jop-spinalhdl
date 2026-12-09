@@ -14,7 +14,10 @@ import com.jopdesign.sys.*;
  * each size, fill the heap with int[size] arrays held in a list until the
  * allocation throws, drop the list, collect, and ask the compactor how many
  * bad handles it dropped (it counts them in GC.gcBadHandleCnt and frees them
- * instead of sliding them off the end of the heap).
+ * instead of sliding them off the end of the heap), and how many survivors
+ * a minor collection could not promote because they were larger than the
+ * nursery (GC.gcBadYoungCnt) -- left in the nursery, their data is overwritten
+ * by the next allocations.
  *
  * After each case a fresh allocation of the same size must succeed and read
  * back what was written, so a heap left unusable fails too.
@@ -78,14 +81,24 @@ public class GcOomTest {
 			GC.gc();
 			boolean oom = fill(size);
 			int n = filled;
-			// Every array that was handed out is intact.
+			// Every array that was handed out is intact. The walk CUTS each
+			// link behind it: JOP scans the stack conservatively, and a stale
+			// copy of some node in a dead stack slot would otherwise keep the
+			// whole chain alive and fail the allocation below for the test's
+			// reasons, not the collector's. Cut, a stale pointer holds one node.
 			int bad = 0, seen = 0;
-			for (Node p = head; p != null; p = p.next) {
-				if (p.a == null) continue;          // the node whose array threw
-				++seen;
-				if (p.a.length != size || p.a[size - 1] != size) ++bad;
-			}
+			Node p = head;
 			head = null;
+			while (p != null) {
+				if (p.a != null) {                  // null: the node whose array threw
+					++seen;
+					if (p.a.length != size || p.a[size - 1] != size) ++bad;
+				}
+				Node q = p.next;
+				p.next = null;
+				p.a = null;
+				p = q;
+			}
 			GC.gc();
 			int[] again = new int[size];
 			again[size - 1] = 7;
@@ -93,6 +106,7 @@ public class GcOomTest {
 			wrInt(size); JVMHelp.wr(" words: "); wrInt(n); JVMHelp.wr(" arrays, oom ");
 			JVMHelp.wr(oom ? "yes" : "no"); JVMHelp.wr(", corrupt "); wrInt(bad);
 			JVMHelp.wr(", bad handles "); wrInt(GC.gcBadHandleCnt);
+			JVMHelp.wr(", unpromotable "); wrInt(GC.gcBadYoungCnt);
 			JVMHelp.wr(usable ? "" : ", heap unusable");
 			JVMHelp.wr("\n");
 			if (GC.gcBadHandleCnt != 0) {
@@ -103,7 +117,8 @@ public class GcOomTest {
 				JVMHelp.wr(" ptr "); wrInt(GC.gcBadHandlePtr);
 				JVMHelp.wr("\n");
 			}
-			if (oom && bad == 0 && seen == n && usable && GC.gcBadHandleCnt == 0) ++ok;
+			if (oom && bad == 0 && seen == n && usable && GC.gcBadHandleCnt == 0
+					&& GC.gcBadYoungCnt == 0) ++ok;
 			else break;
 		}
 		if (ok == SIZES.length) {
