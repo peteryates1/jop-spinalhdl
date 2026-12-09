@@ -34,7 +34,8 @@ case class BmbSdramCtrl32(
   timing: SdramTimings,
   CAS: Int,
   useAlteraCtrl: Boolean = false,
-  clockFreqHz: Long = 100000000L
+  clockFreqHz: Long = 100000000L,
+  registerCmd: Option[Boolean] = None
 ) extends Component with SdramBridge {
   assert(bmbParameter.access.dataWidth == 32, "BMB data width must be 32")
   assert(layout.dataWidth == 16, "SDRAM data width must be 16")
