@@ -99,6 +99,20 @@ class PresetSelectionTest extends AnyFunSuite {
     val ci = walk(Paths.get(".github/workflows")).filter(p => p.toString.endsWith(".yml"))
     val guards = walk(Paths.get(".github/scripts"))
     (topLevel ++ makefiles ++ boardScripts ++ ci ++ guards).map(_.normalize).distinct
+      .filter(p => sourceFiles.contains(p.toString))
+  }
+
+  /** Only SOURCE is a flow: files git tracks, or would (untracked but not
+    * ignored, so a new Makefile counts before it is committed). What a build
+    * leaves behind is not -- the A-E115FB's generated DDR2 IP scripts say
+    * "minimum" in prose, and in any tree that had built that IP the walk read
+    * them as selecting the `minimum` preset (status item 117's first run). */
+  private lazy val sourceFiles: Set[String] = {
+    import scala.sys.process._
+    val out = Seq("git", "ls-files", "--cached", "--others", "--exclude-standard").!!
+    val files = out.linesIterator.map(l => Paths.get(l).normalize.toString).toSet
+    require(files.exists(_.endsWith("ci.yml")), "git ls-files listed no CI workflow -- not run from the repo root?")
+    files
   }
 
   /** Each flow file's text without its full-line comments: a comment naming a
