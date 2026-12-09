@@ -130,40 +130,23 @@ class FirstPassElaborationTest extends AnyFunSuite {
     }
   }
 
-  // A KNOWN GAP, pinned rather than skipped. LruCacheCore built WITHOUT fill
-  // (`hasFill = false`, what JopCardMarkSim, JopSmallGcMigSim and the other
-  // cache-harness sims build) declares its four fill registers with an init
-  // value and assigns them only when `io.fill` exists, so the first pass
-  // refuses them. Another stream was changing LruCacheCore (status item 200)
-  // when item 115 was fixed, so its fix -- `allowUnsetRegToAvoidLatch` on the
-  // four, as `IntegerComputeUnit.resultReg` now has -- is left to that work.
-  // Each case fails if ANY other first-pass error appears, and fails when the
-  // gap closes, so it is turned into a plain `firstPass` and not forgotten.
-  private def onlyKnownFillGap(name: String, config: SpinalConfig)(top: => Component): Unit = {
-    val errors = firstPassErrors(config)(top)
-    val known = Seq("fillWord", "fillEndWord", "fillIssued", "fillRsp")
-    def isKnown(e: String) = known.exists(r => e.startsWith(s"UNASSIGNED REGISTER (toplevel/cache/$r :"))
-    val other = errors.filterNot(isKnown)
-    assert(other.isEmpty, s"$name: first-pass errors beyond the four known ones:\n${other.mkString("\n---\n")}")
-    assert(errors.size == known.size,
-      s"$name: a known gap is GONE -- the first pass now reports ${errors.size} of the four LruCacheCore " +
-      "fill registers. Make this case a plain firstPass(...) like the others.")
-  }
-
-  test("JopCoreWithCacheTestHarness, no fill (JopCardMarkSim): only the four known LruCacheCore fill registers") {
-    onlyKnownFillGap("JopCoreWithCacheTestHarness", SpinalConfig()) {
+  // The cache harnesses below were a known gap until item 200's stream tagged
+  // LruCacheCore's four no-fill registers (fillWord, fillEndWord, fillIssued,
+  // fillRsp); they were pinned here and failed when the gap closed, as meant.
+  test("JopCoreWithCacheTestHarness, no fill (JopCardMarkSim)") {
+    firstPass("JopCoreWithCacheTestHarness", SpinalConfig()) {
       JopCoreWithCacheTestHarness(rom, ram, mem(128 * 1024), hasCard = true)
     }
   }
 
-  test("JopCoreWithMigTestHarness, no fill (JopSmallGcMigSim): only the four known LruCacheCore fill registers") {
-    onlyKnownFillGap("JopCoreWithMigTestHarness", at100MHz) { JopCoreWithMigTestHarness(rom, ram, mem(128 * 1024)) }
+  test("JopCoreWithMigTestHarness, no fill (JopSmallGcMigSim)") {
+    firstPass("JopCoreWithMigTestHarness", at100MHz) { JopCoreWithMigTestHarness(rom, ram, mem(128 * 1024)) }
   }
 
   // Did not elaborate AT ALL before item 115's guard: `io.jpc` was 12 bits
   // against the cluster's 14, a WIDTH MISMATCH the restart does not forgive.
   // No CI job runs JopSmpDdr3Sim, so nothing had noticed.
-  test("JopSmpDdr3TestHarness, 2 cores (JopSmpDdr3Sim): only the four known LruCacheCore fill registers") {
-    onlyKnownFillGap("JopSmpDdr3TestHarness", at100MHz) { JopSmpDdr3TestHarness(2, rom, ram, mem(128 * 1024)) }
+  test("JopSmpDdr3TestHarness, 2 cores (JopSmpDdr3Sim)") {
+    firstPass("JopSmpDdr3TestHarness", at100MHz) { JopSmpDdr3TestHarness(2, rom, ram, mem(128 * 1024)) }
   }
 }

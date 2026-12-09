@@ -311,12 +311,16 @@ class LruCacheCore(config: CacheConfig = CacheConfig()) extends Component {
   private val wordBytes = 4                        // 32-bit BMB word
   private val wordsPerLine = dataBytes / wordBytes // 4 for a 128-bit line
   private val lineWordShift = log2Up(wordsPerLine) // 2
+  // Without `hasFill` nothing assigns these but their init, which SpinalHDL's
+  // first elaboration pass refuses as UNASSIGNED REGISTER and its traced
+  // restart only warns about -- the "Elaboration failed (2 errors)" banner on
+  // every cache-harness sim (status item 115). Tagged, as resultReg is.
   val fillActive    = Reg(Bool()) init (False)
-  val fillWord      = Reg(UInt(fillW bits)) init (0)  // current line's first word (line-aligned)
+  val fillWord      = Reg(UInt(fillW bits)).init(0).allowUnsetRegToAvoidLatch()  // current line's first word (line-aligned)
   val fillStartWord = Reg(UInt(fillW bits)) init (0)
-  val fillEndWord   = Reg(UInt(fillW bits)) init (0)
-  val fillIssued    = Reg(UInt(fillW bits)) init (0)
-  val fillRsp       = Reg(UInt(fillW bits)) init (0)
+  val fillEndWord   = Reg(UInt(fillW bits)).init(0).allowUnsetRegToAvoidLatch()
+  val fillIssued    = Reg(UInt(fillW bits)).init(0).allowUnsetRegToAvoidLatch()
+  val fillRsp       = Reg(UInt(fillW bits)).init(0).allowUnsetRegToAvoidLatch()
 
   def fillByteAddr(word: UInt): UInt = (word << 2).resize(addrWidth)
   def fillIndexOf(word: UInt): UInt = {
