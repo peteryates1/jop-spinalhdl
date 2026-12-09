@@ -27,6 +27,10 @@
 #   test_an_image_that_links_the_network_stack_is_checked_against_it -- red
 #   before linked_library_dirs existed (AttributeError), when the stale check
 #   read only the app's and the runtime's sources.
+# PROVED RED 2026-12-09:
+#   test_a_timed_out_download_leaves_nothing_running -- red against run_app as
+#   it stood (subprocess.run with a timeout, which kills only the process it
+#   started): "the downloader's helper (pid 326564) outlived the run".
 # If you change these, re-prove them.
 # ---------------------------------------------------------------------------
 # hw_verify decides whether a hardware run counts as a pass, and until now
@@ -368,6 +372,48 @@ def test_doall_announces_its_count_in_the_format_judged():
         "DoAll.java does not print its test count"
     good, _ = hw_verify.judge_count("DoAll: 2 tests\nA ok\nB ok\nJVM exit!\n")
     assert good, "an announced 2-test run with 2 ok lines was not a pass"
+
+def test_a_timed_out_download_leaves_nothing_running():
+    """Status item 143: a console run that ends on its timeout must stop
+    EVERYTHING the downloader started, not just the process hw_verify started.
+
+    The fake download.py starts a helper that outlives it unless its whole
+    session is stopped, as `make download` leaves download.py when only make
+    is killed. The helper's stdout is /dev/null, so a leak shows up as a
+    survivor and not as a hang on the pipe."""
+    import tempfile, time
+    with tempfile.TemporaryDirectory() as tmp:
+        pidfile = os.path.join(tmp, "helper.pid")
+        with open(os.path.join(tmp, "download.py"), "w") as f:
+            f.write(
+                "import subprocess, sys, time\n"
+                "h = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+                "                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                f"open({pidfile!r}, 'w').write(str(h.pid))\n"
+                "print('downloading', flush=True)\n"
+                "time.sleep(600)\n")
+        saved = hw_verify.SCRIPTS, hw_verify.resolve
+        hw_verify.SCRIPTS = tmp
+        hw_verify.resolve = lambda *a: "/dev/null"
+        helper = None
+        try:
+            t0 = time.time()
+            out = hw_verify.run_app({"CONSOLE_ALIAS": "fake", "BAUD": "115200"}, "fake.jop", 2)
+            assert time.time() - t0 < 15, "run_app did not return near its timeout"
+            assert "downloading" in out, f"the downloader's output was lost: {out!r}"
+            helper = int(open(pidfile).read())
+            time.sleep(0.2)
+            alive = os.path.exists(f"/proc/{helper}") and \
+                open(f"/proc/{helper}/stat").read().split(") ")[1][0] != "Z"
+            assert not alive, f"the downloader's helper (pid {helper}) outlived the run"
+        finally:
+            hw_verify.SCRIPTS, hw_verify.resolve = saved
+            if helper:
+                try:
+                    os.kill(helper, 9)
+                except OSError:
+                    pass
+
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
