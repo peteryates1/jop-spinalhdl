@@ -36,7 +36,15 @@ package jop.core
 import spinal.core._
 import jop.core.CuOp.{Lcu => Op}
 
+/** Which operations the unit builds. Every flag defaults to true, the full unit.
+  *
+  * `withAdd` and `withLcmp` are the base ALU. Until 2026-12-09 it had no flag
+  * and was built whatever the others said, unlike the FCU's `withAdd` and the
+  * DCU's `withAdd`/`withDcmp` -- so a unit with every flag false still carried a
+  * 64-bit adder and a 64-bit signed compare (status item 12). */
 case class LongComputeUnitConfig(
+    withAdd:   Boolean = true,   // ladd (op 0), lsub (op 1); lneg_hw is 0 - x through lsub
+    withLcmp:  Boolean = true,   // lcmp  (op 5)
     withMul:   Boolean = true,   // lmul  (op 2)
     withDiv:   Boolean = true,   // ldiv  (op 3)
     withRem:   Boolean = true,   // lrem  (op 4)
@@ -111,8 +119,10 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
 
         // Route to appropriate state
         // ladd (op 0) / lsub (op 1)
-        when(io.op === Op.LADD || io.op === Op.LSUB) {
-          state := State.LADD_EXEC
+        if (config.withAdd) {
+          when(io.op === Op.LADD || io.op === Op.LSUB) {
+            state := State.LADD_EXEC
+          }
         }
 
         // lmul (op 2)
@@ -134,8 +144,10 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
         }
 
         // lcmp (op 5)
-        when(io.op === Op.LCMP) {
-          state := State.LCMP_EXEC
+        if (config.withLcmp) {
+          when(io.op === Op.LCMP) {
+            state := State.LCMP_EXEC
+          }
         }
 
         // Shift ops (op 6/7/8): 3 operands
@@ -153,29 +165,33 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
     // ======================================================================
     // LADD / LSUB — Single-cycle Combinational
     // ======================================================================
-    is(State.LADD_EXEC) {
-      when(opcodeReg === Op.LADD) {
-        resultReg := (opaReg + opbReg).resize(64)
-      } otherwise {
-        resultReg := (opaReg - opbReg).resize(64)
+    if (config.withAdd) {
+      is(State.LADD_EXEC) {
+        when(opcodeReg === Op.LADD) {
+          resultReg := (opaReg + opbReg).resize(64)
+        } otherwise {
+          resultReg := (opaReg - opbReg).resize(64)
+        }
+        state := State.DONE
       }
-      state := State.DONE
     }
 
     // ======================================================================
     // LCMP — Single-cycle Signed Compare
     // ======================================================================
-    is(State.LCMP_EXEC) {
-      val sa = opaReg.asSInt
-      val sb = opbReg.asSInt
-      when(sa > sb) {
-        resultReg := 1
-      } .elsewhen(sa < sb) {
-        resultReg := U(64 bits, default -> true)  // -1 as unsigned 64-bit
-      } .otherwise {
-        resultReg := 0
+    if (config.withLcmp) {
+      is(State.LCMP_EXEC) {
+        val sa = opaReg.asSInt
+        val sb = opbReg.asSInt
+        when(sa > sb) {
+          resultReg := 1
+        } .elsewhen(sa < sb) {
+          resultReg := U(64 bits, default -> true)  // -1 as unsigned 64-bit
+        } .otherwise {
+          resultReg := 0
+        }
+        state := State.DONE
       }
-      state := State.DONE
     }
 
     // ======================================================================

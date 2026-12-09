@@ -529,6 +529,9 @@ case class JopCoreConfig(
   def needsIntMul: Boolean = impl("imul") == Hardware
   def needsIntDiv: Boolean = isHw("idiv", "irem")
 
+  /** The LCU's adder: `lneg_hw` is `0 - x` through its subtract. */
+  def needsLongAdd: Boolean   = isHw("ladd", "lsub", "lneg")
+  def needsLongCmp: Boolean   = impl("lcmp") == Hardware
   def needsLongMul: Boolean   = impl("lmul") == Hardware
   def needsLongShift: Boolean = isHw("lshl", "lshr", "lushr")
 

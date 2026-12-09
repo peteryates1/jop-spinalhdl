@@ -31,6 +31,7 @@ import jop.config.{JopCoreConfig, TestPresets}
  * The flags are `withAdd` (ladd, lsub, lneg -- `lneg_hw` is `0 - x` through
  * the LCU's subtract) and `withLcmp` (lcmp). Both default true, so a
  * `LongComputeUnitConfig()` is the unit it always was. `JopPipeline` sets them
+ * from `JopCoreConfig.needsLongAdd`/`needsLongCmp`, the same way it sets the
  * FCU's `withAdd` from `needsFloatCompute`. The jump table reads the same
  * `bytecodes` map, so the hardware and the routing cannot disagree. A bytecode
  * routed to its `_hw` handler has its unit state built. One routed to `_sw`
@@ -79,9 +80,43 @@ class LongAluFlagTest extends AnyFunSuite {
   private def hasAdd(lcu: String) = hasState(lcu, "LADD_EXEC")
   private def hasCmp(lcu: String) = hasState(lcu, "LCMP_EXEC")
 
+  test("the flags default to the unit it always was") {
+    val c = LongComputeUnitConfig()
+    assert(c.withAdd && c.withLcmp && c.withMul && c.withDiv && c.withRem && c.withShift)
+  }
+
+  test("the flags alone empty the unit: with every flag false, ladd and lcmp do nothing") {
+    import spinal.core.sim._
+    def run(c: LongComputeUnitConfig, op: Int): (BigInt, Int) = {
+      var out = (BigInt(0), 0)
+      jop.utils.JopSimDefaults.config.compile(LongComputeUnit(c)).doSim(seed = 42) { dut =>
+        val cd = dut.clockDomain
+        cd.forkStimulus(10); SimTimeout(10000)
+        // 5L op 3L: opa = operands(3):(2), opb = operands(1):(0)
+        dut.io.operands(3) #= 0; dut.io.operands(2) #= 5
+        dut.io.operands(1) #= 0; dut.io.operands(0) #= 3
+        dut.io.op #= op; dut.io.start #= false
+        cd.waitSampling(3)
+        dut.io.start #= true; cd.waitSampling(); dut.io.start #= false
+        var busy = 0
+        cd.waitSampling()
+        while (dut.io.busy.toBoolean && busy < 100) { cd.waitSampling(); busy += 1 }
+        out = ((dut.io.resultHi.toBigInt << 32) | dut.io.resultLo.toBigInt, busy)
+      }
+      out
+    }
+    val full = LongComputeUnitConfig()
+    val empty = LongComputeUnitConfig(withAdd = false, withLcmp = false,
+      withMul = false, withDiv = false, withRem = false, withShift = false)
+    assert(run(full, CuOp.Lcu.LADD)._1 == 8, "control: the full unit adds")
+    assert(run(full, CuOp.Lcu.LCMP)._1 == 1, "control: the full unit compares")
+    assert(run(empty, CuOp.Lcu.LADD) == ((BigInt(0), 0)), "the empty unit still adds")
+    assert(run(empty, CuOp.Lcu.LCMP) == ((BigInt(0), 0)), "the empty unit still compares")
+  }
 
   test("a pipeline whose long ops are microcode builds no base ALU, and routes them to _sw") {
     val cfg = JopCoreConfig()   // ladd/lsub/lneg/lcmp default to Microcode
+    assert(!cfg.needsLongAdd && !cfg.needsLongCmp)
     val lcu = pipelineLcu(cfg)
     assert(!hasAdd(lcu), "LADD_EXEC is built, though no bytecode dispatches to it")
     assert(!hasCmp(lcu), "LCMP_EXEC is built, though no bytecode dispatches to it")
@@ -93,6 +128,7 @@ class LongAluFlagTest extends AnyFunSuite {
 
   test("a pipeline with long in hardware builds both, and routes to _hw") {
     val cfg = JopCoreConfig(bytecodes = Map("long" -> "hw"))
+    assert(cfg.needsLongAdd && cfg.needsLongCmp)
     val lcu = pipelineLcu(cfg)
     assert(hasAdd(lcu) && hasCmp(lcu), "the base ALU is missing though long is hardware")
     val jt = cfg.resolveJumpTable
@@ -108,4 +144,17 @@ class LongAluFlagTest extends AnyFunSuite {
     assert(!hasAdd(cmpOnly) && hasCmp(cmpOnly), "lcmp = hw needs the compare and nothing else")
   }
 
+  test("every preset builds the base ALU for each long op it routes to _hw") {
+    // The invariant, for every core of every preset: a bytecode whose jump-table
+    // entry is still the superset's (_hw) handler has its unit state built.
+    val wrong = for {
+      (name, preset) <- TestPresets.all
+      sys <- preset.resolvedSystems
+      cc <- sys.coreConfigs.distinct
+      jt = cc.resolveJumpTable
+      (bc, op, built) <- addOps.map { case (n, o) => (n, o, cc.needsLongAdd) } :+ (("lcmp", LCMP, cc.needsLongCmp))
+      if jt.entries(op) == cc.supersetJumpTable.entries(op) && !built
+    } yield s"$name [${sys.name}]: $bc dispatches to the LCU, which is built without it"
+    assert(wrong.isEmpty, wrong.mkString("\n"))
+  }
 }

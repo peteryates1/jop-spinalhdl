@@ -265,6 +265,7 @@ class LongComputeUnitTest extends AnyFunSuite {
   // ========================================================================
   test("minimal_config_compiles") {
     val minConfig = LongComputeUnitConfig(
+      withAdd = false, withLcmp = false,
       withMul = false, withDiv = false, withRem = false, withShift = false
     )
     simConfig.compile(LongComputeUnit(minConfig)).doSim(seed = 42) { dut =>

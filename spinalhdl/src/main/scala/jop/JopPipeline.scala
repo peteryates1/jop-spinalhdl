@@ -164,6 +164,7 @@ case class JopPipeline(
       withF2I = config.impl("f2i") == Implementation.Hardware,
       withFcmp = Seq("fcmpl", "fcmpg").exists(config.impl(_) == Implementation.Hardware)),
     lcuConfig = LongComputeUnitConfig(
+      withAdd = config.needsLongAdd, withLcmp = config.needsLongCmp,
       withMul = config.needsLongMul, withDiv = false, withRem = false,
       withShift = config.needsLongShift),
     dcuConfig = DoubleComputeUnitConfig(
