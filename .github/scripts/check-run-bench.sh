@@ -59,7 +59,7 @@ trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/fpga/scripts" "$T/bin" "$T/quartus/bin" "$T/log" "$T/desc" "$T/build" "$T/setup"
 # The scripts run_bench is made of, copied (never linked: Python resolves a
 # symlinked script's directory, and would then import the REAL tools).
-for f in run_bench hw_verify.py jop_setup.py summary_baud; do
+for f in run_bench hw_verify.py jop_setup.py run_session.py summary_baud; do
   [ -e "fpga/scripts/$f" ] && cp "fpga/scripts/$f" "$T/fpga/scripts/"
 done
 cp setup/*.toml "$T/setup/"
