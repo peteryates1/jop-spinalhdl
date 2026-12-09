@@ -133,69 +133,181 @@ if [ -n "$undeclared" ]; then
   echo "       Either fold the board onto quartus.mk, or add it to"
   echo "       declared_unguarded here and record why in item 149."
   fail=1
-else
-  # TWO CATEGORIES, BOTH EXPLICIT. A file that is hand-written ON PURPOSE is not
-  # a gap; a file that ought to be generated and is not, is. Item 57 closed
-  # claiming "every board build now reads generated constraints" partly because
-  # those two were never separated -- and this guard repeated the mistake one
-  # level down: it matched only $(CONSTRAINTS)/ and $(XDC)/, so the three
-  # $(SHARED_XDC)/ references to the deliberately hand-written set in
-  # fpga/constraints/ were excluded BY A REGEX rather than by a decision.
-  #
-  # BY DESIGN: nothing in a JopConfig knows these facts.
-  by_design="
-sdram_sdr.xdc|SDR SDRAM interface timing, shared across boards
-wukong_ddr3.xdc|timing exceptions, incl. set_clock_groups on e_rxc -- a clock the generated base file creates for a GMII design; reading it first gives 'No clocks matched'
-flash.xdc|SPI configuration-flash properties, not pin assignment
-uart_echo.xdc|stand-alone bring-up exerciser, not a JOP build
-uart_loopback.xdc|stand-alone bring-up exerciser, not a JOP build
-uart_txgen.xdc|stand-alone bring-up exerciser, not a JOP build
-wukong_sdram.xdc|stand-alone bring-up exerciser (SdramExerciserWukongTop) -- j10_led debug bank and a clk_in port no JopTop has
-wukong_sdr_cdc.xdc|asynchronous clock groups for the SDR core<->sys_clk crossings. Hand-written because no JopConfig knows which crossings carry a BufferCC, and because declaring them async MASKS any future crossing added without one -- scoping that decision to one flow is the point. Item 159 tracks generating it
-"
-  # GAP: should be generated. Each line is remaining work for item 149.
-  gap="
-wukong_dual.xdc|XdcGeneratorMain calls JopConfig.system, which requires a single-system config (JopConfig.scala:352). A dual-cluster preset needs the generator to iterate .systems and merge. Generator feature, no hardware risk to develop
-alchitry_au_v2.xdc|tracked has NO create_clock at all while the generated file adds one on the top-level \`clk\` port (the clk_wiz IP constrains \`clk_in\`, its own boundary). Converting may therefore expose a pre-existing timing hole -- it needs a build and a timing check, not a swap. The 4 usb_rx/usb_tx lines in the tracked file are already dead: the RTL has zero such ports. Item 153
-"
-
-  declared="$by_design$gap"
-  undeclared=""; seen=""; n_design=0; n_gap=0
-  for b in $unguarded; do
-    for f in $(sed -e 's:#.*::' "fpga/$b/Makefile" 2>/dev/null \
-               | command grep -oE '\$\((CONSTRAINTS|XDC|SHARED_XDC)\)/[A-Za-z0-9_]+\.(xdc|lpf)' \
-               | sed 's:.*/::'); do
-      if command grep -q "^$f|" <<<"$by_design"; then n_design=$(( n_design + 1 ))
-      elif command grep -q "^$f|" <<<"$gap"; then n_gap=$(( n_gap + 1 ))
-      else undeclared="$undeclared        fpga/$b/Makefile -> $f"$'\n'; fi
-      case " $seen " in *" $f "*) ;; *) seen="$seen $f" ;; esac
-    done
-  done
-
-  if [ -n "$undeclared" ]; then
-    echo "  FAIL tracked constraint file(s) read by a build and NOT declared:"
-    printf '%s' "$undeclared"
-    echo "       Generate it, or add it to by_design (with why it CANNOT be"
-    echo "       generated) or to gap (with what blocks it). Item 149."
-    fail=1
-  fi
-
-  stale=""
-  while IFS='|' read -r f _; do
-    [ -z "$f" ] && continue
-    case " $seen " in *" $f "*) ;; *) stale="$stale $f" ;; esac
-  done <<EOF
-$declared
-EOF
-  if [ -n "$stale" ]; then
-    echo "  FAIL declared constraint(s) no build reads any more:$stale"
-    echo "       Converted? Delete the declaration, so the list stays the gap."
-    fail=1
-  fi
-
-  echo "  constraint check reaches $(printf '%s\n' "$boards" | wc -l) of $(printf '%s\n' "$all_boards" | wc -l) boards; tracked constraints: $n_design by design, $n_gap gap -- item 149"
-
 fi
+
+# ---------------------------------------------------------------------------
+# EVERY TRACKED CONSTRAINT FILE A BUILD READS IS DECLARED, BY FLOW -- items
+# 149, 153 and 159.
+#
+# What a flow reads is taken from the board's OWN RULE DATABASE (`make -p`),
+# with each `.xdc`/`.lpf` named in a recipe expanded through the database's
+# variables to the path the build will pass. A path under build/ is generated;
+# anything else in the tree is a TRACKED file, and every (file, target) pair
+# must be declared below -- with why it is hand-written, or what blocks
+# generating it -- or this fails. A declared pair no target reads any more
+# fails too, so the list can only shrink by being edited.
+#
+# The version this replaced matched `$(CONSTRAINTS)/`, `$(XDC)/` and
+# `$(SHARED_XDC)/` in the Makefile text and keyed the declarations by file
+# NAME. So it missed every tracked file reached any other way -- the Alchitry
+# DDR3 exerciser's `$(CURDIR)/vivado/constraints/alchitry_au_v2.xdc`, the
+# i9+'s `$(CURDIR)/constraints/sdr_cdc.xdc` -- and once a name was declared
+# for one flow it was allowed in all of them. Item 149's lesson again, one
+# level down: a guard that enumerates its subjects by a pattern decides what
+# it is allowed to find. Every board is scanned now, not only those outside
+# quartus.mk.
+#
+# A script a recipe runs from the board's own directory is read too: a
+# `.xdc` it names that exists under that board is a read by that target.
+# (fpga/scripts/vivado_*.tcl read only JOP_XDC, which the recipe names.)
+# Not scanned: fpga/bringup/, whose jigs are hand-constrained by design.
+#
+# PROVED RED 2026-12-09 on the tree before items 149/153/159 (86463914),
+# with the declarations below: it named alchitry-au:project reading
+# alchitry_au_v2.xdc (the JOP flow item 153 found unclocked),
+# colorlight-db-i9plus:build reading sdr_cdc.xdc, the Wukong's
+# jop-sdram-build and jop-sdram-smp-bitstream reading wukong_sdr_cdc.xdc,
+# and its ddr3-build and ddr3-smp-bitstream reading wukong_ddr3.xdc -- six
+# reads, two of which the old regex could not see. Also red on a declared
+# pair no flow reads (stale), and on an `.xdc` token that does not expand.
+# ---------------------------------------------------------------------------
+cons_out=$(python3 - <<'PY'
+import os, re, subprocess
+
+root = os.getcwd()
+
+# path | board:target | kind | why. kind is `design` (hand-written on purpose:
+# no JopConfig knows these facts, or the design is not a JopConfig build) or
+# `gap` (should be generated; what blocks it).
+DECLARED = """
+fpga/constraints/sdram_sdr.xdc|qmtech-xc7a100t-wukong:sdram-build|design|SDR SDRAM interface timing for the stand-alone SdramExerciserWukongTop, not a JOP build
+fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_sdram.xdc|qmtech-xc7a100t-wukong:sdram-build|design|stand-alone bring-up exerciser (SdramExerciserWukongTop): a j10_led debug bank and a clk_in port no JopTop has
+fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_echo.xdc|qmtech-xc7a100t-dbfpga-v5:create-uart-echo|design|stand-alone bring-up exerciser, not a JOP build
+fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_loopback.xdc|qmtech-xc7a100t-dbfpga-v5:loopback-create|design|stand-alone bring-up exerciser, not a JOP build
+fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_txgen.xdc|qmtech-xc7a100t-dbfpga-v5:txgen-create|design|stand-alone bring-up exerciser, not a JOP build
+fpga/alchitry-au/vivado/constraints/alchitry_au_v2.xdc|alchitry-au:flash-programmer|design|FlashProgrammerDdr3Top is a stand-alone top, not a JopConfig preset, and names its UART usb_rx/usb_tx
+fpga/alchitry-au/vivado/constraints/flash.xdc|alchitry-au:flash-programmer|design|SPI configuration-flash pins and properties for the stand-alone flash programmer
+fpga/alchitry-au-ddr3-test/vivado/constraints/alchitry_au_v2.xdc|alchitry-au-ddr3-test:project|design|stand-alone DDR3 exerciser (Ddr3ExerciserTop), not a JopConfig preset
+fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_dual.xdc|qmtech-xc7a100t-wukong:dual-build|gap|XdcGeneratorMain calls JopConfig.system, which requires a single-system config; a two-system preset needs the generator to iterate .systems and merge their pins and clocks. Generator feature, no hardware risk to develop
+fpga/alchitry-au/vivado/constraints/alchitry_au_v2.xdc|alchitry-au:project-flash|gap|BLOCKED with the flash-boot flow (item 82): it depends on generate-flash, which stops before Vivado runs, and create_project_flash.tcl reads the tracked file. A flash preset must take the generated XDC plus flash.xdc
+fpga/alchitry-au/vivado/constraints/flash.xdc|alchitry-au:project-flash|design|SPI configuration-flash properties, read beside the pins (item 82 blocks the flow)
+"""
+declared = {}
+for line in DECLARED.strip().splitlines():
+    path, where, kind, why = line.split('|', 3)
+    assert kind in ('design', 'gap'), line
+    declared[(path, where)] = kind
+
+var_re = re.compile(r'^([A-Za-z_][A-Za-z0-9_.-]*) (?::{1,3}=|\?=|=) ?(.*)$')
+rule_re = re.compile(r'^([^\s#:][^:=]*?):(?:\s|$)')
+ref_re = re.compile(r'\$[({]([A-Za-z0-9_]+)[)}]')
+tok_re = re.compile(r'((?:\$[({][A-Za-z0-9_]+[)}]|[A-Za-z0-9_./+-])+\.(?:xdc|lpf))(?![A-Za-z0-9_])')
+tcl_re = re.compile(r'((?:\$[({][A-Za-z0-9_]+[)}]|[A-Za-z0-9_./+-])+\.tcl)(?![A-Za-z0-9_])')
+
+fails, seen, reads = [], set(), 0
+
+def expand(s, vs, depth=0):
+    if depth > 20:
+        return s
+    return ref_re.sub(lambda m: expand(vs[m.group(1)], vs, depth + 1) if m.group(1) in vs else m.group(0), s)
+
+def classify(board, target, path, via=''):
+    global reads
+    rel = os.path.relpath(os.path.normpath(path), root)
+    if rel.startswith('build' + os.sep):
+        return
+    if rel.startswith('..'):
+        fails.append(f'{board}:{target} reads {path}, outside the repository')
+        return
+    reads += 1
+    key = (rel, f'{board}:{target}')
+    seen.add(key)
+    if key not in declared:
+        fails.append(f'{board}:{target} reads TRACKED {rel}{via} -- not declared')
+
+for b in sorted(os.listdir('fpga')):
+    bdir = os.path.join(root, 'fpga', b)
+    if not os.path.isfile(os.path.join(bdir, 'Makefile')):
+        continue
+    db = subprocess.run(['make', '-C', bdir, '-p', '-n', '--eval', '.jop-no-goal: ;', '.jop-no-goal'],
+                        capture_output=True, text=True).stdout
+    vs, recipes, target, cmd = {}, {}, None, ''
+    for line in db.splitlines():
+        if line.startswith('\t'):
+            if target is None:
+                continue
+            cmd += line[1:]
+            if cmd.endswith('\\'):
+                cmd = cmd[:-1] + ' '
+                continue
+            if not cmd.lstrip().startswith('#'):
+                recipes.setdefault(target, set()).add(cmd)
+            cmd = ''
+            continue
+        cmd = ''
+        m = var_re.match(line)
+        if m and not line.startswith('#'):
+            vs.setdefault(m.group(1), m.group(2))
+            continue
+        m = rule_re.match(line)
+        if m:
+            target = m.group(1).strip()
+        elif not line.startswith('#'):
+            target = None
+    for target, cmds in sorted(recipes.items()):
+        for raw in cmds:
+            # The whole line, so a file named through a variable whose VALUE
+            # ends in .xdc (JOP_XDC=$(GEN_XDC)) is seen too. Make functions
+            # ($(abspath ...)) are left as they are; the paths inside expand.
+            c = expand(raw, vs)
+            for m in tok_re.finditer(c):
+                if c[:m.start()].rstrip().endswith('--write'):
+                    continue  # an output: a generator writing a constraint file
+                path = m.group(1)
+                if '$' in path:
+                    fails.append(f'{b}:{target}: cannot expand {path} in: {raw.strip()[:120]}')
+                    continue
+                classify(b, target, path if os.path.isabs(path) else os.path.join(bdir, path))
+            for m in tcl_re.finditer(c):
+                tcl = m.group(1)
+                tcl = tcl if os.path.isabs(tcl) else os.path.join(bdir, tcl)
+                if not (os.path.isfile(tcl) and os.path.normpath(tcl).startswith(bdir + os.sep)):
+                    continue
+                for tl in open(tcl, errors='replace'):
+                    if tl.lstrip().startswith('#'):
+                        continue
+                    for name in re.findall(r'([A-Za-z0-9_]+\.xdc)', tl):
+                        hits = [os.path.join(d, name) for d, _, fs in os.walk(bdir) if name in fs]
+                        for h in hits:
+                            classify(b, target, h, via=f' (through {os.path.relpath(tcl, root)})')
+
+for key in sorted(set(declared) - seen):
+    fails.append(f'declared, and no target reads it any more: {key[1]} -> {key[0]}')
+
+for f in fails:
+    print('FAIL ' + f)
+n_design = sum(1 for k in seen if declared.get(k) == 'design')
+n_gap = sum(1 for k in seen if declared.get(k) == 'gap')
+print(f'COUNTS {reads} {n_design} {n_gap}')
+PY
+)
+if command grep -q '^FAIL' <<<"$cons_out" || ! command grep -q '^COUNTS' <<<"$cons_out"; then
+  command grep '^FAIL' <<<"$cons_out" | sed 's/^FAIL /  FAIL /'
+  command grep -q '^COUNTS' <<<"$cons_out" || echo "  FAIL the constraint scan printed no counts: it did not run"
+  cat <<'EOF'
+
+A build reads a tracked constraint file that is not declared for that target,
+or a declaration names a read no target makes any more.
+
+A JopConfig build takes its constraints from XdcGenerator/LpfGenerator/
+QuartusProject, written under build/. If a hand-written file really is needed,
+declare the (file, board:target) pair in this script with why no JopConfig
+can know it, or with what blocks generating it (items 149, 153, 159).
+EOF
+  exit 1
+fi
+read -r _ n_reads n_design n_gap <<<"$(command grep '^COUNTS' <<<"$cons_out")"
+echo "  tracked constraints read by a build: $n_reads, $n_design by design, $n_gap gap -- items 149, 153, 159"
 
 # ---------------------------------------------------------------------------
 # No board may shadow a rule from a shared include.
