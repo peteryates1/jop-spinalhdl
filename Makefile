@@ -115,6 +115,7 @@ cold-check:
 .PHONY: check-build
 check-build:
 	@.github/scripts/check-generated-deps.sh
+	@.github/scripts/check-vivado-directives.sh
 	@.github/scripts/check-bitstream-prereqs.sh
 	@.github/scripts/check-ecp5-bram-timing.sh
 	@.github/scripts/check-board-default-goal.sh
