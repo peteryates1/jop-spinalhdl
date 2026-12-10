@@ -32,10 +32,12 @@ import jop.config.{JopCoreConfig, TestPresets}
  * `JopPipeline` sets them from `JopCoreConfig.needsLongAdd`/`needsLongCmp`, as
  * it sets the FCU's `withAdd` from `needsFloatCompute`.
  *
- * THE ADDER STAYS ON EVERY PRESET. `lneg_sw` falls through into `ladd_hw`
- * (`sthw CU_LADD`), so `lneg = mc` needs the adder, and `lneg` is IMP_ASM:
- * always mc or hw. Only the compare follows its bytecode. With the adder gated
- * on `isHw` alone, the JVM suite fell from 68/68 to 58/68, item 17's failures.
+ * BOTH FOLLOW THEIR BYTECODES (item 17). Until 2026-12-10 the adder stayed on
+ * every preset: `lneg_sw` fell through into `ladd_hw` (`sthw CU_LADD`), so
+ * `lneg = mc` needed it, and `lneg` is IMP_ASM, always mc or hw. With the
+ * adder gated on `isHw` alone, the JVM suite fell from 68/68 to 58/68, item
+ * 17's failures. `lneg_sw` now sits directly above `ladd_sw`, and
+ * `needsLongAdd` is `ladd/lsub/lneg = hw` alone.
  * MicrocodeCuReachabilityTest holds the predicates to the microcode.
  *
  * PROVED RED 2026-12-09 on ce37f84b: the default-config pipeline's
@@ -114,12 +116,12 @@ class LongAluFlagTest extends AnyFunSuite {
     assert(run(empty, CuOp.Lcu.LCMP) == ((BigInt(0), 0)), "the empty unit still compares")
   }
 
-  test("a pipeline whose long ops are microcode builds the adder lneg_sw needs and no compare, and routes to _sw") {
+  test("a pipeline whose long ops are microcode builds neither the adder nor the compare, and routes to _sw") {
     val cfg = JopCoreConfig()   // ladd/lsub/lneg/lcmp default to Microcode
-    assert(cfg.needsLongAdd, "lneg = mc falls through into ladd_hw: the adder is needed")
+    assert(!cfg.needsLongAdd, "lneg_sw falls through into ladd_sw: no bytecode dispatches to the adder")
     assert(!cfg.needsLongCmp)
     val lcu = pipelineLcu(cfg)
-    assert(hasAdd(lcu), "LADD_EXEC is missing, but lneg_sw reaches it")
+    assert(!hasAdd(lcu), "LADD_EXEC is built, though no bytecode dispatches to it")
     assert(!hasCmp(lcu), "LCMP_EXEC is built, though no bytecode dispatches to it")
     val jt = cfg.resolveJumpTable
     for ((name, op) <- addOps :+ ("lcmp" -> LCMP))
@@ -141,6 +143,8 @@ class LongAluFlagTest extends AnyFunSuite {
   test("each flag follows its own bytecodes") {
     val negOnly = pipelineLcu(JopCoreConfig(bytecodes = Map("lneg" -> "hw")))
     assert(hasAdd(negOnly) && !hasCmp(negOnly), "lneg = hw needs the subtractor and nothing else")
+    val addOnly = pipelineLcu(JopCoreConfig(bytecodes = Map("ladd" -> "hw")))
+    assert(hasAdd(addOnly) && !hasCmp(addOnly), "ladd = hw needs the adder and nothing else")
     val cmpOnly = pipelineLcu(JopCoreConfig(bytecodes = Map("lcmp" -> "hw")))
     assert(hasCmp(cmpOnly), "lcmp = hw needs the compare")
   }

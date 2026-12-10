@@ -529,13 +529,14 @@ case class JopCoreConfig(
   def needsIntMul: Boolean = impl("imul") == Hardware
   def needsIntDiv: Boolean = isHw("idiv", "irem")
 
-  /** The LCU's adder. `lneg_hw` is `0 - x` through its subtract. And
-    * `lneg = mc` needs it too: `lneg_sw` falls through into `ladd:`, which is
-    * `ladd_hw`'s `sthw CU_LADD`, not `ladd_sw`. Leaving that out took
-    * JopJvmTestsBramSim from 68/68 to 58/68, the failures item 17 recorded
-    * (MicrocodeCuReachabilityTest). `lneg` is IMP_ASM, so it is always mc or
-    * hw, and the adder is always built until lneg_sw stops using it. */
-  def needsLongAdd: Boolean   = isHw("ladd", "lsub", "lneg") || impl("lneg") == Microcode
+  /** The LCU's adder: `ladd_hw`, `lsub_hw`, and `lneg_hw` (`0 - x` through
+    * its subtract). Hardware only. `lneg_sw` used to fall through into
+    * `ladd_hw`'s `sthw CU_LADD` instead of `ladd_sw`, so `lneg = mc` needed the
+    * adder too and every preset built it (item 12; JopJvmTestsBramSim fell to
+    * 58/68 without it, item 17's failures). `lneg_sw` now sits directly above
+    * `ladd_sw` and reaches no compute unit (item 17);
+    * MicrocodeCuReachabilityTest holds this predicate to the microcode. */
+  def needsLongAdd: Boolean   = isHw("ladd", "lsub", "lneg")
   def needsLongCmp: Boolean   = impl("lcmp") == Hardware
   def needsLongMul: Boolean   = impl("lmul") == Hardware
   def needsLongShift: Boolean = isHw("lshl", "lshr", "lushr")

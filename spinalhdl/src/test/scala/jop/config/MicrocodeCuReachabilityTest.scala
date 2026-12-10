@@ -34,11 +34,16 @@ import org.scalatest.funsuite.AnyFunSuite
  * WrapperTest, MathTest, BigMathTest and TextFormatTest. That is the exact
  * list `621aac7` (item 17) produced by skipping whole units on the same
  * predicates, with the dispatch path "unexplained". `needsLongAdd` therefore
- * counts `lneg = mc`.
+ * counted `lneg = mc` for a while.
  *
  * PROVED RED 2026-12-09 with `needsLongAdd` = isHw("ladd", "lsub", "lneg"):
  * every preset whose lneg is microcode was named, "lneg (Microcode) reaches
  * sthw CU_LADD via lneg_sw, which this configuration does not build".
+ *
+ * FIXED 2026-12-10 (item 17): the lneg block now sits between `ladd_hw` and
+ * `ladd_sw`, so `lneg_sw` really falls through into `ladd_sw` and reaches no
+ * compute unit, and `needsLongAdd` is `ladd/lsub/lneg = hw` alone. Red on the
+ * old layout with that predicate: the three tests below, 43 preset cores named.
  */
 class MicrocodeCuReachabilityTest extends AnyFunSuite {
   import Implementation._
@@ -136,8 +141,8 @@ class MicrocodeCuReachabilityTest extends AnyFunSuite {
     assert(labelAt.contains("ladd_sw") && labelAt.contains("lmul_sw") && labelAt.contains("imul_sw"))
     assert(swReach("lmul") == Set("CU_IMUL_WIDE", "CU_IMUL"), s"lmul_sw reaches ${swReach("lmul")}")
     assert(swReach("ladd").isEmpty, s"ladd_sw reaches ${swReach("ladd")}")
-    // The finding: lneg_sw's fall-through lands in ladd_hw.
-    assert(swReach("lneg") == Set("CU_LADD"), s"lneg_sw reaches ${swReach("lneg")}")
+    // Item 17: lneg_sw falls through into ladd_sw, not ladd_hw's sthw CU_LADD.
+    assert(swReach("lneg").isEmpty, s"lneg_sw reaches ${swReach("lneg")}")
   }
 
   test("every bytecode routed to microcode reaches only operations its preset builds") {

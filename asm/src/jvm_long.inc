@@ -452,7 +452,23 @@ laload:
 			ldmrd 	nxt	// read ext. mem
 
 // ==========================================================================
-// lneg: HW (default) and SW implementations
+// ladd: HW (default) and SW implementations
+// ==========================================================================
+ladd:
+ladd_hw:
+			// Stack: ..., a_hi, a_lo, b_hi, b_lo (TOS=b_lo)
+			stop				// pop b_lo -> CU opStack[0]
+			stop				// pop b_hi -> CU opStack[1]
+			stop				// pop a_lo -> CU opStack[2]
+			stop				// pop a_hi -> CU opStack[3]
+			sthw CU_LADD
+			wait				// 1st wait: sets pcwait
+			wait				// 2nd wait: pcwait+bsy → stall until CU done
+			ldop				// push result_hi
+			ldop nxt			// push result_lo
+
+// ==========================================================================
+// lneg: HW (default) and SW implementations -- between ladd_hw and ladd_sw
 // ==========================================================================
 lneg:
 lneg_hw:
@@ -475,7 +491,11 @@ lneg_hw:
 			ldop				// push result_hi
 			ldop nxt			// push result_lo
 
-			// Pure microcode lneg (falls through to ladd_sw)
+			// Pure microcode lneg: ~x + 1, by falling through into ladd_sw
+			// below. It must sit DIRECTLY above ladd_sw -- until 2026-12-10
+			// it sat above ladd_hw, so a microcode lneg issued sthw CU_LADD
+			// and every preset had to build the LCU adder (status item 17;
+			// MicrocodeCuReachabilityTest).
 lneg_sw:
 			ldi -1
 			xor
@@ -485,23 +505,7 @@ lneg_sw:
 			ldm a
 			ldi 0
 			ldi 1
-			// fall through to ladd_sw
-
-// ==========================================================================
-// ladd: HW (default) and SW implementations
-// ==========================================================================
-ladd:
-ladd_hw:
-			// Stack: ..., a_hi, a_lo, b_hi, b_lo (TOS=b_lo)
-			stop				// pop b_lo -> CU opStack[0]
-			stop				// pop b_hi -> CU opStack[1]
-			stop				// pop a_lo -> CU opStack[2]
-			stop				// pop a_hi -> CU opStack[3]
-			sthw CU_LADD
-			wait				// 1st wait: sets pcwait
-			wait				// 2nd wait: pcwait+bsy → stall until CU done
-			ldop				// push result_hi
-			ldop nxt			// push result_lo
+			// fall through to ladd_sw (stack: ~hi, ~lo, 0, 1)
 
 			// Pure microcode ladd
 ladd_sw:
