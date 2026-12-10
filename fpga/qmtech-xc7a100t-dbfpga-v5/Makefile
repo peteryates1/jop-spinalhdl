@@ -173,10 +173,11 @@ ddr3-generate: generate
 ddr3-create-ip:
 	$(VIVADO_ENV) && $(VIVADO) -mode batch -source $(VIVADO_DIR)/tcl/create_mig.tcl
 
-# The directives are this design's, not a house style: PerformanceOptimized +
-# retiming through Explore/ExtraTimingOpt/AggressiveExplore is what closes
-# timing here (WNS +0.117 ns). See vivado_build_nonproject.tcl's header for why
-# they stayed parameters rather than being normalised away.
+# THE CLOSURE DIRECTIVES: ../vivado.mk's CLOSURE_DIRECTIVES, the one set that
+# holds the JOP core at 100 MHz on an Artix-7 (status items 8, 168, 203). This
+# recipe carried its own copy of the same six values until 2026-12-10 -- the
+# same expansion, so no build changed, but a copy is what drifts, and it was the
+# one closure flow .github/scripts/check-vivado-directives.sh did not hold.
 # XDC GENERATED, NOT TRACKED (2026-09-10, items 149/151). Until today the
 # generator produced WRONG constraints for this board -- console TX/RX crossed
 # and no resetn -- so this flow read the tracked file. Both defects were in
@@ -193,9 +194,7 @@ ddr3-build: ddr3-xdc
 	  JOP_IP=$(IP_DIR)/mig_7series_0/mig_7series_0.xci \
 	  JOP_PLL_TCL="$(wildcard $(CFG_DIR)/ip/*.tcl)" \
 	  JOP_XDC=$(CFG_DIR)/vivado/xc7a100t_dbv5_base.xdc \
-	  JOP_SYNTH_DIRECTIVE=PerformanceOptimized JOP_SYNTH_RETIMING=yes \
-	  JOP_OPT_DIRECTIVE=Explore JOP_PLACE_DIRECTIVE=ExtraTimingOpt \
-	  JOP_PHYS_OPT_DIRECTIVE=AggressiveExplore JOP_ROUTE_DIRECTIVE=AggressiveExplore \
+	  $(CLOSURE_DIRECTIVES) \
 	  JOP_SUMMARY=$(CFG_DIR)/rtl/JopDdr3Top.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
 

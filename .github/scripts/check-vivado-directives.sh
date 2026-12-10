@@ -10,6 +10,11 @@
 # would have run Vivado's defaults while its Makefile said otherwise. Also
 # red on a closure flow passing a directive set that differs from
 # CLOSURE_DIRECTIVES (one value edited in a recipe).
+# PROVED RED 2026-12-10 (items 8, 168), the XC7A100T + DB_FPGA V5's ddr3-build
+# declared: named as "does not pass" all six when its recipe passed no
+# directives, and as "passes a different JOP_PLACE_DIRECTIVE" with
+# `$(CLOSURE_DIRECTIVES) JOP_PLACE_DIRECTIVE=Explore`. Before the declaration
+# the no-directive recipe passed green -- the flow was outside the guard.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 #
@@ -50,6 +55,7 @@ root = os.getcwd()
 # needing none).
 CLOSURE_FLOWS = """
 alchitry-au:bitstream
+qmtech-xc7a100t-dbfpga-v5:ddr3-build
 qmtech-xc7a100t-wukong:ddr3-build
 qmtech-xc7a100t-wukong:ddr3-smp-bitstream
 qmtech-xc7a100t-wukong:dual-build
