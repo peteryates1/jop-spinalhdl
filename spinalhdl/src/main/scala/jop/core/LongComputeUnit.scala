@@ -73,7 +73,13 @@ case class LongComputeUnit(config: LongComputeUnitConfig = LongComputeUnitConfig
   // ========================================================================
   // Registers — all declared unconditionally; unused ones optimized away
   // ========================================================================
-  val resultReg = Reg(UInt(64 bits)) init (0)
+  // Assigned only by the operation states, so a unit with none of them -- the
+  // default core since item 17 (long in microcode: no adder, no compare, no
+  // multiply, no shift) -- never assigns it and it is the constant 0 it is
+  // initialised to. Without the tag SpinalHDL's first elaboration pass refuses
+  // it as an UNASSIGNED REGISTER, as it did the ICU's (item 115;
+  // FirstPassElaborationTest).
+  val resultReg = Reg(UInt(64 bits)).init(0).allowUnsetRegToAvoidLatch()
   val opcodeReg = Reg(UInt(4 bits)) init (0)
   val opaReg    = Reg(UInt(64 bits)) init (0)
   val opbReg    = Reg(UInt(64 bits)) init (0)
