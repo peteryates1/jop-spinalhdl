@@ -49,34 +49,35 @@ nothing depends on ranks below a measurement that could mislead someone.
 8. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 9. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
 10. **[#64](#item-64)** — `GcStressTest`'s free memory falls **~0.40 bytes/round** on all seven boards measured and never recovers at a minor collection. Since 2026-09-11 the lead is the METRIC, not a leak: `GC.freeMemory()` measures the current semispace gap, which only a flip restores, and the one board that visibly collects shows a flat high-water mark. Two leak candidates are already ruled out: [item 131](#item-131)'s dropped card marks and [item 141](#item-141)'s stray barrier writes
-11. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
-12. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-13. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-14. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
-15. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
-16. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-17. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-18. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
-19. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
-20. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-21. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-22. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-23. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-24. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-25. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-26. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-27. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-28. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-29. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-30. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-31. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-32. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-33. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-34. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-35. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-36. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-37. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-38. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+11. **[#206](#item-206)** — On the board, the conservative stack scan keeps dead young objects alive through STALE stack words (uninitialised locals, dead operand slots) and promotes them into tenure, where only a major GC frees them. Seen in GenBarrierTest (one extra `int[16]`); the cost on a real workload is unmeasured -- measure before choosing a remedy
+12. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
+13. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+14. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+15. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
+16. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
+17. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+18. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+19. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
+20. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make
+21. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+22. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
+23. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+24. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
+25. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+26. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+27. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+28. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+29. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+30. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+31. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+32. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+33. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+34. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+35. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+36. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+37. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+38. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+39. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -154,6 +155,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[204](#item-204)** — `cyc5000Smp` no longer fits at 2 cores, its Makefile's default (123 % of the 5CEBA2's ALMs); cut the cores back, perhaps big/little
 - **[205](#item-205)** — JopSim's stack is bytecode-level; the stale words a conservative scan reads differ from the board's at every collection
+- **[206](#item-206)** — the board's conservative stack scan promotes dead young objects through stale stack words; cost unmeasured
 
 ### Closed
 
@@ -4045,6 +4047,10 @@ collection. **Measure before choosing** — the rate being identical across memo
 systems points away from anything memory-controller-specific.
 
 **[Full journal →](status/item-64.md)** — 49 lines of measurement detail.
+
+**2026-12-10: another candidate, unmeasured -- [item 206](#item-206).** The
+conservative stack scan promotes dead young objects through stale stack
+words; whether that contributes to the drift here has not been measured.
 
 <a id="item-65"></a>
 
@@ -8426,6 +8432,51 @@ exit 1; at 845394ac with the barrier on, PASS with 14 retention lines reported.
   locals, so neither model scans stale words. It changes every ROM and costs
   cycles on every call (item 179), and only covers locals.
 - The one-word SP disagreement between the two dumps.
+- What the stale words cost on the BOARD itself -- dead objects promoted into
+  tenure -- is [item 206](#item-206).
+
+
+<a id="item-206"></a>
+
+### Item 206 — the conservative stack scan promotes dead objects through stale stack words
+
+**Filed 2026-12-10** from [item 205](#item-205). Item 205 is about JopSim
+disagreeing with the board; this is about what the board itself does.
+
+- **The mechanism.** `getYoungRoots` / `getStackRoots` treat every word from
+  `STACK_OFF` to SP that looks like a handle as a root. A frame's locals are
+  not initialised at invoke, and dead operand-stack words are not cleared, so
+  they hold whatever an earlier call left there -- often a reference to an
+  object that is now garbage. A minor GC then keeps that object, copies it into
+  tenure, and only a major GC can reclaim it, and only if the stale word has
+  been overwritten by then.
+- **Seen:** GenBarrierTest on the RTL at 845394ac keeps one dead `int[16]` from
+  round 2 (16 words promoted that JopSim did not promote). JopSim shows the
+  same effect with different words, because its stale words differ (item 205).
+- **Known in principle, never measured.** The GC designs accept conservative
+  over-retention (`docs/gc/stage2-generational-design.md`, §6: "Accepted (same
+  as stack scanning)"; `docs/gc/incremental-gc-analysis.md` §7.6), but nothing
+  records how much it promotes on a real workload, or the mechanism above.
+- **Possibly related to [item 64](#item-64)** (GcStressTest's free memory falls
+  ~0.40 bytes/round and does not recover at a minor GC) -- unproven; item 64's
+  current lead is the metric.
+
+**What to do:**
+
+1. Measure first: count words promoted by objects that are dead at the time
+   (e.g. a debug build that, at each minor GC, records which survivors were
+   reached ONLY from the stack and are unreachable from statics and tenure),
+   on GcStressTest and a long DoApp/Kfl run.
+2. Only if it matters, the remedies and their costs:
+   - **Zero a frame's locals at invoke** (microcode): removes stale locals,
+     not dead operand words; a cycle or so per local on every call, where calls
+     are already ~half of Kfl's cycles ([item 179](#item-179)). Changes every
+     ROM. Would also make JopSim and the board scan the same locals (item 205).
+   - **Clear the dead stack above SP at a GC** does nothing -- the scan stops
+     at SP; the stale words are inside live frames.
+   - **Precise stack maps** from the linker (JOPizer knows each method's
+     reference slots per pc): exact, no call cost, but a large change to
+     JOPizer, the image format and both root scans.
 
 
 <a id="item-69"></a>

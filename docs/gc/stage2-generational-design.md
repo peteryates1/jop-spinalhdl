@@ -115,7 +115,7 @@ under `USE_GENERATIONAL`.
 
 | Risk | Mitigation |
 |---|---|
-| Conservative card scan over-retains | Accepted (same as stack scanning); bounded by tenure size scanned per dirty card |
+| Conservative card scan over-retains | Accepted (same as stack scanning); bounded by tenure size scanned per dirty card. The stack scan's share -- dead objects kept through stale stack words and promoted -- is unmeasured: [status item 206](../current-status.md#item-206) |
 | Transitive young refs missed | Cheney worklist (step 4) drains all reachable young |
 | Mark-bit clash minor vs major | Separate young-mark; never write `toSpace` during minor |
 | Card scan cost at large heap | Only dirty cards' words scanned; HW next-dirty scanner deferred (Stage 1 note) |
