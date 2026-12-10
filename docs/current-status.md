@@ -73,9 +73,10 @@ nothing depends on ranks below a measurement that could mislead someone.
 32. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
 33. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
 34. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-35. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-36. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-37. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+35. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+36. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+37. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+38. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -152,6 +153,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[204](#item-204)** — `cyc5000Smp` no longer fits at 2 cores, its Makefile's default (123 % of the 5CEBA2's ALMs); cut the cores back, perhaps big/little
+- **[205](#item-205)** — JopSim's stack is bytecode-level; the stale words a conservative scan reads differ from the board's at every collection
 
 ### Closed
 
@@ -8373,6 +8375,57 @@ recipe overriding `JOP_PLACE_DIRECTIVE`.
 - Simpler alternative: one lean configuration for both cores on this preset.
 - Then fit it, run DoAll and SmpGcTest on the board (it is attached), and add
   the 2-core build to `cold-check` so the next growth is caught at build time.
+
+
+<a id="item-205"></a>
+
+### Item 205 — JopSim's stack is bytecode-level, so the stale words a conservative scan reads differ from the board's
+
+**Filed 2026-12-10** from CI run 48391322206, the push of items 202-143.
+
+- **What failed.** The GenBarrierTest differential (item 189) diverged at
+  round 2: the RTL kept one extra dead `int[16]` (`p32 c2` against JopSim's
+  `p16 c1`), and free memory differed from then on. Both still printed
+  `GENBARRIER OK`, `bad0` every round. Reverting only item 202's GC.java
+  change made it pass again -- that change moved the code layout, not the
+  path GenBarrierTest takes.
+- **Not the top two stack words.** Stopping both root scans below their own
+  frame's saved registers (where A and B leave stale RAM) changed nothing; the
+  diff was identical. Reverted.
+- **The dumps.** JopSim (`-Djopsim.stackdump=FILE`) and `JopGenGcAppSim`
+  (`stackdump=FILE`, a copy of the stack RAM kept from its write port) dump
+  the RAM-resident stack at every `IO_GC_MUTATOR` read -- the collector, just
+  before it scans. In GenBarrierTest **13 to 22 slots differ at every one of
+  the 66 dumps, from the first**: the RAM's init pattern in slots 64-65,
+  uninitialised locals, dead operand slots, the collector's own microsecond
+  timestamps, and neighbouring handles (127616 on the board where JopSim has
+  127624). JopSim writes every push into one array; the board keeps the top
+  two words in registers and writes only what its microcode spills, including
+  microcode-internal values a bytecode interpreter never sees. (The two dumps
+  also disagree on SP by one word -- the trigger or SP convention; not
+  resolved, and it does not change the count of differing slots by much.)
+- **So** any statistic the conservative stack scan affects -- free memory,
+  promoted words, handles copied and reclaimed -- agrees between the two only
+  by luck, and a layout change can end the luck. What GenBarrierTest's guard
+  exists for (the barrier) shows in the `bad` counts, which no stale word can
+  produce.
+
+**Done:** `jopsim-differential.sh` takes `RETENTION_FIELDS`; CI's GenBarrierTest
+step sets `f p c x`, which are compared as `<name>*` and reported (not failed)
+in `GenBarrierTest.retention.diff`. Every other token is compared exactly.
+Re-proved red: JopSim's barrier off gives `bad65` against `bad0` at round 0,
+exit 1; at 845394ac with the barrier on, PASS with 14 retention lines reported.
+
+**Open:**
+
+- Matching the retention fields needs a stack model at microcode level --
+  JopSim keeping the board's RAM image (spills on push, nothing written for
+  words that stay in A/B, microcode-internal pushes). Large; worth it only if a
+  differential needs retention-exact numbers.
+- The alternative removes the cause on the board: invoke zeroes a frame's
+  locals, so neither model scans stale words. It changes every ROM and costs
+  cycles on every call (item 179), and only covers locals.
+- The one-word SP disagreement between the two dumps.
 
 
 <a id="item-69"></a>

@@ -1150,7 +1150,15 @@ jobs:
       # and it prints what the collector saw each round -- free memory, nursery
       # and promoted words, handles swept, copied and reclaimed. Both sides
       # must print the same lines; the script prints a PASS line or exits 1.
+      # EXCEPT free memory, promoted words, copied and reclaimed handles (f p
+      # c x): they depend on what the conservative stack scan keeps, and the
+      # stale stack words it reads differ between JopSim and the board at
+      # every collection (status item 205) -- they matched by luck until item
+      # 202's fix moved the layout. The bad counts, which are what fail with
+      # the barrier off, are still compared exactly.
       - name: JopSim against the RTL (generational GC)
+        env:
+          RETENTION_FIELDS: f p c x
         run: |
           .github/scripts/jopsim-differential.sh Small GenBarrierTest "GENBARRIER OK" 2>&1 | tee differential.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential.log

@@ -94,6 +94,28 @@ public class IOSimMin {
 		}
 	}
 
+	/** -Djopsim.stackdump=FILE: at every IO_GC_MUTATOR read (the collector,
+	 *  just before it scans its roots) append the stack words that are in
+	 *  stack RAM on the board -- STACK_OFF up to sp-2, since A and B hold the
+	 *  top two -- one dump per line. JopGenGcAppSim writes the same from the
+	 *  RTL's stack RAM, so the two can be diffed (status item 205). */
+	private static final String STACK_DUMP = System.getProperty("jopsim.stackdump");
+	private static int stackDumpN;
+
+	private void stackDump() {
+		if (STACK_DUMP == null || js == null) return;
+		int top = js.getSP() - 2;
+		StringBuilder sb = new StringBuilder();
+		sb.append(stackDumpN++).append(" sp=").append(top);
+		for (int k = Const.STACK_OFF; k <= top; ++k) sb.append(' ').append(js.stack[k]);
+		sb.append('\n');
+		try (java.io.FileWriter w = new java.io.FileWriter(STACK_DUMP, true)) {
+			w.write(sb.toString());
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
 	public void setJopSimRef(JopSim jsRef) {
 		js = jsRef;
 	}
@@ -166,6 +188,7 @@ public class IOSimMin {
 				break;
 			case Const.IO_GC_MUTATOR:
 				val = gcMutatorCnt;
+				stackDump();
 				break;
 			case Const.IO_ROOT_DATA:
 				val = rootData();

@@ -33,7 +33,12 @@ object JopGenGcAppSim extends App {
   // JopCoreConfig's); JopSim takes the same as -Dclkfreq. Status item 187: a
   // clock that is not a whole number of MHz is where the counter was wrong.
   val clkArg = args.find(_.startsWith("clk="))
-  val pos = args.filterNot(_.startsWith("clk="))
+  // `stackdump=FILE`: mirror the stack RAM from its write port and, at every
+  // IO_GC_MUTATOR read (the collector, just before it scans its roots), append
+  // the RAM from STACK_OFF up to the SP register -- what JopSim writes under
+  // -Djopsim.stackdump, so the two can be diffed (status item 205).
+  val dumpArg = args.find(_.startsWith("stackdump=")).map(_.substring(10))
+  val pos = args.filterNot(a => a.startsWith("clk=") || a.startsWith("stackdump="))
   val appDir = pos(0)
   val app = pos(1)
   val want = pos(2)
@@ -62,9 +67,27 @@ object JopGenGcAppSim extends App {
       val cur = new StringBuilder
       var cycle = 0L
       var done = false
+      val shadow = ramData.map(_.toLong & 0xffffffffL).toArray.padTo(1 << 16, 0L)
+      val stk = dut.jopCore.pipeline.stack
+      var dumpN = 0
       while (cycle < maxCycles && !done) {
+        // The RAM write at this edge uses the values sampled before it.
+        val wEn = dumpArg.isDefined && stk.wrEnaDly.toBoolean
+        val wAddr = if (wEn) stk.wrAddrDly.toInt else 0
+        val wData = if (wEn) stk.mmux.toLong else 0L
         dut.clockDomain.waitSampling()
         cycle += 1
+        if (wEn) shadow(wAddr) = wData
+        dumpArg.foreach { f =>
+          val mc = dut.jopCore.memCtrl.io
+          if (mc.ioRd.toBoolean && mc.ioAddr.toInt == 0xF3) {   // IO_GC_MUTATOR (-13)
+            val top = dut.io.debugSp.toInt
+            val sb = new StringBuilder(s"$dumpN sp=$top")
+            for (k <- 64 to top) sb.append(' ').append(shadow(k).toInt)
+            val w = new java.io.FileWriter(f, true); w.write(sb.append('\n').toString); w.close()
+            dumpN += 1
+          }
+        }
         if (dut.io.uartTxValid.toBoolean) {
           val c = dut.io.uartTxData.toInt
           if (c == 10) {

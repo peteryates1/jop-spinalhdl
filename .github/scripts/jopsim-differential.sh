@@ -6,6 +6,11 @@
 # off (`IOSimMin.markCard` not called) and the RTL unchanged: exit 1 at the
 # first round line, JopSim "bad63" against the RTL's "bad0", free memory
 # diverging from round 0. With the barrier on: PASS, all 27 lines identical.
+# PROVED RED AGAIN 2026-12-10 with RETENTION_FIELDS="f p c x" (status item
+# 205): barrier off, JopSim "bad65" against the RTL's "bad0" at round 0, exit
+# 1 -- the masked fields cannot hide the failure the guard exists for. At
+# 845394ac (barrier on): PASS, 26 lines, with the retention fields
+# differing on 14 of them and reported, not failed.
 #
 # JopSim against the RTL, line for line (status item 189).
 #
@@ -60,9 +65,29 @@ sed -i '/^$/d' "$rtl"
 first=$(head -n 1 "$rtl")
 tr -d '\r' < "$js_log" | awk -v f="$first" -v w="$want" '$0==f{p=1} p && $0!=""{print} p && $0==w{exit}' > "$js"
 
+# RETENTION_FIELDS (e.g. "f p c x"): fields whose values depend on what the
+# CONSERVATIVE stack scan keeps, and so on stale stack words -- uninitialised
+# locals and dead operand slots. JopSim interprets bytecodes and writes every
+# push to its stack array; the board keeps the top two words in registers and
+# its microcode spills what it spills, so those words differ at EVERY
+# collection (13-22 slots per minor GC in GenBarrierTest; status item 205). A
+# field named here is compared as `<name>*`; its raw difference is kept in
+# $app.retention.diff and summarised, but cannot fail the run. Every other
+# token -- the bad counts, the verdict -- must still match exactly.
+masked=""
+if [ -n "${RETENTION_FIELDS:-}" ]; then
+  alt=$(echo "$RETENTION_FIELDS" | tr -s ' ' '|')
+  if ! diff -u "$rtl" "$js" > "build/sim-logs/$app.retention.diff"; then
+    echo "  (not compared) retention fields [$RETENTION_FIELDS] differ:" \
+      "$(grep -c '^-[^-]' "build/sim-logs/$app.retention.diff") RTL lines; see build/sim-logs/$app.retention.diff"
+  fi
+  for f in "$rtl" "$js"; do sed -E -i "s/(^| )($alt)-?[0-9]+/\1\2*/g" "$f"; done
+  masked=", retention fields [$RETENTION_FIELDS] masked"
+fi
+
 n=$(wc -l < "$rtl")
 if diff -u "$rtl" "$js" > "build/sim-logs/$app.differential.diff"; then
-  echo "PASS: JopSim and the RTL printed the same $n lines for $dir/$app"
+  echo "PASS: JopSim and the RTL printed the same $n lines for $dir/$app$masked"
 else
   head -n 40 "build/sim-logs/$app.differential.diff"
   echo "FAIL: JopSim and the RTL differ on $dir/$app (RTL $n lines); see build/sim-logs/$app.differential.diff"
