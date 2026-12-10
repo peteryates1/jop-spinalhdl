@@ -136,6 +136,7 @@ check-build:
 	@.github/scripts/check-setup-layer.sh
 	@.github/scripts/check-app-clean.sh
 	@.github/scripts/check-console-session.sh
+	@.github/scripts/check-test-packages.sh
 	@python3 fpga/scripts/test_hw_verify.py
 	@python3 fpga/scripts/test_jop_setup.py
 

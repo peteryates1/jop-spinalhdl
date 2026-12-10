@@ -38,6 +38,7 @@ object JavaNetStack {
     "Const" ->
       s"""package com.jopdesign.sys;
          |public class Const {
+         |  public static final boolean HAS_ETHERNET = true;
          |  public static final int IO_ETH = $IoEth;
          |  public static final int IO_MDIO = $IoMdio;
          |  public static final int IO_WD = $IoWd;

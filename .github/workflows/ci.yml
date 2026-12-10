@@ -451,9 +451,13 @@ jobs:
       # The hardware layer's suites (package hw) are another sbt project's,
       # which root's testOnly does not reach, so they run first under their
       # own -- and its "No tests to run" fails the check below like root's.
+      # jop.net.* and jop.setup.* were in no filter until 2026-12-10, and
+      # jop.net's three suites had failed to compile their Java since
+      # e79caf5d (the stub Const lacked HAS_ETHERNET) with nothing to say so.
+      # Both read only tracked files. A NEW test package needs adding here.
       - name: Run simulation tests
         run: |
-          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
+          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* jop.net.* jop.setup.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
           exit ${PIPESTATUS[0]}
 
       # THE FILTER MATCHING NOTHING EXITS 0 -- status item 111.
