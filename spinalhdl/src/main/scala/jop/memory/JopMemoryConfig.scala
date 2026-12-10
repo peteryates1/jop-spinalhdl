@@ -56,6 +56,11 @@ case class JopMemoryConfig(
   // Lower it on parts that cannot afford the cache: item 50 measured a 32 KB L2
   // as worth only 3-5 %, so this is a cheap trade where logic is tight.
   l2SetCount: Int = 512,
+  /** Broadcast this core's stores on the snoop bus even without an O$ or A$
+    * of its own. JopCluster sets it on every core of a cluster in which ANY
+    * core caches: a cacheless core that kept quiet would leave the others
+    * reading their stale copies of what it wrote (status item 204). */
+  broadcastStores: Boolean = false,
   l2MshrCount: Int = 1                  // DRAM L2 misses allowed in flight at once. 1 = the old
                                          // behaviour, one miss at a time, which is the ~1.8x
                                          // multicore DRAM scaling ceiling. Raising it also widens
@@ -66,6 +71,18 @@ case class JopMemoryConfig(
                                          // check WNS on the first build.
                                          // See docs/architecture/nonblocking-cache-mshr-plan.md
 ) {
+  /** This core has an O$ or an A$, and so listens on the snoop bus. */
+  def hasCaches: Boolean = useAcache || useOcache
+
+  /** The configuration with this core's own caches switched off: what two
+    * cores of one cluster must agree on (status item 204). A cluster may mix
+    * cores with and without the O$ and A$; everything else in the memory
+    * system is shared. */
+  def withoutCaches: JopMemoryConfig = copy(useOcache = false, useAcache = false, broadcastStores = false)
+
+  /** This core drives the snoop bus: it has a cache, or it was told to. */
+  def hasSnoopOut: Boolean = hasCaches || broadcastStores
+
   require(dataWidth == 32, "Only 32-bit data width supported")
   require(addressWidth >= 16 && addressWidth <= 32, "Address width must be 16-32 bits (30 = 1GB)")
   require(burstLen == 0 || (burstLen >= 2 && (burstLen & (burstLen - 1)) == 0),

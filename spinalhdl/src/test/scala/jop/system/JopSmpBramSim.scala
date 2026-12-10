@@ -27,7 +27,10 @@ case class JopSmpTestHarness(
   romInit: Seq[BigInt],
   ramInit: Seq[BigInt],
   mainMemInit: Seq[BigInt],
-  memSize: Int = 128 * 1024
+  memSize: Int = 128 * 1024,
+  /** Cores built without the O$ and A$ -- the "little" cores of a big/little
+    * cluster (status item 204). */
+  littleCores: Set[Int] = Set.empty
 ) extends Component {
   require(cpuCnt >= 1)
 
@@ -99,7 +102,10 @@ case class JopSmpTestHarness(
     baseConfig = harnessCfg,
     romInit = Some(romInit),
     ramInit = Some(ramInit),
-    jbcInit = Some(jbcInit)
+    jbcInit = Some(jbcInit),
+    perCoreConfigs = if (littleCores.isEmpty) None else Some((0 until cpuCnt).map(i =>
+      if (littleCores(i)) harnessCfg.copy(memConfig = harnessCfg.memConfig.withoutCaches)
+      else harnessCfg))
   )
 
   // Expose CmpSync internals for simulation debugging

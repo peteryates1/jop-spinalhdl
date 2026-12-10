@@ -986,6 +986,7 @@ jobs:
           make -C java/apps/Small APP_NAME=IntHandlerGcTest APP_PKG=test
           make -C java/apps/Small APP_NAME=ArrayCastTest APP_PKG=test
           make -C java/apps/InterruptTest
+          make -C java/apps/SmpCacheTest
           make -C java/apps/JvmTests APP_NAME=ThreadAll
           ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
                 build/ep4cgx150Serial/java/apps/Small/StackLimitTest.jop \
@@ -1126,6 +1127,32 @@ jobs:
             exit 1
           fi
           grep -E 'SmpArrayCopy:' arraycopy.log
+
+      # Do the O$ and A$ stay coherent across cores -- including a core that
+      # has NEITHER? (status item 204.) The CYC5000's 2-core build is big/little:
+      # core 1 leaves out its caches to fit, and must still broadcast its stores,
+      # or core 0 serves what core 1 overwrote. T4 is that case: core 0 caches
+      # an object's fields and an array line, core 1 overwrites both, core 0
+      # re-reads. RED with core 1 silent: "T4: reverse fields STALE array
+      # STALE". Both shapes, ~20 s each.
+      - name: Cache coherence, uniform and big/little
+        run: |
+          for mode in uniform little; do
+            arg=""; [ "$mode" = little ] && arg=" little"
+            sbt "Test/runMain jop.system.JopSmpCacheStressSim$arg" 2>&1 | tee smpcache-$mode.log
+          done
+
+      - name: Check cache-coherence result
+        run: |
+          for mode in uniform little; do
+            if ! grep -q 'PASS: SMP cache coherency test passed' smpcache-$mode.log \
+               || ! grep -q 'SmpCache T4: reverse fields ok array ok' smpcache-$mode.log; then
+              echo "::error::JopSmpCacheStressSim ($mode): a core read a stale cached copy, or the sim did not finish"
+              grep -E 'SmpCache|FAIL|STALE' smpcache-$mode.log || tail -40 smpcache-$mode.log
+              exit 1
+            fi
+          done
+          grep -h 'SmpCache T4' smpcache-uniform.log smpcache-little.log
 
       # Does a caught exception leave interrupts enabled? (status item 186.)
       # The hardware clears intEna on every exception it raises; what turns it

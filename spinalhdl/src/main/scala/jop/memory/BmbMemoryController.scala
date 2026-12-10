@@ -147,7 +147,7 @@ case class BmbMemoryController(
     }
 
     // Snoop bus for cross-core cache invalidation (only when caches are enabled)
-    val snoopOut = if (config.useAcache || config.useOcache) {
+    val snoopOut = if (config.hasSnoopOut) {
       val maxIdxBits = config.acacheMaxIndexBits.max(config.ocacheMaxIndexBits)
       Some(out(CacheSnoopOut(config.addressWidth, maxIdxBits)))
     } else None
@@ -259,7 +259,7 @@ case class BmbMemoryController(
 
   // Snoop handle register: captures the original handle address before
   // HANDLE_CALC overwrites addrReg with (data_ptr + index).
-  val snoopHandleReg = if(config.useAcache || config.useOcache) {
+  val snoopHandleReg = if(config.hasSnoopOut) {
     Reg(UInt(config.addressWidth bits)) init(0)
   } else null
 
@@ -1096,7 +1096,7 @@ case class BmbMemoryController(
       }
 
       // Snoop: save handle for broadcast on write completion
-      if(config.useAcache || config.useOcache) {
+      if(config.hasSnoopOut) {
         snoopHandleReg := addrReg
       }
 

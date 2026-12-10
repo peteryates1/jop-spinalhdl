@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# build_layout_dir <preset> [args...]
+#
+# Prints the build/ directory NAME of a preset invocation -- `cyc5000Smp 2` ->
+# `cyc5000Smp-2` -- as BuildLayout computes it, or nothing on failure. The
+# board Makefiles call it while make PARSES, for a multi-word CFG (quartus.mk,
+# vivado.mk, the Wukong's SDRAM_CFG).
+#
+# THE MICROCODE TABLES FIRST. build.sbt compiles build/microcode/*/ as
+# sources, so in a fresh clone sbt compiles nothing until `asm all` has run --
+# and this is asked at parse time, before any rule (the tables' own rule in
+# fpga/scala.mk included) can run. The callers sent sbt's output to /dev/null,
+# so `make smp` on a fresh clone stopped with "BuildLayoutMain produced no
+# directory for CFG=..." -- naming the preset, not the cause. Found by the
+# cold-check's cyc5000-sdram-smp flow on its first run (status item 204). Only
+# EXISTENCE is checked here: a stale table cannot change a directory name, and
+# the rule in fpga/scala.mk still remakes stale ones before anything is built.
+#
+# THE ANSWER IS READ FROM A FILE (`--out`), not scraped from sbt's log: the
+# `[info] build/...` prefix is sbt re-logging a forked run's stdout, and its
+# presence depends on the log level (see BuildLayoutMain and java/config.mk).
+# sbt's and the assembler's output go to build/.buildlayout-dir.log.
+set -uo pipefail
+
+[ $# -ge 1 ] || { echo "usage: build_layout_dir <preset> [args...]" >&2; exit 2; }
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root" || exit 1
+mkdir -p build
+log=build/.buildlayout-dir.log
+: > "$log"
+
+for t in build/microcode/simulation/JumpTableData.scala \
+         build/microcode/serial/SerialJumpTableData.scala \
+         build/microcode/flash/FlashJumpTableData.scala; do
+  if [ ! -f "$t" ]; then
+    env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make -C asm all >> "$log" 2>&1 || exit 1
+    break
+  fi
+done
+
+out=$(mktemp build/.buildlayout-dir.XXXXXX) || exit 1
+trap 'rm -f "$out"' EXIT
+sbt "runMain jop.generate.BuildLayoutMain $* --out $out" >> "$log" 2>&1 || exit 1
+sed -n 's|^build/||p' "$out" | tail -n 1

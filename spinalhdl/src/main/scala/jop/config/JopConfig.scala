@@ -1319,10 +1319,28 @@ object JopConfig {
     Seq(PllOutput(PllRole.System, 80), PllOutput(PllRole.Sdram, 80, phasePs = -2500)),
     module = "cyc5000_pll", instance = "pll")
 
-  /** CYC5000 SMP (N cores) */
+  /** CYC5000 SMP: core 0 big, cores 1..n-1 little (status item 204).
+    *
+    * N identical cores stopped fitting the 5CEBA2's 9,430 ALMs as the base core
+    * grew: 2 cores needed 11,322 (1,206 LABs of 943) at ce37f84b. Per core the
+    * O$ took 920 ALMs, the A$ 904, the method cache 874 and the compute units
+    * only 368; IHLU, the per-object lock unit, took 1,113 for the cluster.
+    *
+    *  - Cores 1+ leave out the O$ and A$. They still broadcast their stores on
+    *    the snoop bus (JopCluster sets broadcastStores), so core 0's caches
+    *    never serve what a little core overwrote -- SmpCacheTest's T4.
+    *  - The global lock (CmpSync) instead of IHLU: two cores contend little,
+    *    and a single lock cannot fill a table.
+    *
+    * Core 0 keeps everything, so DoAll and every single-threaded app run as on
+    * cyc5000Serial; only the other cores' getfield and array reads go to SDRAM.
+    */
   def cyc5000Smp(n: Int) = {
     val base = cyc5000Serial
-    base.copy(systems = Seq(base.system.copy(cpuCnt = n)))
+    val big = base.system.coreConfig.copy(useCmpSync = true)
+    val little = big.copy(memConfig = big.memConfig.withoutCaches)
+    base.copy(systems = Seq(base.system.copy(cpuCnt = n, coreConfig = big,
+      perCoreConfigs = Some(big +: Seq.fill(n - 1)(little)))))
   }
 
   /** Alchitry Au V2 */

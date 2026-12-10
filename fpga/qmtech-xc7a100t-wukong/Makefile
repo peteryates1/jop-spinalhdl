@@ -381,8 +381,7 @@ SDRAM_CFG      ?= wukongSdram$(if $(SDR_JOP_MHZ), $(SDR_JOP_MHZ))
 ifeq ($(words $(SDRAM_CFG)),1)
 SDRAM_CFG_NAME := $(SDRAM_CFG)
 else
-SDRAM_CFG_NAME := $(shell cd $(REPO_ROOT) && sbt "runMain jop.generate.BuildLayoutMain $(SDRAM_CFG)" 2>/dev/null \
-                    | sed -n 's|^\[info\] build/\(.*\)$$|\1|p' | tail -1)
+SDRAM_CFG_NAME := $(shell $(REPO_ROOT)/fpga/scripts/build_layout_dir $(SDRAM_CFG))
 endif
 SDRAM_CFG_DIR   = $(REPO_ROOT)/build/$(SDRAM_CFG_NAME)
 

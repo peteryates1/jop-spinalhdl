@@ -21,6 +21,12 @@
 #   the i5's LpfGeneratorMain renamed -> colorlight-i5
 # and the three flows no edit reached stayed ok. Separately, wukong-ddr3 with
 # `ddr3-build` depending on ddr3-create-ip: red, "stale exception".
+# PROVED RED 2026-12-10 for cyc5000-sdram-smp (status item 204): on its first
+# run, on a real defect -- every multi-word CFG asked sbt for its directory
+# while make parsed, before the microcode tables existed, so `make smp` on a
+# fresh clone stopped with "BuildLayoutMain produced no directory" (fixed by
+# fpga/scripts/build_layout_dir); then green (73 s), and red again with the
+# `cyc5000Smp` preset renamed in JopTopVerilog, at the generator.
 # If you change this check, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
@@ -46,6 +52,7 @@
 #   ep4cgx150-sdram               quartus_sh -t setup_proj.tcl   (jop_sdram)
 #   ep4cgx150-sd-native           quartus_sh, an exerciser (GEN_MAKES_PROJECT)
 #   cyc5000-sdram                 quartus_sh
+#   cyc5000-sdram-smp             quartus_sh, `make smp` (2 cores, big/little)
 #   max1000                       quartus_sh
 #   a-e115fb-ddr2                 quartus_sh -- NOT `make ip`, see below
 #   a-e115fb-ddr2-exerciser       quartus_sh, an exerciser
@@ -91,7 +98,7 @@ COLD_JOBS=${COLD_JOBS:-3}
 
 # Longest first, so the queue ends evenly.
 ALL_FLOWS=(ep4cgx150-sdram a-e115fb-ddr2 wukong-ddr3 colorlight-i5 wukong-sdr
-           colorlight-db-i9plus cyc5000-sdram max1000 alchitry-au
+           colorlight-db-i9plus cyc5000-sdram cyc5000-sdram-smp max1000 alchitry-au
            ep4cgx150-sd-native a-e115fb-ddr2-exerciser wukong-sdram-exerciser)
 read -r -a FLOWS <<< "${COLD_FLOWS:-${ALL_FLOWS[*]}}"
 
@@ -179,6 +186,20 @@ flow_cyc5000_sdram() {
   quartus_flow cyc5000-sdram cyc5000Serial jop_cyc5000
   preset cyc5000Serial
   need "build/cyc5000Serial/ip/*pll*.v"
+}
+
+# The 2-core build (status item 204), as `make smp` makes it: a two-word CFG,
+# which quartus_flow's board-variable form would split, so it is passed whole.
+# This reaches Quartus, not its fitter: it holds the wiring of the SMP flow,
+# not whether two cores still FIT the 5CEBA2 -- only a real fit shows that.
+flow_cyc5000_sdram_smp() {
+  local args=("CFG=cyc5000Smp 2" REV=jop_smp_cyc5000) qsf
+  qsf=$(board_expr cyc5000-sdram '$(QUARTUS_PRJ)/$(REV).qsf' "${args[@]}")
+  mk cyc5000-sdram "$qsf" "${args[@]}"
+  need "build/cyc5000Smp-2/rtl/*.v" "build/cyc5000Smp-2/quartus/jop_smp_cyc5000.sdc" \
+       "build/cyc5000Smp-2/quartus/setup_proj.tcl" "build/cyc5000Smp-2/ip/*pll*.v"
+  reached "^quartus_sh -t .*/build/cyc5000Smp-2/quartus/setup_proj\.tcl "
+  preset cyc5000Smp-2
 }
 
 flow_max1000() {

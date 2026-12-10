@@ -26,10 +26,15 @@ import jop.config.MicrocodePaths
  * from the test coverage audit. It directly tests the snoop invalidation
  * mechanism that fixed bugs #13 and #14.
  *
- * Usage: sbt "Test / runMain jop.system.JopSmpCacheStressSim"
+ * Usage: sbt "Test / runMain jop.system.JopSmpCacheStressSim [little]"
+ *
+ * `little`: core 1 is built without the O$ and A$ (a big/little cluster,
+ * status item 204). Its stores must still reach core 0's caches; T4 is the
+ * case that shows it (core 0 caches, core 1 writes, core 0 re-reads).
  */
 object JopSmpCacheStressSim extends App {
   val cpuCnt = 2
+  val little = args.contains("little")
 
   val jopFilePath = jop.utils.SimApp.jop("SmpCacheTest", "SmpCacheTest")
   val romFilePath = MicrocodePaths.simulationRom
@@ -43,13 +48,14 @@ object JopSmpCacheStressSim extends App {
   println(s"Loaded ROM: ${romData.length} entries")
   println(s"Loaded RAM: ${ramData.length} entries")
   println(s"Loaded main memory: ${mainMemData.length} entries (${mainMemData.count(_ != BigInt(0))} non-zero)")
-  println(s"CPU count: $cpuCnt")
+  println(s"CPU count: $cpuCnt${if (little) " (core 1 without O$/A$)" else ""}")
   println(s"Log file: $logFilePath")
 
   val run = TestHistory.startRun("JopSmpCacheStressSim", "sim-verilator", jopFilePath, romFilePath, ramFilePath)
 
   JopSimDefaults.config
-    .compile(JopSmpTestHarness(cpuCnt, romData, ramData, mainMemData))
+    .compile(JopSmpTestHarness(cpuCnt, romData, ramData, mainMemData,
+      littleCores = if (little) Set(1) else Set.empty))
     .doSim { dut =>
       val log = { new java.io.File(logFilePath).getParentFile.mkdirs(); new PrintWriter(logFilePath) }
       var uartOutput = new StringBuilder

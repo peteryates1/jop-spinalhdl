@@ -23,7 +23,11 @@ import com.jopdesign.sys.Native;
  *   T1: Int array write/read across cores (A$ snoop invalidation)
  *   T2: Object field write/read across cores (O$ snoop invalidation)
  *   T3: Sequential array updates with verification (multiple rounds)
- *   T4: Mixed array + field updates across cores
+ *   T4: The REVERSE direction: core 0 holds an object's fields and an array's
+ *       elements in its O$ and A$, core 1 overwrites them, core 0 re-reads.
+ *       A core without caches (the "little" core of a big/little build,
+ *       status item 204) must still broadcast its stores, or core 0 reads
+ *       its own stale copy here.
  *
  * If any verification fails, core 0 prints an error message.
  * On success, core 0 prints "SmpCacheTest PASS".
@@ -39,6 +43,10 @@ public class SmpCacheTest {
 
 	// Synchronization: phase counter incremented by writer, polled by reader
 	static volatile int phase;
+
+	/** An object for T4: getfield goes through the O$ (statics do not). */
+	static class Box { int a; int b; }
+	static Box sharedBox;
 
 	// Test result from core 1 (0 = not started, 1 = pass, 2 = fail)
 	static volatile int core1Result;
@@ -126,10 +134,60 @@ public class SmpCacheTest {
 		}
 
 		if (ok) {
+			ok = core0Reverse();
+		}
+
+		if (ok) {
 			JVMHelp.wr("SmpCacheTest PASS\r\n");
 		} else {
 			JVMHelp.wr("SmpCacheTest FAIL\r\n");
 		}
+	}
+
+	/** The T4 phases follow T3's last (6 + (ROUNDS-1)*2). */
+	static final int T4_CACHED = 7 + (ROUNDS - 1) * 2;
+	static final int T4_WRITTEN = T4_CACHED + 1;
+
+	/**
+	 * T4, core 0's side. NO METHOD CALL between priming the caches and
+	 * re-reading them: the O$ and A$ are invalidated on stidx (a method scope
+	 * change), which would hide a missing snoop. The wait is an inline loop.
+	 */
+	static boolean core0Reverse() {
+		Box bx = sharedBox;
+		int[] arr = sharedArray;
+		// Prime: these reads fill the O$ line for bx and the A$ line for arr.
+		int before = bx.a + bx.b + arr[0] + arr[1] + arr[2] + arr[3];
+		phase = T4_CACHED;
+		while (phase != T4_WRITTEN) {
+			// busy wait, inline
+		}
+		int a = bx.a, b = bx.b;
+		int e0 = arr[0], e1 = arr[1], e2 = arr[2], e3 = arr[3];
+		boolean fieldsOk = a == 0x7A11 && b == 0x7B22;
+		boolean arrayOk = e0 == 0x400 && e1 == 0x401 && e2 == 0x402 && e3 == 0x403;
+		JVMHelp.wr("SmpCache T4: reverse ");
+		JVMHelp.wr(fieldsOk ? "fields ok " : "fields STALE ");
+		JVMHelp.wr(arrayOk ? "array ok" : "array STALE");
+		JVMHelp.wr("\r\n");
+		if (!fieldsOk || !arrayOk) {
+			JVMHelp.wr("T4 FAIL\r\n");
+		}
+		return fieldsOk && arrayOk && before != 0x12345678;
+	}
+
+	/** T4, core 1's side: overwrite what core 0 has cached. */
+	static void core1Reverse() {
+		waitForPhase(T4_CACHED);
+		Box bx = sharedBox;
+		int[] arr = sharedArray;
+		bx.a = 0x7A11;
+		bx.b = 0x7B22;
+		arr[0] = 0x400;
+		arr[1] = 0x401;
+		arr[2] = 0x402;
+		arr[3] = 0x403;
+		phase = T4_WRITTEN;
 	}
 
 	/**
@@ -173,6 +231,8 @@ public class SmpCacheTest {
 			core1Result = ok ? 1 : 2;
 			phase = 6 + round * 2;  // Signal: verified
 		}
+
+		core1Reverse();
 	}
 
 	public static void main(String[] args) {
@@ -181,6 +241,9 @@ public class SmpCacheTest {
 		if (cpuId == 0) {
 			// Core 0: initialize shared data, then signal other cores
 			sharedArray = new int[ARRAY_SIZE];
+			sharedBox = new Box();
+			sharedBox.a = 1;
+			sharedBox.b = 2;
 			phase = 0;
 			core1Result = 0;
 			sharedField1 = 0;

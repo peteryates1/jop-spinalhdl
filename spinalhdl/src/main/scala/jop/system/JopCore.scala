@@ -172,7 +172,7 @@ case class JopCore(
     val scDebugVp0Data    = if (config.useStackCache) Some(out Bits(config.dataWidth bits)) else None
 
     // Snoop bus for cross-core cache invalidation
-    val snoopOut = if (config.memConfig.useAcache || config.memConfig.useOcache) {
+    val snoopOut = if (config.memConfig.hasSnoopOut) {
       val maxIdxBits = config.memConfig.acacheMaxIndexBits.max(config.memConfig.ocacheMaxIndexBits)
       Some(out(CacheSnoopOut(config.memConfig.addressWidth, maxIdxBits)))
     } else None

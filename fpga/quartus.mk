@@ -43,10 +43,11 @@ QUARTUS_BIN  = $(QUARTUS_DIR)/bin
 ifeq ($(words $(CFG)),1)
   CFG_NAME := $(CFG)
 else
-  CFG_NAME := $(shell cd $(PROJECT_ROOT) && sbt "runMain jop.generate.BuildLayoutMain $(CFG)" 2>/dev/null \
-                | sed -n 's|^\[info\] build/\(.*\)$$|\1|p' | tail -1)
+  # Through the script, which makes the microcode tables first on a fresh
+  # clone: sbt cannot compile without them (status item 204).
+  CFG_NAME := $(shell $(PROJECT_ROOT)/fpga/scripts/build_layout_dir $(CFG))
   ifeq ($(CFG_NAME),)
-    $(error BuildLayoutMain produced no directory for CFG="$(CFG)")
+    $(error BuildLayoutMain produced no directory for CFG="$(CFG)" -- see $(PROJECT_ROOT)/build/.buildlayout-dir.log)
   endif
 endif
 

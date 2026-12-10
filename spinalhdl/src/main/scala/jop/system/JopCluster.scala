@@ -78,7 +78,10 @@ case class JopCluster(
   perCoreConfigs.foreach { configs =>
     require(configs.length == cpuCnt, s"perCoreConfigs length (${configs.length}) must match cpuCnt ($cpuCnt)")
     configs.foreach { c =>
-      require(c.memConfig == baseConfig.memConfig, "All cores must share memConfig")
+      // A core may leave out its O$ and A$ (a big/little cluster, status item
+      // 204); the rest of the memory configuration is the cluster's.
+      require(c.memConfig.withoutCaches == baseConfig.memConfig.withoutCaches,
+        "All cores must share memConfig (apart from their own O$/A$ enables)")
       require(c.pcWidth == baseConfig.pcWidth, "All cores must share pcWidth")
       require(c.jpcWidth == baseConfig.jpcWidth, "All cores must share jpcWidth")
       require(c.ramWidth == baseConfig.ramWidth, "All cores must share ramWidth")
@@ -206,10 +209,18 @@ case class JopCluster(
   // is wired below — each core's iastore/putfield broadcasts on the snoop
   // bus, and all other cores check tags and selectively invalidate.
 
+  val anyCoreCaches = (0 until cpuCnt).exists(i =>
+    perCoreConfigs.map(_(i)).getOrElse(baseConfig).memConfig.hasCaches)
+
   val cores = (0 until cpuCnt).map { i =>
     // Per-core devices are set declaratively in the config (by JopSystem.coreConfigs).
     val base = perCoreConfigs.map(_(i)).getOrElse(baseConfig)
-    val coreConfig = base.copy(cpuId = i, cpuCnt = cpuCnt)
+    // A core without caches still broadcasts its stores when another core
+    // caches (status item 204): otherwise that core's O$/A$ keep serving
+    // what this one overwrote.
+    val broadcast = cpuCnt > 1 && !base.memConfig.hasCaches && anyCoreCaches
+    val coreConfig = base.copy(cpuId = i, cpuCnt = cpuCnt,
+      memConfig = base.memConfig.copy(broadcastStores = broadcast))
     JopCore(
       config = coreConfig,
       romInit = romInit,
@@ -692,16 +703,20 @@ case class JopCluster(
   // can invalidate matching cache lines. Only one core writes per cycle
   // (BMB arbiter serializes), so MuxOH is safe for data fields.
 
-  val hasSnoopBus = baseConfig.memConfig.useAcache || baseConfig.memConfig.useOcache
+  val hasSnoopBus = cores.exists(_.io.snoopIn.isDefined)
 
   if (hasSnoopBus && cpuCnt > 1) {
     for (i <- 0 until cpuCnt) {
       cores(i).io.snoopIn.foreach { si =>
-        val otherSnoops = (0 until cpuCnt).filter(_ != i).map(j => cores(j).io.snoopOut.get)
-        si.valid   := otherSnoops.map(_.valid).reduce(_ || _)
-        si.isArray := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.isArray))
-        si.handle  := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.handle))
-        si.index   := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.index))
+        val otherSnoops = (0 until cpuCnt).filter(_ != i).flatMap(j => cores(j).io.snoopOut)
+        if (otherSnoops.isEmpty) {
+          si.valid := False; si.isArray := False; si.handle := 0; si.index := 0
+        } else {
+          si.valid   := otherSnoops.map(_.valid).reduce(_ || _)
+          si.isArray := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.isArray))
+          si.handle  := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.handle))
+          si.index   := MuxOH(otherSnoops.map(_.valid), otherSnoops.map(_.index))
+        }
       }
     }
   } else if (hasSnoopBus) {
