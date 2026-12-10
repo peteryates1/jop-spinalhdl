@@ -62,22 +62,21 @@ nothing depends on ranks below a measurement that could mislead someone.
 21. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
 22. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
 23. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-24. **[#17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
-25. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-26. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-27. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-28. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-29. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-30. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
-31. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-32. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-33. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-34. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-35. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-36. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-37. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-38. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-39. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
+24. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+25. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+26. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+27. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+28. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+29. **[#8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
+30. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+31. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+32. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+33. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+34. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+35. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+36. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+37. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+38. **[#163](#item-163)** — OPTIONAL: restructure the stack cache's same-cycle rotation decisions (victim selection, the SP-mux decision, the spill-region check) so every cached build gets real timing margin instead of ~0.1 ns. Three steps that only pay together; measured, not done
 
 ## 2. All items — summary
 
@@ -123,7 +122,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
 - **[8](#item-8)** — XC7A100T timing margin is +0.001 ns — one bad run in seven
 - **[11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-- **[17](#item-17)** — `needs*Compute` predicates understate compute-unit reachability
 - **[18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
 - **[19](#item-19)** — Write the missing `_sw` microcode handlers
 - **[20](#item-20)** — Decide whether the double group gets microcode at all
@@ -194,6 +192,7 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[58](#item-58)**~~ — `source` inside an XDC was silently ignored by Vivado — **CLOSED 2026-10-12**: the GMII constraints are generated and the shared files deleted
 - **[12](#item-12)** — ~~`LongComputeUnitConfig` has no enable flag for its base 64-bit ALU~~ — CLOSED 2026-12-09: `withAdd` (ladd/lsub/lneg) and `withLcmp` (lcmp), set from `needsLongAdd`/`needsLongCmp`; the LCMP compare is no longer built where lcmp is microcode (63 of 74 configs). Gating the adder found item 17's cause: `lneg_sw` falls into `ladd_hw`'s `sthw CU_LADD`, so the adder stays on every preset. Guard: `LongAluFlagTest`, `MicrocodeCuReachabilityTest`
 - **[13](#item-13)** — ~~`java/apps/Small` `make clean` deletes `HelloWorld.jop`~~ — CLOSED 2026-12-09: each Small app builds in `work/$(APP_NAME)`; `clean` removes only that, its `.jop` and JOPizer's side files, and `clean-all` (used by `java/Makefile clean`) removes the directory. Guard: `.github/scripts/check-app-clean.sh` (`make check-build`)
+- **[17](#item-17)** — ~~`needs*Compute` predicates understate compute-unit reachability~~ — CLOSED 2026-12-10: the path was `lneg_sw` falling into `ladd_hw`; it now falls into `ladd_sw`, and the long adder follows ladd/lsub/lneg = hw alone -- 34 of 44 preset systems drop it (~375 LUT + 198 FF per core). Guard: `MicrocodeCuReachabilityTest` (every `_sw` handler against the CUs the build has), `JopJvmTestsBramSim` 68/68 with no long adder
 - **[45](#item-45)** — ~~ONE unidentified register is read before it is written; the other ~401 look benign~~ — CLOSED 2026-12-08: no register, and Verilator does not discard Mem init. `BytecodeFetchStageTest` never drove `gcStop` (added by item 165; with X-state randomised it started high on about half the seeds and dispatched `sys_gcstop`), and its JBC write port took a random write at time zero (SpinalSim's `--x-initial-edge` clocks the undriven port once before the test sets any input). The test now drives every input it finds in `io` and loads the RAM it reads through the write port; no RTL change. Guard: `BytecodeFetchStageTest` "JumpTable integration from any power-up state (item 45)"
 - **[59](#item-59)** — ~~the Colorlight i5 SDRAM build does not meet timing~~ — WITHDRAWN, it passes. I read the wrong line
 - ~~**[60](#item-60)**~~ — Everything generated belongs under `build/<config>/` — DONE 2026-09-04: boards finished 2026-08-31, but the legacy path stayed the DEFAULT in both trees for four more days; both branches now deleted and guarded
@@ -1494,7 +1493,7 @@ every compute unit in hardware (was 59/66 with a crash).
 
 <a id="item-17"></a>
 
-### Item 17 — `needs*Compute` predicates understate compute-unit reachability
+### Item 17 — ~~`needs*Compute` predicates understate compute-unit reachability~~ — CLOSED 2026-12-10: `lneg_sw` reaches the software adder, and microcode-long presets drop the long unit's adder
 
 **`needs*Compute` predicates understate compute-unit reachability.**
 `621aac7` used them to skip instantiating unused CUs and regressed the JVM
@@ -1533,6 +1532,46 @@ lsub/lneg in hardware" failed exactly this item's ten JVM tests (58/68).
 every `_sw` handler and fails on any compute-unit operation the build lacks.
 Left here: make `lneg_sw` reach `ladd_sw`, then return `needsLongAdd` to
 hardware-only (~400 LE per core on microcode-long presets; changes every ROM).
+
+**Closed 2026-12-10** (agent, then merged; cee0c611, 3eae8946).
+
+- **The fix.** `asm/src/jvm_long.inc`: the `lneg` block now sits between the
+  end of `ladd_hw` and `ladd_sw`, so `lneg_sw`'s fall-through really reaches
+  `ladd_sw` -- no instruction, jump or delay slot added; the ROM length is
+  unchanged. `needsLongAdd` is `isHw("ladd", "lsub", "lneg")` again.
+- **RED on the old microcode with the hardware-only predicate:**
+  `MicrocodeCuReachabilityTest` 3 of 3 failed ("lneg_sw reaches
+  Set(CU_LADD)", 43 preset cores named), and `JopJvmTestsBramSim` 58/68 --
+  this item's ten tests (FloatTest, LongTest, LongArithmetic, TypeConversion,
+  DoubleField, DoubleArith, WrapperTest, MathTest, BigMathTest,
+  TextFormatTest). GREEN after the move: 10/10 and 68/68; LongTest's seven
+  `lneg` edge cases now run on a core with no long adder.
+- **Follow-up the full suite caught** (3eae8946): with every LCU flag false
+  on the default core nothing writes its `resultReg`, and SpinalHDL's first
+  elaboration pass rejects that ([item 115](#item-115)'s shape;
+  `FirstPassElaborationTest` 13/13 red). The register carries
+  `allowUnsetRegToAvoidLatch()`, as the ICU's does.
+- **Area.** 34 of 44 preset systems no longer build the adder (every
+  ep4cgx150 preset, the CYC5000s, the A-E115FB, both Colorlights, the
+  Wukong's DDR3/SDR/BRAM defaults, `xc7a100tDbSerial`/`Smp`); the ten that keep
+  it set long to hardware. The unit alone, yosys: 375 LUT4 + 198 FF -> 2 + 4
+  (ECP5: 64 CCU2C + 76 LUT4 -> 2 LUT4). Cost: a microcode `lneg` is 34 cycles
+  (8 + `ladd_sw`'s 26), the figure `compute-unit-design.md` already gave.
+- **The rest of this item** -- recovering the other CUs' area with a
+  reachability predicate -- is what `MicrocodeCuReachabilityTest` now makes
+  safe: it walks every `_sw` handler and fails on any CU operation a build
+  lacks, so `needs*Compute` can no longer understate silently.
+
+- **Batch regression at 3eae8946** (with items 204/207): unit 1,218 + 12
+  (formal included); DoAll-family sims 68/68 x3 and DeepAll 4/4; all six
+  JopSim/RTL differentials; CI's card, SMP, lock, interrupt, ThreadAll and
+  stack-overflow sims; README steps 1-8. **On the CYC5000** (Quartus,
+  timing MET): `cyc5000Serial` 3,749 ALMs (was 3,952 with the adder), DoAll
+  68/68; `cyc5000Smp 2` 7,538 ALMs, DoAll 68/68 and SmpGcTest `SMPGC OK`.
+
+Guard: `MicrocodeCuReachabilityTest`; `JopJvmTestsBramSim` (CI matrix) runs
+DoAll 68/68 on a core with no long adder.
+
 
 <a id="item-18"></a>
 
