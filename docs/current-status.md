@@ -737,6 +737,13 @@ presets spread −0.442..+0.207 ns, and `xc7a100tDbSerial`'s own make flow
 meets by +0.071. The margin is not a flow setting to re-implement for; it is
 item 163's restructuring.
 
+**Same day, at 3eae8946 (items 17/204 merged): WNS +0.014 ns** on
+`xc7a100tDbSerial`'s make flow -- the margin moves with every unrelated change.
+On the board through `hw_verify`: **DoAll 68/68 x3, timing=MET**. (The first
+attempt found the board's Pico wedged -- JTAG worked, its UART bridge sent
+nothing for any bitstream, the 10-28 known-good one included -- and a power
+cycle cleared it; not this build.)
+
 <a id="item-9"></a>
 
 ### Item 9 — ~~Pico USB-Blaster needs a level shifter~~ — BUILT, then REGRESSED
