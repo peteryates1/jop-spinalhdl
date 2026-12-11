@@ -166,6 +166,11 @@ object FpgaDevice {
   def XC7A35T = FpgaDevice("XC7A35T", FpgaFamily.Artix7, "FTG256", artix7, SpeedGrade(1),
     les = 33280, dspBlocks = 90, bramKbits = 1800)
 
+  /** Spartan-7 XC7S25 in CSGA324 (Digilent Arty S7-25). Treated as the Artix-7
+    * family for PLL/IP purposes (same 7-series MMCM/BRAM fabric). */
+  def XC7S25 = FpgaDevice("XC7S25", FpgaFamily.Artix7, "CSGA324", g("C1", "C2", "I1"), SpeedGrade(1),
+    les = 23360, dspBlocks = 80, bramKbits = 1620)
+
   def XC7A100T = FpgaDevice("XC7A100T", FpgaFamily.Artix7, "FGG676", artix7, SpeedGrade(1),
     les = 101440, dspBlocks = 240, bramKbits = 4860)
 

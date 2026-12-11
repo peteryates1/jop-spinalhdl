@@ -111,6 +111,8 @@ object JopTopVerilog {
     case "wukongDdr3"       => JopConfig.wukongDdr3
     case "wukongDdr3AllCu"  => JopConfig.wukongDdr3AllCu
     case "wukongBram"       => JopConfig.wukongBram
+    case "artyS7Bram"       => JopConfig.artyS7Bram()
+    case "artyS7Bram80"     => JopConfig.artyS7Bram(80)
     case "wukongFull"       => JopConfig.wukongFull
     case "wukongSdrFull"    => JopConfig.wukongSdrFull
     case "wukongFullSmp" =>

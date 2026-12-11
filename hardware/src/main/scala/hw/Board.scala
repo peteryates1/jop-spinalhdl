@@ -694,6 +694,22 @@ object Board {
         "RXD4" -> "PIN_R2", "RXD5" -> "PIN_R1", "RXD6" -> "PIN_R5", "RXD7" -> "PIN_D6"))
     ))
 
+  /**
+   * Digilent Arty S7-25 (Spartan-7 XC7S25-1CSGA324C). 12 MHz oscillator F14,
+   * BTN0 G15 (active high, used as reset), LD2..LD5 (active high),
+   * FT2232H USB-UART: FPGA TX R12, FPGA RX V12. DDR3 exists but is unused.
+   */
+  def ArtyS7 = Board(
+    name = "digilent-arty-s7-25",
+    fpga = Some(FpgaDevice.XC7S25),
+    ledActiveHigh = true,
+    resetActiveLow = false,
+    clocks = Seq(BoardClock("CLK12M", 12 MHz, "F14")),
+    devices = Seq(
+      BoardDevice("FT2232H", mapping = Map("TXD" -> "R12", "RXD" -> "V12")),
+      BoardDevice("LED", mapping = Map("led0" -> "E18", "led1" -> "F13", "led2" -> "E13", "led3" -> "H15")),
+      BoardDevice("SWITCH", mapping = Map("reset" -> "G15"))))
+
   def WukongXC7A100T = Board(
     name = "qmtech-wukong-xc7a100t",
     fpga = Some(FpgaDevice.XC7A100T.withGrade(2)),   // -2: docs/boards/qmtech-wukong-board.md
@@ -1330,6 +1346,8 @@ object SystemAssembly {
   def alchitryAuV2 = SystemAssembly("alchitry-au-v2", Seq(Board.AlchitryAuV2))
 
   /** Wukong standalone (two memories, dual-subsystem capable) */
+  def artyS7 = SystemAssembly("arty-s7-25", Seq(Board.ArtyS7))
+
   def wukong = SystemAssembly("wukong-xc7a100t", Seq(Board.WukongXC7A100T))
 
   /** A-E115FB standalone — EP4CE115 + 1 GB DDR2 SODIMM */

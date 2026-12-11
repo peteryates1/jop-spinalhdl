@@ -1749,6 +1749,21 @@ object JopConfig {
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw")),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some(wukongConsolePart))))))
 
+  /** Digilent Arty S7-25 BRAM: 12 MHz oscillator, MMCM to the system clock,
+    * Java image embedded in on-chip BRAM, UART on the FT2232H. */
+  def artyS7Bram(mhz: Int = 100) = JopConfig(
+    assembly = SystemAssembly.artyS7,
+    systems = Seq(JopSystem(
+      name = "main",
+      memory = "bram",
+      bootMode = BootMode.Simulation,
+      clkFreq = mhz MHz,
+      plls = Seq(PllDefinition("CLK12M", Seq(PllOutput(PllRole.System, mhz)), module = "bram_clk", instance = "pll")),
+      coreConfig = JopCoreConfig(
+        memConfig = JopMemoryConfig(mainMemSize = 64 * 1024),
+        bytecodes = Map("idiv" -> "hw", "irem" -> "hw")),
+      devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("FT2232H"))))))
+
   /** The Wukong BRAM designs' PLL: the system clock only. */
   private def wukongBramPll =
     PllDefinition("CLK50M", Seq(PllOutput(PllRole.System, 100)), module = "bram_clk", instance = "pll")

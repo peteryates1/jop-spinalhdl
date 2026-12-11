@@ -43,6 +43,7 @@ object JopBoardSettings {
       Board.ColorlightI5     -> JopBoardSettings(entitySuffix = "I5"),
       Board.ColorlightI9Plus -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
       Board.AE115FB          -> JopBoardSettings(entitySuffix = "Ae115fb"),
+      Board.ArtyS7           -> JopBoardSettings(entitySuffix = "ArtyS7"),
       Board.WukongXC7A100T   -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true))
     val names = entries.map(_._1.name)
     require(names.distinct.size == names.size, s"two boards share a name: ${names.diff(names.distinct)}")
