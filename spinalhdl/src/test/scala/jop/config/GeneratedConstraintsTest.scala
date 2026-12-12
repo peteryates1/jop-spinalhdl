@@ -248,7 +248,7 @@ class GeneratedConstraintsTest extends AnyFunSuite {
   // `xc7a100tDbFull` would have built with its receive domain untimed -- the
   // EP4CGX150's defect, on the board meant to compare against it.
   test("a GMII design's XDC creates the receive clock and captures in the IOBs") {
-    for (preset <- Seq("xc7a100tDbFull", "wukongFull")) {
+    for (preset <- Seq("xc7a100tDbEth", "wukongFull")) {
       val xdc = XdcGenerator.generate(cfgOf(preset))
       assert(xdc.contains("create_clock -period 8.000 -name e_rxc [get_ports {e_rxc}]"),
         s"$preset\n$xdc")

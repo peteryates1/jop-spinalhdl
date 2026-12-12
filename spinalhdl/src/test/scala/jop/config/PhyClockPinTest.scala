@@ -69,7 +69,8 @@ class PhyClockPinTest extends AnyFunSuite {
     val byPreset = checked.groupBy(_.preset)
     // the DB_FPGA's RX_CLK: J3:37 -> L5 on the XC7A100T core board, ordinary I/O
     assert(byPreset.get("xc7a100tDbEth").exists(_.exists(c => c.port == "e_rxc" && !c.capable)))
-    assert(byPreset.get("xc7a100tDbFull").exists(_.exists(c => c.port == "e_rxc" && !c.capable)))
+    // and in MII on the same board (xc7a100tDbFull, item 170): both clocks
+    assert(byPreset.get("xc7a100tDbFull").exists(cs => phyClocks.forall(p => cs.exists(c => c.port == p && !c.capable))))
     // MII: both clocks on ordinary pins (TX_CLK J3:22 -> D1)
     assert(byPreset.get("xc7a100tDbMii").exists(cs => phyClocks.forall(p => cs.exists(c => c.port == p && !c.capable))))
     // and at least one board whose PHY clock is on a clock-capable pin

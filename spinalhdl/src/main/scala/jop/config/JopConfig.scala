@@ -2423,7 +2423,11 @@ object JopConfig {
         memConfig = sys.coreConfig.memConfig.copy(l2MshrCount = mshr)))))
   }
 
-  /** XC7A100T + DB_FPGA V5 — DDR3, full I/O (Ethernet + VGA + SD) */
+  /** XC7A100T + DB_FPGA V5 — DDR3, full I/O (Ethernet + VGA + SD).
+    *
+    * Ethernet is MII at 100 Mb/s (status item 170, owner's decision
+    * 2026-12-12): at 1 Gb/s this board's PHY drops its link whenever many RXD
+    * lines switch at once. `xc7a100tDbEth` keeps GMII to reproduce it. */
   def xc7a100tDbFull = JopConfig(
     assembly = SystemAssembly.xc7a100tWithDbV5,
     systems = Seq(JopSystem(
@@ -2433,10 +2437,11 @@ object JopConfig {
       clkFreq = 100 MHz,
       // The VGA's 25 MHz pixel clock too, which the hand-made clock wizard
       // never had: this preset did not elaborate until 2026-11-02.
-      plls = Seq(migPll("CLK50M", MigProfile.Ddr3_400, gmii = true, vga = true)),
+      // MII: both PHY clocks come from the PHY, so no 125 MHz transmit clock.
+      plls = Seq(migPll("CLK50M", MigProfile.Ddr3_400, gmii = false, vga = true)),
       devices = Map(
         "uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("RP2040")),
-        "eth" -> DeviceInstance(DeviceType.Ethernet, params = Map("gmii" -> true, "phyDataWidth" -> 8),
+        "eth" -> DeviceInstance(DeviceType.Ethernet, params = Map("phyDataWidth" -> 4),
           devicePart = Some("RTL8211EG")),
         "vgaText" -> DeviceInstance(DeviceType.VgaText, devicePart = Some("VGA")),
         "sdNative" -> DeviceInstance(DeviceType.SdNative, devicePart = Some("SD_CARD"),

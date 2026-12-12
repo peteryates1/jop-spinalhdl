@@ -400,4 +400,28 @@ class JopConfigTest extends AnyFunSuite {
     val small = eth.filter(_._2 < 16 * 1024)
     assert(small.isEmpty, s"less than 16 KB: ${small.mkString(", ")}")
   }
+
+  // 1 Gb/s IS KNOWN BAD ON BOTH QMTECH CORE MODULES (status items 166, 170).
+  // On the EP4CGX150 its RX clock picks up an extra edge when six or more RXD
+  // lines rise together; on the XC7A100T + DB_FPGA V5 the PHY drops its link
+  // whenever many RXD lines switch at once. Both run Ethernet as MII at
+  // 100 Mb/s by the owner's decision; only the named presets keep GMII, to
+  // reproduce each fault. A new GMII preset on either module is refused here.
+  test("Ethernet on the QMTECH core modules is MII, except the named 1 Gb/s reproducers") {
+    val reproducers = Set("ep4cgx150DbV5Eth", "xc7a100tDbEth")
+    val modules = Set(Board.QmtechEP4CGX150.name, Board.QmtechXC7A100T.name)
+    val onModules = for {
+      m <- JopConfig.getClass.getMethods.toSeq
+      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
+      cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+      if modules(cfg.assembly.fpgaBoard.name)
+      sys <- cfg.systems
+      dev <- sys.effectiveDevices.values if dev.deviceType == DeviceType.Ethernet
+    } yield m.getName -> (dev.params.getOrElse("gmii", false) == true)
+    assert(onModules.map(_._1).toSet.intersect(reproducers) == reproducers,
+      s"the reproducers were not found among: ${onModules.map(_._1)}")
+    assert(onModules.exists(p => !p._2), "no MII preset found on the modules -- the check would be vacuous")
+    val gmii = onModules.collect { case (n, true) if !reproducers(n) => n }
+    assert(gmii.isEmpty, s"GMII on a QMTECH core module (1 Gb/s is known bad there, items 166/170): ${gmii.mkString(", ")}")
+  }
 }

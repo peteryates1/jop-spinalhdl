@@ -437,7 +437,8 @@ object ConstraintDriftTest {
     same(Seq("wukongBram"), Seq(wukongBramXdc)) ++
     same(Seq("xc7a100tDbSerial", "xc7a100tDbSmp"), Seq(dbV5Base)) ++
     Seq("xc7a100tDbEth" -> (dbV5Gmii ++ Seq("e_gtxc")), "xc7a100tDbMii" -> (dbV5Gmii ++ Seq("e_txc")),
-      "xc7a100tDbFull" -> (dbV5Gmii ++ Seq("e_gtxc") ++ dbV5SdVga)).map { case (p, ports) =>
+      // MII since item 170: its PHY clocks are e_rxc and e_txc, as xc7a100tDbMii's
+      "xc7a100tDbFull" -> (dbV5Gmii ++ Seq("e_txc") ++ dbV5SdVga)).map { case (p, ports) =>
       Case(p, Seq(dbV5Base), notInOracles = ports.map(_ -> dbV5Unverified).toMap)
     } ++
     same(Seq("auSerial"), Seq(alchitryAu)) ++
