@@ -166,27 +166,43 @@ case class FetchStage(
   // 1. jfetch='1': Load from jpaddr (Java bytecode dispatch)
   // 2. br='1': Load from brdly (branch target)
   // 3. jmp='1': Load from jpdly (jump target)
-  // 4. pcwait='1' AND bsy='1': Hold current PC (wait instruction stall)
+  // 4. pcwait='1' AND bsy='1': Hold current PC (wait stall -- applied by the freeze below)
   // 5. Default: Increment PC (pc + 1)
 
+  // pcNext: the next PC WITHOUT EITHER STALL. pcMux is pcNext overridden by the
+  // freeze below, whose condition is the whole of priority 4 (`pcwait && bsy`)
+  // plus extStall and which wins over every arm here -- so a `pcwait && bsy`
+  // arm in this chain could never decide pcMux, and leaving it out changes
+  // nothing. Leaving it IN put the stack cache on the ROM address anyway:
+  // `bsy` includes stackRotBusy (JopPipeline), the same signal as extStall.
+  val pcNext = UInt(config.pcWidth bits)
   when(jfetch) {
-    pcMux := io.jpaddr
+    pcNext := io.jpaddr
   }.elsewhen(io.br) {
-    pcMux := brdly
+    pcNext := brdly
   }.elsewhen(io.jmp) {
-    pcMux := jpdly
-  }.elsewhen(pcwait && io.bsy) {
-    pcMux := pc  // Stall - hold current PC
+    pcNext := jpdly
   }.otherwise {
-    pcMux := pcInc  // Normal increment
+    pcNext := pcInc  // Normal increment
   }
+  pcMux := pcNext
 
   // ==========================================================================
   // Clocked Logic
   // ==========================================================================
 
-  // ROM address register update
-  romAddrReg := pcMux
+  // ROM ADDRESS REGISTER: loads pcNext, and the freeze below only HOLDS it --
+  // status item 163. It used to load pcMux, whose freeze arm (`pcMux := pc`)
+  // put the stack cache's rotBusy IN FRONT of the address: rotBusy -> freeze
+  // (fanout ~200) -> three LUTs of pcMux -> the ROM BRAM's ADDRARDADDR, the tail
+  // of the worst path on every stack-cache Artix-7 build (item 163 family A;
+  // xc7a100tDbEth -0.313 ns, item 168). Same value every cycle: romAddrReg
+  // always equals pc (both load pcMux, both reset to 0, both hold in a freeze),
+  // so during a freeze pcMux = pc = romAddrReg and holding is what it did
+  // anyway; out of a freeze pcMux = pcNext. Now the freeze -- the wait stall
+  // and extStall alike -- is the register's ENABLE alone, which the BRAM takes
+  // on its enable pin rather than through the address logic.
+  romAddrReg := pcNext
 
   // IR and pcwait update (no reset needed per original VHDL)
   ir := romInstr
