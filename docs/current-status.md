@@ -15604,7 +15604,7 @@ address source, selected last, built: the detection chain fell from 14 levels to
 away; it became a PRE-EXISTING chain of almost the same depth into the same
 endpoint — IR -> `selSmux` -> `smuxSignal` -> active-bank compare ->
 `needsRotation` -> `rotBusy` -> the fetch freeze -> the microcode ROM address.
-Reverted from `main`; kept on the local branch `item162-per-source-residency` (one commit, not pushed).
+Reverted from `main`; the local branch `item162-per-source-residency` that held it was deleted 2026-12-12, superseded by [item 163](#item-163)'s step 3 (60a66279).
 
 *The near-critical population*, `report_timing -max_paths 40` on the routed
 Wukong DDR3, four families, all the stack cache's SAME-CYCLE rotation decisions:
@@ -15745,8 +15745,8 @@ region, and each decision is 12-14 logic levels.
 **Measured: fixing one moves the limit to the next.** Step 3 alone (the
 spill-region check by per-source residency) took family A from 14 levels to 12
 and WNS from +0.006 to +0.035, for +297 LUTs — because a pre-existing chain of
-nearly the same depth (the SP-mux decision) took over. It is kept on the local
-branch `item162-per-source-residency`. The three steps only pay together:
+nearly the same depth (the SP-mux decision) took over. (That branch was deleted 2026-12-12:
+step 3 is in 60a66279, done with the other two.) The three steps only pay together:
 
 1. **Family B and C — the bank descriptors.** Do the victim-dependent updates
    (base, resident, dirty) in the state AFTER IDLE, from the registered
