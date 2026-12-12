@@ -104,12 +104,18 @@ case class Mac(
 
   // Connect PHY interface, through the UDP echo where there is one
   val echo = udpEcho generate UdpEcho(txCd, rxCd)
-  if (udpEcho) {
-    mac.io.phy <> echo.io.mac
-    io.phy <> echo.io.phy
-  } else {
-    io.phy <> mac.io.phy
-  }
+  if (udpEcho) io.phy <> echo.io.phy
+  val toPhy = if (udpEcho) echo.io.mac else io.phy
+  toPhy.tx << mac.io.phy.tx
+  mac.io.phy.colision := toPhy.colision
+  mac.io.phy.busy := toPhy.busy
+
+  // Every received frame is bounded -- by RX_DV falling and by the longest
+  // legal frame -- before MacEth sees it, in MacEth's own receive clock and
+  // reset, so its state follows MacEth's preamble detector (status item 170).
+  val rxBound = mac.rxClockDomain on MacRxFrameBound(phyRxDataWidth, MacRxFrameBound.MaxFrameBytes)
+  rxBound.io.input << toPhy.rx
+  mac.io.phy.rx << rxBound.io.output
 
   /** What EthDriver.udpEcho writes: the board's MAC, the port, on. */
   class EchoConfig extends Area {
