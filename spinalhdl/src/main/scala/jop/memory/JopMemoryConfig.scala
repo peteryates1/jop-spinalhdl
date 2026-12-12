@@ -61,6 +61,16 @@ case class JopMemoryConfig(
     * core caches: a cacheless core that kept quiet would leave the others
     * reading their stale copies of what it wrote (status item 204). */
   broadcastStores: Boolean = false,
+  /** A one-entry skid buffer (`s2mPipe`) between each core's BMB command and
+    * the cluster's arbiter, so a core's `cmd.ready` is a register (status item
+    * 41). Without it the arbiter's round-robin choice -- which depends on every
+    * OTHER core's command valid -- reaches each core's controller state the same
+    * cycle: core X's valid -> arbiter -> bridge ready -> core Y's state, the
+    * second-worst family on the A-E115FB 4-core. The buffer passes a command
+    * straight through when it is empty, so the arbiter sees the same commands
+    * on the same cycles; only a core's own `fire` can come earlier. Set by
+    * `JopConfig.builtCoreConfig` for the multi-core DDR2 builds. */
+  registerCmdReady: Boolean = false,
   l2MshrCount: Int = 1                  // DRAM L2 misses allowed in flight at once. 1 = the old
                                          // behaviour, one miss at a time, which is the ~1.8x
                                          // multicore DRAM scaling ceiling. Raising it also widens

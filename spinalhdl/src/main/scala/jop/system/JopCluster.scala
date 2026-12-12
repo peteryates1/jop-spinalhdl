@@ -583,8 +583,24 @@ case class JopCluster(
       outputParameter = bmbParameter,
       lowerFirstPriority = false  // Round-robin
     )
+    // A core's command reaches the arbiter through a skid buffer when
+    // registerCmdReady is set (status item 41): the core sees a registered
+    // ready, so no other core's valid reaches its state the same cycle. Empty,
+    // the buffer is a wire for valid and payload, so the arbiter's inputs are
+    // cycle-for-cycle what they were; a command the arbiter does not take at
+    // once waits in the buffer rather than in the controller's retry
+    // (READ_WAIT/WRITE_WAIT's `!cmdAccepted`). One entry is enough: a core has
+    // one transaction outstanding, and its response cannot come back before
+    // the arbiter has taken the command out of the buffer.
     for (i <- 0 until cpuCnt) {
-      arbiter.io.inputs(i) << cores(i).io.bmb
+      if (baseConfig.memConfig.registerCmdReady) {
+        require(!inputParam.access.canInvalidate && !inputParam.access.canSync,
+          "registerCmdReady buffers cmd and passes rsp; a core bus with inv/sync needs them wired too")
+        arbiter.io.inputs(i).cmd << cores(i).io.bmb.cmd.s2mPipe()
+        cores(i).io.bmb.rsp << arbiter.io.inputs(i).rsp
+      } else {
+        arbiter.io.inputs(i) << cores(i).io.bmb
+      }
     }
 
     var nextPort = cpuCnt

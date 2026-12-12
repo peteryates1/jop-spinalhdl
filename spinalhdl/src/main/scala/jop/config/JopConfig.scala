@@ -568,7 +568,11 @@ case class JopConfig(
         // wukongDdr3Smp-6 lost 192 KB; an 8-core build 256 KB. The SDR branch
         // below always gated both on one predicate and so could not drift --
         // this gives the DDR branch the same property.
-        stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0)
+        stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0,
+        // The A-E115FB's SMP builds: a core's command ready from a register
+        // (status item 41). Behaviour-neutral, so it could be everywhere; it
+        // is scoped to the builds whose timing needed it.
+        registerCmdReady = mt == MemoryType.SDRAM_DDR2 && sys.cpuCnt > 1)
       else if (isBram) cc.memConfig.copy(
         mainMemSize = bramMemSize.map(BigInt(_)).getOrElse(cc.memConfig.mainMemSize),
         burstLen = 0)
