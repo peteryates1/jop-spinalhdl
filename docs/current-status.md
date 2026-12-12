@@ -74,9 +74,10 @@ nothing depends on ranks below a measurement that could mislead someone.
 29. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
 30. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
 31. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-32. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-33. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-34. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+32. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
+33. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+34. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+35. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -150,6 +151,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[205](#item-205)** — JopSim's stack is bytecode-level; the stale words a conservative scan reads differ from the board's at every collection
 - **[206](#item-206)** — the board's conservative stack scan promotes dead young objects through stale stack words; cost unmeasured
+- **[209](#item-209)** — the clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently
 
 ### Closed
 
@@ -8757,6 +8759,33 @@ preset cannot forget it), update `constraint-snapshots/xc7a100tDbFull.snapshot`,
 build it, and check the 12-4739 after link. Nothing builds this preset in CI
 or cold-check, which is why it went unseen.
 
+
+<a id="item-209"></a>
+
+### Item 209 — The clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently
+
+**Filed 2026-12-12** from item 208; for later by the owner's decision, not a
+top priority.
+
+Item 208 gave the board model the pins of each Xilinx package that can take a
+single-ended clock (`hw.ClockCapablePins`) and made `XdcGenerator` derive
+Vivado's `CLOCK_DEDICATED_ROUTE FALSE` from them; `PhyClockPinTest` holds
+every Xilinx preset to it. That waiver is Xilinx-specific -- only Vivado
+REFUSES a clock on an ordinary pin (Place 30-574). Quartus and nextpnr accept
+it and carry it to a global network through general routing, so a board that
+routes a clock to ordinary I/O builds without a word, with the extra delay and
+skew that costs. The EP4CGX150's RX_CLK on B10 is such a pin, and one of item
+166's suspects.
+
+**What to do:** make the table vendor-neutral -- each device's dedicated clock
+inputs: Xilinx MRCC/SRCC P side (as now), Altera CLKn, Lattice ECP5 PCLK (the
+open toolchain's database lists them: `/usr/share/trellis/database/ECP5/
+<device>/iodb.json`, 36 PCLK functions on the LFE5U-25F); Altera's from
+Quartus's pin-out for the EP4CGX150, EP4CE115, 5CEBA2 and 10M08. Then hold
+every preset's PHY and board clocks to it: on Xilinx the waiver as now, on
+Altera and Lattice a failure unless the pin is on a short list of accepted
+exceptions, each with its reason (B10 -> item 166), so a new board's clock on
+ordinary I/O is a decision rather than a silence.
 
 <a id="item-69"></a>
 
