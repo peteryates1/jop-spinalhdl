@@ -204,6 +204,13 @@ case class BmbMemoryController(
   // launches ZERO_RUN, which BMB-writes 0 across [zeroCur, zeroEnd).
   val zeroCur = Reg(UInt(config.addressWidth bits)) init(0)
   val zeroEnd = Reg(UInt(config.addressWidth bits)) init(0)
+  // zeroCur === zeroEnd, kept as a register (status item 41): ZERO_RUN's
+  // command valid hung off that 30-bit compare, at the head of the A-E115FB
+  // 4-core's failing paths. ZERO_RUN is entered only from a ZERO_END write
+  // (with zeroEnd > zeroCur, so False) and from ZERO_WAIT (which steps zeroCur
+  // and sets this from the stepped value), so in ZERO_RUN it always equals
+  // the compare it replaces.
+  val zeroAtEnd = Reg(Bool()) init(True)
 
   // Read data register (captured from BMB response or I/O read)
   val rdDataReg = Reg(Bits(32 bits)) init(0)
@@ -222,6 +229,11 @@ case class BmbMemoryController(
   val bcFillAddr = Reg(UInt(config.addressWidth bits)) init(0)
   val bcFillLen = Reg(UInt(10 bits)) init(0)
   val bcFillCount = Reg(UInt(10 bits)) init(0)
+  // bcFillCount + 1 < bcFillLen, kept as a register (status item 41), for the
+  // single-word fill's "issue the next read" decision: set with the two
+  // registers it reads, in the same 10-bit arithmetic, so it never differs
+  // from the compare it replaces.
+  val bcFillMore = Reg(Bool()) init(False)
   val bcStartReg = Reg(UInt(jpcWidth bits)) init(0)
   val bcRdCaptureReg = Reg(Bits(32 bits)) init(0)  // Debug: aout when bcRd fires
 
@@ -711,6 +723,7 @@ case class BmbMemoryController(
               when(newEnd <= zeroCur) {
                 state := State.IDLE
               }.otherwise {
+                zeroAtEnd := False  // newEnd > zeroCur
                 // Delegate to the backend fill when available, else the word loop.
                 state := (if(config.hasBackendFill) State.FILL_REQ else State.ZERO_RUN)
               }
@@ -755,6 +768,7 @@ case class BmbMemoryController(
         bcFillAddr := (packedVal >> 10).resize(config.addressWidth bits)
         bcFillLen := (packedVal & 0x3FF).resize(10 bits)
         bcFillCount := 0
+        bcFillMore := U(1, 10 bits) < (packedVal & 0x3FF).resize(10 bits)
         bcRdCaptureReg := io.aout  // Debug: capture exact aout at bcRd time
         // Trigger method cache lookup (combinational, same clock edge)
         mcacheFind := True
@@ -1005,12 +1019,14 @@ case class BmbMemoryController(
           jbcWrAddrReg := (bcCacheStartReg + bcFillCount).resized
 
           val wordsWritten = bcFillCount + 1
-          when(wordsWritten >= bcFillLen) {
+          // bcFillMore == (wordsWritten < bcFillLen), from a register.
+          when(!bcFillMore) {
             // Last word — JBC write happens next cycle while back in IDLE
             state := State.IDLE
           }.otherwise {
             // More words: try to issue next read in same cycle
             bcFillCount := wordsWritten
+            bcFillMore := (wordsWritten + 1) < bcFillLen
             io.bmb.cmd.valid := True
             io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
             io.bmb.cmd.fragment.address := (bcFillAddr << 2).resized
@@ -1507,7 +1523,7 @@ case class BmbMemoryController(
     // pipeline is stalled (busy) until the whole range is zeroed — GC zeroing
     // is stop-the-world, so blocking here is fine.
     is(State.ZERO_RUN) {
-      when(zeroCur === zeroEnd) {
+      when(zeroAtEnd) {  // == (zeroCur === zeroEnd); see its declaration
         state := State.IDLE
       }.otherwise {
         io.bmb.cmd.valid := True
@@ -1523,6 +1539,7 @@ case class BmbMemoryController(
     is(State.ZERO_WAIT) {
       when(io.bmb.rsp.fire) {
         zeroCur := zeroCur + 1
+        zeroAtEnd := (zeroCur + 1) === zeroEnd
         state := State.ZERO_RUN
       }
     }
