@@ -51,12 +51,13 @@ case class JopStackCacheTestHarness(
 
     // Stack cache debug
     val scSp             = out UInt(baseConfig.stackConfig.spWidth bits)
-    val scRotState       = out UInt(3 bits)
+    val scRotState       = out UInt(4 bits)
     val scActiveBankIdx  = out UInt(2 bits)
     val scBankBase       = out Vec(UInt(baseConfig.stackConfig.spWidth bits), 3)
     val scBankResident   = out Bits(3 bits)
     val scBankDirty      = out Bits(3 bits)
     val scNeedsRot       = out Bool()
+    val scShadowsOk      = out Bool()
     val scVp             = out UInt(baseConfig.stackConfig.spWidth bits)
 
     // Write-snoop debug
@@ -169,6 +170,7 @@ case class JopStackCacheTestHarness(
   io.scBankResident   := cluster.io.scDebugBankResident.get
   io.scBankDirty      := cluster.io.scDebugBankDirty.get
   io.scNeedsRot       := cluster.io.scDebugNeedsRot.get
+  io.scShadowsOk      := cluster.io.scDebugShadowsOk.get
   io.scVp             := cluster.io.scDebugVp.get
 
   // Write-snoop debug wiring
@@ -248,7 +250,7 @@ object JopJvmTestsStackCacheBramSim extends App {
         log.flush()
       }
 
-      val rotNames = Array("IDLE", "SPILL_S", "SPILL_W", "FILL_S", "FILL_W", "ZERO_F")
+      val rotNames = Array("IDLE", "SPILL_S", "SPILL_W", "FILL_S", "FILL_W", "ZERO_F", "FLUSH_S", "FLUSH_W", "ROT_S")
 
       // Memory controller state names (from BmbMemoryController.State enum order)
       val memStateNames = Array(
@@ -298,6 +300,21 @@ object JopJvmTestsStackCacheBramSim extends App {
 
       dut.clockDomain.forkStimulus(10)
       dut.clockDomain.waitSampling(5)
+
+      // THE SHADOW REGISTERS, every cycle -- status item 163. activeBase,
+      // activeEnd and each bank's end are registers kept in step with the
+      // values they stand for; one missed update would steer rotation from a
+      // stale window, and might pass an app by luck. Fail on the first cycle.
+      fork {
+        while (true) {
+          dut.clockDomain.waitSampling()
+          if (!dut.io.scShadowsOk.toBoolean) {
+            val msg = s"FAIL: stack-cache shadow registers disagree with the bank descriptors (rot=${dut.io.scRotState.toInt} active=${dut.io.scActiveBankIdx.toInt} bases=${(0 until 3).map(dut.io.scBankBase(_).toInt).mkString(",")})"
+            println(msg)
+            simFailure(msg)
+          }
+        }
+      }
 
       // Internal signal access for data-path debugging
       val stackStg = dut.cluster.cores(0).pipeline.stack
@@ -1081,7 +1098,7 @@ object JopStackCacheWaveSim extends App {
     .addSimulatorFlag("99")
     .compile(JopStackCacheTestHarness(romData, ramData, mainMemData, memSize = 512 * 1024))
     .doSim { dut =>
-      val rotNames = Array("IDLE", "SPILL_S", "SPILL_W", "FILL_S", "FILL_W", "ZERO_F")
+      val rotNames = Array("IDLE", "SPILL_S", "SPILL_W", "FILL_S", "FILL_W", "ZERO_F", "FLUSH_S", "FLUSH_W", "ROT_S")
 
       dut.clockDomain.forkStimulus(10)
       dut.clockDomain.waitSampling(5)

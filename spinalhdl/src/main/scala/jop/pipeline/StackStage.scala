@@ -282,12 +282,14 @@ case class StackStage(
     val dmaDone = if (useCache) Some(in Bool()) else None
 
     // Stack cache debug outputs (for simulation)
-    val scDebugRotState     = if (useCache) Some(out UInt(3 bits)) else None
+    val scDebugRotState     = if (useCache) Some(out UInt(4 bits)) else None
     val scDebugActiveBankIdx = if (useCache) Some(out UInt(2 bits)) else None
     val scDebugBankBase     = if (useCache) Some(out Vec(UInt(spWidth bits), 3)) else None
     val scDebugBankResident = if (useCache) Some(out Bits(3 bits)) else None
     val scDebugBankDirty    = if (useCache) Some(out Bits(3 bits)) else None
     val scDebugNeedsRot     = if (useCache) Some(out Bool()) else None
+    // The shadow registers match what they shadow (item 163; see `shadowsAgree`)
+    val scDebugShadowsOk    = if (useCache) Some(out Bool()) else None
 
     // Write-snoop debug: observe every bank write (for debugging stack cache issues)
     val scDebugPipeWrAddr = if (useCache) Some(out UInt(spWidth bits)) else None
@@ -504,10 +506,46 @@ case class StackStage(
       bankDirty(i).init(False)
     }
 
+    // SHADOW REGISTERS -- status item 163 step 1 (family B).
+    //
+    // Every decision the stack cache takes in the cycle it is needed compares
+    // against a bank's END (`base + bankSize`) and the ACTIVE bank's base and
+    // end (`bankBaseVAddr(activeBankIdx)`). Computed there, each compare sat
+    // behind an adder and, for the active bank, a 3:1 mux of 16-bit registers,
+    // on the way to rotBusy and the freeze. They are registers instead, written
+    // on the same edge as the value they shadow, so they are never stale:
+    //   bankEndVAddr(i) = bankBaseVAddr(i) + bankSize   (wraps as the sum did)
+    //   activeBase      = bankBaseVAddr(activeBankIdx)
+    //   activeEnd       = activeBase + bankSize
+    // `shadowsAgree` checks all three every cycle; the stack-cache sims fail on
+    // the first cycle it is false (JopStackCacheTestHarness).
+    val bankEndVAddr = Vec(Reg(UInt(spWidth bits)), cc.numBanks)
+    for (i <- 0 until cc.numBanks)
+      bankEndVAddr(i).init(cc.scratchSize + (i + 1) * cc.bankSize)
+    val activeBase = Reg(UInt(spWidth bits)) init(cc.scratchSize)
+    val activeEnd  = Reg(UInt(spWidth bits)) init(cc.scratchSize + cc.bankSize)
+    def setBankBase(idx: UInt, base: UInt): Unit = {
+      bankBaseVAddr(idx) := base
+      bankEndVAddr(idx)  := base + cc.bankSize
+    }
+    def setActive(idx: UInt, base: UInt, end: UInt): Unit = {
+      activeBankIdx := idx
+      activeBase    := base
+      activeEnd     := end
+    }
+    val shadowsAgree = Bool()
+    shadowsAgree := activeBase === bankBaseVAddr(activeBankIdx) &&
+                    activeEnd === activeBase + cc.bankSize &&
+                    (0 until cc.numBanks).map(i =>
+                      bankEndVAddr(i) === bankBaseVAddr(i) + cc.bankSize).reduce(_ && _)
+    shadowsAgree.simPublic()
+
     // Rotation controller state and registers (declared early for bank write MUX)
     object RotState extends SpinalEnum {
+      // ROT_START last, so the other states keep their encodings (the sims
+      // name states by number).
       val IDLE, SPILL_START, SPILL_WAIT, FILL_START, FILL_WAIT, ZERO_FILL,
-          FLUSH_START, FLUSH_WAIT = newElement()
+          FLUSH_START, FLUSH_WAIT, ROT_START = newElement()
     }
 
     val rotState = Reg(RotState()) init(RotState.IDLE)
@@ -561,7 +599,7 @@ case class StackStage(
     for (i <- 0 until cc.numBanks) {
       bankRdPhysAddrComb(i) := (rdaddr - bankBaseVAddr(i)).resize(8)
       bankRdHitComb(i) := rdaddr >= bankBaseVAddr(i) &&
-                           rdaddr < (bankBaseVAddr(i) + cc.bankSize) &&
+                           rdaddr < bankEndVAddr(i) &&
                            bankResident(i)
     }
 
@@ -666,7 +704,7 @@ case class StackStage(
     for (i <- 0 until cc.numBanks) {
       wrBankPhysComb(i) := (wraddr - bankBaseVAddr(i)).resize(8)
       wrBankHitComb(i) := wraddr >= bankBaseVAddr(i) &&
-                           wraddr < (bankBaseVAddr(i) + cc.bankSize) &&
+                           wraddr < bankEndVAddr(i) &&
                            bankResident(i)
     }
 
@@ -789,17 +827,31 @@ case class StackStage(
     // Rotation Controller
     // ------------------------------------------------------------------
 
-    // Check if smuxSignal is in the active bank
-    val activeBase = bankBaseVAddr(activeBankIdx)
-    val activeEnd = activeBase + cc.bankSize
-    val smuxInScratch = smuxSignal < cc.scratchSize
-    val smuxInActiveBank = smuxSignal >= activeBase && smuxSignal < activeEnd
+    // Is smuxSignal in the active bank? (`activeBase`/`activeEnd` are the
+    // shadow registers declared with the bank descriptors.)
+    //
+    // COMPARE EACH SOURCE, THEN SELECT -- status item 163 step 2.
+    //
+    // smuxSignal is selSmux's choice of four REGISTERS (sp, spm, spp, A), and
+    // selSmux is decoded from the instruction in this cycle. Comparing
+    // smuxSignal put the whole compare -- the CARRY4 chains against the active
+    // bank and each bank's base -- AFTER the decode, on the path IR -> rotBusy
+    // -> the freeze that every stack-cache Artix-7 build fails or nearly fails
+    // on (families A and C). Each source is compared on its own register
+    // instead, and selSmux picks among one-bit answers at the end. The same
+    // function exactly: a compare of a mux is the mux of the compares.
+    val smuxSrcs = Seq(sp, spm, spp, a(spWidth - 1 downto 0).asUInt)
+    val smuxSel = io.selSmux.asUInt
+    def pick(bits: Seq[Bool]): Bool = Vec(bits)(smuxSel)
+    val smuxInScratch = pick(smuxSrcs.map(_ < cc.scratchSize))
+    val smuxInActiveBank = pick(smuxSrcs.map(s => s >= activeBase && s < activeEnd))
 
     // Check all banks for coverage
     val bankCoversSmux = Vec(Bool(), cc.numBanks)
     for (i <- 0 until cc.numBanks) {
-      bankCoversSmux(i) := smuxSignal >= bankBaseVAddr(i) &&
-                            smuxSignal < (bankBaseVAddr(i) + cc.bankSize) &&
+      bankCoversSmux(i) := pick(smuxSrcs.map(s =>
+                              s >= bankBaseVAddr(i) &&
+                              s < bankEndVAddr(i))) &&
                             bankResident(i)
     }
     val anyBankCoversSmux = bankCoversSmux.reduce(_ || _)
@@ -861,7 +913,7 @@ case class StackStage(
     val bankCoversVp = Vec(Bool(), cc.numBanks)
     for (i <- 0 until cc.numBanks) {
       bankCoversVp(i) := vp0 >= bankBaseVAddr(i) &&
-                          vp0 < (bankBaseVAddr(i) + cc.bankSize) &&
+                          vp0 < bankEndVAddr(i) &&
                           bankResident(i)
     }
     val vpResident = vpInScratch || bankCoversVp.reduce(_ || _)
@@ -870,7 +922,9 @@ case class StackStage(
     // satisfied; an instant switch for SP leaves VP resident, so the VP case
     // simply comes round again on the next cycle.
     val rotNeedSmux = !smuxInScratch && !smuxInActiveBank
-    val rotNeedVp = !vpResident && vp0 <= smuxSignal && (smuxSignal - vp0) < cc.bankSize
+    // Per source, as above (item 163 step 2).
+    val rotNeedVp = !vpResident &&
+                    pick(smuxSrcs.map(s => vp0 <= s && (s - vp0) < cc.bankSize))
     val rotAddr = Mux(rotNeedSmux, smuxSignal, vp0)
     val needsRotation = (rotNeedSmux || rotNeedVp) && rotState === RotState.IDLE
     val canInstantSwitch = rotNeedSmux && anyBankCoversSmux && rotState === RotState.IDLE
@@ -914,6 +968,11 @@ case class StackStage(
       is(1)   { victimChoice := farther(0, 2) }
       default { victimChoice := farther(0, 1) }
     }
+    // REGISTERED, and used one cycle later, in ROT_START -- status item 163
+    // step 1. victimChoice is a function of the bank bases and activeBankIdx
+    // alone, and IDLE's rotation start writes neither, so the value registered
+    // at the end of that IDLE cycle is exactly the choice IDLE would have made.
+    val victimReg = RegNext(victimChoice) init(0)
 
     // Dirty-bank bookkeeping for the stop-the-world flush (item 133).
     val anyDirty = bankDirty.reduce(_ || _)
@@ -1003,8 +1062,19 @@ case class StackStage(
     // (`bankRdHitComb`); `ld0..3`, `ld` and `ldmi` are the only instructions
     // that select it, and all of them load A from the RAM.
     val rdLocalOrAr = io.selRda.asUInt < 6
-    val rdResident = rdIsScratchComb || bankRdHitComb.reduce(_ || _)
-    val rdOutside = outsideRegion(rdaddr)
+    // PER SOURCE, THEN SELECTED -- status item 163 step 3, as for selSmux
+    // above. rdaddr is selRda's choice of registers, and selRda comes from the
+    // instruction this cycle, so `rdaddr` -> bank compare put the compare after
+    // the decode on the way to rotBusy. Both uses (here and arFault) are gated
+    // by rdLocalOrAr, i.e. selRda < 6: vp0..vp3, vpadd, AR. Selectors 6 and 7
+    // (SP, a direct address) never reach them; their slots are don't-cares.
+    val rdSrcs = Seq(vp0, vp1, vp2, vp3, vpadd, ar)
+    def resident(addr: UInt): Bool = addr < cc.scratchSize ||
+      (0 until cc.numBanks).map(i => addr >= bankBaseVAddr(i) &&
+        addr < bankEndVAddr(i) && bankResident(i)).reduce(_ || _)
+    val rdSel = io.selRda.asUInt
+    val rdResident = Vec(rdSrcs.map(resident) ++ Seq(True, True))(rdSel)
+    val rdOutside = Vec(rdSrcs.map(outsideRegion) ++ Seq(False, False))(rdSel)
     val rdAroundNeed = rdLocalOrAr && !rdResident && !rdOutside && !rdAroundValid
 
     val pipeWrLocalOrArNow = pipeWrEn && pipeWrLocalOrAr
@@ -1051,38 +1121,27 @@ case class StackStage(
           // An AR access is being served from the spill region. Wait: a
           // parked write must reach memory before any fill reads it.
         }.elsewhen(needsRotation && !canInstantSwitch) {
-          // Need DMA: assign victim
-          val victim = victimChoice
-          rotVictimIdx := victim
+          // Need DMA. Record WHERE the new bank goes and whether it is filled
+          // from memory; WHICH bank is evicted, and every write to its
+          // descriptor, waits for ROT_START -- status item 163 step 1.
+          //
+          // Those writes used to happen here, so the victim choice (bank
+          // bases -> distance subtract/compare -> 3:1 select) and the
+          // rotation decision (IR -> SP mux -> bank compares) met on the
+          // bank-base registers' enables in one cycle: family B, the path
+          // that binds once families A and C are taken off rotBusy. The
+          // pipeline is frozen through both cycles (rotBusy), so the extra
+          // cycle per DMA rotation is its only cost.
           rotNeedFill := isUnderflow
-
-          // Compute target base for new bank assignment
           when(rotAddr >= activeEnd) {
-            rotTargetBase := activeEnd  // Overflow: bank above active
+            rotTargetBase := activeEnd                 // Overflow: bank above active
           }.otherwise {
             rotTargetBase := activeBase - cc.bankSize  // Underflow: bank below active
           }
-
-          when(bankDirty(victim)) {
-            // Spill victim first
-            rotState := RotState.SPILL_START
-          }.elsewhen(isUnderflow) {
-            // Clean victim, underflow: reassign and fill
-            bankBaseVAddr(victim) := Mux(rotAddr >= activeEnd, activeEnd,
-                                         activeBase - cc.bankSize)
-            bankResident(victim) := False
-            rotState := RotState.FILL_START
-          }.otherwise {
-            // Clean victim, overflow: reassign and zero-fill to prevent stale reads
-            bankBaseVAddr(victim) := activeEnd
-            bankResident(victim) := False  // Not resident until zero-filled
-            bankDirty(victim) := False
-            rotVictimIdx := victim
-            zeroFillCnt := 0
-            rotState := RotState.ZERO_FILL
-          }
+          rotState := RotState.ROT_START
         }.elsewhen(canInstantSwitch) {
-          activeBankIdx := coveringBankIdx
+          setActive(coveringBankIdx, bankBaseVAddr(coveringBankIdx),
+                    bankEndVAddr(coveringBankIdx))
         }.elsewhen(io.gcFlushReq && anyDirty && !rdAroundNeed) {
           // FLUSH FOR A STOP-THE-WORLD — status item 133.
           //
@@ -1106,6 +1165,35 @@ case class StackStage(
           // because memory now matches it.
           flushIdx := firstDirty
           rotState := RotState.FLUSH_START
+        }
+      }
+
+      is(RotState.ROT_START) {
+        // The victim, chosen in the IDLE cycle that started the rotation
+        // (`victimReg`), and the writes IDLE used to make. `rotTargetBase` is
+        // what IDLE wrote for both clean cases: an underflow's target, and an
+        // overflow's `activeEnd` (a rotation is never needed for an address
+        // in scratch or in the active bank, so not-underflow IS overflow).
+        //
+        // `bankDirty` is read a cycle later than it was, so a pipeline write
+        // to the victim that landed in the IDLE cycle is now seen and spilled
+        // rather than dropped by the clean path's `bankDirty := False`.
+        val victim = victimReg
+        rotVictimIdx := victim
+        when(bankDirty(victim)) {
+          rotState := RotState.SPILL_START
+        }.elsewhen(rotNeedFill) {
+          // Clean victim, underflow: reassign and fill
+          setBankBase(victim, rotTargetBase)
+          bankResident(victim) := False
+          rotState := RotState.FILL_START
+        }.otherwise {
+          // Clean victim, overflow: reassign and zero-fill to prevent stale reads
+          setBankBase(victim, rotTargetBase)
+          bankResident(victim) := False  // Not resident until zero-filled
+          bankDirty(victim) := False
+          zeroFillCnt := 0
+          rotState := RotState.ZERO_FILL
         }
       }
 
@@ -1143,7 +1231,7 @@ case class StackStage(
         when(io.dmaDone.get || dmaSkip) {
           bankDirty(rotVictimIdx) := False
           bankResident(rotVictimIdx) := False
-          bankBaseVAddr(rotVictimIdx) := rotTargetBase
+          setBankBase(rotVictimIdx, rotTargetBase)
           when(rotNeedFill) {
             rotState := RotState.FILL_START
           }.otherwise {
@@ -1171,7 +1259,7 @@ case class StackStage(
       is(RotState.FILL_WAIT) {
         when(io.dmaDone.get || dmaSkip) {
           bankResident(rotVictimIdx) := True
-          activeBankIdx := rotVictimIdx
+          setActive(rotVictimIdx, rotTargetBase, rotTargetBase + cc.bankSize)
           rotState := RotState.IDLE
         }
       }
@@ -1187,7 +1275,7 @@ case class StackStage(
           // Zero-fill complete: bank is now safe to use
           bankResident(rotVictimIdx) := True
           bankDirty(rotVictimIdx) := False
-          activeBankIdx := rotVictimIdx
+          setActive(rotVictimIdx, rotTargetBase, rotTargetBase + cc.bankSize)
           rotState := RotState.IDLE
         }
       }
@@ -1274,7 +1362,7 @@ case class StackStage(
     io.rotationBusy.get := rotBusy
 
     // Debug outputs
-    io.scDebugRotState.get := rotState.asBits.asUInt.resize(3)
+    io.scDebugRotState.get := rotState.asBits.asUInt.resize(4)
     io.scDebugActiveBankIdx.get := activeBankIdx
     io.scDebugBankBase.get(0) := bankBaseVAddr(0)
     io.scDebugBankBase.get(1) := bankBaseVAddr(1)
@@ -1282,6 +1370,7 @@ case class StackStage(
     io.scDebugBankResident.get := bankResident(2) ## bankResident(1) ## bankResident(0)
     io.scDebugBankDirty.get := bankDirty(2) ## bankDirty(1) ## bankDirty(0)
     io.scDebugNeedsRot.get := needsRotation
+    io.scDebugShadowsOk.get := shadowsAgree
 
     // Write-snoop debug — registered to match actual Mem.write timing.
     // At clock edge N, Mem.write captures pre-edge pipeWrEn/pipeWrAddr/pipeWrData.
@@ -1304,7 +1393,7 @@ case class StackStage(
       for (i <- 0 until cc.numBanks) {
         vp0BankPhys(i) := (vp0 - bankBaseVAddr(i)).resize(8)
         vp0BankHit(i) := vp0 >= bankBaseVAddr(i) &&
-                          vp0 < (bankBaseVAddr(i) + cc.bankSize) &&
+                          vp0 < bankEndVAddr(i) &&
                           bankResident(i)
         vp0BankDout(i) := bankRams(i).readAsync(vp0BankPhys(i))
       }

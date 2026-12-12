@@ -170,12 +170,13 @@ case class JopCluster(
     val debugAbHandle = out Vec(UInt(baseConfig.memConfig.addressWidth bits), cpuCnt)
 
     // Stack cache debug (core 0, optional)
-    val scDebugRotState     = if (baseConfig.useStackCache) Some(out UInt(3 bits)) else None
+    val scDebugRotState     = if (baseConfig.useStackCache) Some(out UInt(4 bits)) else None
     val scDebugActiveBankIdx = if (baseConfig.useStackCache) Some(out UInt(2 bits)) else None
     val scDebugBankBase     = if (baseConfig.useStackCache) Some(out Vec(UInt(baseConfig.stackConfig.spWidth bits), 3)) else None
     val scDebugBankResident = if (baseConfig.useStackCache) Some(out Bits(3 bits)) else None
     val scDebugBankDirty    = if (baseConfig.useStackCache) Some(out Bits(3 bits)) else None
     val scDebugNeedsRot     = if (baseConfig.useStackCache) Some(out Bool()) else None
+    val scDebugShadowsOk    = if (baseConfig.useStackCache) Some(out Bool()) else None
     val scDebugSp           = if (baseConfig.useStackCache) Some(out UInt(baseConfig.stackConfig.spWidth bits)) else None
     val scDebugVp           = if (baseConfig.useStackCache) Some(out UInt(baseConfig.stackConfig.spWidth bits)) else None
 
@@ -925,6 +926,7 @@ case class JopCluster(
     io.scDebugBankResident.get := cores(0).io.scDebugBankResident.get
     io.scDebugBankDirty.get := cores(0).io.scDebugBankDirty.get
     io.scDebugNeedsRot.get := cores(0).io.scDebugNeedsRot.get
+    io.scDebugShadowsOk.get := cores(0).io.scDebugShadowsOk.get
     io.scDebugSp.get := cores(0).io.debugSp
     io.scDebugVp.get := cores(0).io.debugVp
 

@@ -158,12 +158,13 @@ case class JopCore(
     val debugBcopd     = out Bits(16 bits)
 
     // Stack cache debug (optional)
-    val scDebugRotState     = if (config.useStackCache) Some(out UInt(3 bits)) else None
+    val scDebugRotState     = if (config.useStackCache) Some(out UInt(4 bits)) else None
     val scDebugActiveBankIdx = if (config.useStackCache) Some(out UInt(2 bits)) else None
     val scDebugBankBase     = if (config.useStackCache) Some(out Vec(UInt(config.stackConfig.spWidth bits), 3)) else None
     val scDebugBankResident = if (config.useStackCache) Some(out Bits(3 bits)) else None
     val scDebugBankDirty    = if (config.useStackCache) Some(out Bits(3 bits)) else None
     val scDebugNeedsRot     = if (config.useStackCache) Some(out Bool()) else None
+    val scDebugShadowsOk    = if (config.useStackCache) Some(out Bool()) else None
 
     // Write-snoop debug (passthrough from StackStage via JopPipeline)
     val scDebugPipeWrAddr = if (config.useStackCache) Some(out UInt(config.stackConfig.spWidth bits)) else None
@@ -272,6 +273,7 @@ case class JopCore(
     io.scDebugBankResident.get := pipeline.io.scDebugBankResident.get
     io.scDebugBankDirty.get := pipeline.io.scDebugBankDirty.get
     io.scDebugNeedsRot.get := pipeline.io.scDebugNeedsRot.get
+    io.scDebugShadowsOk.get := pipeline.io.scDebugShadowsOk.get
 
     // Write-snoop debug passthrough
     io.scDebugPipeWrAddr.get := pipeline.io.scDebugPipeWrAddr.get

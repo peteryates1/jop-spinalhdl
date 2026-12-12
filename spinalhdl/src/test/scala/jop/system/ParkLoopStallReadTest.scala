@@ -131,7 +131,7 @@ class ParkLoopStallReadTest extends AnyFunSuite {
       val gcHaltActive = in Bool()
       val pc         = out UInt(config.pcWidth bits)
       val aout       = out Bits(32 bits)
-      val rotState   = out UInt(3 bits)
+      val rotState   = out UInt(4 bits)
       val bankDirty  = out Bits(3 bits)
       val coreRd     = out Bool()
       val coreRdAddr = out UInt(config.memConfig.bmbParameter.access.addressWidth bits)

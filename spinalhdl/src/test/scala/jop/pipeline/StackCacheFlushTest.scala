@@ -87,7 +87,7 @@ class StackCacheFlushTest extends AnyFunSuite {
       // The bytecode operand, for the vpadd test (item 193).
       val opd        = in Bits(16 bits)
       val gcFlushDone = out Bool()
-      val rotState   = out UInt(3 bits)
+      val rotState   = out UInt(4 bits)
       val bankDirty  = out Bits(3 bits)
       val rotBusy    = out Bool()
       val dmaBusy    = out Bool()
