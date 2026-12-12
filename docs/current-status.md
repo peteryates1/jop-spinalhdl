@@ -43,7 +43,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles -- 28 of 400 random frames, 0 of 400 alternating -- and each loss blacks the receiver out for seconds; TCP fails there. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Open: bounding a frame in the MAC so one glitch costs one frame, and a changed TCP echo at 1 Gb/s that passed the stack's checksum
+1. **[#170](#item-170)** — The XC7A100T on the DB_FPGA V5 loses received frames at 1 Gb/s whenever the data toggles, and each loss is the PHY DROPPING THE LINK for ~3.5 s (2026-12-12, by MDIO). 1000BASE-T scrambles the line, so the payload can only matter on the PHY's own GMII RXD outputs: losses follow how many of RXD0-7 switch at once -- simultaneous-switching noise at the PHY, with no series resistors on those lines. MII at 100 Mb/s (`xc7a100tDbMii`) passes every check, DoAll 68/68. Step 1 (bound a frame in the MAC) DONE. Open: a board-side remedy (or accept MII on this board), and the changed TCP echo at 1 Gb/s
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -4766,7 +4766,56 @@ ping .123 while the board sits in its handshake -- cannot catch any of this:
 with a cached ARP entry those pings go unicast to whichever port last carried
 the MAC.
 
-**Next:**
+**2026-12-12: the blackout is the PHY dropping its link, not the FPGA.**
+`EthRxDiag` now reads the PHY over MDIO in every S line (BMSR, whose link bit
+latches low; PHYSR 0x11, live link and speed; RXERC 0x18, the PHY's own
+receive-error count). On `xc7a100tDbEth` at 1 Gb/s, built with step 1 below
+(timing MET +0.224 ns): frames count normally, and in the same half second as
+the one CRC error BMSR and PHYSR show **link down** (speed falls back);
+~3.5 s later the link returns at 1000M and frames count again. RXERC stays 0.
+So each "blackout" is one 1000BASE-T retrain.
+
+| payload | RXD0-7 switching per byte | frames of 400 (two runs) |
+|---|---|---|
+| constant 0x00 / 0x55 | 0 | 400-402 |
+| constant 0xFF | 0 | 215 (er 1, link drop), then 400 |
+| incrementing | ~1 | 400, 400 |
+| random | ~4 | 18, 16 (er 1, link drop) |
+| alternating 0x00/0xFF, 0x55/0xAA | 8 | 0-11, 1 (link drop) |
+
+**Why the payload matters at all:** 1000BASE-T scrambles the data on the
+cable, so the line signal does not depend on it. The only place the payload
+appears unscrambled is the PHY's GMII receive outputs, RXD0-7 at 125 MHz into
+the FPGA -- and the losses follow how many of them switch at once. That is
+simultaneous-switching noise in the PHY's own output drivers disturbing the
+PHY, which fits everything known: the DB_FPGA has no series resistors on
+RXD0-7 (item 166), MII (4 lines at 25 MHz) is clean on this board, and the
+Wukong -- the same RTL8211EG -- is clean at 1 Gb/s. The capture timing and
+RX_CLK's general route (the first candidate below) cannot drop the PHY's link.
+(Constant 0xFF losing the link once is the one point the switching count does
+not explain; a run of 0xFF still switches every line at each frame boundary.)
+
+**Remedies, none tried:** series resistors (~22-33 ohm) on RXD0-7 at the PHY
+(a board rework); an RTL8211E register that weakens the GMII output drive or
+slew, if it has one (not established); or 1 Gb/s is not offered on this board
+and MII is its Ethernet mode, as it already is for the EP4CGX150 (item 166).
+
+**Step 1 DONE 2026-12-12** (03296407): `jop.io.MacRxFrameBound` in front of
+MacEth's receive stream, in its receive clock and reset, mirroring
+`MacRxPreamble`'s state. `MacRxGlitchTest` (18 cases, GMII and MII: CRC
+error, doubled byte, RX_ER, RX_DV drop/flicker, SFD pulses, merged frames,
+RX_DV held high, random pins) found three real faults, red on the unfixed
+code (6 of 18) and green after: a burst ending on its SFD also lost the NEXT
+good frame (spinal.lib `MacRxPreamble` enters a frame on an SFD that carries
+`last`); RX_DV held past 1522 bytes was invisible until it fell, then one
+drop; and a 1523-byte frame with a good FCS was delivered (EthDriver then cut
+it at 1536 silently). Now an SFD on a burst's last beat is cleared, and the
+beat that makes a frame longer than 1522 bytes (802.3 clause 3.2.7) ends it
+with `error`. ~30 LUTs. Every logically clean glitch already cost only its
+own frame; the RTL cannot black the receiver out, which the MDIO result
+above confirms from the other side.
+
+**Next (as filed):**
 1. Bound a frame in the MAC's receive path, by a maximum length or by RX_DV
    falling, so that one glitch costs one frame rather than seconds of traffic.
    That helps every board.
