@@ -989,6 +989,7 @@ jobs:
           make -C java/apps/Small APP_NAME=LockTableFull APP_PKG=test
           make -C java/apps/Small APP_NAME=IntHandlerGcTest APP_PKG=test
           make -C java/apps/Small APP_NAME=ArrayCastTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=GcTenureDrift APP_PKG=test
           make -C java/apps/InterruptTest
           make -C java/apps/SmpCacheTest
           make -C java/apps/JvmTests APP_NAME=ThreadAll
@@ -1232,6 +1233,21 @@ jobs:
         run: |
           .github/scripts/jopsim-differential.sh Small ArrayCastTest "ARRAYCAST OK 36 checks" 2>&1 | tee differential-arraycast.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-arraycast.log
+
+      # NO LEAK UNDER THE GENERATIONAL GC (status item 64). GcStressTest's free
+      # memory falls ~0.4 B a round on every board and never recovers -- because
+      # freeMemory() is the OLD generation's gap, and each minor collection
+      # promotes what is live at that instant (one int[32] here, 128 B), which
+      # only a full collection reclaims. GcTenureDrift runs that loop 20,000
+      # rounds, then requires a full collection to give it all back, within
+      # 1 KB of conservative-scan noise (item 206). RED with a planted leak
+      # (one array kept every 50 rounds): "LEAK 111688". JopSim, ~24 s.
+      - name: GC tenure drift is recovered, no leak (JopSim)
+        run: |
+          java -cp build/ep4cgx150Serial/java/tools/jopsim.jar com.jopdesign.tools.JopSim \
+            build/ep4cgx150Serial/java/apps/Small/GcTenureDrift.jop 2147483647 2>&1 | tee tenure-drift.log
+          grep -a -E 'f=|drift|minor|LEAK|RECOVERED' tenure-drift.log
+          grep -q 'TENURE DRIFT RECOVERED' tenure-drift.log
 
       # The RTL half of JopSim's multi-core check (`make -C java jopsim-smp`,
       # README step 3f): SmpLockTest's shared counter is exact only under
