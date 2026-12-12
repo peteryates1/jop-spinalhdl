@@ -2460,10 +2460,11 @@ object JopConfig {
       plls = Seq(migPll("CLK50M", MigProfile.Ddr3_400, gmii = true)),
       devices = base.system.devices + ("eth" -> DeviceInstance(DeviceType.Ethernet,
         // The DB_FPGA routes RX_CLK to J3:37 -- L5 on this core board, not a
-        // clock-capable pin (Vivado Place 30-574), so the clock takes a general
-        // route to its BUFG. On the EP4CGX150 the same J3 pin is B10, also an
-        // ordinary I/O -- and there it picks up extra edges (status item 166).
-        params = Map("gmii" -> true, "phyDataWidth" -> 8, "rxClkNotClockCapable" -> true),
+        // clock-capable pin, so the clock takes a general route to its BUFG;
+        // XdcGenerator derives the waiver from the pin (status item 208). On
+        // the EP4CGX150 the same J3 pin is B10, also an ordinary I/O -- and
+        // there it picks up extra edges (status item 166).
+        params = Map("gmii" -> true, "phyDataWidth" -> 8),
         devicePart = Some("RTL8211EG"))))))
   }
 
@@ -2479,8 +2480,7 @@ object JopConfig {
     val base = xc7a100tDbEth
     val devs = base.system.devices
     base.copy(systems = Seq(base.system.copy(devices = devs +
-      ("eth" -> devs("eth").copy(params = Map("phyDataWidth" -> 4,
-        "rxClkNotClockCapable" -> true, "txClkNotClockCapable" -> true))),
+      ("eth" -> devs("eth").copy(params = Map("phyDataWidth" -> 4))),
       // Both MII clocks come from the PHY: no transmit clock from the PLL.
       plls = withoutEth(base.system))))
   }

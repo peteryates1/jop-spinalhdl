@@ -75,6 +75,31 @@ object XdcGenerator {
 
     // Separate device pins into UART and others
     val allDriverPins = PinResolver.devicePins(assembly, config.devices)
+
+    // A PHY CLOCK ON A PIN THAT CANNOT TAKE ONE (status item 208). Only the P
+    // side of a clock-capable pair has a dedicated IBUF -> BUFG route for a
+    // single-ended clock; on any other pin Vivado stops at Place 30-574 unless
+    // the route is waived. Derived from the board's pin and the device's pin
+    // data (hw.ClockCapablePins), never declared: it was a preset flag,
+    // `xc7a100tDbFull` forgot it and did not place, and on a pin that IS
+    // clock-capable a declared waiver would only hide a misplacement.
+    // PhyClockPinTest holds every Xilinx preset to it.
+    config.devices.values.filter(_.deviceType == DeviceType.Ethernet).foreach { eth =>
+      for (flag <- Seq("rxClkNotClockCapable", "txClkNotClockCapable"))
+        require(!eth.params.contains(flag), s"${config.designName}: Ethernet parameter '$flag' is gone -- " +
+          "the waiver now follows from the pin (status item 208); remove it from the preset")
+    }
+    def dedicatedRouteWaiver(port: String): String = {
+      val pin = allDriverPins.find(_.verilogPort == port).map(_.fpgaPin).getOrElse(
+        throw new IllegalArgumentException(s"${config.designName}: clock port $port has no pin on ${assembly.name}"))
+      val capable = ClockCapablePins.singleEnded(config.fpga).getOrElse(
+        throw new IllegalArgumentException(s"${config.designName}: no clock-capable pin data for " +
+          s"${config.fpga.die} ${config.fpga.pkg} -- add it to hw.ClockCapablePins " +
+          "(fpga/scripts/clock_capable_pins.tcl)"))
+      if (capable.contains(pin)) ""
+      else s"# $port is on $pin, which cannot take a clock: a general route to its BUFG\n" +
+        s"set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets ${port}_IBUF]\n"
+    }
     val uartPins = allDriverPins.filter(_.verilogPort.startsWith("ser_"))
     val otherDriverPins = allDriverPins.filterNot(_.verilogPort.startsWith("ser_"))
 
@@ -155,6 +180,7 @@ object XdcGenerator {
       sb.append("# autonegotiation settles, the PHY runs it at 125 MHz.\n")
       sb.append("create_clock -period 8.000 -name e_rxc [get_ports {e_rxc}]\n")
       sb.append("set_clock_groups -asynchronous -group [get_clocks e_rxc]\n")
+      sb.append(dedicatedRouteWaiver("e_rxc"))
       sb.append("# TXD/TX_CTL launch, and RXD/RX_CTL are captured, in IOB flops\n")
       sb.append("set_property IOB TRUE [get_ports {e_txd[*]}]\n")
       sb.append("set_property IOB TRUE [get_ports {e_txctl}]\n")
@@ -187,6 +213,7 @@ object XdcGenerator {
       sb.append(s"# centred in data valid ${ns(valid)} ns either side of each edge\n")
       sb.append(s"create_clock -period ${ns(period)} -name e_rxc [get_ports {e_rxc}]\n")
       sb.append("set_clock_groups -asynchronous -group [get_clocks e_rxc]\n")
+      sb.append(dedicatedRouteWaiver("e_rxc"))
       sb.append(s"set_input_delay -clock [get_clocks e_rxc] -max ${ns(period / 2 - valid)} $rx\n")
       sb.append(s"set_input_delay -clock [get_clocks e_rxc] -min ${ns(valid)} $rx\n")
       sb.append(s"set_input_delay -clock [get_clocks e_rxc] -clock_fall -max ${ns(period / 2 - valid)} -add_delay $rx\n")
@@ -222,13 +249,9 @@ object XdcGenerator {
         throw new IllegalArgumentException(s"${config.designName} has GMII Ethernet, but none of its PLLs " +
           "makes the transmit clock (PllRole.Eth)"))
       sb.append(s"set_clock_groups -asynchronous -group [get_clocks ${XilinxClkWiz.port(PllRole.Eth)}_${ethPll.module}]\n")
-      // A board that routes RX_CLK to a pin that is not clock-capable (the
-      // DB_FPGA: J3:37 is L5 on the XC7A100T core) gets no dedicated IBUF->BUFG
-      // path, and Vivado stops at Place 30-574 unless the design says a general
-      // route is acceptable. Declared per preset, never assumed: on a board
-      // whose RXC IS clock-capable this line would hide a real misplacement.
-      if (eth.params.getOrElse("rxClkNotClockCapable", false) == true)
-        sb.append("set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets e_rxc_IBUF]\n")
+      // RX_CLK's route: the DB_FPGA's J3:37 is L5 on the XC7A100T core board,
+      // ordinary I/O, so it takes a general route; see dedicatedRouteWaiver.
+      sb.append(dedicatedRouteWaiver("e_rxc"))
       // Without RX_ER and TX_ER on the board there are no such ports to name.
       val er = eth.params.getOrElse("noErPins", false) != true
       val rxEr = if (er) " e_rxer" else ""
@@ -258,11 +281,9 @@ object XdcGenerator {
         sb.append(s"create_clock -period 8.000 -name $clk [get_ports {$clk}]\n")
         sb.append(s"set_clock_groups -asynchronous -group [get_clocks $clk]\n")
       }
-      // Declared per preset, never assumed -- the same rule as GMII's RX_CLK.
-      if (eth.params.getOrElse("rxClkNotClockCapable", false) == true)
-        sb.append("set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets e_rxc_IBUF]\n")
-      if (eth.params.getOrElse("txClkNotClockCapable", false) == true)
-        sb.append("set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets e_txc_IBUF]\n")
+      // Both PHY clocks' routes follow from their pins (dedicatedRouteWaiver).
+      sb.append(dedicatedRouteWaiver("e_rxc"))
+      sb.append(dedicatedRouteWaiver("e_txc"))
       val er = eth.params.getOrElse("noErPins", false) != true
       val rxEr = if (er) " e_rxer" else ""
       val txEr = if (er) " e_txer" else ""

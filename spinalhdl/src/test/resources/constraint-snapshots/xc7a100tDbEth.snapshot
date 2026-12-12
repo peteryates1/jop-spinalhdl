@@ -86,6 +86,7 @@ set_property IOSTANDARD LVCMOS33 [get_ports {e_txd[3]}]
 create_clock -period 8.000 -name e_rxc [get_ports {e_rxc}]
 set_clock_groups -asynchronous -group [get_clocks e_rxc]
 set_clock_groups -asynchronous -group [get_clocks clk_eth_ddr3_clk]
+# e_rxc is on L5, which cannot take a clock: a general route to its BUFG
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets e_rxc_IBUF]
 set_false_path -from [get_ports {e_rxd[*] e_rxdv e_rxer}]
 set_false_path -to [get_ports {e_gtxc e_txd[*] e_txen e_txer}]
