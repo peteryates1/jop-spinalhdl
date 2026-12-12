@@ -87,6 +87,16 @@ public class EthRxDiag {
 			wrInt((stats >>> 8) & 0xFF);
 			JVMHelp.wr(" frames=");
 			wrInt(frames);
+			// The PHY's view (status item 170): BMSR's link bit latches LOW, so
+			// the first read since the last line shows any drop in between;
+			// PHYSR (0x11) is the RTL8211E's live link and speed, RXERC (0x18)
+			// its own receive-error count.
+			JVMHelp.wr(" bmsr=");
+			wrHex(EthDriver.phyRead(1), 4);
+			JVMHelp.wr(" physr=");
+			wrHex(EthDriver.phyRead(0x11), 4);
+			JVMHelp.wr(" rxerc=");
+			wrHex(EthDriver.phyRead(0x18), 4);
 			JVMHelp.wr('\n');
 			EthDriver.send(keepalive);
 		}
