@@ -213,6 +213,9 @@ case class BmbMemoryController(
   val handleIndex = Reg(UInt(config.addressWidth bits)) init(0)
   val handleIsWrite = Reg(Bool()) init(False)
   val handleIsArray = Reg(Bool()) init(False)
+  // handle + MTAB_ALEN, the array-length word HANDLE_BOUND_READ fetches, latched
+  // in HANDLE_WAIT so the bus is driven from a register (status item 41).
+  val boundLenAddr = Reg(UInt(config.addressWidth bits)) init(0)
   val handleWriteData = Reg(Bits(32 bits)) init(0)
 
   // Bytecode fill state
@@ -265,6 +268,11 @@ case class BmbMemoryController(
 
   // Array cache state
   val readArrayCache = if(config.useAcache) Reg(Bool()) init(False) else null
+  // The fill's BMB address. With single-word reads (burstLen 0) it is the NEXT
+  // element to request: it starts at the line base and steps with acFillCount,
+  // so it always equals base + acFillCount and the bus never carries that sum
+  // (status item 41; see "No adder on the bus" at the command defaults). With
+  // a burst it stays the line base.
   val acFillAddr = if(config.useAcache) Reg(UInt(config.addressWidth bits)) init(0) else null
   val acFillCount = if(config.useAcache) Reg(UInt(config.acacheFieldBits bits)) init(0) else null
   val acFillRequestedIdx = if(config.useAcache) Reg(UInt(config.acacheFieldBits bits)) init(0) else null
@@ -326,6 +334,16 @@ case class BmbMemoryController(
   // ==========================================================================
   // BMB Command Defaults (combinational)
   // ==========================================================================
+  //
+  // NO ADDER ON THE BUS (status item 41). Every address and data word this
+  // controller drives is a register or io.aout, never a sum. On SMP the cores'
+  // commands meet in the BMB arbiter's output mux, and Quartus folded that mux
+  // into one core's `acFillAddr + acFillCount` carry chain: every core's
+  // address, and the arbiter's choice, then ran through 30 carry stages on the
+  // way to the card table's snoop register and the L2's request register --
+  // 7.7 ns of the A-E115FB 4-core's -2.082 ns worst path, and the tail of every
+  // failing path family. The sums are formed a state earlier, into registers.
+  // Guard: BmbCommandNoAdderTest.
 
   io.bmb.cmd.valid := False
   io.bmb.cmd.last := True  // Single word transfers
@@ -1140,6 +1158,8 @@ case class BmbMemoryController(
         }
 
         when(handleIsArray) {
+          // addrReg is still the handle here: only HANDLE_CALC overwrites it.
+          boundLenAddr := addrReg + HandleLayout.MTAB_ALEN
           state := State.HANDLE_BOUND_READ  // Arrays need upper bounds check
         }.otherwise {
           state := State.HANDLE_CALC  // Fields skip bounds check
@@ -1278,8 +1298,9 @@ case class BmbMemoryController(
           io.bmb.cmd.fragment.address := (acFillAddr << 2).resized
           io.bmb.cmd.fragment.length := (fieldCnt * 4 - 1)  // 15 for 4 words
         } else {
-          // Non-burst path (BRAM): single-word read per element
-          io.bmb.cmd.fragment.address := ((acFillAddr + acFillCount.resized) << 2).resized
+          // Non-burst path (BRAM): single-word read per element. acFillAddr
+          // steps with acFillCount (AC_FILL_WAIT), so this is base + count.
+          io.bmb.cmd.fragment.address := (acFillAddr << 2).resized
         }
         when(io.bmb.cmd.fire) {
           state := State.AC_FILL_WAIT
@@ -1316,6 +1337,7 @@ case class BmbMemoryController(
               state := State.IDLE
             }.otherwise {
               acFillCount := acFillCount + 1
+              acFillAddr := acFillAddr + 1
               state := State.AC_FILL_CMD
             }
           }
@@ -1333,7 +1355,7 @@ case class BmbMemoryController(
       // Read handle[1] (array length). addrReg still holds handle base address.
       io.bmb.cmd.valid := True
       io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-      io.bmb.cmd.fragment.address := ((addrReg + HandleLayout.MTAB_ALEN) << 2).resized  // the length word
+      io.bmb.cmd.fragment.address := (boundLenAddr << 2).resized  // the length word, handle + MTAB_ALEN
       when(io.bmb.cmd.fire) {
         state := State.HANDLE_BOUND_WAIT
       }
