@@ -19,6 +19,9 @@ import org.scalatest.funsuite.AnyFunSuite
  *   13/6  54,896 LUTs (86.6 %)  WNS -0.112 / -0.299 ns  -- misses on both
  *   14/5  51,966 LUTs (82.0 %)  WNS +0.019 / +0.042 ns  -- meets on both
  *
+ * and six cores at 13/6 meet on both (42,742 LUTs, +0.112 / +0.119 ns), which
+ * is where the threshold comes from.
+ *
  * So the preset did not build at its defaults. The rule is the BOARD's
  * (`JopBoardSettings.smpMethodCache`): the A-E115FB and the EP4CGX150 hit the
  * same wall at different core counts, and neither is measured here.

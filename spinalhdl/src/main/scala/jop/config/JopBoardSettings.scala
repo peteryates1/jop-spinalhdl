@@ -68,8 +68,9 @@ object JopBoardSettings {
       // `wukongDdr3Smp 8 Ddr3_366`, two placements each (2026-12-13):
       //   13/6  54,896 LUTs (86.6 %), WNS -0.112 / -0.299 ns
       //   14/5  51,966 LUTs (82.0 %), WNS +0.019 / +0.042 ns
-      // RTL identical to `mcache=14/5`. Six cores at 13/6 met timing on
-      // 2026-12-07 (+0.224 ns), so the step is at eight. SmpMethodCacheTest.
+      // RTL identical to `mcache=14/5`. Six cores keep 13/6: 42,742 LUTs
+      // (67.4 %), WNS +0.112 / +0.119 ns. So the step is at eight.
+      // SmpMethodCacheTest.
       Board.WukongXC7A100T   -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true,
         smpMethodCache = Some(SmpMethodCache(fromCores = 8, jpcWidth = 14, blockBits = 5))))
     val names = entries.map(_._1.name)
