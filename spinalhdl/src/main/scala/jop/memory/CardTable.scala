@@ -92,8 +92,21 @@ class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Comp
   // two short halves and costs nothing that matters: a card is marked one cycle
   // later, and the collector only reads the table after halting every core, so
   // an in-flight mark has long since landed.
-  val mValid = RegNext(io.markValid) init (False)
-  val mAddr  = RegNext(io.markAddr)  init (0)
+  //
+  // AND A SECOND ONE IN FRONT OF IT (status item 41). On SMP the snoop is the
+  // BMB arbiter's output, so mAddr's D input was the arbiter's 4:1 mux, and
+  // mAddr sits by the table it feeds -- far from the arbiter. On the A-E115FB
+  // 4-core that was the worst endpoint at three of five fitter seeds once the
+  // rest of the chain was cut. pValid/pAddr have one load each, so the fitter
+  // can put them by the arbiter. A card is marked one cycle later again; what
+  // that must not break is the clear-all, which therefore waits for this stage
+  // too (markInFlight below), and the collector's reads, which happen with
+  // every core but a lock owner halted -- the same exposure the stage above
+  // already has, one cycle longer.
+  val pValid = RegNext(io.markValid) init (False)
+  val pAddr  = RegNext(io.markAddr)  init (0)
+  val mValid = RegNext(pValid) init (False)
+  val mAddr  = RegNext(pAddr)  init (0)
 
   // --- card index of the marked write ---
   //
@@ -133,17 +146,19 @@ class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Comp
   // the I/O write returns only when the fill is done.
   //
   // clrBusy therefore covers the DRAIN as well as the sweep. A write already
-  // accepted on the BMB is two register stages away from the table (mValid,
-  // then s1valid), so raising busy alone would still lose up to two marks in
-  // flight. The sweep waits for those to land first.
+  // accepted on the BMB is three register stages away from the table (pValid,
+  // mValid, then s1valid -- pValid since status item 41), so raising busy alone
+  // would still lose up to three marks in flight. The sweep waits for those to
+  // land first.
   val clrAllActive  = RegInit(False)
   val clrAllPending = RegInit(False)
   val clrAllCnt     = Reg(UInt(idxWidth bits)) init (0)
 
   when(io.clrAll && !clrAllActive) { clrAllPending := True }
 
-  // Both mark pipeline stages empty: nothing can still reach the write port.
-  val markInFlight = mValid || s1valid
+  // Every mark pipeline stage empty (pValid, mValid, s1valid): nothing can
+  // still reach the write port.
+  val markInFlight = pValid || mValid || s1valid
   when(clrAllPending && !clrAllActive && !markInFlight) {
     clrAllActive  := True
     clrAllPending := False

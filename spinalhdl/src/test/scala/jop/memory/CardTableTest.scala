@@ -196,6 +196,31 @@ object CardTableTest extends App {
       "wait for the mark to drain. Equal windows mean `!markInFlight` is not " +
       "gating the start. Status item 131.")
 
+    // 6d) A MARK IN THE SAME CYCLE AS THE CLEAR REQUEST IS DRAINED TOO --
+    // status item 41. The snoop has TWO input registers since item 41
+    // (pValid/pAddr, then mValid/mAddr), so a mark taken in the request cycle
+    // is still in the first one when the sweep's start is decided, where 6c's
+    // mark (one cycle earlier) is already in the second. markInFlight must
+    // cover every stage between the bus and the write port; with pValid left
+    // out this window equals the quiet one. Relative, as 6c.
+    def busyWindowSameCycle(): Int = {
+      while (dut.io.clrBusy.toBoolean) dut.clockDomain.waitSampling()
+      dut.clockDomain.waitSampling(3)
+      dut.io.markValid #= true; dut.io.markAddr #= cardAddr(13)
+      dut.io.clrAll #= true
+      dut.clockDomain.waitSampling()
+      dut.io.markValid #= false; dut.io.clrAll #= false
+      var n = 0
+      while (dut.io.clrBusy.toBoolean && n < nWords * 3) { dut.clockDomain.waitSampling(); n += 1 }
+      n
+    }
+    val quiet2 = busyWindow(false)
+    val sameCycle = busyWindowSameCycle()
+    check(sameCycle > quiet2,
+      s"the clear stalled for $sameCycle cycles with a mark taken in its request " +
+      s"cycle and $quiet2 with the pipeline quiet -- the sweep did not wait for a " +
+      "mark in the snoop's first register (pValid). Status item 41.")
+
     // 6b) THE CONTROL, and the contract the fix relies on: a consumer that
     // honours clrBusy loses nothing. Wait for busy to fall, then mark. This
     // must pass BOTH before and after the fix — if it ever fails, case 6 says
