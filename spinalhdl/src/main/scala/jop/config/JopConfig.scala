@@ -1837,9 +1837,12 @@ object JopConfig {
    * same fetch/branch path that limits JOP on every other board.
    *
    * No card table, so the generational collector disables itself at boot via the
-   * `genActive` guard and reports "GC: classic". That is the intended stage-1
-   * state, not an oversight; a card table follows once SDRAM lands and there is
-   * a heap worth collecting.
+   * `genActive` guard and reports "GC: classic" -- CLASSIC BY DESIGN, and it
+   * stays so. The i5's generational build is `colorlightI5Sdram` (8 KB card
+   * table); this BRAM stage runs a 64 KB heap with little for a nursery to win,
+   * on 71 % of the part's EBR (item 21), where a card table would spend the
+   * board's tightest resource. Exempt in GenerationalGcPresetTest (item 3,
+   * owner's decision 2026-12-13).
    */
   def colorlightI5Bram = JopConfig(
     assembly = SystemAssembly.colorlightI5,
