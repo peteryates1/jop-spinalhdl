@@ -69,7 +69,7 @@ case class JopMemoryConfig(
     * second-worst family on the A-E115FB 4-core. The buffer passes a command
     * straight through when it is empty, so the arbiter sees the same commands
     * on the same cycles; only a core's own `fire` can come earlier. Set by
-    * `JopConfig.builtCoreConfig` for the multi-core DDR2 builds. */
+    * `JopConfig.builtCoreConfig` for every multi-core DRAM build. */
   registerCmdReady: Boolean = false,
   l2MshrCount: Int = 1                  // DRAM L2 misses allowed in flight at once. 1 = the old
                                          // behaviour, one miss at a time, which is the ~1.8x

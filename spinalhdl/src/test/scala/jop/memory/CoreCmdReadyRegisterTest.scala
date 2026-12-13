@@ -14,7 +14,7 @@ import jop.system.JopCluster
 import scala.collection.mutable
 
 /**
- * A CORE'S BMB COMMAND READY IS A REGISTER ON THE A-E115FB'S SMP BUILDS --
+ * A CORE'S BMB COMMAND READY IS A REGISTER ON EVERY MULTI-CORE DRAM BUILD --
  * status item 41.
  *
  * The arbiter's round-robin choice depends on every core's command valid, and
@@ -24,6 +24,9 @@ import scala.collection.mutable
  * -1.94 ns over five fitter seeds, behind the arbiter-mux family the
  * BmbCommandNoAdderTest fix removed. `registerCmdReady` puts a skid buffer
  * (`s2mPipe`) in front of each arbiter input, whose ready is its own register.
+ *
+ * The Wukong's `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` missed on the same
+ * family, so the flag went from the DDR2 builds to every multi-core DRAM one.
  *
  * Structural: the combinational fan-in of a core's `io.bmb.cmd.ready` must not
  * reach the arbiter or another core.
@@ -72,11 +75,22 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
     assert(readyCrossesCores(cluster(registerCmdReady = false)))
   }
 
-  test("the A-E115FB's multi-core builds set it, and its single-core build and the other DRAM boards do not") {
-    def flag(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig).memConfig.registerCmdReady
+  private def flag(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig).memConfig.registerCmdReady
+
+  test("every multi-core DRAM build sets it: DDR2, DDR3 and SDR") {
     assert(flag(JopConfig.ae115fbDdr2SmpMshr(4)))
     assert(flag(JopConfig.ae115fbDdr2Smp(2)))
+    // The Wukong's two that missed on the same family (item 41).
+    assert(flag(JopConfig.wukongSdrSmp(4, 75)), "wukongSdrSmp 4 75")
+    assert(flag(JopConfig.wukongDdr3SmpMshr(8, 4, hw.MigProfile.Ddr3_366)), "wukongDdr3SmpMshr 8 4 Ddr3_366")
+    assert(flag(JopConfig.wukongDdr3Smp(8)), "wukongDdr3Smp 8")
+    assert(flag(JopConfig.ep4cgx150Smp(4, 60)), "ep4cgx150Smp 4 60")
+  }
+
+  test("single-core builds and BRAM clusters do not") {
     assert(!flag(JopConfig.ae115fbDdr2))
     assert(!flag(JopConfig.wukongDdr3))
+    assert(!flag(JopConfig.wukongSdram))
+    assert(!flag(JopConfig.ep4cgx150BramSmp(2)), "ep4cgx150BramSmp 2")
   }
 }

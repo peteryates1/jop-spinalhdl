@@ -550,6 +550,13 @@ case class JopConfig(
     val isSdr = mt == MemoryType.SDRAM_SDR
     val isBram = mt == MemoryType.BRAM
     val burstLen = if (sys.cpuCnt > 1 && isSdr) 4 else 0
+    // Every multi-core DRAM build: a core's command ready from a register (a
+    // skid buffer per core in front of the arbiter, status item 41).
+    // Behaviour-neutral -- the arbiter sees the same commands on the same
+    // cycles. Set first for the A-E115FB's DDR2 builds; the Wukong's
+    // `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` missed on the same
+    // family (a core's valid -> arbiter -> another core's controller state).
+    val registerCmdReady = sys.cpuCnt > 1
     val memConfig =
       if (isDdr) cc.memConfig.copy(
         addressWidth = log2Up((md.get.sizeBytes / 4).toInt) + 2,
@@ -569,15 +576,13 @@ case class JopConfig(
         // below always gated both on one predicate and so could not drift --
         // this gives the DDR branch the same property.
         stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0,
-        // The A-E115FB's SMP builds: a core's command ready from a register
-        // (status item 41). Behaviour-neutral, so it could be everywhere; it
-        // is scoped to the builds whose timing needed it.
-        registerCmdReady = mt == MemoryType.SDRAM_DDR2 && sys.cpuCnt > 1)
+        registerCmdReady = registerCmdReady)
       else if (isBram) cc.memConfig.copy(
         mainMemSize = bramMemSize.map(BigInt(_)).getOrElse(cc.memConfig.mainMemSize),
         burstLen = 0)
       else cc.memConfig.copy(
         burstLen = burstLen,
+        registerCmdReady = registerCmdReady,
         stackRegionWordsPerCore = if (JopBoardSettings.of(assembly.fpgaBoard).useStackCache) 8192 else 0)
     cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
