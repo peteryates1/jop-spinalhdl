@@ -24,11 +24,32 @@ import hw.Board
  * @param useStackCache whether an SDR system gets the stack cache and its
  *                      8192-word spill region per core
  *                      (JopConfig.effectiveUseStackCache)
+ * @param smpMethodCache the method cache a system of MANY cores gets in place
+ *                      of the default geometry (JopConfig.resolvedSystems)
  */
 case class JopBoardSettings(
   entityTag: String = "",
   entitySuffix: String = "",
-  useStackCache: Boolean = false)
+  useStackCache: Boolean = false,
+  smpMethodCache: Option[SmpMethodCache] = None)
+
+/**
+ * From `fromCores` cores up, a system on this board whose cores carry the
+ * DEFAULT method cache (13/6) is built with `jpcWidth`/`blockBits` instead.
+ * Status item 53.
+ *
+ * The cache is per core and its block COUNT costs LUTs, so the default's cost
+ * multiplies with the core count, and where it stops fitting is a property of
+ * the part. Hence the board's: the A-E115FB needs 32 blocks to FIT at eight
+ * cores and the EP4CGX150 to ROUTE at twelve, while its eight run the default
+ * on hardware -- neither is measured against a rule here, so neither has one.
+ *
+ * A geometry a preset or the `mcache=` switch chose is left alone
+ * (`JopCoreConfig.fixedMethodCache`).
+ */
+case class SmpMethodCache(fromCores: Int, jpcWidth: Int, blockBits: Int) {
+  require(fromCores >= 2, s"SmpMethodCache from $fromCores cores: a rule for one core is the default's job")
+}
 
 object JopBoardSettings {
 
@@ -43,7 +64,14 @@ object JopBoardSettings {
       Board.ColorlightI5     -> JopBoardSettings(entitySuffix = "I5"),
       Board.ColorlightI9Plus -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
       Board.AE115FB          -> JopBoardSettings(entitySuffix = "Ae115fb"),
-      Board.WukongXC7A100T   -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true))
+      // 14/5 from eight cores: 32 blocks of 512 B, the tuning guide's floor.
+      // `wukongDdr3Smp 8 Ddr3_366`, two placements each (2026-12-13):
+      //   13/6  54,896 LUTs (86.6 %), WNS -0.112 / -0.299 ns
+      //   14/5  51,966 LUTs (82.0 %), WNS +0.019 / +0.042 ns
+      // RTL identical to `mcache=14/5`. Six cores at 13/6 met timing on
+      // 2026-12-07 (+0.224 ns), so the step is at eight. SmpMethodCacheTest.
+      Board.WukongXC7A100T   -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true,
+        smpMethodCache = Some(SmpMethodCache(fromCores = 8, jpcWidth = 14, blockBits = 5))))
     val names = entries.map(_._1.name)
     require(names.distinct.size == names.size, s"two boards share a name: ${names.diff(names.distinct)}")
     entries.map { case (b, s) => b.name -> s }.toMap

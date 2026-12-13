@@ -425,7 +425,7 @@ object MCacheOverride {
     require(parts.length == 2, s"mcache=$spec must be <jpcWidth>/<blockBits>, e.g. mcache=12/5")
     val (jw, bb) = (parts(0).toInt, parts(1).toInt)
     c.copy(systems = c.systems.map { sys =>
-      def on(cc: JopCoreConfig) = cc.copy(jpcWidth = jw, blockBits = bb)
+      def on(cc: JopCoreConfig) = cc.copy(jpcWidth = jw, blockBits = bb, fixedMethodCache = true)
       sys.copy(coreConfig = on(sys.coreConfig),
                perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
     })
@@ -614,9 +614,21 @@ case class JopConfig(
         case None    => r1.copy(memoryStyle = Some(MemoryStyle.of(fpgaFamily, mode)))
       }
     }
+    // THE METHOD CACHE STEPS DOWN WITH THE CORE COUNT where the board says so
+    // (status item 53). Only the DEFAULT geometry is replaced: one a preset or
+    // `mcache=` chose stays, so the rule cannot overrule a decision.
+    val dflt = JopCoreConfig()
+    def methodCache(sys: JopSystem)(cc: JopCoreConfig): JopCoreConfig =
+      JopBoardSettings.of(assembly.fpgaBoard).smpMethodCache match {
+        case Some(r) if sys.cpuCnt >= r.fromCores && !cc.fixedMethodCache &&
+                        cc.jpcWidth == dflt.jpcWidth && cc.blockBits == dflt.blockBits =>
+          cc.copy(jpcWidth = r.jpcWidth, blockBits = r.blockBits)
+        case _ => cc
+      }
     systems.map { sys =>
-      val resolved = resolveCore(sys.bootMode)(sys.coreConfig)
-      val resolvedPerCore = sys.perCoreConfigs.map(_.map(resolveCore(sys.bootMode)))
+      val core = resolveCore(sys.bootMode) _ andThen methodCache(sys)
+      val resolved = core(sys.coreConfig)
+      val resolvedPerCore = sys.perCoreConfigs.map(_.map(core))
       sys.copy(coreConfig = resolved, perCoreConfigs = resolvedPerCore)
     }
   }
@@ -2161,6 +2173,12 @@ object JopConfig {
     * NOT YET CHECKED ABOVE FOUR CORES: 59.5 BRAM at 4 implies ~119 of 135 at 8,
     * before the L2 gets anything, so this geometry probably has to step down
     * with core count. Do not raise the core count without re-reading the fit.
+    *
+    * MEASURED 2026-12-13 (item 53): four cores is this preset's ceiling, and
+    * the limit is the CUs, not the cache. 4 cores: 45,690 LUTs (72.1 %), WNS
+    * +0.003 ns. 6 cores: 64,088 LUTs after synthesis (101 %), the placer fails
+    * slice packing. And the plain defaults (13/6, DCU in hardware) do not fit
+    * four: 67,891 LUTs (107 %), refused before placement.
     */
   def wukongSmp(n: Int) = {
     val base = wukongFull

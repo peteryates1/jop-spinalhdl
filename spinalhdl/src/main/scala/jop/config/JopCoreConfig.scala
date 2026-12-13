@@ -408,6 +408,13 @@ case class JopCoreConfig(
   ramWidth:     Int              = 9,
   stackOverflowMarginOverride: Option[Int] = None,
   blockBits:    Int              = 6,   // 64 blocks -- see jpcWidth above
+  /** The geometry above was CHOSEN, not defaulted, so a board's core-count
+    * rule (`JopBoardSettings.smpMethodCache`, status item 53) leaves it alone.
+    * The `mcache=` switch sets it, so an A/B can still build the default
+    * geometry at a core count where the rule would replace it. A preset that
+    * sets any geometry other than the default needs no flag: the rule only
+    * ever replaces the default. */
+  fixedMethodCache: Boolean      = false,
   /** Cap the linker's method-size limit BELOW what this hardware could run.
     *
     * `Const.METHOD_MAX_SIZE` is normally derived from the method cache, so an
