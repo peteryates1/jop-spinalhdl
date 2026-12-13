@@ -482,6 +482,10 @@ case class BmbMemoryController(
 
     // Default wiring (matching VHDL combinational wiring in mem_sc.vhd)
     oc.io.handle := aoutAddr
+    // putfield's lookup (PF_WAIT) compares addrReg: a separate input, selected
+    // after the compares, not a mux in front of them (status item 41).
+    oc.io.handleAlt := addrReg
+    oc.io.useAlt := False
     oc.io.fieldIdx := io.bcopd(config.ocacheMaxIndexBits - 1 downto 0).asUInt
     oc.io.chkGf := io.memIn.getfield && !wasStidx && (state === State.IDLE)
     oc.io.chkPf := False  // Driven from HANDLE_READ for putfield
@@ -1110,7 +1114,7 @@ case class BmbMemoryController(
       // Object cache: check putfield tag (matching VHDL chk_pf in pf0)
       if(config.useOcache) {
         when(!wasStidx) {
-          objectCache.get.io.handle := addrReg  // Override default (aoutAddr)
+          objectCache.get.io.useAlt := True  // compare addrReg, not aoutAddr
           objectCache.get.io.chkPf := True
         }
       }

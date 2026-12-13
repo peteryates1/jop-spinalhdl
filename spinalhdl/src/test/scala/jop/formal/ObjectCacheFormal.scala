@@ -35,6 +35,8 @@ class ObjectCacheFormal extends SpinalFormalFunSuite {
 
   def setupDut(dut: ObjectCache): Unit = {
     anyseq(dut.io.handle)
+    anyseq(dut.io.handleAlt)
+    anyseq(dut.io.useAlt)
     anyseq(dut.io.fieldIdx)
     anyseq(dut.io.chkGf)
     anyseq(dut.io.chkPf)
@@ -58,6 +60,8 @@ class ObjectCacheFormal extends SpinalFormalFunSuite {
 
         // Manually set up inputs (not using setupDut to avoid multi-driver on fieldIdx)
         anyseq(dut.io.handle)
+        anyseq(dut.io.handleAlt)
+        anyseq(dut.io.useAlt)
         anyseq(dut.io.chkGf)
         anyseq(dut.io.chkPf)
         anyseq(dut.io.wrGf)
@@ -203,6 +207,8 @@ class ObjectCacheFormal extends SpinalFormalFunSuite {
 
         // Drive inputs manually to control snoop
         anyseq(dut.io.handle)
+        anyseq(dut.io.handleAlt)
+        anyseq(dut.io.useAlt)
         anyseq(dut.io.fieldIdx)
         anyseq(dut.io.chkGf)
         anyseq(dut.io.chkPf)

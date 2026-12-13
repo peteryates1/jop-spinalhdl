@@ -47,6 +47,12 @@ case class ObjectCache(
   val io = new Bundle {
     // Lookup (active in IDLE / HANDLE_READ)
     val handle   = in UInt(addrBits bits)       // Object handle address
+    // A second handle source and its select (status item 41): the controller
+    // looks up with io.aout for getfield and addrReg for putfield. Both are
+    // compared against every tag and useAlt picks among the one-bit answers,
+    // so no state mux sits in front of the sixteen compares.
+    val handleAlt = in UInt(addrBits bits)
+    val useAlt    = in Bool()
     val fieldIdx = in UInt(maxIndexBits bits)    // Field index from bcopd
     val chkGf    = in Bool()                     // Check for getfield
     val chkPf    = in Bool()                     // Check for putfield
@@ -98,7 +104,7 @@ case class ObjectCache(
   val hitTagVec = Bits(lineCnt bits)
 
   for (i <- 0 until lineCnt) {
-    val tagMatch = tag(i) === io.handle
+    val tagMatch = Mux(io.useAlt, tag(i) === io.handleAlt, tag(i) === io.handle)
     val fieldValid = valid(i)(idx)
     val anyValid = valid(i).orR
     hitVec(i) := tagMatch && fieldValid
@@ -140,7 +146,7 @@ case class ObjectCache(
   // Latch lookup results on chkGf or chkPf
   when(io.chkGf || io.chkPf) {
     hitTagReg := hitTagVec.orR && cacheable
-    handleReg := io.handle
+    handleReg := Mux(io.useAlt, io.handleAlt, io.handle)
     indexReg := io.fieldIdx
     cacheableReg := cacheable
   }
