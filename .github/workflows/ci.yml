@@ -1034,19 +1034,26 @@ jobs:
           # NOT ^PASS: sbt prefixes every line with "[info] ", so an anchored
           # pattern matches nothing and this check fails a PASSING test.
           # Verified against a real log before committing.
-          both=$(grep -c 'PASS:' cardtable.log || true)
-          echo "PASS lines=$both (expect 2: the base suite, and the geometry sweep)"
           if grep -qE 'FAIL:|FAILED \(' cardtable.log; then
             echo "::error::CardTableTest reported a failure"
             grep -E 'FAIL:|FAILED \(' cardtable.log
             exit 1
           fi
-          # Absence of FAIL is not presence of a run: demand both PASS lines.
-          if [ "$both" -ne 2 ]; then
-            echo "::error::CardTableTest did not run to completion (PASS lines=$both, expected 2)"
-            tail -40 cardtable.log
-            exit 1
-          fi
+          # Absence of FAIL is not presence of a run: demand each part's PASS
+          # line BY NAME. This counted them ("expect 2") and went red when
+          # item 41 added the registered-snoop case -- a passing third part
+          # read as an incomplete run. Naming them fails only on a missing one.
+          missing=0
+          for want in 'PASS: CardTable marks losslessly, gates, reads, clears' \
+                      'PASS: clrBusy covers the sweep at all 5 board geometries' \
+                      "PASS: a registered snoop's mark delays the sweep"; do
+            if ! grep -qF "$want" cardtable.log; then
+              echo "::error::CardTableTest did not reach: $want"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then tail -40 cardtable.log; exit 1; fi
+          grep 'PASS:' cardtable.log
 
       # Does IO_CARD_CLEAR actually stall the core? The three-board hardware
       # validation and a million GcStressTest rounds cannot answer that: a
