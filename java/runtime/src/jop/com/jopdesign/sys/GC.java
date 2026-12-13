@@ -856,7 +856,7 @@ public class GC {
 		// mark already has the type and mtab in hand, so this is at most one
 		// extra read per object.
 		int liveWords = 0, liveHandles = 0;
-		int grayLimit = handle_cnt, grayN = 0;   // cycle guard, see gcListOverrun
+		int grayLimit = handle_cnt, grayLeft = grayLimit;   // cycle guard, see gcListOverrun
 		for (;;) {
 
 			// pop one object from the gray list (monitor held by gcLocked)
@@ -864,7 +864,7 @@ public class GC {
 			if (ref==GREY_END) {
 				break;
 			}
-			if (++grayN > grayLimit) { gcListOverrun(WALK_GRAY_MAJOR, grayN, ref); grayList = GREY_END; break; }
+			if (--grayLeft < 0) { gcListOverrun(WALK_GRAY_MAJOR, grayLimit - grayLeft, ref); grayList = GREY_END; break; }
 			grayList = Native.rdMem(ref+OFF_GREY);
 			Native.wrMem(0, ref+OFF_GREY);		// mark as not in list
 
@@ -1239,9 +1239,9 @@ public class GC {
 		int localUse = useList;
 		int localFree = freeList;
 
-		int walkLimit = handle_cnt, walkN = 0;   // cycle guard, see gcListOverrun
+		int walkLimit = handle_cnt, walkLeft = walkLimit;   // cycle guard, see gcListOverrun
 		while (ref!=0) {
-			if (++walkN > walkLimit) { gcListOverrun(WALK_COMPACT, walkN, ref); break; }
+			if (--walkLeft < 0) { gcListOverrun(WALK_COMPACT, walkLimit - walkLeft, ref); break; }
 
 			// read next element, as it is destroyed by list operations
 			int next = Native.rdMem(ref+OFF_NEXT);
@@ -1794,9 +1794,11 @@ public class GC {
 	 * even a stack to look at. Turning that into a printed line is the
 	 * difference between a hang and a diagnosis.
 	 *
-	 * <p>Costs one local increment and compare per iteration on the sweep path;
-	 * the limit is hoisted into a local by each caller so it is not a static
-	 * read (statics live in main memory on JOP).
+	 * <p>Costs one local decrement and a sign test per iteration: each caller
+	 * counts DOWN from `handle_cnt`, hoisted into a local (statics live in main
+	 * memory on JOP), and reports `limit - left` iterations. The count-up form
+	 * (`++n > limit`) loaded one more local per handle, which the young sweep
+	 * paid 6,400 times a minor GC (status item 167).
 	 */
 	static void gcListOverrun(int walk, int iters, int ref) {
 		JVMHelp.wr("\r\n*** GC LIST OVERRUN walk=");
@@ -2134,7 +2136,7 @@ public class GC {
 	 */
 	static void copyAndSweepYoung() {
 		int ref = youngList;
-		int nCopied = 0, nReclaimed = 0, nSwept = 0;
+		int nCopied = 0, nReclaimed = 0;
 		// Every entry leaves youngList: survivors move to useList (they are
 		// tenured once copied), dead ones go back to freeList. So the list is
 		// rebuilt from empty rather than unlinked in place.
@@ -2157,10 +2159,13 @@ public class GC {
 		int runStart = 0, runEnd = 0;
 		// Cycle guard — see gcListOverrun. Limit hoisted into a local so the
 		// per-handle cost is an increment and a compare, not a static read.
-		int walkLimit = handle_cnt, walkN = 0;
+		// The cycle guard is ONE down-counter, which is also the swept-handle
+		// count: `++walkN > walkLimit` beside `++nSwept` cost ~13 cycles a handle,
+		// two-thirds of the copy phase's rise since August on the A-E115FB
+		// (status item 167). `--walkLeft < 0` fires on the same iteration.
+		int walkLimit = handle_cnt, walkLeft = walkLimit;
 		while (ref != 0) {
-			if (++walkN > walkLimit) { gcListOverrun(WALK_YOUNG_SWEEP, walkN, ref); break; }
-			if (GC_TIMING) ++nSwept;
+			if (--walkLeft < 0) { gcListOverrun(WALK_YOUNG_SWEEP, walkLimit - walkLeft, ref); break; }
 			int next = Native.rdMem(ref+OFF_NEXT);
 			// OFF_PTR is only needed to copy a survivor, and survivors are a
 			// fraction of a percent here — keep it out of the common dead path,
@@ -2237,7 +2242,7 @@ public class GC {
 		}
 		freeList = localFree;
 		useList = localUse;
-		if (GC_TIMING) { gcSweptHandles = nSwept; gcCopiedHandles = nCopied; gcReclaimedHandles = nReclaimed; }
+		if (GC_TIMING) { gcSweptHandles = walkLimit - walkLeft; gcCopiedHandles = nCopied; gcReclaimedHandles = nReclaimed; }
 		if (GEN_TRACE) { JVMHelp.wr("[cs c="); wrIntG(nCopied); JVMHelp.wr(" r="); wrIntG(nReclaimed); JVMHelp.wr("]\n"); }
 	}
 
@@ -2249,9 +2254,9 @@ public class GC {
 		if (youngList == 0) return;
 		int tail = youngList;
 		int next = Native.rdMem(tail+OFF_NEXT);
-		int walkLimit = handle_cnt, walkN = 0;   // cycle guard, see gcListOverrun
+		int walkLimit = handle_cnt, walkLeft = walkLimit;   // cycle guard, see gcListOverrun
 		while (next != 0) {
-			if (++walkN > walkLimit) { gcListOverrun(WALK_SPLICE, walkN, tail); break; }
+			if (--walkLeft < 0) { gcListOverrun(WALK_SPLICE, walkLimit - walkLeft, tail); break; }
 			tail = next; next = Native.rdMem(tail+OFF_NEXT);
 		}
 		Native.wrMem(useList, tail+OFF_NEXT);
@@ -2298,9 +2303,9 @@ public class GC {
 		// The gray list is bounded by the handle count too: a handle is only
 		// pushed when its OFF_GREY is 0 and OFF_GREY is cleared on pop, so a
 		// drain longer than that means the grey chain has looped.
-		int grayLimit = handle_cnt, grayN = 0;
+		int grayLimit = handle_cnt, grayLeft = grayLimit;
 		while (grayList != GREY_END) {
-			if (++grayN > grayLimit) { gcListOverrun(WALK_GRAY_MINOR, grayN, grayList); grayList = GREY_END; break; }
+			if (--grayLeft < 0) { gcListOverrun(WALK_GRAY_MINOR, grayLimit - grayLeft, grayList); grayList = GREY_END; break; }
 			int ref = grayList;
 			grayList = Native.rdMem(ref+OFF_GREY);
 			Native.wrMem(0, ref+OFF_GREY);
