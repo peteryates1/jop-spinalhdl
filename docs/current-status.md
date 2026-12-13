@@ -53,29 +53,26 @@ nothing depends on ranks below a measurement that could mislead someone.
 6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
 7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
 8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-9. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
-10. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
-11. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-12. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-13. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make -- **waits for the EP4CGX150 board** (no blaster on it now): a default change wants its board run
-14. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-15. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-16. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-17. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-18. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-19. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-20. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-21. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-22. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-23. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-24. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-25. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-26. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-27. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-28. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
-29. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-30. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-31. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+10. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make -- **waits for the EP4CGX150 board** (no blaster on it now): a default change wants its board run
+11. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+12. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+13. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+14. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+15. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+16. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+17. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+18. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+19. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+20. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+21. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+22. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+23. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+24. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+25. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
+26. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+27. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+28. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -125,13 +122,10 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[20](#item-20)** — Decide whether the double group gets microcode at all
 - **[21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
 - **[27](#item-27)** — The `aastore` type check's cost was never measured
-- **[31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-- **[32](#item-32)** — UART corruption on seed 871203250 — no longer reachable at HEAD, CI pin REMOVED; cause never found
 - **[39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval
 - **[40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
 - **[41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not; on DDR2 the 4-core misses too (2026-10-12)
 - **[42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-- **[44](#item-44)** — The compute floor C is per-configuration; single-core latency decompositions need C re-measured
 - **[52](#item-52)** — The Java tools duplicate the hardware config by hand — three stale copies found while documenting item 51
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
@@ -168,6 +162,8 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[28](#item-28)**~~ — `DoAll` dies at `CollectionTest` on the Wukong — FIXED
 - ~~**[29](#item-29)**~~ — ~~`BytecodeFetchStage: JumpTable integration` is flaky in CI~~ — **FIXED** (X-state)
 - ~~**[30](#item-30)**~~ — ~~`JopJvmTestsBramSim` — the CI baseline job — intermittently dies~~ — **FIXED** (X-state)
+- **[31](#item-31)** — ~~the BMB arbiter caps timing closure on both FPGA families~~ — CLOSED 2026-12-13 as a duplicate of [item 5](#item-5): the same arbiter path family, of which this item is the measurement table; item 41's 2026-12-13 changes are the first structural attack on it
+- **[32](#item-32)** — ~~UART corruption on seed 871203250~~ — CLOSED 2026-12-13, not reproducible: not seen since 2026-08-18 at any seed, and the sims now start from forced known state (`check-sim-xstate.sh`, `JopSimDefaults`), the class of fault it was; the original cause was never found
 - ~~**[33](#item-33)**~~ — `AlteraLpm.createRam` discarded the debug stack-RAM address
 - ~~**[34](#item-34)**~~ — 4-CORE STATUS after the fetch-stall fixes — the SDRAM row is
 - ~~**[35](#item-35)**~~ — `AlteraSdramAdapter` has NO simulation coverage — DONE
@@ -317,6 +313,7 @@ Un-struck sections that §1 does not list: records of completed work. Three
 open findings sat here unranked until 2026-10-13; [102](#item-102) and
 [138](#item-138) were put in §1 then; 138 is closed now and [139](#item-139) is fixed.
 
+- **[44](#item-44)** — a methodological record, not a defect: the compute floor C is per-configuration, so a single-core latency decomposition needs C measured for that configuration (moved from §1 2026-12-13)
 - **[76](#item-76)** — the 4-core BRAM SMP stall no longer reproduces, and timing was tested as the cause and REFUTED
 - **[77](#item-77)** — the EP4CGX150 SDRAM Makefile is converted: 701 → 195 lines, and ~150 of those lines were flows DEAD since March
 - **[78](#item-78)** — the A-E115FB DDR2 project is generated now, and building it found four separate defects
@@ -503,7 +500,15 @@ ceremony.**
 
 <a id="item-32"></a>
 
-### Item 32 — UART data corruption on seed 871203250 — no longer reachable; CI pin REMOVED
+### Item 32 — ~~UART data corruption on seed 871203250 — no longer reachable; CI pin REMOVED~~ — CLOSED 2026-12-13: not reproducible, and its fault class is guarded
+
+> **CLOSED 2026-12-13 (triage), not reproducible.** Not seen since
+> 2026-08-18, at the documented seed or any other. The corruption was real
+> when measured and its cause was never found; what closes it is that the
+> class it belonged to -- a simulation whose outcome depended on Verilator's
+> randomised initial state -- is now guarded: the sims start from forced known
+> state (`JopSimDefaults`, `--x-initial 0`) and `check-sim-xstate.sh` holds
+> every sim to it. A recurrence with known initial state would be a new item.
 
 **RESCOPED 2026-08-18 — the CI seed pin is removed, but this is not "fixed".**
 The failure no longer reproduces at HEAD, and nobody knows why.
@@ -793,7 +798,14 @@ priority now the level shifter is understood as the real blocker.
 
 <a id="item-31"></a>
 
-### Item 31 — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+### Item 31 — ~~The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)~~ — CLOSED 2026-12-13 as a duplicate of item 5
+
+> **CLOSED 2026-12-13 as a duplicate of [item 5](#item-5)** (triage). Both
+> items describe the same BMB arbiter path family capping the clock; this one
+> is its measurement table, kept below. The work on that family is [item
+> 41](#item-41): on 2026-12-13 a skid buffer per core, no adder on the command
+> address and registered fill decisions made the DDR2 4-core build meet at all
+> five seeds; the 8-core DDR3 and 4-core SDR builds are being worked there.
 
 **The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note).**
 Measured 2026-08-09 while validating item 1, and worth stating plainly
@@ -2183,6 +2195,10 @@ with `python3 -u`.
 <a id="item-44"></a>
 
 ### Item 44 — The compute floor C is per-configuration, so single-core latency decompositions are unsafe
+
+> **Moved to Records 2026-12-13 (triage).** Not a defect but a method rule:
+> measure C for the configuration being decomposed (`JbeScaleBramSim` does);
+> it stands as written below.
 
 **Found 2026-08-18** by trying to falsify the transaction-cost model on the
 Colorlight i5 — the only board with a **32-bit SDRAM** (`BmbSdramCtrlWide`, one
