@@ -622,10 +622,20 @@ case class JopCluster(
       nextPort += 1
     }
     // Stack cache DMA BMB masters (one per core) — only in arbiter when not separated
+    // Behind a skid buffer too when registerCmdReady is set: with only the
+    // controller buffered, `wukongSdrSmp 4 75` met at +0.003 ns on another
+    // core's valid -> arbiter -> this DMA's state enable (status item 41).
+    // StackCacheDma holds one command at a time and waits for its response,
+    // so one entry is enough, exactly as for the controller above.
     if (stackDmaInArbiter) {
       for (i <- 0 until cpuCnt) {
         cores(i).io.stackDmaBmb.foreach { dmaBmb =>
-          arbiter.io.inputs(nextPort) << dmaBmb
+          if (baseConfig.memConfig.registerCmdReady) {
+            arbiter.io.inputs(nextPort).cmd << dmaBmb.cmd.s2mPipe()
+            dmaBmb.rsp << arbiter.io.inputs(nextPort).rsp
+          } else {
+            arbiter.io.inputs(nextPort) << dmaBmb
+          }
           nextPort += 1
         }
       }

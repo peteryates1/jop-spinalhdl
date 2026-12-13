@@ -75,6 +75,37 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
     assert(readyCrossesCores(cluster(registerCmdReady = false)))
   }
 
+  // THE STACK-CACHE DMA IS A SECOND ARBITER INPUT PER CORE. With only the
+  // controller buffered, `wukongSdrSmp 4 75` met at +0.003 ns on the next
+  // family: core 3's stackStg A -> arbiter -> SDRAM controller ready -> core
+  // 1's stackCacheDma state enable, 27 levels.
+  private def stackCacheCluster(registerCmdReady: Boolean): JopCluster = {
+    var dut: JopCluster = null
+    val built = { val c = JopConfig.wukongSdrSmpSim(2); c.builtCoreConfig(c.system, c.system.coreConfig) }
+    require(built.useStackCache, "wukongSdrSmpSim no longer builds a stack cache -- pick another preset")
+    val cfg = built.copy(memConfig = built.memConfig.copy(registerCmdReady = registerCmdReady))
+    SpinalConfig(targetDirectory = java.nio.file.Files.createTempDirectory("cmdready").toString)
+      .generateVerilog { dut = JopCluster(cpuCnt = 2, baseConfig = cfg); dut }
+    dut
+  }
+
+  private def dmaReadyCrossesCores(c: JopCluster): Boolean = {
+    val dma = c.cores(0).io.stackDmaBmb.getOrElse(fail("core 0 has no stack-cache DMA port"))
+    val reached = fanInComponents(c, dma.cmd.ready)
+    val arbiter = c.children.filter(_.getClass.getSimpleName.contains("BmbArbiter"))
+    assert(arbiter.nonEmpty, "no BmbArbiter in a 2-core cluster -- the test cannot assert anything")
+    reached.exists(r => arbiter.contains(r) || r == c.cores(1) || c.cores(1).children.contains(r))
+  }
+
+  test("with registerCmdReady, a core's stack-cache DMA ready is a register too") {
+    assert(!dmaReadyCrossesCores(stackCacheCluster(registerCmdReady = true)),
+      "core 0's stackDmaBmb.cmd.ready is combinational through the arbiter: its skid buffer is missing")
+  }
+
+  test("the control: without it, the stack-cache DMA ready comes through the arbiter") {
+    assert(dmaReadyCrossesCores(stackCacheCluster(registerCmdReady = false)))
+  }
+
   private def flag(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig).memConfig.registerCmdReady
 
   test("every multi-core DRAM build sets it: DDR2, DDR3 and SDR") {
