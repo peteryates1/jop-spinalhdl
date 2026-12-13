@@ -31,7 +31,8 @@ import spinal.lib.bus.bmb._
  * @param cardShift     log2(words per card)
  * @param wordAddrWidth width of a physical word address (mark/base/top)
  */
-class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Component {
+class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int,
+                snoopRegistered: Boolean = false) extends Component {
   require(cardCount >= 32 && ((cardCount & (cardCount - 1)) == 0), "cardCount must be a power of two >= 32")
 
   val nWords    = cardCount / 32
@@ -93,20 +94,12 @@ class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Comp
   // later, and the collector only reads the table after halting every core, so
   // an in-flight mark has long since landed.
   //
-  // AND A SECOND ONE IN FRONT OF IT (status item 41). On SMP the snoop is the
-  // BMB arbiter's output, so mAddr's D input was the arbiter's 4:1 mux, and
-  // mAddr sits by the table it feeds -- far from the arbiter. On the A-E115FB
-  // 4-core that was the worst endpoint at three of five fitter seeds once the
-  // rest of the chain was cut. pValid/pAddr have one load each, so the fitter
-  // can put them by the arbiter. A card is marked one cycle later again; what
-  // that must not break is the clear-all, which therefore waits for this stage
-  // too (markInFlight below), and the collector's reads, which happen with
-  // every core but a lock owner halted -- the same exposure the stage above
-  // already has, one cycle longer.
-  val pValid = RegNext(io.markValid) init (False)
-  val pAddr  = RegNext(io.markAddr)  init (0)
-  val mValid = RegNext(pValid) init (False)
-  val mAddr  = RegNext(pAddr)  init (0)
+  // `snoopRegistered` (status item 41): the caller has already registered the
+  // snoop, one cycle after the write fired -- JopCluster does on SMP, from the
+  // arbiter's INPUTS (see there). io.markValid is then a mark in flight in its
+  // own right, and the clear-all waits for it (markInFlight below).
+  val mValid = RegNext(io.markValid) init (False)
+  val mAddr  = RegNext(io.markAddr)  init (0)
 
   // --- card index of the marked write ---
   //
@@ -146,19 +139,18 @@ class CardTable(cardCount: Int, cardShift: Int, wordAddrWidth: Int) extends Comp
   // the I/O write returns only when the fill is done.
   //
   // clrBusy therefore covers the DRAIN as well as the sweep. A write already
-  // accepted on the BMB is three register stages away from the table (pValid,
-  // mValid, then s1valid -- pValid since status item 41), so raising busy alone
-  // would still lose up to three marks in flight. The sweep waits for those to
-  // land first.
+  // accepted on the BMB is two register stages away from the table (mValid,
+  // then s1valid), three with a registered snoop (the caller's register, then
+  // these two; status item 41), so raising busy alone would still lose the
+  // marks in flight. The sweep waits for those to land first.
   val clrAllActive  = RegInit(False)
   val clrAllPending = RegInit(False)
   val clrAllCnt     = Reg(UInt(idxWidth bits)) init (0)
 
   when(io.clrAll && !clrAllActive) { clrAllPending := True }
 
-  // Every mark pipeline stage empty (pValid, mValid, s1valid): nothing can
-  // still reach the write port.
-  val markInFlight = pValid || mValid || s1valid
+  // Every mark pipeline stage empty: nothing can still reach the write port.
+  val markInFlight = (if (snoopRegistered) io.markValid else False) || mValid || s1valid
   when(clrAllPending && !clrAllActive && !markInFlight) {
     clrAllActive  := True
     clrAllPending := False

@@ -577,6 +577,9 @@ case class JopCluster(
   // Arbiter (deferred to here so debug BMB controller can be included)
   // ==================================================================
 
+  // The arbiter's input commands, for the card table's registered snoop.
+  var arbiterInputCmds: Seq[Stream[Fragment[BmbCmd]]] = Nil
+
   if (needsArbiter) {
     val arbiter = BmbArbiter(
       inputsParameter = Seq.fill(totalBmbInputs)(inputParam),
@@ -628,6 +631,7 @@ case class JopCluster(
       }
     }
     io.bmb <> arbiter.io.output
+    arbiterInputCmds = arbiter.io.inputs.map(_.cmd).toSeq
   }
 
   // ==================================================================
@@ -653,9 +657,29 @@ case class JopCluster(
   // stated here rather than left to be rediscovered.
   val cardTable: Option[CardTable] = if (baseConfig.memConfig.hasCardTable) {
     val mc = baseConfig.memConfig
-    val ct = new CardTable(mc.cardCount, mc.cardShift, mc.addressWidth)
+    val ct = new CardTable(mc.cardCount, mc.cardShift, mc.addressWidth,
+      snoopRegistered = arbiterInputCmds.nonEmpty)
 
-    CardTable.snoop(ct, io.bmb.cmd, mc.addressWidth)
+    // BEHIND AN ARBITER, A REGISTERED SNOOP FROM ITS INPUTS (status item 41).
+    // Snooping io.bmb put the arbiter's round-robin choice and 4:1 output mux
+    // in front of the table's input register, which sits by the table: the
+    // worst endpoint of `ae115fbDdr2SmpMshr 4 4` at three of five fitter seeds
+    // once the rest of the chain was cut, and a register of its own in front
+    // of it (b4bfee9b) did not help, because the mux was still in front of
+    // that. So each input's fired write and address are registered where they
+    // are, and the mux comes after: exactly the arbiter's output snoop, one
+    // cycle later -- the arbiter forwards one input per cycle, unchanged
+    // apart from its source field. The table counts that register as a mark in
+    // flight (snoopRegistered), so the clear-all still drains it.
+    if (arbiterInputCmds.nonEmpty) {
+      val fired = arbiterInputCmds.map(c =>
+        RegNext(c.fire && c.fragment.opcode === Bmb.Cmd.Opcode.WRITE) init (False))
+      val addrs = arbiterInputCmds.map(c => RegNext(c.fragment.address))
+      ct.io.markValid := fired.reduce(_ || _)
+      ct.io.markAddr  := (MuxOH(Vec(fired), Vec(addrs)) >> 2).resize(mc.addressWidth)
+    } else {
+      CardTable.snoop(ct, io.bmb.cmd, mc.addressWidth)
+    }
 
     val ports = cores.map(_.io.card.get)
 
