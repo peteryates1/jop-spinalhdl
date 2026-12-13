@@ -1222,8 +1222,12 @@ object JopConfig {
       // since 2026-08-24 was LPM regardless: the board flow's MifPathOverride
       // replaced the style on any Altera family. The preset now says what is
       // built (status item 124).
+      // The card table: generational GC, as on ep4cgx150Serial (status item 3).
+      // The budget is a ceiling: the table is one bit per card at the 4-word
+      // floor, so 4 KB of it covers these 512 KB.
       coreConfig = JopCoreConfig(
-        memConfig = JopMemoryConfig(mainMemSize = 512 * 1024)),
+        memConfig = JopMemoryConfig(mainMemSize = 512 * 1024,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024)),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N"))))))
 
   /** EP4CGX150 — pre-initialized BRAM (128KB) for GC testing.
@@ -1236,7 +1240,8 @@ object JopConfig {
     val base = ep4cgx150Bram
     base.copy(systems = Seq(base.system.copy(
       coreConfig = JopCoreConfig(
-        memConfig = JopMemoryConfig(mainMemSize = 128 * 1024))).atClock(60)))
+        memConfig = JopMemoryConfig(mainMemSize = 128 * 1024,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024))).atClock(60)))
   }
 
   /**
@@ -1293,8 +1298,10 @@ object JopConfig {
       // 60 MHz exactly (30), so the console needs no scaling workaround.
       clkFreq = 60 MHz,
       plls = Seq(ep4cgx150Pll(60, sdram = false)),
+      // The card table its SMP derivative has always had (status item 3).
       coreConfig = JopCoreConfig(
-        memConfig = JopMemoryConfig(mainMemSize = 128 * 1024)),
+        memConfig = JopMemoryConfig(mainMemSize = 128 * 1024,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024)),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N"))))))
 
   /**
@@ -1392,9 +1399,13 @@ object JopConfig {
       // Note the LUT cost is sharply non-linear -- 64->256 sets costs 3764,
       // 256->512 costs another 5409 -- so most of the L2's logic is in the
       // last doubling.
+      //
+      // The card table is the other DDR3 boards' (256 MB at 512-word cards,
+      // 16 KB = 4 of the XC7A35T's 50 RAMB36): generational GC, status item 3.
       coreConfig = JopCoreConfig(
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw"),
-        memConfig = JopMemoryConfig(l2SetCount = 64)),
+        memConfig = JopMemoryConfig(l2SetCount = 64,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024)),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("FT2232H"))))))
 
   /** Alchitry Au V2 — minimum: no caches, no HW math */
@@ -1745,11 +1756,14 @@ object JopConfig {
         memConfig = base.system.coreConfig.memConfig.copy(mainMemSize = memBytes)))))
   }
 
-  /** Wukong SDR — all compute units, UART only (no Ethernet/SD) */
+  /** Wukong SDR — all compute units, UART only (no Ethernet/SD).
+    * Keeps the base's memory config, card table included: a bare
+    * `JopCoreConfig(...)` here dropped it, and this ran classic GC (item 3). */
   def wukongSdrAllCu = {
     val base = wukongSdram
     base.copy(systems = Seq(base.system.copy(
-      coreConfig = JopCoreConfig(useDspMul = true, bytecodes = Map("*" -> "hw")))))
+      coreConfig = JopCoreConfig(memConfig = base.system.coreConfig.memConfig,
+        useDspMul = true, bytecodes = Map("*" -> "hw")))))
   }
 
   /** Wukong DDR3 (single-system, 100 MHz) */
@@ -1778,8 +1792,12 @@ object JopConfig {
       bootMode = BootMode.Simulation,
       clkFreq = 100 MHz,
       plls = Seq(wukongBramPll),
+      // The card table, as on wukongDdr3 (status item 3). The geometry follows
+      // the BRAM JopTop is BUILT with, not this 64 KB: JopTopBramSim and
+      // JopTopJvmTestsBramSim build this preset with 256 KB and 4 MB.
       coreConfig = JopCoreConfig(
-        memConfig = JopMemoryConfig(mainMemSize = 64 * 1024),
+        memConfig = JopMemoryConfig(mainMemSize = 64 * 1024,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024),
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw")),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some(wukongConsolePart))))))
 
@@ -2087,8 +2105,9 @@ object JopConfig {
     * An A/B whose arms differ in that much measures nothing -- the same trap as
     * the dual-system halves that once differed in CORES.
     *
-    * Everything here is auSerial's: ICU only, no DSP multiply, no card table,
-    * UART only, 100 MHz DDR3. The differences that REMAIN are the board itself
+    * Everything here is auSerial's: ICU only, no DSP multiply, a 4 KB L2, the
+    * same 16 KB card table (both classic GC until status item 3), UART only,
+    * 100 MHz DDR3. The differences that REMAIN are the board itself
     * (assembly, DDR3 device, UART part) and are unavoidable.
     *
     * Sweep the L2 with the switch rather than editing this:
@@ -2104,7 +2123,8 @@ object JopConfig {
       plls = Seq(migPll("CLK50M", MigProfile.Ddr3_400, gmii = false)),
       coreConfig = JopCoreConfig(
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw"),
-        memConfig = JopMemoryConfig(l2SetCount = 64)),
+        memConfig = JopMemoryConfig(l2SetCount = 64,
+          hasCardTable = true, cardTableBudgetBytes = 16 * 1024)),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart,
         devicePart = Some(wukongConsolePart), params = Map("baudRate" -> 1000000))))))
 
@@ -2199,11 +2219,11 @@ object JopConfig {
    * DDR3 board (current-status item 1 lists DDR3 above 2 cores as asserted but
    * not verified).
    *
-   * Derived from `wukongDdr3` rather than `wukongSmpMinimal`, which looks like
-   * the obvious base and is the wrong one twice over: it replaces coreConfig
-   * with a bare `JopCoreConfig()`, so `hasCardTable` goes false and `GC.init`
-   * falls back to the CLASSIC collector — a generational test on it measures
-   * nothing at all. `wukongDdr3` keeps the 16 KB card table.
+   * Derived from `wukongDdr3` rather than `wukongSmpMinimal`. That one replaced
+   * coreConfig with a bare `JopCoreConfig()`, so `hasCardTable` went false and
+   * `GC.init` fell back to the CLASSIC collector -- a generational test on it
+   * measured nothing at all. It keeps the card table now (status item 3), but
+   * it also drops the ICU (idiv/irem in hardware) this preset keeps.
    *
    * THE MIG PROFILE PICKS THE CLOCK, and clkFreq follows from it. The DDR3 path
    * has no `systemClk` from the clk_wiz at all (see `Board.scala`), and
@@ -2261,13 +2281,15 @@ object JopConfig {
         memConfig = sys.coreConfig.memConfig.copy(l2MshrCount = mshr)))))
   }
 
-  /** Wukong DDR3 — minimal SMP (no CUs, just cores + UART) for SMP+DDR3 debug */
+  /** Wukong DDR3 — minimal SMP (no CUs, just cores + UART) for SMP+DDR3 debug.
+    * Keeps wukongDdr3's memory config, card table included; until status item
+    * 3 it took a bare `JopCoreConfig()` and ran classic GC. */
   def wukongSmpMinimal(n: Int) = {
     val base = wukongDdr3
     base.copy(systems = Seq(base.system.copy(
       name = s"smpmin$n",
       cpuCnt = n,
-      coreConfig = JopCoreConfig())))
+      coreConfig = JopCoreConfig(memConfig = base.system.coreConfig.memConfig))))
   }
 
   /** Wukong DDR3 — all CUs except DCU (debug: isolate DCU hang).
@@ -2471,7 +2493,9 @@ object JopConfig {
           // V5 moved the console onto the pin V4 used for CD, so the port is
           // dropped and SdNative sees "card present". Item 151.
           params = Map("noCardDetect" -> true))),
-      coreConfig = JopCoreConfig(useDspMul = true, bytecodes = Map("*" -> "hw")))))
+      // The card table xc7a100tDbSerial has: generational GC (status item 3).
+      coreConfig = JopCoreConfig(memConfig = JopMemoryConfig(hasCardTable = true, cardTableBudgetBytes = 16 * 1024),
+        useDspMul = true, bytecodes = Map("*" -> "hw")))))
 
   /** XC7A100T + DB_FPGA V5 — `xc7a100tDbSerial` plus GMII Ethernet, nothing else.
     *
