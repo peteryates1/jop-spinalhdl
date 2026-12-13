@@ -47,36 +47,35 @@ nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#41](#item-41)** — No 8-core DRAM build closes timing (DDR3 -0.465 ns with MSHRs; DDR2 does not fit, [#53](#item-53)). **The DDR2 4-core half is DONE 2026-12-13**: `ae115fbDdr2SmpMshr 4 4` meets at all 5 fitter seeds (+0.012..+0.410 ns, from -1.687..-2.688), SmpGcTest and DoAll 68/68 x2 on the board
 2. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
-3. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
-4. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
-5. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-6. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-7. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-8. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-9. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-10. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
-11. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
-12. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-13. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
-14. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make -- **waits for the EP4CGX150 board** (no blaster on it now): a default change wants its board run
-15. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-16. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-17. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-18. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-19. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-20. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-21. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-22. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-23. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-24. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-25. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-26. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-27. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-28. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-29. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
-30. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-31. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-32. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+3. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
+4. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+9. **[#44](#item-44)** — The compute floor C is per-configuration; re-measure it before trusting any per-operation cost
+10. **[#32](#item-32)** — UART corruption on seed 871203250 — no longer reachable, pin removed; cause never found
+11. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+12. **[#31](#item-31)** — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+13. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make -- **waits for the EP4CGX150 board** (no blaster on it now): a default change wants its board run
+14. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+15. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+16. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+17. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+18. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+19. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+20. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+21. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+22. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+23. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+24. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+25. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+26. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+27. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+28. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
+29. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+30. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+31. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -134,7 +133,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
 - **[44](#item-44)** — The compute floor C is per-configuration; single-core latency decompositions need C re-measured
 - **[52](#item-52)** — The Java tools duplicate the hardware config by hand — three stale copies found while documenting item 51
-- **[53](#item-53)** — The 8 KB method cache default broke 4-core Wukong SMP fit — resolved to `15/6` + `double:java` (hardware-validated); the preset itself is still unfixed
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
 - **[56](#item-56)** — WBNI: derive the hardware config from the application. JOPizer static profile done; the measurement framework is the bulk
@@ -183,6 +181,7 @@ Marked closed in the heading or here, sorted by ID.
 - ~~**[49](#item-49)**~~ — ~~The UART divided the clock by an integer, so the baud was only right on lucky clocks~~ — **FIXED** (`UartBaudTick`)
 - ~~**[50](#item-50)**~~ — Memory-stall profile on real memory, on hardware — DONE. Four boards, plus the dual-system run: the L2 as built is worth 3-5 %
 - ~~**[51](#item-51)**~~ — Method cache — **CLOSED 2026-08-23. DEFAULT 8 KB/64 blocks, +35 % Kfl / +27.7 % UdpIp on four boards** (DDR2, SDR, DDR3; Quartus/Vivado/nextpnr). Fragmentation, not capacity. Both design options it left open were measured away; the remainder became [54](#item-54) and [55](#item-55)
+- **[53](#item-53)** — ~~the 8 KB method cache default broke 4-core Wukong SMP fit~~ — CLOSED 2026-12-13: at HEAD the 4-core defaults are bound by the compute units (the DCU ~5,300 LUTs/core), not the method cache -- `wukongSmp`'s own 15/6 + double:java is the way, 4 cores its ceiling; the measured rule is the method cache at 14/5 from 8 cores on the Wukong, which takes `wukongDdr3Smp 8` from -0.112 to +0.042 ns; SmpGcTest `SMPGC OK` x2 on the board at 8 cores. Guard: `SmpMethodCacheTest`
 - ~~**[57](#item-57)**~~ — The XDC/QSF generators exist and nothing uses them — DONE 2026-08-31; every board reads generated constraints, and the tracked files are now ConstraintDriftTest's oracles
 - ~~**[58](#item-58)**~~ — `source` inside an XDC was silently ignored by Vivado — **CLOSED 2026-10-12**: the GMII constraints are generated and the shared files deleted
 - **[12](#item-12)** — ~~`LongComputeUnitConfig` has no enable flag for its base 64-bit ALU~~ — CLOSED 2026-12-09: `withAdd` (ladd/lsub/lneg) and `withLcmp` (lcmp), set from `needsLongAdd`/`needsLongCmp`; the LCMP compare is no longer built where lcmp is microcode (63 of 74 configs). Gating the adder found item 17's cause: `lneg_sw` falls into `ladd_hw`'s `sthw CU_LADD`, so the adder stays on every preset. Guard: `LongAluFlagTest`, `MicrocodeCuReachabilityTest`
@@ -2100,6 +2099,12 @@ line at allocation, is the obvious fix.
 >
 > **Still open here:** the 8-core builds -- DDR2 does not fit ([item
 > 53](#item-53)), DDR3 misses by ~0.5 ns.
+>
+> **And the SDR SMP build (2026-12-13, item 53's sweep):** `wukongSdrSmp 4 75`
+> places at 52.8 % LUT but misses, -0.094 / -0.597 ns over two placements, on
+> the arbiter/ready family (`cores_3 stackStg` -> `cores_0 memCtrl` FSM) -- the
+> kind this item's DDR2 changes cut; its skid buffer (`registerCmdReady`) is set
+> for DDR2 only.
 
 **8-core builds do not close timing on either DRAM board**, and did not
 before the MSHR work either: DDR2 -3.056 ns (was -3.059), DDR3 -0.501 ns
@@ -2305,7 +2310,44 @@ general checker would pay for itself well beyond the method cache.
 
 <a id="item-53"></a>
 
-### Item 53 — REGRESSION: the 8 KB method cache default broke 4-core Wukong SMP fit
+### Item 53 — ~~REGRESSION: the 8 KB method cache default broke 4-core Wukong SMP fit~~ — CLOSED 2026-12-13: the defaults are compute-unit-bound; the method cache steps to 14/5 at eight cores
+
+> **CLOSED 2026-12-13** (626d56f1, 7a07a6ea; agent-measured, my board run).
+> Measured at HEAD on the XC7A100T-2 with the closure directives, WNS from
+> the final routed report over two placements:
+>
+> | preset | cores | settings | LUTs | WNS | |
+> |---|---|---|---|---|---|
+> | `wukongSmp` | 4 | 15/6, double:java (its own) | 45,690 (72.1 %) | +0.003 / +0.140 | MET |
+> | `wukongSmp`, plain defaults | 4 | 13/6, every CU | 67,891 synth (107 %) | -- | does not place |
+> | `wukongSmp` | 6 | 15/6, double:java | 64,088 synth (101 %) | -- | does not place |
+> | `wukongDdr3Smp` Ddr3_366 | 6 | 13/6 (default) | 42,742 (67.4 %) | +0.112 / +0.119 | MET |
+> | `wukongDdr3Smp` Ddr3_366 | 8 | 13/6 (default) | 54,896 (86.6 %) | **-0.112 / -0.299** | misses |
+> | `wukongDdr3Smp` Ddr3_366 | 8 | **14/5** | 51,966 (82.0 %) | **+0.019 / +0.042** | MET |
+>
+> - **"Does not build at defaults" is the compute units now, not the method
+>   cache.** The DCU alone is ~5,300 LUTs a core; even a 2 KB cache leaves the
+>   4-core all-CU build over 100 %. `wukongSmp`'s 15/6 + `double:java` is what
+>   builds, and four cores is its ceiling. No default rule fixes that.
+> - **The rule the data supports:** `JopBoardSettings.smpMethodCache` -- on the
+>   Wukong, from 8 cores the DEFAULT 13/6 geometry becomes 14/5 (32 blocks,
+>   ~380 LUT + 610 FF a core saved). A preset's own geometry stays (`wukongSmp`
+>   keeps 15/6); `mcache=` sets `JopCoreConfig.fixedMethodCache`, so the
+>   uniform 13/6 arm item 37's scaling study wanted is still buildable at 8
+>   cores (it misses timing there). Single-core and other boards unchanged.
+>   The rule's RTL is byte-identical to an explicit `mcache=14/5`.
+> - **On the board** (Wukong, `wukongDdr3Smp 8 Ddr3_366`, the Explore placement:
+>   WNS +0.042, WHS +0.045, MET -- `hw_verify` could not find that report next
+>   to the bitstream and said "timing unknown"; the md5 matches the Explore
+>   run's): **SmpGcTest `SMPGC OK` x2**, 8 rounds, `lost 0 haltLeak 0`.
+> - Not established: the rule on `wukongSdrSmp 8`, `wukongFullSmp 8`,
+>   `wukongDdr3SmpMshr 8 4` (asserted by the test only); `wukongSmp 6` at 14/5
+>   (estimated still over).
+>
+> Guard: `SmpMethodCacheTest` -- `wukongDdr3Smp 8` resolves to 14/5; 2/4/6
+> cores, `wukongSmp`, `mcache=`, and the EP4CGX150 and A-E115FB at 8 cores are
+> left alone. Red on the unchanged code (2 of 6: `Set((13, 6)) did not equal
+> Set((14, 5))`).
 
 **Found 2026-08-22 while measuring the L2 under SMP, not by anyone building
 SMP** — which is the point. Memory records 4/6/8-core Wukong DDR3 SMP validated
