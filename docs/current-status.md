@@ -45,7 +45,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not, and on DDR2 the 4-core misses too: -3.231 / -5.189 ns at 4 / 8 cores, about 2 ns worse than in August
+1. **[#41](#item-41)** — No 8-core DRAM build closes timing (DDR3 -0.465 ns with MSHRs; DDR2 does not fit, [#53](#item-53)). **The DDR2 4-core half is DONE 2026-12-13**: `ae115fbDdr2SmpMshr 4 4` meets at all 5 fitter seeds (+0.012..+0.410 ns, from -1.687..-2.688), SmpGcTest and DoAll 68/68 x2 on the board
 2. **[#167](#item-167)** — REGRESSION: the A-E115FB's minor-GC copy phase is **13.5 % slower** than in August (12.825 ms against 11.300; worst pause 14.96 ms, still inside the 20 ms target). Cause not isolated: settle it with a control build at the August commit, not by reasoning
 3. **[#53](#item-53)** — 4-core Wukong takes `15/6` + `double:java` (64 blocks, DoAll 66/66, 68.5 % LUT). **The preset still does not build at defaults** — threshold needs the 8/12-core data
 4. **[#3](#item-3)** — Sixteen presets still run classic GC. Safe but slow
@@ -2045,6 +2045,61 @@ line at allocation, is the obvious fix.
 <a id="item-41"></a>
 
 ### Item 41 — Neither 8-core DRAM build closes timing, MSHRs or not
+
+> **2026-12-13: THE DDR2 4-CORE BUILD MEETS TIMING** (4e99e324..f9910fcb, six
+> commits, agent-led). `ae115fbDdr2SmpMshr 4 4`, worst Slow 100C setup, fitter
+> seeds 1-5:
+>
+> | build | s1 | s2 | s3 | s4 | s5 | LE |
+> |---|---|---|---|---|---|---|
+> | HEAD before (c5b39d4e) | -2.082 | -2.688 | -1.687 | -2.432 | -2.510 | 72,083 |
+> | + no adder on the bus address | +0.055 | -1.169 | -0.479 | -0.402 | -0.591 | 72,360 |
+> | + skid buffers, registered fill decisions | -0.995 | +0.172 | +0.223 | -0.604 | -0.647 | 72,685 |
+> | + per-source O$ tag compare, registered card snoop | **+0.333** | **+0.338** | **+0.012** | **+0.347** | **+0.410** | 74,312 (65 %) |
+>
+> No slack of any kind is negative at any seed (worst +0.012, s3); Unconstrained
+> Clocks 0 at every seed. **On the board** (seed 1, timing MET): **SmpGcTest
+> `SMPGC OK`** -- the first DDR2 4-core GC run on a timing-clean bitstream -- and
+> **DoAll 68/68 x2**.
+>
+> **Why it was worse than August:** at every seed, Quartus had folded the
+> arbiter's 4:1 output address mux into core 3's `acFillAddr + acFillCount`
+> 30-bit carry chain, so every core's address and the arbiter's choice ran
+> through 30 carry stages (7.7 of 16.1 ns) into `CardTable.mAddr`, the L2
+> request register and, at October's build, `cmdFifo`'s LUT-RAM (item 200's
+> register took that endpoint away on Dec 9). Whether August had the same merge
+> is not established; the seed spread alone is ~1 ns.
+>
+> The six changes, each cycle-identical (DoAll 44,480,703, JopSmpBramSim
+> 4,753,684, DDR3 4-core 480,320 cycles, before and after) or guarded by a test
+> proved red first:
+> 1. no adder between a register and the BMB command address -- the fill
+>    address is stepped, `handle + MTAB_ALEN` latched a state earlier
+>    (`BmbCommandNoAdderTest`);
+> 2. an `s2mPipe` skid buffer per core in front of the arbiter, so a core's
+>    command ready is a register (`JopMemoryConfig.registerCmdReady`, set for
+>    DDR2 with more than one core; `CoreCmdReadyRegisterTest`);
+> 3. the zero-fill and method-fill loops decide their next command from
+>    registers (`zeroAtEnd`, `bcFillMore`; `BmbCommandValidTest`);
+> 4. a second CardTable input register -- did not help, reverted by 6;
+> 5. the object cache compares getfield's and putfield's handles separately
+>    (`ObjectCache.handleAlt/useAlt`; ObjectCacheFormal's 8 properties pass;
+>    `ObjectCacheHandleTest`), ~1,450 LE at 4 cores -- most of the cost;
+> 6. behind an arbiter, the card table snoops registered copies of each input's
+>    fired writes, muxed after -- the output snoop one cycle later; the
+>    clear-all counts a mark in flight (`CardSnoopRegisterTest`, a new
+>    `CardTableTest` case: red 34 vs 34 cycles without the term).
+>
+> Suites: hw 12, the CI unit filter 1,064 (on main), formal 163, DoAll x3
+> configurations, the SMP / card-table / cache-coherence sims. **Not covered by
+> CI:** no CI sim sets `registerCmdReady`; the skid was exercised only by forced-on
+> A/B runs (identical cycles). Remaining worst paths (all positive): a core's
+> valid -> skid -> arbiter -> payload mux -> bridge -> item 200's `rData`
+> register; next lever if margin is wanted is moving that register to the
+> arbiter inputs (cycle-identical only without bridge back-pressure).
+>
+> **Still open here:** the 8-core builds -- DDR2 does not fit ([item
+> 53](#item-53)), DDR3 misses by ~0.5 ns.
 
 **8-core builds do not close timing on either DRAM board**, and did not
 before the MSHR work either: DDR2 -3.056 ns (was -3.059), DDR3 -0.501 ns
