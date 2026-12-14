@@ -108,14 +108,24 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
 
   private def flag(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig).memConfig.registerCmdReady
 
-  test("every multi-core DRAM build sets it: DDR2, DDR3 and SDR") {
+  test("set where it is measured and board-verified: DDR2 SMP, and the Wukong's DRAM SMP") {
     assert(flag(JopConfig.ae115fbDdr2SmpMshr(4)))
     assert(flag(JopConfig.ae115fbDdr2Smp(2)))
     // The Wukong's two that missed on the same family (item 41).
     assert(flag(JopConfig.wukongSdrSmp(4, 75)), "wukongSdrSmp 4 75")
     assert(flag(JopConfig.wukongDdr3SmpMshr(8, 4, hw.MigProfile.Ddr3_366)), "wukongDdr3SmpMshr 8 4 Ddr3_366")
     assert(flag(JopConfig.wukongDdr3Smp(8)), "wukongDdr3Smp 8")
-    assert(flag(JopConfig.ep4cgx150Smp(4, 60)), "ep4cgx150Smp 4 60")
+  }
+
+  // ONLY THERE, by the owner's decision (2026-12-13). On the EP4CGX150,
+  // `ep4cgx150Smp 4` with the skid missed at one fitter seed of four (-0.306 ns
+  // against +0.079 without; seeds 2-4 alike within ~0.05 ns), and that board
+  // cannot be run now; the CYC5000 2-core was neutral. Neither gains, so neither
+  // changes until it is measured to help and verified on its board.
+  test("not set on the SMP builds it was not measured to help: EP4CGX150 and CYC5000") {
+    assert(!flag(JopConfig.ep4cgx150Smp(4, 60)), "ep4cgx150Smp 4 60")
+    assert(!flag(JopConfig.ep4cgx150Smp(4)), "ep4cgx150Smp 4")
+    assert(!flag(JopConfig.cyc5000Smp(2)), "cyc5000Smp 2")
   }
 
   test("single-core builds and BRAM clusters do not") {

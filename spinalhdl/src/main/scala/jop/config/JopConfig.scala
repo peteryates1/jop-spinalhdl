@@ -550,13 +550,17 @@ case class JopConfig(
     val isSdr = mt == MemoryType.SDRAM_SDR
     val isBram = mt == MemoryType.BRAM
     val burstLen = if (sys.cpuCnt > 1 && isSdr) 4 else 0
-    // Every multi-core DRAM build: a core's command ready from a register (a
-    // skid buffer per core in front of the arbiter, status item 41).
-    // Behaviour-neutral -- the arbiter sees the same commands on the same
-    // cycles. Set first for the A-E115FB's DDR2 builds; the Wukong's
-    // `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` missed on the same
-    // family (a core's valid -> arbiter -> another core's controller state).
-    val registerCmdReady = sys.cpuCnt > 1
+    // A core's command ready from a register -- a skid buffer per core in front
+    // of the arbiter (status item 41) -- WHERE IT IS MEASURED TO HELP AND
+    // VERIFIED ON THE BOARD, and nowhere else (owner's decision, 2026-12-13):
+    // the A-E115FB's DDR2 SMP builds (4 cores meet at 5/5 seeds) and the
+    // Wukong's DRAM SMP builds (`wukongSdrSmp 4 75`, `wukongDdr3SmpMshr 8 4`
+    // went from missing to meeting; SmpGcTest on the board). Behaviour-neutral
+    // -- the arbiter sees the same commands on the same cycles -- but on the
+    // EP4CGX150 `ep4cgx150Smp 4` missed at one fitter seed of four with it
+    // (-0.306 against +0.079), and the CYC5000 gained nothing: both unchanged.
+    val registerCmdReady = sys.cpuCnt > 1 && !isBram &&
+      (mt == MemoryType.SDRAM_DDR2 || assembly.fpgaBoard.name == hw.Board.WukongXC7A100T.name)
     val memConfig =
       if (isDdr) cc.memConfig.copy(
         addressWidth = log2Up((md.get.sizeBytes / 4).toInt) + 2,
