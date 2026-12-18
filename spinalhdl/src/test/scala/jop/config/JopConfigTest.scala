@@ -424,4 +424,23 @@ class JopConfigTest extends AnyFunSuite {
     val gmii = onModules.collect { case (n, true) if !reproducers(n) => n }
     assert(gmii.isEmpty, s"GMII on a QMTECH core module (1 Gb/s is known bad there, items 166/170): ${gmii.mkString(", ")}")
   }
+
+  // A PRESET MAY ASK FOR THE STACK CACHE on an SDR board whose default is off
+  // (status item 67): `ep4cgx150DbFull` does, as JopDbFpgaTopVerilog -- the
+  // configuration that ran the working TCP/IP stack -- did. The board setting
+  // stays the default, so the EP4CGX150's other SDR presets, its SMP builds
+  // included, keep it off; and the spill region follows the decision, not the
+  // board, or a cache would spill into a region nobody reserved.
+  test("ep4cgx150DbFull builds a stack cache and its spill region; the board's other SDR presets do not") {
+    def built(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig)
+    val full = built(JopConfig.ep4cgx150DbFull)
+    assert(full.useStackCache, "ep4cgx150DbFull builds no stack cache")
+    assert(full.memConfig.stackRegionWordsPerCore > 0, "ep4cgx150DbFull's stack cache has no spill region")
+    for ((name, c) <- Seq("ep4cgx150Serial" -> JopConfig.ep4cgx150Serial,
+                          "ep4cgx150Smp 4" -> JopConfig.ep4cgx150Smp(4))) {
+      val b = built(c)
+      assert(!b.useStackCache, s"$name builds a stack cache")
+      assert(b.memConfig.stackRegionWordsPerCore == 0, s"$name reserves a spill region")
+    }
+  }
 }

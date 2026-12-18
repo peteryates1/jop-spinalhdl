@@ -510,7 +510,11 @@ case class JopConfig(
     // predates the module/base-board split).
     val board = assembly.fpgaBoard
     (mt.contains(MemoryType.SDRAM_DDR3) && sys.cpuCnt == 1) ||
-    (mt.contains(MemoryType.SDRAM_SDR) && JopBoardSettings.of(board).useStackCache)
+    // SDR: the board's setting is the default, and a preset may ask for it
+    // (status item 67: `ep4cgx150DbFull`, as the configuration that ran the
+    // working TCP/IP stack did). Nothing turns it OFF on a board that has it.
+    (mt.contains(MemoryType.SDRAM_SDR) &&
+      (JopBoardSettings.of(board).useStackCache || sys.coreConfig.useStackCache))
   }
 
   /**
@@ -587,7 +591,9 @@ case class JopConfig(
       else cc.memConfig.copy(
         burstLen = burstLen,
         registerCmdReady = registerCmdReady,
-        stackRegionWordsPerCore = if (JopBoardSettings.of(assembly.fpgaBoard).useStackCache) 8192 else 0)
+        // The spill region follows the DECISION, as in the DDR branch, not the
+        // board's default: a preset that asks for the cache gets its region.
+        stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0)
     cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
 
@@ -932,11 +938,11 @@ object JopConfig {
    * switches. The UART is the one board-specific part, and `devicePart` already
    * carries it: CP2102N here, RP2040 on the V5 (see `xc7a100tDbFull`).
    *
-   * DIFFERS FROM THE ORIGINAL IN ONE KNOWN WAY: `useStackCache` was true in
-   * JopDbFpgaTopVerilog and is left false here, matching `ep4cgx150Serial`.
-   * Stack-cache SDRAM integration is still open (it needs per-core stack
-   * regions), so the first build back differs from the working configuration in
-   * one place rather than two. See item 67.
+   * THE STACK CACHE IS ON, as in JopDbFpgaTopVerilog (status item 67): left off
+   * when this preset was restored so its first build differed from the working
+   * configuration in one place, and turned on 2026-12-18 once the stack cache
+   * was hardware-validated on external memory (item 133). The EP4CGX150's
+   * board default stays off; this preset asks for it (`useStackCache`).
    */
   def ep4cgx150DbFull = JopConfig(
     assembly = SystemAssembly.qmtechWithDb,
@@ -948,14 +954,14 @@ object JopConfig {
       plls = Seq(ep4cgx150Pll(80, sdram = true, vga = true)),
       coreConfig = JopCoreConfig(
         memConfig = JopMemoryConfig(hasBackendFill = true, hasCardTable = true,
-          // NO burstLen OR SPILL REGION here (status item 130). It declared
-          // `burstLen = 4, stackRegionWordsPerCore = 1024`, carried over from
-          // JopDbFpgaTopVerilog, and `builtCoreConfig` built neither: one SDR
-          // core gets no burst, and this board has no stack cache to spill.
-          // Both are the build's to derive; `PresetIsBuiltTest` fails a preset
-          // that sets one to anything else.
-          cardTableBudgetBytes = 16 * 1024),
-        useDspMul = true,
+          // NO burstLen here (status item 130): one SDR core gets no burst. The
+          // SPILL REGION is the one `builtCoreConfig` gives a stack cache, 8192
+          // words (item 67); JopCoreConfig requires one with the cache, and
+          // `PresetIsBuiltTest` fails a preset whose value differs from the
+          // built one. (It declared 1024, carried over from
+          // JopDbFpgaTopVerilog, which the build never used.)
+          cardTableBudgetBytes = 16 * 1024, stackRegionWordsPerCore = 8192),
+        useDspMul = true, useStackCache = true,
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw", "imul" -> "hw")),
       devices = Map(
         "uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N")),
