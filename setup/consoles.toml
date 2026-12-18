@@ -79,6 +79,13 @@ interface = "01"
 description = '''
 Colorlight i5 ext board DAPLink CDC (if00 is the HID debug endpoint)'''
 
+[max1000]
+vidpid = "0403:6010"
+serial = "ARA29363"
+interface = "01"
+description = '''
+MAX1000 on-board Arrow USB Blaster -- console is if01, if00 is JTAG (as the CYC5000's)'''
+
 [cyc5000]
 vidpid = "0403:6010"
 serial = "ARA30135"

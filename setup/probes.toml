@@ -101,6 +101,13 @@ kind = "cmsis-dap"
 description = '''
 Raspberry Pi Debug Probe (SWD, for flashing Picos)'''
 
+[max1000]
+serial = "ARA29363"
+kind = "arrow-usb-blaster"
+description = '''
+Trenz/Arrow MAX1000 (onboard Arrow USB Blaster TEI0001, FT2232H); idcode
+0x031820dd, MAX 10 10M08S (openFPGALoader --detect, 2026-12-18)'''
+
 [cyc5000]
 serial = "ARA30135"
 kind = "arrow-usb-blaster"

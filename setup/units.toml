@@ -37,8 +37,8 @@
 #                declare is fitted, and a preset may put a device only on a
 #                part usable here.
 #
-# A design with no unit -- the MAX1000, the generic EP4CE6 -- has no probe or
-# console, so hw_verify refuses it, and its images keep the shared MAC.
+# A design with no unit -- the generic EP4CE6 -- has no probe or console, so
+# hw_verify refuses it, and its images keep the shared MAC.
 #
 # MACs come from the JOP block, 02:4a:4f:50:nn:nn ("JOP", locally
 # administered unicast), assigned explicitly per unit so they do not depend on
@@ -137,3 +137,14 @@ assemblies = ["cyc5000"]
 probe = "cyc5000"
 console = "cyc5000"
 loader-board = "cyc5000"
+
+
+# The Trenz/Arrow MAX1000 (10M08S), on the bench from 2026-12-18. No network
+# connection, so no MAC. openFPGALoader through the on-board FT2232H by cable,
+# as it has no -b profile for this board; like the CYC5000's, Quartus is not
+# expected to enumerate its Arrow blaster.
+[jop-max1000-1]
+assemblies = ["max1000"]
+probe = "max1000"
+console = "max1000"
+loader-cable = "ft2232"
