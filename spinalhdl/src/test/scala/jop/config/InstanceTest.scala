@@ -172,7 +172,8 @@ class InstanceTest extends AnyFunSuite {
     "colorlightDbI9PlusEth" -> Reach("colorlight-db", "colorlight-db-0", Some("dirtyJtag"), "jop-i9plus-1"),
     "colorlightDbI9PlusEth1000" -> Reach("colorlight-db", "colorlight-db-0", Some("dirtyJtag"), "jop-i9plus-1"),
     "colorlightDbI9PlusSdram" -> Reach("colorlight-db", "colorlight-db-0", Some("dirtyJtag"), "jop-i9plus-1"),
-    "max1000Sdram" -> Reach.none,
+    // A unit since 2026-12-18 (on the bench); no network, so no host/MAC.
+    "max1000Sdram" -> Reach("max1000", "max1000", Some("ft2232"), ""),
     "ep4ce6Sdram" -> Reach.none)
 
   test("every preset reaches the same unit it reached before the move") {
