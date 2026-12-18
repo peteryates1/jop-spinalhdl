@@ -593,8 +593,19 @@ all-compute-unit jobs passed on the same commit.
 > | `wukongBram` | Wukong, BRAM | +0.894 ns | -- (embedded HelloWorld, runs) | not captured: printed before the monitor attaches; the sim shows `generational, 4-word cards` | -- |
 >
 > Not run on a board: `wukongAuMatch` and `wukongSmpMinimal` (the same card-table
-> geometry as the verified DDR3 presets), and the three EP4CGX150 BRAM presets
-> (that board has no blaster now). **Seen in passing:** `wukongSdrAllCu`'s console
+> geometry as the verified DDR3 presets).
+>
+> **2026-12-18, the EP4CGX150 back:** all three BRAM presets build (timing MET,
+> worst +0.107 / +0.121 / +0.113 ns) and run. `ep4cgx150BramSerial`:
+> `GC: generational, 4-word cards`, GcTenureDrift `TENURE DRIFT RECOVERED`.
+> `ep4cgx150Bram` and `ep4cgx150BramGc` (embedded HelloWorld) print Hello World
+> continuously; their boot lines print within moments of configuration and a
+> console opened before programming catches them only sometimes -- a pre-item-3
+> control build (ecc137ce) showed them once and then not twice, the same as the
+> card-table builds -- and JopSim prints `GC: generational, 4-word cards` for the
+> embedded image. A first capture of `ep4cgx150Bram` read as a steady garbage
+> pattern; the same bitstream recaptured gave clean `Hello World!` bytes, so
+> that was the capture, not the design. **Seen in passing:** `wukongSdrAllCu`'s console
 > garbled one line -- `retained before 64, after 64, cotrup 0` for `corrupt 0`
 > (`MAJOR OK` prints only when the count is 0, so the collector was clean) --
 > bytes dropped or reordered on the serial link of this preset; not chased.
