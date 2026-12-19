@@ -42,19 +42,21 @@ public class VgaTest {
 	/** Wait until scrollBusy/clearBusy clears (status bit 2). */
 	static void waitVgaReady() {
 		for (int i = 0; i < 100000; i++) {
-			int st = Native.rd(Const.IO_VGA + 0);
-			if ((st & 4) == 0) return;
+			int st = Native.rd(Const.IO_VGA + Const.VGA_REG_STATUS);
+			if ((st & Const.VGA_STATUS_BUSY) == 0) return;
 		}
 	}
 
 	/** Set cursor position. */
 	static void setCursor(int col, int row) {
-		Native.wr((col & 0x7F) | ((row & 0x1F) << 8), Const.IO_VGA + 1);
+		Native.wr(((col & Const.VGA_CURSOR_COL_MASK) << Const.VGA_CURSOR_COL_SHIFT)
+			| ((row & Const.VGA_CURSOR_ROW_MASK) << Const.VGA_CURSOR_ROW_SHIFT), Const.IO_VGA + Const.VGA_REG_CURSOR);
 	}
 
 	/** Write a character with attribute at cursor, auto-advance. */
 	static void writeChar(int ch, int attr) {
-		Native.wr((ch & 0xFF) | ((attr & 0xFF) << 8), Const.IO_VGA + 2);
+		Native.wr(((ch & Const.VGA_CHAR_MASK) << Const.VGA_CHAR_SHIFT)
+			| ((attr & Const.VGA_ATTR_MASK) << Const.VGA_ATTR_SHIFT), Const.IO_VGA + Const.VGA_REG_CHAR_ATTR);
 	}
 
 	/** Write a string with given attribute at cursor, auto-advancing. */
@@ -66,9 +68,11 @@ public class VgaTest {
 
 	/** Direct-write a character at specified position (no cursor change). */
 	static void directWrite(int ch, int attr, int col, int row) {
-		Native.wr((ch & 0xFF) | ((attr & 0xFF) << 8)
-			| ((col & 0x7F) << 16) | ((row & 0x1F) << 24),
-			Const.IO_VGA + 7);
+		Native.wr(((ch & Const.VGA_CHAR_MASK) << Const.VGA_CHAR_SHIFT)
+			| ((attr & Const.VGA_ATTR_MASK) << Const.VGA_ATTR_SHIFT)
+			| ((col & Const.VGA_DIRECT_COL_MASK) << Const.VGA_DIRECT_COL_SHIFT)
+			| ((row & Const.VGA_DIRECT_ROW_MASK) << Const.VGA_DIRECT_ROW_SHIFT),
+			Const.IO_VGA + Const.VGA_REG_DIRECT);
 	}
 
 	static void wrInt(int val) {
@@ -100,13 +104,13 @@ public class VgaTest {
 
 		// --- 1. Enable VGA ---
 		JVMHelp.wr("1. Enable VGA\n");
-		Native.wr(1, Const.IO_VGA + 0);
+		Native.wr(Const.VGA_CTRL_ENABLE, Const.IO_VGA + Const.VGA_REG_STATUS);
 		toggleWd();
 
 		// --- 2. Clear screen ---
 		JVMHelp.wr("2. Clear screen\n");
-		Native.wr(0x0F, Const.IO_VGA + 3);  // default attr: white on black
-		Native.wr(0, Const.IO_VGA + 8);      // trigger clear
+		Native.wr(0x0F, Const.IO_VGA + Const.VGA_REG_DEFAULT_ATTR);  // default attr: white on black
+		Native.wr(0, Const.IO_VGA + Const.VGA_REG_CLEAR);      // trigger clear
 		waitVgaReady();
 		toggleWd();
 

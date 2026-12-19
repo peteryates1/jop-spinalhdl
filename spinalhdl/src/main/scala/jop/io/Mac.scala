@@ -293,51 +293,53 @@ case class Mac(
   // Register Read Mux
   // ========================================================================
 
+  // By name: the map is jop.io.MacRegs, which Const.java and EthMac.java share
+  // (status item 211).
+  import MacRegs._
   bus.rdData := 0
   switch(bus.addr) {
-    is(0) {
-      // Status register
-      bus.rdData(0) := txFlush
-      bus.rdData(1) := !txPushValid  // TX ready: holding register free
-      bus.rdData(4) := rxFlush
-      bus.rdData(5) := mac.io.ctrl.rx.stream.valid
+    is(STATUS) {
+      bus.rdData(Status.TX_FLUSH) := txFlush
+      bus.rdData(Status.TX_READY) := !txPushValid  // TX ready: holding register free
+      bus.rdData(Status.RX_FLUSH) := rxFlush
+      bus.rdData(Status.RX_VALID) := mac.io.ctrl.rx.stream.valid
     }
-    is(1) {
+    is(TX_AVAIL) {
       // TX availability (free words)
       bus.rdData := mac.io.ctrl.tx.availability.asBits.resized
     }
-    is(3) {
+    is(RX_DATA) {
       // RX data pop (auto-pop on read)
       bus.rdData := mac.io.ctrl.rx.stream.payload
       when(bus.rd) {
         mac.io.ctrl.rx.stream.ready := True
       }
     }
-    is(4) {
+    is(RX_STATS) {
       // RX stats (auto-clear on read)
-      bus.rdData(7 downto 0)  := mac.io.ctrl.rx.stats.errors.asBits
-      bus.rdData(15 downto 8) := mac.io.ctrl.rx.stats.drops.asBits
+      bus.rdData(STATS_ERRORS.hi downto STATS_ERRORS.lo) := mac.io.ctrl.rx.stats.errors.asBits
+      bus.rdData(STATS_DROPS.hi downto STATS_DROPS.lo)   := mac.io.ctrl.rx.stats.drops.asBits
       when(bus.rd) {
         mac.io.ctrl.rx.stats.clear := True
       }
     }
     if (udpEcho) {
-      is(5) { bus.rdData := echo.io.stats.received.asBits }
-      is(6) { bus.rdData := echo.io.stats.echoed.asBits }
-      is(7) { bus.rdData := echo.io.stats.drops.asBits ## echo.io.stats.crcErrors.asBits }
+      is(ECHO_A) { bus.rdData := echo.io.stats.received.asBits }
+      is(ECHO_B) { bus.rdData := echo.io.stats.echoed.asBits }
+      is(ECHO_C) { bus.rdData := echo.io.stats.drops.asBits ## echo.io.stats.crcErrors.asBits }
     }
     if (rxCapture) {
-      is(5) {
-        bus.rdData(0) := capture.done
-        bus.rdData(1) := capture.mode
-        bus.rdData(2) := capture.sawCommit
-        bus.rdData(3) := capture.sawError
-        bus.rdData(27 downto 16) := capture.length.asBits
+      is(CAP_CTRL) {
+        bus.rdData(Cap.DONE) := capture.done
+        bus.rdData(Cap.MODE) := capture.mode
+        bus.rdData(Cap.SAW_COMMIT) := capture.sawCommit
+        bus.rdData(Cap.SAW_ERROR) := capture.sawError
+        bus.rdData(CAP_LENGTH.hi downto CAP_LENGTH.lo) := capture.length.asBits
       }
-      is(6) {
+      is(CAP_START) {
         bus.rdData := capture.start.asBits.resized
       }
-      is(7) {
+      is(CAP_DATA) {
         bus.rdData := capture.rdEntry.resized
         when(bus.rd) {
           capture.rdPtrNext := capture.rdPtr + 1
@@ -352,30 +354,30 @@ case class Mac(
 
   when(bus.wr) {
     switch(bus.addr) {
-      is(0) {
+      is(STATUS) {
         // Control register
-        txFlush := bus.wrData(0)
-        rxFlush := bus.wrData(4)
+        txFlush := bus.wrData(Ctrl.TX_FLUSH)
+        rxFlush := bus.wrData(Ctrl.RX_FLUSH)
       }
-      is(2) {
+      is(TX_DATA) {
         // TX data push — register valid and payload
         txPushValid := True
         txPushPayload := bus.wrData
       }
       if (udpEcho) {
-        is(5) { echoConfig.macLo := bus.wrData }
-        is(6) { echoConfig.macHi := bus.wrData(15 downto 0) }
-        is(7) {
-          echoConfig.port := bus.wrData(15 downto 0).asUInt
-          echoConfig.enable := bus.wrData(16)
+        is(ECHO_A) { echoConfig.macLo := bus.wrData }
+        is(ECHO_B) { echoConfig.macHi := bus.wrData(ECHO_MAC_HI.hi downto ECHO_MAC_HI.lo) }
+        is(ECHO_C) {
+          echoConfig.port := bus.wrData(ECHO_PORT.hi downto ECHO_PORT.lo).asUInt
+          echoConfig.enable := bus.wrData(ECHO_ENABLE)
         }
       }
       if (rxCapture) {
-        is(5) {
-          capture.mode := bus.wrData(0)
+        is(CAP_CTRL) {
+          capture.mode := bus.wrData(CapArm.MODE)
           capture.armToggle := !capture.armToggle
         }
-        is(6) {
+        is(CAP_START) {
           capture.rdPtrNext := bus.wrData.asUInt.resized
         }
       }

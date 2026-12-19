@@ -49,22 +49,22 @@ public class EthDriver {
 	// --- MDIO ---
 
 	private static int mdioRead(int phy, int reg) {
-		Native.wr((reg & 0x1F) | ((phy & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(1, Const.IO_MDIO + 0);
+		Native.wr(((reg & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phy & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr(Const.MDIO_CMD_GO, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
-				return Native.rd(Const.IO_MDIO + 1) & 0xFFFF;
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
+				return (Native.rd(Const.IO_MDIO + Const.MDIO_REG_DATA) >>> Const.MDIO_DATA_SHIFT) & Const.MDIO_DATA_MASK;
 			}
 		}
 		return -1;
 	}
 
 	private static boolean mdioWrite(int phy, int reg, int data) {
-		Native.wr((reg & 0x1F) | ((phy & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(data & 0xFFFF, Const.IO_MDIO + 1);
-		Native.wr(3, Const.IO_MDIO + 0);
+		Native.wr(((reg & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phy & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr((data & Const.MDIO_DATA_MASK) << Const.MDIO_DATA_SHIFT, Const.IO_MDIO + Const.MDIO_REG_DATA);
+		Native.wr(Const.MDIO_CMD_GO | Const.MDIO_CMD_WRITE, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
 				return true;
 			}
 		}
@@ -80,9 +80,9 @@ public class EthDriver {
 		// answers, so there is nothing to drive (status item 121).
 		if (!Const.HAS_ETHERNET) return false;
 		// PHY hardware reset via MDIO reset pin
-		Native.wr(1, Const.IO_MDIO + 3);
+		Native.wr(Const.MDIO_PHY_RESET_ASSERT, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
 		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
-		Native.wr(0, Const.IO_MDIO + 3);
+		Native.wr(0, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
 		for (int i = 0; i < 30; i++) { delay(500000); toggleWd(); }
 
 		// Find the PHY. A board that names its PHY's address
@@ -126,18 +126,18 @@ public class EthDriver {
 		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
 
 		// Flush and release MAC
-		Native.wr((1 << 0) | (1 << 4), Const.IO_ETH + 0);
+		Native.wr(Const.ETH_CTRL_TX_FLUSH | Const.ETH_CTRL_RX_FLUSH, Const.IO_ETH + Const.ETH_REG_STATUS);
 		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
-		Native.wr(0, Const.IO_ETH + 0);
+		Native.wr(0, Const.IO_ETH + Const.ETH_REG_STATUS);
 		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
 
 		// Drain any stale RX data
 		for (int i = 0; i < 2048; i++) {
-			if ((Native.rd(Const.IO_ETH + 0) & (1 << 5)) == 0) break;
-			Native.rd(Const.IO_ETH + 3);
+			if ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_RX_VALID) == 0) break;
+			Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 		}
 		// Clear stats
-		Native.rd(Const.IO_ETH + 4);
+		Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);
 
 		return linkUp;
 	}
@@ -182,19 +182,19 @@ public class EthDriver {
 		// inline: a call per word cost more than the write (see Packet's
 		// bulk paths)
 		waitTxReady();
-		Native.wr(bitLen, Const.IO_ETH + 2);
+		Native.wr(bitLen, Const.IO_ETH + Const.ETH_REG_TX_DATA);
 		int[] b = pkt.buf;
 		for (int i = 0; i < wordCount; i++) {
-			while ((Native.rd(Const.IO_ETH + 0) & (1 << 1)) == 0) {
+			while ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_TX_READY) == 0) {
 				// busy wait
 			}
-			Native.wr(b[i], Const.IO_ETH + 2);
+			Native.wr(b[i], Const.IO_ETH + Const.ETH_REG_TX_DATA);
 		}
 	}
 
 	/** Wait for TX holding register to be free before writing. */
 	private static void waitTxReady() {
-		while ((Native.rd(Const.IO_ETH + 0) & (1 << 1)) == 0) {
+		while ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_TX_READY) == 0) {
 			// busy wait
 		}
 	}
@@ -209,11 +209,11 @@ public class EthDriver {
 	public static boolean receive(Packet pkt) {
 		if (!Const.HAS_ETHERNET) return false;
 		// Check RX valid
-		if ((Native.rd(Const.IO_ETH + 0) & (1 << 5)) == 0) {
+		if ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_RX_VALID) == 0) {
 			return false;
 		}
 		// First read = bit length
-		int bitLen = Native.rd(Const.IO_ETH + 3);
+		int bitLen = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 		int byteLen = (bitLen + 7) / 8;
 		int origWordCount = (byteLen + 3) / 4;
 		if (byteLen > Packet.MAX_BYTES) byteLen = Packet.MAX_BYTES;
@@ -222,12 +222,12 @@ public class EthDriver {
 		pkt.len = byteLen;
 		int[] b = pkt.buf;
 		for (int i = 0; i < wordCount; i++) {
-			b[i] = Native.rd(Const.IO_ETH + 3);
+			b[i] = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 		}
 
 		// Drain remaining words if frame was truncated
 		for (int i = wordCount; i < origWordCount; i++) {
-			Native.rd(Const.IO_ETH + 3);
+			Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 		}
 
 		return true;
@@ -283,7 +283,7 @@ public class EthDriver {
 	 * Returns: bits [7:0]=errors, [15:8]=drops since last read.
 	 */
 	public static int readRxStats() {
-		return Native.rd(Const.IO_ETH + 4);
+		return Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);
 	}
 
 	// --- The MAC's hardware UDP echo (Const.ETH_UDP_ECHO, jop.io.UdpEcho) ---
@@ -295,24 +295,24 @@ public class EthDriver {
 	 * Const.ETH_UDP_ECHO says the MAC has one.
 	 */
 	public static void udpEcho(int port) {
-		Native.wr(NetConfig.macLo, Const.IO_ETH + 5);
-		Native.wr(NetConfig.macHi & 0xFFFF, Const.IO_ETH + 6);
-		Native.wr((1 << 16) | (port & 0xFFFF), Const.IO_ETH + 7);
+		Native.wr(NetConfig.macLo, Const.IO_ETH + Const.ETH_REG_ECHO_MAC_LO);
+		Native.wr((NetConfig.macHi & Const.ETH_ECHO_MAC_HI_MASK) << Const.ETH_ECHO_MAC_HI_SHIFT, Const.IO_ETH + Const.ETH_REG_ECHO_MAC_HI);
+		Native.wr(Const.ETH_ECHO_ENABLE | ((port & Const.ETH_ECHO_PORT_MASK) << Const.ETH_ECHO_PORT_SHIFT), Const.IO_ETH + Const.ETH_REG_ECHO_PORT);
 	}
 
 	/** Frames the hardware echo has taken, each with a good FCS. */
 	public static int udpEchoReceived() {
-		return Native.rd(Const.IO_ETH + 5);
+		return Native.rd(Const.IO_ETH + Const.ETH_REG_ECHO_RECEIVED);
 	}
 
 	/** Frames the hardware echo has sent back. */
 	public static int udpEchoSent() {
-		return Native.rd(Const.IO_ETH + 6);
+		return Native.rd(Const.IO_ETH + Const.ETH_REG_ECHO_ECHOED);
 	}
 
 	/** Frames it lost: bits 15:0 to an FCS error, 31:16 for want of room. */
 	public static int udpEchoLost() {
-		return Native.rd(Const.IO_ETH + 7);
+		return Native.rd(Const.IO_ETH + Const.ETH_REG_ECHO_LOST);
 	}
 
 	/**

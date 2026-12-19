@@ -34,22 +34,22 @@ public class PhyRegs {
 	}
 
 	static int mdioRead(int phyAddr, int regAddr) {
-		Native.wr((regAddr & 0x1F) | ((phyAddr & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(1, Const.IO_MDIO + 0);
+		Native.wr(((regAddr & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phyAddr & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr(Const.MDIO_CMD_GO, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
-				return Native.rd(Const.IO_MDIO + 1) & 0xFFFF;
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
+				return (Native.rd(Const.IO_MDIO + Const.MDIO_REG_DATA) >>> Const.MDIO_DATA_SHIFT) & Const.MDIO_DATA_MASK;
 			}
 		}
 		return -1;
 	}
 
 	static boolean mdioWrite(int phyAddr, int regAddr, int data) {
-		Native.wr((regAddr & 0x1F) | ((phyAddr & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(data & 0xFFFF, Const.IO_MDIO + 1);
-		Native.wr(3, Const.IO_MDIO + 0);
+		Native.wr(((regAddr & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phyAddr & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr((data & Const.MDIO_DATA_MASK) << Const.MDIO_DATA_SHIFT, Const.IO_MDIO + Const.MDIO_REG_DATA);
+		Native.wr(Const.MDIO_CMD_GO | Const.MDIO_CMD_WRITE, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
 				return true;
 			}
 		}

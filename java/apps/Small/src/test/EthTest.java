@@ -70,22 +70,22 @@ public class EthTest {
 	}
 
 	static int mdioRead(int phyAddr, int regAddr) {
-		Native.wr((regAddr & 0x1F) | ((phyAddr & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(1, Const.IO_MDIO + 0);
+		Native.wr(((regAddr & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phyAddr & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr(Const.MDIO_CMD_GO, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
-				return Native.rd(Const.IO_MDIO + 1) & 0xFFFF;
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
+				return (Native.rd(Const.IO_MDIO + Const.MDIO_REG_DATA) >>> Const.MDIO_DATA_SHIFT) & Const.MDIO_DATA_MASK;
 			}
 		}
 		return -1;
 	}
 
 	static boolean mdioWrite(int phyAddr, int regAddr, int data) {
-		Native.wr((regAddr & 0x1F) | ((phyAddr & 0x1F) << 5), Const.IO_MDIO + 2);
-		Native.wr(data & 0xFFFF, Const.IO_MDIO + 1);
-		Native.wr(3, Const.IO_MDIO + 0);
+		Native.wr(((regAddr & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT) | ((phyAddr & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT), Const.IO_MDIO + Const.MDIO_REG_ADDRESS);
+		Native.wr((data & Const.MDIO_DATA_MASK) << Const.MDIO_DATA_SHIFT, Const.IO_MDIO + Const.MDIO_REG_DATA);
+		Native.wr(Const.MDIO_CMD_GO | Const.MDIO_CMD_WRITE, Const.IO_MDIO + Const.MDIO_REG_COMMAND);
 		for (int i = 0; i < 100000; i++) {
-			if ((Native.rd(Const.IO_MDIO + 0) & 1) == 0) {
+			if ((Native.rd(Const.IO_MDIO + Const.MDIO_REG_COMMAND) & Const.MDIO_STATUS_BUSY) == 0) {
 				return true;
 			}
 		}
@@ -95,18 +95,18 @@ public class EthTest {
 	static void sendArp(int targetIp3, int targetIp4) {
 		int frameLen = 42;
 		int frameBits = frameLen * 8;
-		Native.wr(frameBits, Const.IO_ETH + 2);
-		Native.wr(le(0xFF,0xFF,0xFF,0xFF), Const.IO_ETH + 2);  // dst[0:3]
-		Native.wr(le(0xFF,0xFF,0x02,0x00), Const.IO_ETH + 2);  // dst[4:5]+src[0:1]
-		Native.wr(le(0x00,0x00,0x00,0x01), Const.IO_ETH + 2);  // src[2:5]
-		Native.wr(le(0x08,0x06,0x00,0x01), Const.IO_ETH + 2);  // EtherType+HTYPE
-		Native.wr(le(0x08,0x00,0x06,0x04), Const.IO_ETH + 2);  // PTYPE+HLEN+PLEN
-		Native.wr(le(0x00,0x01,0x02,0x00), Const.IO_ETH + 2);  // OPER+SHA[0:1]
-		Native.wr(le(0x00,0x00,0x00,0x01), Const.IO_ETH + 2);  // SHA[2:5]
-		Native.wr(le(192,168,targetIp3,targetIp4), Const.IO_ETH + 2);  // SPA
-		Native.wr(le(0x00,0x00,0x00,0x00), Const.IO_ETH + 2);  // THA[0:3]
-		Native.wr(le(0x00,0x00,192,168), Const.IO_ETH + 2);    // THA[4:5]+TPA[0:1]
-		Native.wr(le(targetIp3,1,0,0), Const.IO_ETH + 2);      // TPA[2:3]+pad
+		Native.wr(frameBits, Const.IO_ETH + Const.ETH_REG_TX_DATA);
+		Native.wr(le(0xFF,0xFF,0xFF,0xFF), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // dst[0:3]
+		Native.wr(le(0xFF,0xFF,0x02,0x00), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // dst[4:5]+src[0:1]
+		Native.wr(le(0x00,0x00,0x00,0x01), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // src[2:5]
+		Native.wr(le(0x08,0x06,0x00,0x01), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // EtherType+HTYPE
+		Native.wr(le(0x08,0x00,0x06,0x04), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // PTYPE+HLEN+PLEN
+		Native.wr(le(0x00,0x01,0x02,0x00), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // OPER+SHA[0:1]
+		Native.wr(le(0x00,0x00,0x00,0x01), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // SHA[2:5]
+		Native.wr(le(192,168,targetIp3,targetIp4), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // SPA
+		Native.wr(le(0x00,0x00,0x00,0x00), Const.IO_ETH + Const.ETH_REG_TX_DATA);  // THA[0:3]
+		Native.wr(le(0x00,0x00,192,168), Const.IO_ETH + Const.ETH_REG_TX_DATA);    // THA[4:5]+TPA[0:1]
+		Native.wr(le(targetIp3,1,0,0), Const.IO_ETH + Const.ETH_REG_TX_DATA);      // TPA[2:3]+pad
 	}
 
 	/**
@@ -116,9 +116,9 @@ public class EthTest {
 	static int rawDump(int max, int skip) {
 		// Skip words
 		for (int s = 0; s < skip; s++) {
-			int st = Native.rd(Const.IO_ETH + 0);
-			if ((st & (1 << 5)) == 0) return 0;
-			int w = Native.rd(Const.IO_ETH + 3);
+			int st = Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS);
+			if ((st & Const.ETH_STATUS_RX_VALID) == 0) return 0;
+			int w = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 			JVMHelp.wr(" skip=");
 			wrHex(w);
 			JVMHelp.wr("\n");
@@ -126,10 +126,10 @@ public class EthTest {
 		// Dump
 		int count = 0;
 		for (int i = 0; i < max; i++) {
-			int st = Native.rd(Const.IO_ETH + 0);
-			if ((st & (1 << 5)) == 0) break;
+			int st = Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS);
+			if ((st & Const.ETH_STATUS_RX_VALID) == 0) break;
 
-			int word = Native.rd(Const.IO_ETH + 3);
+			int word = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 			JVMHelp.wr(" W");
 			wrInt(i);
 			JVMHelp.wr("=");
@@ -150,9 +150,9 @@ public class EthTest {
 	static int drainAll() {
 		int count = 0;
 		for (int i = 0; i < 2048; i++) {
-			int st = Native.rd(Const.IO_ETH + 0);
-			if ((st & (1 << 5)) == 0) break;
-			Native.rd(Const.IO_ETH + 3);
+			int st = Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS);
+			if ((st & Const.ETH_STATUS_RX_VALID) == 0) break;
+			Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 			count++;
 		}
 		return count;
@@ -162,8 +162,8 @@ public class EthTest {
 		for (int t = 0; t < timeout; t++) {
 			delay(5000);
 			if ((t & 0x1FFF) == 0) toggleWd();
-			int st = Native.rd(Const.IO_ETH + 0);
-			if ((st & (1 << 5)) != 0) return true;
+			int st = Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS);
+			if ((st & Const.ETH_STATUS_RX_VALID) != 0) return true;
 		}
 		return false;
 	}
@@ -173,9 +173,9 @@ public class EthTest {
 		JVMHelp.wr("Ethernet Test v6 (GMII 1Gbps)\n");
 
 		// --- 1. PHY reset cycle ---
-		Native.wr(1, Const.IO_MDIO + 3);
+		Native.wr(Const.MDIO_PHY_RESET_ASSERT, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
 		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
-		Native.wr(0, Const.IO_MDIO + 3);
+		Native.wr(0, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
 		for (int i = 0; i < 30; i++) { delay(500000); toggleWd(); }
 
 		// --- 2. Scan MDIO bus for PHY ---
@@ -229,12 +229,12 @@ public class EthTest {
 		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
 
 		// --- 4. Flush + unflushed ---
-		Native.wr((1 << 0) | (1 << 4), Const.IO_ETH + 0);
+		Native.wr(Const.ETH_CTRL_TX_FLUSH | Const.ETH_CTRL_RX_FLUSH, Const.IO_ETH + Const.ETH_REG_STATUS);
 		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
-		Native.wr(0, Const.IO_ETH + 0);
+		Native.wr(0, Const.IO_ETH + Const.ETH_REG_STATUS);
 		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
 		int drained = drainAll();
-		Native.rd(Const.IO_ETH + 4);  // clear stats
+		Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);  // clear stats
 
 		// =====================================================
 		// TEST A: Normal dump (skip=0) — frame 1
@@ -280,7 +280,7 @@ public class EthTest {
 		if (waitRx(30000)) {
 			// Read 20 words WITHOUT checking status between reads
 			for (int i = 0; i < 20; i++) {
-				int word = Native.rd(Const.IO_ETH + 3);
+				int word = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 				JVMHelp.wr(" D");
 				wrInt(i);
 				JVMHelp.wr("=");
@@ -296,11 +296,11 @@ public class EthTest {
 		drainAll();
 
 		// --- Final stats ---
-		int stats = Native.rd(Const.IO_ETH + 4);
+		int stats = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);
 		JVMHelp.wr("err=");
-		wrInt(stats & 0xFF);
+		wrInt((stats >>> Const.ETH_STATS_ERRORS_SHIFT) & Const.ETH_STATS_ERRORS_MASK);
 		JVMHelp.wr(" drop=");
-		wrInt((stats >>> 8) & 0xFF);
+		wrInt((stats >>> Const.ETH_STATS_DROPS_SHIFT) & Const.ETH_STATS_DROPS_MASK);
 		JVMHelp.wr('\n');
 
 		// err/drop stats summary already printed above

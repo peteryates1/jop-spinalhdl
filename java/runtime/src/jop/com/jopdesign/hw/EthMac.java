@@ -23,14 +23,15 @@ import com.jopdesign.sys.Const;
 public final class EthMac extends HardwareObject {
 
 	// Status bits (read)
-	public static final int STATUS_TX_FLUSH  = 1 << 0;
-	public static final int STATUS_TX_READY  = 1 << 1;
-	public static final int STATUS_RX_FLUSH  = 1 << 4;
-	public static final int STATUS_RX_VALID  = 1 << 5;
+	// The map is jop.io.MacRegs, by way of Const (status item 211).
+	public static final int STATUS_TX_FLUSH  = Const.ETH_STATUS_TX_FLUSH;
+	public static final int STATUS_TX_READY  = Const.ETH_STATUS_TX_READY;
+	public static final int STATUS_RX_FLUSH  = Const.ETH_STATUS_RX_FLUSH;
+	public static final int STATUS_RX_VALID  = Const.ETH_STATUS_RX_VALID;
 
 	// Control bits (write)
-	public static final int CTRL_TX_FLUSH = 1 << 0;
-	public static final int CTRL_RX_FLUSH = 1 << 4;
+	public static final int CTRL_TX_FLUSH = Const.ETH_CTRL_TX_FLUSH;
+	public static final int CTRL_RX_FLUSH = Const.ETH_CTRL_RX_FLUSH;
 
 	// Singleton
 	private static EthMac instance = null;
@@ -87,11 +88,11 @@ public final class EthMac extends HardwareObject {
 
 	/** Get RX error count from stats word. */
 	public static int errors(int stats) {
-		return stats & 0xFF;
+		return (stats >>> Const.ETH_STATS_ERRORS_SHIFT) & Const.ETH_STATS_ERRORS_MASK;
 	}
 
 	/** Get RX drop count from stats word. */
 	public static int drops(int stats) {
-		return (stats >>> 8) & 0xFF;
+		return (stats >>> Const.ETH_STATS_DROPS_SHIFT) & Const.ETH_STATS_DROPS_MASK;
 	}
 }

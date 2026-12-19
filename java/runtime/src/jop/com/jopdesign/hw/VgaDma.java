@@ -20,13 +20,14 @@ import com.jopdesign.sys.Const;
 public final class VgaDma extends HardwareObject {
 
 	// Status bits (addr 0, read)
-	public static final int STATUS_ENABLED       = 1 << 0;
-	public static final int STATUS_VSYNC_PENDING  = 1 << 1;
-	public static final int STATUS_UNDERRUN       = 1 << 2;
+	// The map is jop.io.VgaDmaRegs, by way of Const (status item 211).
+	public static final int STATUS_ENABLED       = Const.VGA_DMA_STATUS_ENABLED;
+	public static final int STATUS_VSYNC_PENDING  = Const.VGA_DMA_STATUS_VSYNC_PENDING;
+	public static final int STATUS_UNDERRUN       = Const.VGA_DMA_STATUS_UNDERRUN;
 
 	// Control bits (addr 0, write)
-	public static final int CTRL_ENABLE      = 1 << 0;
-	public static final int CTRL_CLEAR_VSYNC = 1 << 1;
+	public static final int CTRL_ENABLE      = Const.VGA_DMA_CTRL_ENABLE;
+	public static final int CTRL_CLEAR_VSYNC = Const.VGA_DMA_CTRL_CLEAR_VSYNC;
 
 	// Singleton
 	private static VgaDma instance = null;

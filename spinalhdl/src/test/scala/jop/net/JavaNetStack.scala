@@ -19,11 +19,15 @@ import scala.collection.mutable
  */
 object JavaNetStack {
   val IoEth = 0x50
-  val IoMdio = 0x58
+  val IoMdio = IoEth + jop.io.EthRegs.MDIO_OFFSET
   val IoWd = 0x30
   val IoUsCnt = 0x71
   val MacHi = 0x024A
   val MacLo = 0x4F500001
+
+  /** The register maps, as ConstGenerator writes them (status item 211). */
+  private def deviceRegisters: String = jop.io.DeviceRegisters.all.flatMap(_.javaConstants)
+    .map { case (n, v) => s"  public static final int $n = $v;" }.mkString("\n")
 
   private val shim = Map(
     "Native" ->
@@ -48,6 +52,7 @@ object JavaNetStack {
          |  public static final int ETH_MAC_HI = $MacHi;
          |  public static final int ETH_MAC_LO = $MacLo;
          |  public static final String ETH_HOSTNAME = "";
+         |$deviceRegisters
          |}
          |""".stripMargin,
     "JVMHelp" ->

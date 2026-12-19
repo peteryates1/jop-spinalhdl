@@ -272,19 +272,21 @@ case class VgaBmbDma(
   // Register Read Mux
   // ========================================================================
 
+  // By name: the map is jop.io.VgaDmaRegs, which Const.java and VgaDma.java
+  // share (status item 211).
+  import VgaDmaRegs.{Status, Ctrl}
   bus.rdData := 0
   switch(bus.addr) {
-    is(0) {
-      // Status register
-      bus.rdData(0) := enabled
-      bus.rdData(1) := vsyncPending
-      bus.rdData(2) := underrunFlag
+    is(VgaDmaRegs.STATUS) {
+      bus.rdData(Status.ENABLED)       := enabled
+      bus.rdData(Status.VSYNC_PENDING) := vsyncPending
+      bus.rdData(Status.UNDERRUN)      := underrunFlag
     }
-    is(1) {
+    is(VgaDmaRegs.BASE) {
       // Framebuffer base address
       bus.rdData := baseAddr.asBits.resized
     }
-    is(2) {
+    is(VgaDmaRegs.SIZE) {
       // Framebuffer size
       bus.rdData := fbSize.asBits.resized
     }
@@ -296,18 +298,17 @@ case class VgaBmbDma(
 
   when(bus.wr) {
     switch(bus.addr) {
-      is(0) {
-        // Control register: bit0=enable, bit1=clearVsync
-        enabled := bus.wrData(0)
-        when(bus.wrData(1)) {
+      is(VgaDmaRegs.STATUS) {
+        enabled := bus.wrData(Ctrl.ENABLE)
+        when(bus.wrData(Ctrl.CLEAR_VSYNC)) {
           vsyncPending := False
         }
       }
-      is(1) {
+      is(VgaDmaRegs.BASE) {
         // Set framebuffer base address
         baseAddr := U(bus.wrData).resized
       }
-      is(2) {
+      is(VgaDmaRegs.SIZE) {
         // Set framebuffer size
         fbSize := U(bus.wrData).resized
       }

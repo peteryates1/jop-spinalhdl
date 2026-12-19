@@ -8,7 +8,7 @@ package jop.generate
 import jop.config._
 import jop.memory.{ClassLayout, ExcCode, HandleLayout, JopIoSpace}
 import jop.memory.JopIoSpace.{SysRd, SysWr}
-import jop.io.{AllocatedDevice, DeviceTypes}
+import jop.io.{AllocatedDevice, DeviceRegisters, DeviceTypes, EthRegs}
 
 /**
  * Generates Const.java from JopConfig.
@@ -525,7 +525,7 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	/** Ethernet controller base address (MAC at +0, MDIO at +8) */
          |	public static final int IO_ETH = ${devAddr(DeviceType.Ethernet)};
          |	/** MDIO PHY management base address (ETH base + 8) */
-         |	public static final int IO_MDIO = IO_ETH + 8;
+         |	public static final int IO_MDIO = IO_ETH + ${EthRegs.MDIO_OFFSET};
          |
          |	/** SD SPI base address */
          |	public static final int IO_SD_SPI = ${devAddr(DeviceType.SdSpi)};
@@ -538,6 +538,22 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	/** Config flash base address */
          |	public static final int IO_CFG_FLASH = ${devAddr(DeviceType.CfgFlash)};
          |""".stripMargin)
+
+    // The Ethernet, MDIO and VGA register maps, from their one definition
+    // (jop.io.DeviceRegisters, status item 211): REG_<name> is a register's
+    // offset from the device's IO_ base, a flag is its MASK, a field has
+    // _SHIFT and an unshifted _MASK. Every build carries them; a driver of a
+    // device the build lacks is gated by its HAS_ flag, not by these.
+    sb.append(
+      """
+        |	// ====================================================================
+        |	// Device register maps (jop.io.DeviceRegisters, status item 211)
+        |	// ====================================================================
+        |""".stripMargin)
+    for (m <- DeviceRegisters.all) {
+      sb.append(s"\n\t// ${m.prefix.stripSuffix("_")}: java/runtime/.../hw/${m.driver}\n")
+      for ((n, v) <- m.javaConstants) sb.append(s"\tpublic static final int $n = $v;\n")
+    }
 
     // Per-device register constants for all devices with registerNames
     // Skip boot device (uart/cfgFlash) — already defined in boot device section above

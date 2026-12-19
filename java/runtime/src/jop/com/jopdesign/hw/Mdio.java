@@ -22,13 +22,14 @@ import com.jopdesign.sys.Const;
 public final class Mdio extends HardwareObject {
 
 	// Command bits
-	public static final int CMD_GO    = 1 << 0;
-	public static final int CMD_WRITE = 1 << 1;
+	// The map is jop.io.MdioRegs, by way of Const (status item 211).
+	public static final int CMD_GO    = Const.MDIO_CMD_GO;
+	public static final int CMD_WRITE = Const.MDIO_CMD_WRITE;
 
 	// Interrupt bits (addr 4)
-	public static final int INT_ETH_RX   = 1 << 0;
-	public static final int INT_ETH_TX   = 1 << 1;
-	public static final int INT_MDIO     = 1 << 2;
+	public static final int INT_ETH_RX   = Const.MDIO_INT_ETH_RX;
+	public static final int INT_ETH_TX   = Const.MDIO_INT_ETH_TX;
+	public static final int INT_MDIO     = Const.MDIO_INT_MDIO;
 
 	// Singleton
 	private static Mdio instance = null;
@@ -59,7 +60,7 @@ public final class Mdio extends HardwareObject {
 
 	/** Return true if an MDIO operation is in progress. */
 	public boolean isBusy() {
-		return (command & 1) != 0;
+		return (command & Const.MDIO_STATUS_BUSY) != 0;
 	}
 
 	/** Wait for current MDIO operation to complete. */
@@ -71,7 +72,8 @@ public final class Mdio extends HardwareObject {
 
 	/** Set PHY and register address for next operation. */
 	public void setAddress(int phyAddr, int regAddr) {
-		address = (regAddr & 0x1F) | ((phyAddr & 0x1F) << 5);
+		address = ((regAddr & Const.MDIO_ADDR_REG_MASK) << Const.MDIO_ADDR_REG_SHIFT)
+			| ((phyAddr & Const.MDIO_ADDR_PHY_MASK) << Const.MDIO_ADDR_PHY_SHIFT);
 	}
 
 	/** Read a PHY register. Returns 16-bit value, or -1 on timeout. */
@@ -79,7 +81,7 @@ public final class Mdio extends HardwareObject {
 		setAddress(phyAddr, regAddr);
 		command = CMD_GO;  // go=1, write=0
 		for (int i = 0; i < 100000; i++) {
-			if (!isBusy()) return data & 0xFFFF;
+			if (!isBusy()) return (data >>> Const.MDIO_DATA_SHIFT) & Const.MDIO_DATA_MASK;
 		}
 		return -1;
 	}
@@ -87,7 +89,7 @@ public final class Mdio extends HardwareObject {
 	/** Write a PHY register. Returns true on success. */
 	public boolean write(int phyAddr, int regAddr, int value) {
 		setAddress(phyAddr, regAddr);
-		data = value & 0xFFFF;
+		data = (value & Const.MDIO_DATA_MASK) << Const.MDIO_DATA_SHIFT;
 		command = CMD_GO | CMD_WRITE;  // go=1, write=1
 		for (int i = 0; i < 100000; i++) {
 			if (!isBusy()) return true;
@@ -97,7 +99,7 @@ public final class Mdio extends HardwareObject {
 
 	/** Assert PHY hardware reset. */
 	public void assertReset() {
-		phyReset = 1;
+		phyReset = Const.MDIO_PHY_RESET_ASSERT;
 	}
 
 	/** Release PHY hardware reset. */

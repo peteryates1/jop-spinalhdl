@@ -85,24 +85,8 @@ case class VgaText(
   // Default 16-color palette (CGA colors in RGB565)
   // ========================================================================
 
-  val defaultPalette = Seq(
-    0x0000, // 0: Black
-    0x0015, // 1: Blue
-    0x0540, // 2: Green
-    0x0555, // 3: Cyan
-    0xA800, // 4: Red
-    0xA815, // 5: Magenta
-    0xAAA0, // 6: Brown/Dark Yellow
-    0xAD55, // 7: Light Gray
-    0x52AA, // 8: Dark Gray
-    0x52BF, // 9: Light Blue
-    0x57EA, // 10: Light Green
-    0x57FF, // 11: Light Cyan
-    0xFAAA, // 12: Light Red
-    0xFABF, // 13: Light Magenta
-    0xFFEA, // 14: Yellow
-    0xFFFF  // 15: White
-  )
+  // The names Java uses (VgaText.BLACK ..) are this order: jop.io.VgaTextRegs.
+  val defaultPalette = VgaTextRegs.DefaultPalette.map(_._2)
 
   // ========================================================================
   // Font ROM data (256 chars x 16 rows = 4096 bytes)
@@ -389,28 +373,29 @@ case class VgaText(
   // Register Read Mux
   // ========================================================================
 
+  // By name: the map is jop.io.VgaTextRegs, which Const.java and VgaText.java
+  // share (status item 211).
+  import VgaTextRegs.{Status, Ctrl, CURSOR_COL, CURSOR_ROW, CHAR, ATTR, DEFAULT_ATTR_FIELD,
+    PALETTE_RGB, PALETTE_INDEX, DIRECT_COL, DIRECT_ROW}
   bus.rdData := 0
   switch(bus.addr) {
-    is(0) {
-      // Status: bit0=enabled, bit1=vblank, bit2=scrollBusy
-      bus.rdData(0) := enabled
-      bus.rdData(1) := vblankSync
-      bus.rdData(2) := scrollBusy || clearBusy
+    is(VgaTextRegs.STATUS) {
+      bus.rdData(Status.ENABLED) := enabled
+      bus.rdData(Status.VBLANK)  := vblankSync
+      bus.rdData(Status.BUSY)    := scrollBusy || clearBusy
     }
-    is(1) {
-      // Cursor position: col[6:0], row[12:8]
-      bus.rdData(6 downto 0)  := cursorCol.asBits
-      bus.rdData(12 downto 8) := cursorRow.asBits
+    is(VgaTextRegs.CURSOR) {
+      bus.rdData(CURSOR_COL.hi downto CURSOR_COL.lo) := cursorCol.asBits
+      bus.rdData(CURSOR_ROW.hi downto CURSOR_ROW.lo) := cursorRow.asBits
     }
-    is(3) {
-      // Default attribute
-      bus.rdData(7 downto 0) := defaultAttr
+    is(VgaTextRegs.DEFAULT_ATTR) {
+      bus.rdData(DEFAULT_ATTR_FIELD.hi downto DEFAULT_ATTR_FIELD.lo) := defaultAttr
     }
-    is(5) {
+    is(VgaTextRegs.COLUMNS) {
       // Columns
       bus.rdData := B(COLS, 32 bits)
     }
-    is(6) {
+    is(VgaTextRegs.ROWS) {
       // Rows
       bus.rdData := B(ROWS, 32 bits)
     }
@@ -422,19 +407,17 @@ case class VgaText(
 
   when(bus.wr && !scrollBusy && !clearBusy) {
     switch(bus.addr) {
-      is(0) {
-        // Control: bit0=enable
-        enabled := bus.wrData(0)
+      is(VgaTextRegs.STATUS) {
+        enabled := bus.wrData(Ctrl.ENABLE)
       }
-      is(1) {
-        // Set cursor position
-        cursorCol := bus.wrData(6 downto 0).asUInt
-        cursorRow := bus.wrData(12 downto 8).asUInt
+      is(VgaTextRegs.CURSOR) {
+        cursorCol := bus.wrData(CURSOR_COL.hi downto CURSOR_COL.lo).asUInt
+        cursorRow := bus.wrData(CURSOR_ROW.hi downto CURSOR_ROW.lo).asUInt
       }
-      is(2) {
+      is(VgaTextRegs.CHAR_ATTR) {
         // Write char+attr at cursor, auto-advance
-        val charCode = bus.wrData(7 downto 0)
-        val attr     = bus.wrData(15 downto 8)
+        val charCode = bus.wrData(CHAR.hi downto CHAR.lo)
+        val attr     = bus.wrData(ATTR.hi downto ATTR.lo)
         val addr     = ((cursorRow << 6) + (cursorRow << 4) + cursorCol).resize(log2Up(CHAR_COUNT))
 
         sysCharWrEn   := True
@@ -446,22 +429,20 @@ case class VgaText(
 
         advanceCursor()
       }
-      is(3) {
-        // Set default attribute
-        defaultAttr := bus.wrData(7 downto 0)
+      is(VgaTextRegs.DEFAULT_ATTR) {
+        defaultAttr := bus.wrData(DEFAULT_ATTR_FIELD.hi downto DEFAULT_ATTR_FIELD.lo)
       }
-      is(4) {
-        // Palette write: index[19:16], rgb565[15:0]
-        val index  = bus.wrData(19 downto 16).asUInt
-        val rgb565 = bus.wrData(15 downto 0)
+      is(VgaTextRegs.PALETTE) {
+        val index  = bus.wrData(PALETTE_INDEX.hi downto PALETTE_INDEX.lo).asUInt
+        val rgb565 = bus.wrData(PALETTE_RGB.hi downto PALETTE_RGB.lo)
         palette(index) := rgb565
       }
-      is(7) {
-        // Direct write: char[7:0], attr[15:8], col[22:16], row[28:24]
-        val charCode = bus.wrData(7 downto 0)
-        val attr     = bus.wrData(15 downto 8)
-        val col      = bus.wrData(22 downto 16).asUInt
-        val row      = bus.wrData(28 downto 24).asUInt
+      is(VgaTextRegs.DIRECT) {
+        // Direct write: char and attribute (as CHAR_ATTR) at a column and row
+        val charCode = bus.wrData(CHAR.hi downto CHAR.lo)
+        val attr     = bus.wrData(ATTR.hi downto ATTR.lo)
+        val col      = bus.wrData(DIRECT_COL.hi downto DIRECT_COL.lo).asUInt
+        val row      = bus.wrData(DIRECT_ROW.hi downto DIRECT_ROW.lo).asUInt
         val addr     = ((row << 6) + (row << 4) + col).resize(log2Up(CHAR_COUNT))
 
         sysCharWrEn   := True
@@ -471,13 +452,13 @@ case class VgaText(
         sysAttrWrAddr := addr
         sysAttrWrData := attr
       }
-      is(8) {
+      is(VgaTextRegs.CLEAR) {
         // Clear screen
         clearBusy   := True
         clearAddr   := 0
         clearEndAddr := (CHAR_COUNT - 1)
       }
-      is(9) {
+      is(VgaTextRegs.SCROLL) {
         // Scroll up 1 row
         scrollBusy    := True
         scrollSrcAddr := COLS
@@ -568,8 +549,8 @@ case class VgaText(
 
     // Stage 2 -> 3: Select pixel bit and color
     val bitIndex_s2 = (7 - hLookAhead_s2(2 downto 0)).resize(3)  // 7 - (hPixel % 8)
-    val fgIndex_s2 = attrData_s2(3 downto 0).asUInt
-    val bgIndex_s2 = attrData_s2(7 downto 4).asUInt
+    val fgIndex_s2 = attrData_s2(VgaTextRegs.ATTR_FG.hi downto VgaTextRegs.ATTR_FG.lo).asUInt
+    val bgIndex_s2 = attrData_s2(VgaTextRegs.ATTR_BG.hi downto VgaTextRegs.ATTR_BG.lo).asUInt
 
     // Palette lookup (register-based, no latency concern)
     // Use BufferCC for cross-domain palette access

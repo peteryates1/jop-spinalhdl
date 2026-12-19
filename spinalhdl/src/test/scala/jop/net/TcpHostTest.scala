@@ -7,6 +7,7 @@ package jop.net
 
 import org.scalatest.funsuite.AnyFunSuite
 import scala.collection.mutable
+import jop.io.MacRegs
 
 /**
  * The stack's TCP, on the host (JavaNetStack) behind a fake MAC that speaks
@@ -34,8 +35,9 @@ class TcpHostTest extends AnyFunSuite {
     private val txWords = mutable.ArrayBuffer[Int]()
 
     def rd(addr: Int): Int =
-      if (addr == IoEth) (1 << 1) | (if (rx.nonEmpty || rxFrame != null) 1 << 5 else 0)
-      else if (addr == IoEth + 3) {
+      if (addr == IoEth + MacRegs.STATUS)
+        (1 << MacRegs.Status.TX_READY) | (if (rx.nonEmpty || rxFrame != null) 1 << MacRegs.Status.RX_VALID else 0)
+      else if (addr == IoEth + MacRegs.RX_DATA) {
         if (rxFrame == null) { rxFrame = rx.dequeue(); rxWord = 0; rxFrame.length * 8 }
         else {
           val w = (0 until 4).map(i => rxWord * 4 + i).map(i =>
@@ -49,7 +51,7 @@ class TcpHostTest extends AnyFunSuite {
       else 0
 
     def wr(v: Int, addr: Int): Unit =
-      if (addr == IoEth + 2) {
+      if (addr == IoEth + MacRegs.TX_DATA) {
         if (txBits < 0) { txBits = v; txWords.clear() }
         else {
           txWords += v

@@ -140,13 +140,13 @@ public class VgaDmaTest {
 	}
 
 	static void reportStatus() {
-		int status = Native.rd(IO_VGA_DMA + 0);
+		int status = Native.rd(IO_VGA_DMA + Const.VGA_DMA_REG_STATUS);
 		JVMHelp.wr("  st=");
 		wrHex(status);
 		JVMHelp.wr(" base=");
-		wrHex(Native.rd(IO_VGA_DMA + 1));
+		wrHex(Native.rd(IO_VGA_DMA + Const.VGA_DMA_REG_BASE));
 		JVMHelp.wr(" sz=");
-		wrInt(Native.rd(IO_VGA_DMA + 2));
+		wrInt(Native.rd(IO_VGA_DMA + Const.VGA_DMA_REG_SIZE));
 		JVMHelp.wr('\n');
 	}
 
@@ -180,8 +180,8 @@ public class VgaDmaTest {
 		JVMHelp.wr(" words)\n");
 
 		// Configure DMA
-		Native.wr(fbByteAddr, IO_VGA_DMA + 1);
-		Native.wr(FB_BYTES, IO_VGA_DMA + 2);
+		Native.wr(fbByteAddr, IO_VGA_DMA + Const.VGA_DMA_REG_BASE);
+		Native.wr(FB_BYTES, IO_VGA_DMA + Const.VGA_DMA_REG_SIZE);
 
 		// Fill border BEFORE enabling DMA
 		JVMHelp.wr("1. Border\n");
@@ -189,7 +189,7 @@ public class VgaDmaTest {
 		JVMHelp.wr("  filled, enabling DMA\n");
 
 		// Enable DMA
-		Native.wr(1, IO_VGA_DMA + 0);
+		Native.wr(Const.VGA_DMA_CTRL_ENABLE, IO_VGA_DMA + Const.VGA_DMA_REG_STATUS);
 		reportStatus();
 
 		waitSeconds(10);

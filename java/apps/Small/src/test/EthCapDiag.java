@@ -28,9 +28,9 @@ import com.jopdesign.net.*;
  */
 public class EthCapDiag {
 
-	static final int CAP_CTRL = Const.IO_ETH + 5;   // write: arm, bit 0 = mode; read: status
-	static final int CAP_START = Const.IO_ETH + 6;  // read: first entry; write: read pointer
-	static final int CAP_DATA = Const.IO_ETH + 7;   // read: entry at the pointer, which advances
+	static final int CAP_CTRL = Const.IO_ETH + Const.ETH_REG_CAP_CTRL;   // write: arm, bit 0 = mode; read: status
+	static final int CAP_START = Const.IO_ETH + Const.ETH_REG_CAP_START;  // read: first entry; write: read pointer
+	static final int CAP_DATA = Const.IO_ETH + Const.ETH_REG_CAP_DATA;   // read: entry at the pointer, which advances
 	static final int MAX_CAPTURES = 40;
 
 	static char[] hex = {'0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f'};
@@ -48,14 +48,14 @@ public class EthCapDiag {
 
 	/** Arm, then wait for done to clear: the arm crosses to the RX clock and back. */
 	static void arm(int mode) {
-		Native.wr(mode, CAP_CTRL);
+		Native.wr(mode != 0 ? Const.ETH_CAP_ARM_MODE : 0, CAP_CTRL);
 		int t0 = Native.rd(Const.IO_US_CNT);
-		while ((Native.rd(CAP_CTRL) & 1) != 0 && Native.rd(Const.IO_US_CNT) - t0 < 1000) {
+		while ((Native.rd(CAP_CTRL) & Const.ETH_CAP_DONE) != 0 && Native.rd(Const.IO_US_CNT) - t0 < 1000) {
 		}
 	}
 
 	static void dump(int n, int mode, int status) {
-		int len = (status >>> 16) & 0xFFF;
+		int len = (status >>> Const.ETH_CAP_LENGTH_SHIFT) & Const.ETH_CAP_LENGTH_MASK;
 		Native.wr(Native.rd(CAP_START), CAP_START);
 		JVMHelp.wr("C ");
 		wrInt(n);
@@ -97,18 +97,18 @@ public class EthCapDiag {
 		for (;;) {
 			int t0 = Native.rd(Const.IO_US_CNT);
 			while (Native.rd(Const.IO_US_CNT) - t0 < 500000) {
-				if ((Native.rd(Const.IO_ETH + 0) & 0x20) != 0) {
-					int bits = Native.rd(Const.IO_ETH + 3);
+				if ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_RX_VALID) != 0) {
+					int bits = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 					int words = (bits + 31) >>> 5;
 					if (words > 400) words = 400;   // a garbage length must not hang the loop
 					for (int i = 0; i < words; i++) {
-						Native.rd(Const.IO_ETH + 3);
+						Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 					}
 					frames++;
 				}
 				if (armed) {
 					int status = Native.rd(CAP_CTRL);
-					if ((status & 1) != 0) {
+					if ((status & Const.ETH_CAP_DONE) != 0) {
 						dump(captures, mode, status);
 						captures++;
 						mode = 1;
@@ -122,11 +122,11 @@ public class EthCapDiag {
 			}
 			wd = ~wd;
 			Native.wr(wd, Const.IO_WD);
-			int stats = Native.rd(Const.IO_ETH + 4);
+			int stats = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);
 			JVMHelp.wr("S er=");
-			wrInt(stats & 0xFF);
+			wrInt((stats >>> Const.ETH_STATS_ERRORS_SHIFT) & Const.ETH_STATS_ERRORS_MASK);
 			JVMHelp.wr(" dr=");
-			wrInt((stats >>> 8) & 0xFF);
+			wrInt((stats >>> Const.ETH_STATS_DROPS_SHIFT) & Const.ETH_STATS_DROPS_MASK);
 			JVMHelp.wr(" frames=");
 			wrInt(frames);
 			JVMHelp.wr(" captures=");

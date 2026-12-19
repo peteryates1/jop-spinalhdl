@@ -246,7 +246,12 @@ case class Mdio(clkDivider: Int = 40) extends Component with HasBusIo {
   when(bus.ethTxInt) { ethTxIntPending := True }
   when(mdioDoneReg) { mdioIntPending := True; mdioDoneReg := False }
 
-  val intPending = B(0, 29 bits) ## mdioIntPending ## ethTxIntPending ## ethRxIntPending
+  // Each source at its bit in jop.io.MdioRegs.Int (status item 211).
+  val intPending = Bits(32 bits)
+  intPending := 0
+  intPending(MdioRegs.Irq.ETH_RX) := ethRxIntPending
+  intPending(MdioRegs.Irq.ETH_TX) := ethTxIntPending
+  intPending(MdioRegs.Irq.MDIO)   := mdioIntPending
   val intEnabled = (ethRxIntPending && intEnableRx) ||
                    (ethTxIntPending && intEnableTx) ||
                    (mdioIntPending  && intEnableMdio)
@@ -259,15 +264,18 @@ case class Mdio(clkDivider: Int = 40) extends Component with HasBusIo {
   // Register Read/Write
   // ========================================================================
 
+  // By name: the map is jop.io.MdioRegs, which Const.java and Mdio.java share
+  // (status item 211).
+  import MdioRegs._
   bus.rdData := 0
   switch(bus.addr) {
-    is(0) {
-      bus.rdData(0) := busy
+    is(COMMAND) {
+      bus.rdData(Status.BUSY) := busy
     }
-    is(1) {
-      bus.rdData(15 downto 0) := rdData
+    is(DATA) {
+      bus.rdData(DATA_FIELD.hi downto DATA_FIELD.lo) := rdData
     }
-    is(4) {
+    is(INT) {
       bus.rdData := intPending
       // Clear pending on read
       when(bus.rd) {
@@ -280,28 +288,28 @@ case class Mdio(clkDivider: Int = 40) extends Component with HasBusIo {
 
   when(bus.wr) {
     switch(bus.addr) {
-      is(0) {
-        // Command: bit 0 = go, bit 1 = write(1)/read(0)
-        when(bus.wrData(0) && !busy) {
-          isWrite := bus.wrData(1)
+      is(COMMAND) {
+        // Command: go, and write (1) or read (0)
+        when(bus.wrData(Cmd.GO) && !busy) {
+          isWrite := bus.wrData(Cmd.WRITE)
           state   := MdioState.PREAMBLE
           bitCnt  := 0
         }
       }
-      is(1) {
-        wrData := bus.wrData(15 downto 0)
+      is(DATA) {
+        wrData := bus.wrData(DATA_FIELD.hi downto DATA_FIELD.lo)
       }
-      is(2) {
-        regAddr := bus.wrData(4 downto 0).asUInt
-        phyAddr := bus.wrData(9 downto 5).asUInt
+      is(ADDRESS) {
+        regAddr := bus.wrData(ADDR_REG.hi downto ADDR_REG.lo).asUInt
+        phyAddr := bus.wrData(ADDR_PHY.hi downto ADDR_PHY.lo).asUInt
       }
-      is(3) {
-        phyRstReg := bus.wrData(0)
+      is(PHY_RESET) {
+        phyRstReg := bus.wrData(PhyReset.ASSERT)
       }
-      is(4) {
-        intEnableRx   := bus.wrData(0)
-        intEnableTx   := bus.wrData(1)
-        intEnableMdio := bus.wrData(2)
+      is(INT) {
+        intEnableRx   := bus.wrData(Irq.ETH_RX)
+        intEnableTx   := bus.wrData(Irq.ETH_TX)
+        intEnableMdio := bus.wrData(Irq.MDIO)
       }
     }
   }

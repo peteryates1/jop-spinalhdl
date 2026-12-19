@@ -30,28 +30,29 @@ import com.jopdesign.sys.Const;
  */
 public final class VgaText extends HardwareObject {
 
-	// Color constants
-	public static final int BLACK       = 0;
-	public static final int BLUE        = 1;
-	public static final int GREEN       = 2;
-	public static final int CYAN        = 3;
-	public static final int RED         = 4;
-	public static final int MAGENTA     = 5;
-	public static final int BROWN       = 6;
-	public static final int LIGHT_GRAY  = 7;
-	public static final int DARK_GRAY   = 8;
-	public static final int LIGHT_BLUE  = 9;
-	public static final int LIGHT_GREEN = 10;
-	public static final int LIGHT_CYAN  = 11;
-	public static final int LIGHT_RED   = 12;
-	public static final int LIGHT_MAGENTA = 13;
-	public static final int YELLOW      = 14;
-	public static final int WHITE       = 15;
+	// Color constants: palette indices, the reset palette's order. The map is
+	// jop.io.VgaTextRegs, by way of Const (status item 211).
+	public static final int BLACK       = Const.VGA_COLOR_BLACK;
+	public static final int BLUE        = Const.VGA_COLOR_BLUE;
+	public static final int GREEN       = Const.VGA_COLOR_GREEN;
+	public static final int CYAN        = Const.VGA_COLOR_CYAN;
+	public static final int RED         = Const.VGA_COLOR_RED;
+	public static final int MAGENTA     = Const.VGA_COLOR_MAGENTA;
+	public static final int BROWN       = Const.VGA_COLOR_BROWN;
+	public static final int LIGHT_GRAY  = Const.VGA_COLOR_LIGHT_GRAY;
+	public static final int DARK_GRAY   = Const.VGA_COLOR_DARK_GRAY;
+	public static final int LIGHT_BLUE  = Const.VGA_COLOR_LIGHT_BLUE;
+	public static final int LIGHT_GREEN = Const.VGA_COLOR_LIGHT_GREEN;
+	public static final int LIGHT_CYAN  = Const.VGA_COLOR_LIGHT_CYAN;
+	public static final int LIGHT_RED   = Const.VGA_COLOR_LIGHT_RED;
+	public static final int LIGHT_MAGENTA = Const.VGA_COLOR_LIGHT_MAGENTA;
+	public static final int YELLOW      = Const.VGA_COLOR_YELLOW;
+	public static final int WHITE       = Const.VGA_COLOR_WHITE;
 
 	// Status bits
-	public static final int STATUS_ENABLED = 1;
-	public static final int STATUS_VBLANK  = 2;
-	public static final int STATUS_BUSY    = 4;
+	public static final int STATUS_ENABLED = Const.VGA_STATUS_ENABLED;
+	public static final int STATUS_VBLANK  = Const.VGA_STATUS_VBLANK;
+	public static final int STATUS_BUSY    = Const.VGA_STATUS_BUSY;
 
 	// Singleton
 	private static VgaText instance = null;
@@ -87,21 +88,18 @@ public final class VgaText extends HardwareObject {
 	public volatile int clearScreen;
 	/** +9: W scroll up (any write triggers) */
 	public volatile int scrollUp;
-	/** +10: R/W horizontal text start position (pixels) */
-	public volatile int hTextStart;
-	/** +11: R/W vertical text start position (lines) */
-	public volatile int vTextStart;
 
 	// --- Convenience methods ---
 
 	/** Build an attribute byte from foreground and background color. */
 	public static int attr(int fg, int bg) {
-		return (bg << 4) | (fg & 0xF);
+		return ((bg & Const.VGA_ATTR_BG_MASK) << Const.VGA_ATTR_BG_SHIFT)
+			| ((fg & Const.VGA_ATTR_FG_MASK) << Const.VGA_ATTR_FG_SHIFT);
 	}
 
 	/** Enable VGA output. */
 	public void enable() {
-		statusControl = 1;
+		statusControl = Const.VGA_CTRL_ENABLE;
 	}
 
 	/** Disable VGA output. */
@@ -123,12 +121,14 @@ public final class VgaText extends HardwareObject {
 
 	/** Set cursor position. */
 	public void setCursor(int col, int row) {
-		cursorPos = (col & 0x7F) | ((row & 0x1F) << 8);
+		cursorPos = ((col & Const.VGA_CURSOR_COL_MASK) << Const.VGA_CURSOR_COL_SHIFT)
+			| ((row & Const.VGA_CURSOR_ROW_MASK) << Const.VGA_CURSOR_ROW_SHIFT);
 	}
 
 	/** Write a character with attribute at cursor, auto-advance. */
 	public void writeChar(int ch, int attribute) {
-		charAttr = (ch & 0xFF) | ((attribute & 0xFF) << 8);
+		charAttr = ((ch & Const.VGA_CHAR_MASK) << Const.VGA_CHAR_SHIFT)
+			| ((attribute & Const.VGA_ATTR_MASK) << Const.VGA_ATTR_SHIFT);
 	}
 
 	/** Write a string with given attribute at cursor, auto-advancing. */
@@ -140,8 +140,10 @@ public final class VgaText extends HardwareObject {
 
 	/** Write a character at a specific position without moving cursor. */
 	public void writeAt(int ch, int attribute, int col, int row) {
-		directWrite = (ch & 0xFF) | ((attribute & 0xFF) << 8)
-			| ((col & 0x7F) << 16) | ((row & 0x1F) << 24);
+		directWrite = ((ch & Const.VGA_CHAR_MASK) << Const.VGA_CHAR_SHIFT)
+			| ((attribute & Const.VGA_ATTR_MASK) << Const.VGA_ATTR_SHIFT)
+			| ((col & Const.VGA_DIRECT_COL_MASK) << Const.VGA_DIRECT_COL_SHIFT)
+			| ((row & Const.VGA_DIRECT_ROW_MASK) << Const.VGA_DIRECT_ROW_SHIFT);
 	}
 
 	/** Clear screen with default attribute. */
@@ -166,15 +168,5 @@ public final class VgaText extends HardwareObject {
 	public void scroll() {
 		scrollUp = 0;
 		waitReady();
-	}
-
-	/** Set horizontal text start position in pixels. */
-	public void setHTextStart(int pixels) {
-		hTextStart = pixels & 0x7FF;
-	}
-
-	/** Set vertical text start position in lines. */
-	public void setVTextStart(int lines) {
-		vTextStart = lines & 0x3FF;
 	}
 }

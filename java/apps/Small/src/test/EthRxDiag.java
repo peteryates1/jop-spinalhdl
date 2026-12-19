@@ -57,8 +57,8 @@ public class EthRxDiag {
 		for (;;) {
 			int t0 = Native.rd(Const.IO_US_CNT);
 			while (Native.rd(Const.IO_US_CNT) - t0 < 500000) {
-				if ((Native.rd(Const.IO_ETH + 0) & 0x20) == 0) continue;
-				int bits = Native.rd(Const.IO_ETH + 3);
+				if ((Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS) & Const.ETH_STATUS_RX_VALID) == 0) continue;
+				int bits = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 				int words = (bits + 31) >>> 5;
 				if (words > 400) words = 400;   // a garbage length must not hang the loop
 				frames++;
@@ -68,7 +68,7 @@ public class EthRxDiag {
 					wrHex(bits, 8);
 				}
 				for (int i = 0; i < words; i++) {
-					int w = Native.rd(Const.IO_ETH + 3);
+					int w = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
 					if (show && i < 8) {
 						JVMHelp.wr(' ');
 						wrHex(w, 8);
@@ -78,13 +78,13 @@ public class EthRxDiag {
 			}
 			wd = ~wd;
 			Native.wr(wd, Const.IO_WD);
-			int stats = Native.rd(Const.IO_ETH + 4);
+			int stats = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);
 			JVMHelp.wr("S st=");
-			wrHex(Native.rd(Const.IO_ETH + 0), 2);
+			wrHex(Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS), 2);
 			JVMHelp.wr(" er=");
-			wrInt(stats & 0xFF);
+			wrInt((stats >>> Const.ETH_STATS_ERRORS_SHIFT) & Const.ETH_STATS_ERRORS_MASK);
 			JVMHelp.wr(" dr=");
-			wrInt((stats >>> 8) & 0xFF);
+			wrInt((stats >>> Const.ETH_STATS_DROPS_SHIFT) & Const.ETH_STATS_DROPS_MASK);
 			JVMHelp.wr(" frames=");
 			wrInt(frames);
 			// The PHY's view (status item 170): BMSR's link bit latches LOW, so

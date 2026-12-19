@@ -79,8 +79,8 @@ case class Eth(
   // Address decode: bit 3 selects MAC (0) vs MDIO (1)
   // ========================================================================
 
-  val selMdio = bus.addr(3)
-  val subAddr = bus.addr(2 downto 0).resize(4)
+  val selMdio = bus.addr(EthRegs.MDIO_SELECT)
+  val subAddr = bus.addr(EthRegs.MDIO_SELECT - 1 downto 0).resize(4)
 
   // MAC bus
   mac.bus.addr   := subAddr
