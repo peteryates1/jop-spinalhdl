@@ -929,7 +929,9 @@ jobs:
     needs: [build-microcode, check-recent-commits]
     if: needs.check-recent-commits.outputs.should-run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 60 until 2026-12-19: the job grew 31 -> ~50 min as GC steps were added and
+    # a run on 02f63c7e was cancelled at the limit. Split it if it nears 90.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
