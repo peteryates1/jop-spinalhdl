@@ -43,17 +43,37 @@ Moved out of `docs/current-status.md` on 2026-12-19 when it closed ([item 155](.
 > drivers passed index 0: `SerialPort.instance0`, made at class
 > initialisation, shared its handle with `EthMac`, `Mdio`, `SdNative`,
 > `SdSpi`, `VgaDma` and `VgaText`, so a later `getInstance()` of any of them
-> retargeted the serial port at that device's registers. Now
-> `HardwareObject` declares 16 handle words, its only static ints, and each
-> driver has its own index (`H_SERIAL` .. `H_VGA`).
+> retargeted the serial port at that device's registers.
+>
+> **And a handle is 8 words, not 2.** `JVMHelp.makeHWObject` wrote only the
+> pointer and the method table, two words apart; checkcast reads word 3, the
+> type (`IS_OBJ`), and the GC words 2-7. So words 2-7 of every hardware
+> handle were whatever statics followed -- 0 by luck in every layout so far
+> (`IOFactory`'s serial port handle's type word was the next handle's
+> method-table word, 0 only until that one was made).
+>
+> **Now each driver owns its handle** (owner's design call, 2026-12-19: a
+> first fix gave `HardwareObject` a table of slots named per driver, and a
+> base class should not know its subclasses). A driver reserves a whole
+> handle, `Const.HANDLE_SIZE` words, as its first static ints, and passes
+> its own constant pool from its own method: `make(new EthMac(),
+> Const.IO_ETH, Native.rdIntMem(Const.RAM_CP))`. `HardwareObject.make(o,
+> address, cp)` knows no driver. `JVMHelp.makeHWObject`/`makeHWArray` clear
+> all 8 words at `idx * HANDLE_SIZE` and write pointer, method table or
+> length, and type. `IOFactory` reserves three whole handles (24 words).
 >
 > Guard: `.github/scripts/check-image-constants.sh` (CI, card-table-tests
 > `gc`: GenBarrierTest and GcTenureDrift) -- a linked image holds no static
 > word for `com.jopdesign.sys.Const`; red on images linked before the change
-> (239 and 125 words). `DeviceRegisterMapTest` -- `HardwareObject` declares
-> two handle words per index, every driver passes its own named index (red
-> on HEAD ad701507: no slots); and the README walk-through's step 4, which
-> caught it.
+> (239 and 125 words). `DeviceRegisterMapTest` -- `HardwareObject` has no
+> statics; every class calling `make` starts its statics with a whole
+> handle and passes its own constant pool; `IOFactory` reserves 24 words;
+> `JVMHelp` writes whole handles (red on cdd65aed's slot table, and with
+> `EthMac`'s handle removed); and the README walk-through's step 4, which
+> caught it. Verified after the redesign: README walk-through, the six
+> differentials, GcTenureDrift, IntHandlerGcTest, DoAll 68/68 on JopSim and
+> the RTL, `jop.io`/`jop.net` 133/133, check-build; on the board DoAll 68/68
+> x2, HelloWorld, NetTest with ping 5/5 and echo/reset/idle PASS.
 
 
 **Filed 2026-12-19** from item 211. JOPizer allocates a static-field word for

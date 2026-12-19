@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the SPI-mode SD card controller (BmbSdSpi).
@@ -21,6 +22,10 @@ import com.jopdesign.sys.Const;
  *   +2  clockDivider   R/W: clock divider[15:0]
  */
 public final class SdSpi extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Status bits (read)
 	public static final int STATUS_BUSY         = 1 << 0;
@@ -39,7 +44,7 @@ public final class SdSpi extends HardwareObject {
 	public static SdSpi getInstance() {
 		if (!Const.HAS_SD_SPI) return null;
 		if (instance == null)
-			instance = (SdSpi) make(new SdSpi(), Const.IO_SD_SPI, H_SD_SPI);
+			instance = (SdSpi) make(new SdSpi(), Const.IO_SD_SPI, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

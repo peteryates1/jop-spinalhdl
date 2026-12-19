@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the SD Native Mode controller (BmbSdNative).
@@ -26,6 +27,10 @@ import com.jopdesign.sys.Const;
  *   +9  blockLength      W: block length in bytes
  */
 public final class SdNative extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Status bits (addr 0, read) -- as SdNative.scala drives them; held to it
 	// by SdNativeTest's SdNative_java_status_bits_match_rtl (status item 65).
@@ -63,7 +68,7 @@ public final class SdNative extends HardwareObject {
 	public static SdNative getInstance() {
 		if (!Const.HAS_SD_NATIVE) return null;
 		if (instance == null)
-			instance = (SdNative) make(new SdNative(), Const.IO_SD, H_SD);
+			instance = (SdNative) make(new SdNative(), Const.IO_SD, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

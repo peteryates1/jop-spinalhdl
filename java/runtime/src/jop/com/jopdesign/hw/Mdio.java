@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the MDIO PHY management controller (BmbMdio).
@@ -20,6 +21,10 @@ import com.jopdesign.sys.Const;
  *   +4  intControl   R: interrupt pending  W: interrupt enable mask
  */
 public final class Mdio extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Command bits
 	// The map is jop.io.MdioRegs, by way of Const (status item 211).
@@ -39,7 +44,7 @@ public final class Mdio extends HardwareObject {
 	public static Mdio getInstance() {
 		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
-			instance = (Mdio) make(new Mdio(), Const.IO_MDIO, H_MDIO);
+			instance = (Mdio) make(new Mdio(), Const.IO_MDIO, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

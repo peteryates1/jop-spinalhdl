@@ -344,24 +344,40 @@ wr(' ');
 	 * @param cp address of constant pool of the factory class
 	 * @return reference to the HW object
 	 */
+	// A hardware object's handle is a whole handle, Const.HANDLE_SIZE words,
+	// in the static int fields of the class whose constant pool is cp, the
+	// idx-th of them -- the class reserves idx+1 handles as its FIRST static
+	// ints (status item 212). Every word is written here: the type word is read
+	// by checkcast, and the others by the GC. Before, only the address and the
+	// method table were, two words apart, so a handle's other six words were
+	// whatever statics followed -- correct only while those happened to be 0.
 	public static Object makeHWObject(Object o, int address, int idx, int cp) {
 		int ref = Native.toInt(o);
 		int pcl = Native.rdMem(ref+Const.HANDLE_MTAB_ALEN);
-		int p = Native.rdMem(cp+Const.CP_CLASS);		// the factory's class struct
-		p = Native.rdMem(p+Const.CLASS_STATICS);		// its static primitive fields
-		p += idx*2;
-		Native.wrMem(address, p);
-		Native.wrMem(pcl, p+1);
+		int p = hwHandle(idx, cp);
+		Native.wrMem(address, p+Const.HANDLE_PTR);
+		Native.wrMem(pcl, p+Const.HANDLE_MTAB_ALEN);
+		Native.wrMem(GC.IS_OBJ, p+Const.HANDLE_TYPE);
 		return Native.toObject(p);
 	}
 
 	public static int[] makeHWArray(int len, int address, int idx, int cp) {
+		int p = hwHandle(idx, cp);
+		Native.wrMem(address, p+Const.HANDLE_PTR);
+		Native.wrMem(len, p+Const.HANDLE_MTAB_ALEN);
+		Native.wrMem(10, p+Const.HANDLE_TYPE);		// T_INT, as GC.newArray writes it
+		return Native.toIntArray(p);
+	}
+
+	/** The idx-th handle in the statics of cp's class, every word cleared. */
+	private static int hwHandle(int idx, int cp) {
 		int p = Native.rdMem(cp+Const.CP_CLASS);		// the factory's class struct
 		p = Native.rdMem(p+Const.CLASS_STATICS);		// its static primitive fields
-		p += idx*2;
-		Native.wrMem(address, p);
-		Native.wrMem(len, p+1);
-		return Native.toIntArray(p);
+		p += idx*Const.HANDLE_SIZE;
+		for (int i = 0; i < Const.HANDLE_SIZE; ++i) {
+			Native.wrMem(0, p+i);
+		}
+		return p;
 	}
 	
 	/**

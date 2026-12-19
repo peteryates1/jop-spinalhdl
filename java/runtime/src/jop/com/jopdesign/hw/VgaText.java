@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the VGA text controller (BmbVgaText).
@@ -29,6 +30,10 @@ import com.jopdesign.sys.Const;
  *   12=ltred, 13=ltmagenta, 14=yellow, 15=white
  */
 public final class VgaText extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Color constants: palette indices, the reset palette's order. The map is
 	// jop.io.VgaTextRegs, by way of Const (status item 211).
@@ -62,7 +67,7 @@ public final class VgaText extends HardwareObject {
 	public static VgaText getInstance() {
 		if (!Const.HAS_VGA_TEXT) return null;
 		if (instance == null)
-			instance = (VgaText) make(new VgaText(), Const.IO_VGA, H_VGA);
+			instance = (VgaText) make(new VgaText(), Const.IO_VGA, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

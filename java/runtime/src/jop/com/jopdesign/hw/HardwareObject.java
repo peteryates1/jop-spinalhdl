@@ -20,35 +20,25 @@
 
 package com.jopdesign.hw;
 
-import com.jopdesign.sys.Const;
 import com.jopdesign.sys.JVMHelp;
-import com.jopdesign.sys.Native;
 
 public abstract class HardwareObject {
 
-	// EACH HARDWARE OBJECT'S HANDLE LIVES HERE (status item 212).
-	// make() runs with THIS class's constant pool, and JVMHelp.makeHWObject
-	// builds the handle -- device address, method table -- at this class's
-	// static primitive fields + 2*idx. These must stay the class's ONLY static
-	// int fields, in this order. Before, there were none: the handles went
-	// into the next class's statics, and seven drivers shared index 0. That
-	// held only while those words were dead constants the linker allocated;
-	// once it stopped (item 212), the handles overwrote live statics.
-	// One index per driver; DeviceRegisterMapTest holds that.
-	public static final int H_SERIAL  = 0;
-	public static final int H_SYS     = 1;
-	public static final int H_ETH     = 2;
-	public static final int H_MDIO    = 3;
-	public static final int H_SD      = 4;
-	public static final int H_SD_SPI  = 5;
-	public static final int H_VGA_DMA = 6;
-	public static final int H_VGA     = 7;
-	public static final int HANDLES   = 8;
-
-	private static int h0, h0m, h1, h1m, h2, h2m, h3, h3m;
-	private static int h4, h4m, h5, h5m, h6, h6m, h7, h7m;
-	public static Object make(Object o, int address, int idx) {
-		int cp = Native.rdIntMem(Const.RAM_CP);
-		return JVMHelp.makeHWObject(o, address, idx, cp);
+	/**
+	 * Make a hardware object: o's fields become the device registers at
+	 * address. Its HANDLE -- two words, the address and o's method table,
+	 * which must never move -- is built in the static fields of the class
+	 * whose constant pool is cp: pass Native.rdIntMem(Const.RAM_CP) from the
+	 * driver's own method, and declare a whole handle, Const.HANDLE_SIZE
+	 * words, as the driver's FIRST static int fields (status item 212):
+	 *
+	 *	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
+	 *
+	 * Read here, RAM_CP would be THIS class's pool -- which had no statics,
+	 * so every driver's handle went into the next class's static area and
+	 * seven drivers shared one.
+	 */
+	public static Object make(Object o, int address, int cp) {
+		return JVMHelp.makeHWObject(o, address, 0, cp);
 	}
 }

@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the VGA DMA framebuffer controller (BmbVgaDma).
@@ -18,6 +19,10 @@ import com.jopdesign.sys.Const;
  *   +2  fbSize         R/W: framebuffer size in bytes
  */
 public final class VgaDma extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Status bits (addr 0, read)
 	// The map is jop.io.VgaDmaRegs, by way of Const (status item 211).
@@ -37,7 +42,7 @@ public final class VgaDma extends HardwareObject {
 	public static VgaDma getInstance() {
 		if (!Const.HAS_VGA_DMA) return null;
 		if (instance == null)
-			instance = (VgaDma) make(new VgaDma(), Const.IO_VGA_DMA, H_VGA_DMA);
+			instance = (VgaDma) make(new VgaDma(), Const.IO_VGA_DMA, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

@@ -35,16 +35,15 @@ public class IOFactory {
 	private SerialPort sp;
 	private SysDevice sys;
 
-	// Handles should be the first static fields!
-	private static int SP_PTR;
-	private static int SP_MTAB;
-	
-	private static int SYS_PTR;
-	private static int SYS_MTAB;
+	// The handles makeHWObject/makeHWArray build, idx 0, 1, 2: a whole
+	// handle each, Const.HANDLE_SIZE (8) words, as this class's FIRST static
+	// ints (status item 212). They were two words each, so a handle's type
+	// word was the next handle's -- fine only while that one was not made yet.
+	private static int sp0, sp1, sp2, sp3, sp4, sp5, sp6, sp7;
+	private static int sys0, sys1, sys2, sys3, sys4, sys5, sys6, sys7;
+	private static int arr0, arr1, arr2, arr3, arr4, arr5, arr6, arr7;
 	// test serial port access via array
 	private int[] spMem;
-	private static int ARR_PRT;
-	private static int ARR_LENGTH;
 
 	// declare all constants AFTER the static fields for
 	// the HW Object handles

@@ -66,31 +66,43 @@ class DeviceRegisterMapTest extends AnyFunSuite {
     assert(bad.isEmpty, s"register offsets or bits by number:\n${bad.mkString("\n")}")
   }
 
-  // HardwareObject.make builds each driver's handle -- two words, the device
-  // address and the method table -- at HardwareObject's own static fields +
-  // 2*idx (JVMHelp.makeHWObject). It declared NO static fields, so the
-  // handles went into the next class's statics, and every driver used index 0
-  // but SysDevice: they shared one handle. It held only because those words
-  // were dead constants; item 212 removed them and the handles overwrote live
-  // statics (IOFactory.single), a ClassCastException at boot.
-  test("each hardware object has its own handle slot in HardwareObject") {
+  // HardwareObject.make builds a driver's handle -- two words, the device
+  // address and the method table, which must never move -- in the static
+  // fields of the class whose constant pool it is given (JVMHelp.makeHWObject).
+  // It used to read the pool itself, i.e. HardwareObject's, which had no
+  // statics: every handle went into the next class's static area and seven
+  // drivers shared one. That held only while those words were dead constants;
+  // item 212 removed them and the handles overwrote live statics. So each
+  // driver owns its handle, and HardwareObject knows none of them.
+  test("each hardware object's handle is a whole handle in its own driver's first static ints") {
     val ho = code(src(hw + "HardwareObject.java"))
-    val slots = """private\s+static\s+int\s+([\w\s,]+);""".r.findAllMatchIn(ho)
-      .flatMap(_.group(1).split(",").map(_.trim)).toList
-    val handles = """static\s+final\s+int\s+HANDLES\s*=\s*(\d+)""".r.findFirstMatchIn(ho).map(_.group(1).toInt)
-    assert(handles.isDefined, "HardwareObject declares no HANDLES count")
-    assert(slots.size == 2 * handles.get, s"HardwareObject has ${slots.size} static int slots for ${handles.get} handles")
-    val idx = """static\s+final\s+int\s+(H_\w+)\s*=\s*(\d+)""".r.findAllMatchIn(ho).map(m => m.group(1) -> m.group(2).toInt).toList
-    assert(idx.map(_._2).distinct.size == idx.size, s"two drivers share a handle index: $idx")
-    assert(idx.forall(_._2 < handles.get), s"a handle index is past HANDLES: $idx")
-    val drivers = Files.list(Paths.get(hw)).iterator().asScala.map(_.toString).filter(_.endsWith(".java")).toList
-    val calls = for (d <- drivers; m <- """make\(new \w+\(\),[^;]*,\s*([^)]+)\)""".r.findAllMatchIn(code(src(d))))
-      yield (Paths.get(d).getFileName.toString, m.group(1).trim)
-    assert(calls.nonEmpty, "no HardwareObject.make calls found")
-    val byNumber = calls.filterNot { case (_, a) => idx.exists(i => a == i._1 || a == "HardwareObject." + i._1) }
-    assert(byNumber.isEmpty, s"drivers that pass make() an index that is not a HardwareObject H_ name: $byNumber")
-    val used = calls.map(_._2.stripPrefix("HardwareObject."))
-    assert(used.distinct.size == used.size, s"two drivers take the same handle: $calls")
+    val hoStatics = """\bstatic\s+(?!final)[\w\[\]]+\s+\w+\s*[;=,]""".r.findAllIn(ho).toList
+    assert(hoStatics.isEmpty, s"HardwareObject keeps static fields -- a handle table that knows its subclasses: $hoStatics")
+    val files = Files.walk(Paths.get("java")).iterator().asScala
+      .filter(p => p.toString.endsWith(".java") && !p.toString.contains("/build/")).map(_.toString).toList
+    val callers = files.filter(f => """\bmake\(new \w+\(\)""".r.findFirstIn(code(src(f))).isDefined
+                                    && code(src(f)).contains("extends HardwareObject"))
+    assert(callers.size >= 8, s"expected the hw drivers among the make() callers, found $callers")
+    for (f <- callers) {
+      val c = code(src(f))
+      val cls = c.substring(c.indexOf("extends HardwareObject"))
+      // A handle is HANDLE_SIZE words, not two: checkcast reads its type word
+      // (3), and with two words reserved that was the next static.
+      val firstInts = """\bstatic\s+int\s+([\w\s,]+);""".r.findFirstMatchIn(cls).map(_.group(1).split(",").map(_.trim).toList)
+      val want = "handle" :: (1 until jop.memory.HandleLayout.SIZE).map(i => s"handle$i").toList
+      assert(firstInts.contains(want), s"$f: the first static ints are $firstInts, not a whole handle $want")
+      val calls = """\bmake\(new \w+\(\),[^;]*;""".r.findAllIn(c).toList
+      assert(calls.forall(_.contains("Native.rdIntMem(Const.RAM_CP)")),
+        s"$f: make() not given the driver's own constant pool: $calls")
+    }
+    // jop.io.IOFactory builds three (idx 0-2) in its own statics.
+    val iof = code(src("java/runtime/src/jop/com/jopdesign/io/IOFactory.java"))
+    val iofInts = """\bstatic\s+int\s+([\w\s,]+);""".r.findAllMatchIn(iof).take(3).flatMap(_.group(1).split(",")).size
+    assert(iofInts == 3 * jop.memory.HandleLayout.SIZE, s"IOFactory reserves $iofInts handle words for its three handles")
+    // JVMHelp writes every word of a handle, at idx * HANDLE_SIZE.
+    val help = code(src("java/runtime/src/jop/com/jopdesign/sys/JVMHelp.java"))
+    assert(help.contains("idx*Const.HANDLE_SIZE") && help.contains("p+Const.HANDLE_TYPE"),
+      "JVMHelp's hardware handles are not whole handles at idx * HANDLE_SIZE")
   }
 
   test("the RTL decodes each map by name") {

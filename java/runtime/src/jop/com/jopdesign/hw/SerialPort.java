@@ -21,8 +21,13 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 public final class SerialPort extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 	
 	// Some constants for the status port
 	public static final int MASK_TDRE = 1;
@@ -32,7 +37,7 @@ public final class SerialPort extends HardwareObject {
 	public static final int PARITY_ODD = 1;
 	public static final int PARITY_EVEN = 3;
 	
-	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_UART, HardwareObject.H_SERIAL);
+	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_UART, Native.rdIntMem(Const.RAM_CP));
 	
 	public volatile int status;
 	public volatile int data;

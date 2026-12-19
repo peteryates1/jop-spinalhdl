@@ -5,6 +5,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Hardware object for the Ethernet MAC (BmbEth).
@@ -21,6 +22,10 @@ import com.jopdesign.sys.Const;
  *   +4  rxStats         R: error[7:0], drop[15:8] (auto-clear on read)
  */
 public final class EthMac extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 
 	// Status bits (read)
 	// The map is jop.io.MacRegs, by way of Const (status item 211).
@@ -41,7 +46,7 @@ public final class EthMac extends HardwareObject {
 	public static EthMac getInstance() {
 		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
-			instance = (EthMac) make(new EthMac(), Const.IO_ETH, H_ETH);
+			instance = (EthMac) make(new EthMac(), Const.IO_ETH, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 

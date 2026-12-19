@@ -21,6 +21,7 @@
 package com.jopdesign.hw;
 
 import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
 
 /**
  * Representation of the system device (sc_sy.vhd)
@@ -29,12 +30,16 @@ import com.jopdesign.sys.Const;
  */
 
 public final class SysDevice extends HardwareObject {
+
+	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
+	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
+	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 	
 	private static SysDevice instance = null;
 	
 	public static SysDevice getInstance() {
 		if(instance==null)
-			instance = (SysDevice) make(new SysDevice(), Const.IO_SYS_DEVICE, H_SYS);
+			instance = (SysDevice) make(new SysDevice(), Const.IO_SYS_DEVICE, Native.rdIntMem(Const.RAM_CP));
 		return instance;
 	}
 	
