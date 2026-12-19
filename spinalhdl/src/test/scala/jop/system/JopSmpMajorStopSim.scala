@@ -7,6 +7,7 @@ package jop.system
 
 import jop.config._
 import jop.utils.{JopFileLoader, JopSimDefaults, SimApp}
+import jop.sim.SimLoop
 import spinal.core._
 import spinal.core.sim._
 
@@ -64,9 +65,9 @@ object JopSmpMajorStopSim extends App {
       var start, cycle = 0
       var wEarly = 0L
       var done = false
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
         if (dut.io.uartTxValid.toBoolean) {
           val ch = dut.io.uartTxData.toInt
           val c = if (ch >= 32 && ch < 127) ch.toChar else if (ch == 10) '\n' else '.'
