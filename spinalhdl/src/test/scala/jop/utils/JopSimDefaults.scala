@@ -60,8 +60,55 @@ object JopSimDefaults {
       println("Sim X-state: RANDOM (JOP_SIM_XINIT=random) — expect seed-dependent failures")
     else
       println("Sim X-state: zeroed (--x-initial 0; set JOP_SIM_XINIT=random to randomise)")
-    xInitial(SimConfig).workspacePath(workspace)
+    defaults(SimConfig).workspacePath(workspace)
   }
+
+  /** Everything every sim should get: the X-state defence and the model cache.
+    * `TestVectorUtils.simWave`, which the unit tests build on, applies it too. */
+  def defaults(config: SpinalSimConfig): SpinalSimConfig = cachedModels(xInitial(config))
+
+  /** Where compiled Verilator models are kept for reuse, for every sim.
+    *
+    * WHAT IT CACHES, AND WHAT DECIDES A HIT. SpinalSim already had this on by
+    * default, in `<workspace>/.cache`. `VerilatorBackend` hashes (SHA-1) the
+    * Verilator version, its flags (`--x-initial 0` included), the toplevel name,
+    * the cache path and the CONTENT of every generated file -- the Verilog and
+    * the `.bin` memory images it `$readmem`s, so a different app image is a
+    * different entry -- and keeps the compiled `.so` under that hash. A hit
+    * copies the `.so` back and skips Verilator and the C++ build (4-20 s a
+    * model on a CI runner). Any change to the RTL changes the Verilog and
+    * therefore the hash: a stale model cannot be picked up. NOT hashed: the C++
+    * compiler and `SPINAL_VERILATOR_FLAGS` -- CI keys its copy of the cache on
+    * the runner image for the first; nothing here sets the second.
+    *
+    * WHY ONE PATH. 24 of the unit tests' workspaces default to ./simWorkspace,
+    * the rest to `workspace`; with the default each kept its own cache. One
+    * named directory is one thing for CI to save and restore between runs.
+    *
+    * WHY NO REPO HASH. SpinalHDL writes `// Git hash : <HEAD>` into every
+    * Verilog header, so ANY commit -- a CI or docs change -- changed every
+    * model's hash and nothing survived from one CI run to the next (measured
+    * 2026-12-19: an empty commit turned a hit into a 3.4 s recompile of
+    * JopCoreTestHarness). The generator line, with SpinalHDL's version, stays.
+    * A sim that later replaces the SpinalConfig (`.withConfig(...)`) gets the
+    * header back, and with it a per-commit cache -- correct, only slower.
+    *
+    * CONCURRENCY. SpinalSim locks the cache only within one JVM. Two sims in
+    * one tree at once were already unsafe without it (both write
+    * `<workspace>/tmp/job_1` and the same `<workspace>/<toplevel>`), which is
+    * why sbt runs are serialised per tree; separate clones have separate caches.
+    */
+  // lazy: `workspace` is initialised further down this object.
+  lazy val modelCache: String = s"$workspace/.cache"
+
+  /** Least-recently-used entries past this many are deleted. A CI run of the
+    * unit tests compiles ~80 distinct models; SpinalSim's default of 100 left
+    * little room for a second commit's. A model's `.so` is 0.1-5 MB. */
+  val modelCacheEntries: Int = 300
+
+  def cachedModels(config: SpinalSimConfig): SpinalSimConfig =
+    config.cachePath(modelCache).maxCacheEntries(modelCacheEntries)
+      .withConfig(config._spinalConfig.copy(headerWithRepoHash = false))
 
   /** Where Verilator workspaces go.
     *

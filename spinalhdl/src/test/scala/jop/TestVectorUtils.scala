@@ -66,7 +66,8 @@ object TestVectorUtils {
     // not a register (item 45, BytecodeFetchStageTest). An FPGA powers up
     // at zero; this makes the simulator agree. JOP_SIM_XINIT=random restores
     // the randomisation for deliberately hunting missing resets.
-    val base = jop.utils.JopSimDefaults.xInitial(config)
+    // And the shared model cache (JopSimDefaults.cachedModels).
+    val base = jop.utils.JopSimDefaults.defaults(config)
     if (sys.env.getOrElse("SIM_WAVE", "0") == "1") base.withFstWave
     else base
   }
