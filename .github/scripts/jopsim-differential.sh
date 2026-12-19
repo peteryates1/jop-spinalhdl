@@ -46,7 +46,10 @@ mkdir -p build/sim-logs
 
 # CLK_HZ: the clock both sides count microseconds from (default 100 MHz).
 clk="${CLK_HZ:-100000000}"
-java -Dclkfreq="$clk" -cp "$jopsim_jar" com.jopdesign.tools.JopSim "$image" "$budget" > "$js_log" 2>&1
+# jopsim.stopat: JopSim stops at the verdict line, as the RTL sim does. Only
+# lines up to it are compared, and TimerIntTest and StackLimitTest never exit:
+# without it JopSim ran each on to the whole budget, ~3.3 min on a CI runner.
+java -Dclkfreq="$clk" -Djopsim.stopat="$want" -cp "$jopsim_jar" com.jopdesign.tools.JopSim "$image" "$budget" > "$js_log" 2>&1
 rc=$?
 [ $rc -eq 0 ] || { tail -n 20 "$js_log"; echo "FAIL: JopSim exited $rc"; exit 1; }
 

@@ -33,6 +33,14 @@ public class IOSimMin {
 	protected static String exitStr = "JVM exit!";
 	protected char[] exitBuf = new char[exitStr.length()];
 
+	// -Djopsim.stopat=<line>: stop, as at "JVM exit!", once the program has
+	// printed exactly this line. The JopSim/RTL differentials compare output
+	// only up to a verdict line, and TimerIntTest and StackLimitTest never
+	// exit: without this JopSim ran on to its 400M-bytecode budget after the
+	// verdict -- 68-76 s here, ~3.3 min on a CI runner, three times a run.
+	protected static final String stopAt = System.getProperty("jopsim.stopat");
+	protected final StringBuilder stopLine = new StringBuilder();
+
 	protected int cpuId;
 	protected static int cpuCnt = 1;
 	protected static boolean startCMP = false;
@@ -228,6 +236,14 @@ public class IOSimMin {
 			exitBuf[exitBuf.length - 1] = (char) val;
 			if (new String(exitBuf).equals(exitStr)) {
 				JopSim.exit();
+			}
+			if (stopAt != null) {
+				if (val == '\n') {
+					if (stopLine.toString().equals(stopAt)) JopSim.exit();
+					stopLine.setLength(0);
+				} else if (val != '\r') {
+					stopLine.append((char) val);
+				}
 			}
 			break;
 		case Const.IO_INT_ENA:
