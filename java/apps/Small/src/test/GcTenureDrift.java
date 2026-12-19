@@ -56,6 +56,12 @@ public class GcTenureDrift {
 	}
 
 	public static void main(String[] args) {
+		run(ROUNDS);
+	}
+
+	/** The measurement, over `rounds` rounds. GcTenureDriftRtl runs fewer, on
+	 *  the RTL, where JopSim's 20,000 would take half an hour (status item 205). */
+	static void run(int rounds) {
 		JVMHelp.wr("GcTenureDrift\n");
 		data = new int[32];          // the one live array, in place for both readings
 		// FULL COLLECTIONS IN PAIRS. On JopSim free memory alternates by 644 B
@@ -70,7 +76,7 @@ public class GcTenureDrift {
 		int minor0 = GC.gcMinorCount, major0 = GC.gcMajorCount;
 
 		int low = f0;
-		for (int round = 0; round < ROUNDS; ++round) {
+		for (int round = 0; round < rounds; ++round) {
 			// GcStressTest's round: ten int[32], all garbage by the next one
 			for (int i = 0; i < 10; ++i) {
 				data = new int[32];

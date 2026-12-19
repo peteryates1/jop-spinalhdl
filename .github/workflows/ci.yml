@@ -1114,7 +1114,7 @@ jobs:
           small() { for a in "$@"; do make -C java/apps/Small APP_NAME=$a APP_PKG=test || exit 1; done; }
           case "${{ matrix.group }}" in
             gc)
-              small GenBarrierTest GcTenureDrift ;;
+              small GenBarrierTest GcTenureDrift GcTenureDriftRtl ;;
             differentials)
               small TimerIntTest StackLimitTest ExcIntTest ArrayCastTest IntHandlerGcTest
               make -C java/apps/InterruptTest
@@ -1403,6 +1403,18 @@ jobs:
           .github/scripts/check-image-constants.sh \
             build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
             build/ep4cgx150Serial/java/apps/Small/GcTenureDrift.jop
+
+      # The same leak check ON THE RTL (status item 205). The GC differential
+      # masks the retention fields -- stale stack words make them differ
+      # between JopSim and the board by design -- so a change that made the RTL
+      # keep dead objects would pass it. 4,000 rounds, ~91 M cycles. Proved
+      # red with one array kept every 100 rounds: LEAK 12168, exit 1.
+      - name: GC tenure drift is recovered, no leak (RTL)
+        if: matrix.group == 'gc'
+        run: |
+          sbt "Test/runMain jop.system.JopGenGcAppSim Small GcTenureDriftRtl \"TENURE DRIFT RECOVERED\" 200000000" 2>&1 | tee tenure-drift-rtl.log
+          grep -a -E 'f=|drift|minor|LEAK|RECOVERED' tenure-drift-rtl.log
+          grep -q 'PASS: GcTenureDriftRtl printed "TENURE DRIFT RECOVERED"' tenure-drift-rtl.log
 
       - name: GC tenure drift is recovered, no leak (JopSim)
         if: matrix.group == 'gc'

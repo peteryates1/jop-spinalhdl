@@ -104,15 +104,21 @@ public class IOSimMin {
 
 	/** -Djopsim.stackdump=FILE: at every IO_GC_MUTATOR read (the collector,
 	 *  just before it scans its roots) append the stack words that are in
-	 *  stack RAM on the board -- STACK_OFF up to sp-2, since A and B hold the
-	 *  top two -- one dump per line. JopGenGcAppSim writes the same from the
+	 *  stack RAM on the board -- STACK_OFF up to sp-3: A and B hold the top
+	 *  two, and the read's own address operand is still on JopSim's stack --
+	 *  one dump per line. JopGenGcAppSim writes the same from the
 	 *  RTL's stack RAM, so the two can be diffed (status item 205). */
 	private static final String STACK_DUMP = System.getProperty("jopsim.stackdump");
 	private static int stackDumpN;
 
 	private void stackDump() {
 		if (STACK_DUMP == null || js == null) return;
-		int top = js.getSP() - 2;
+		// - 3, not - 2: JopSim performs the read while the address is still on
+		// its operand stack; the board's microcode has popped it when the
+		// memory controller sees the read, which is where JopGenGcAppSim
+		// samples. With - 2 every dump was one word long -- the frame's saved
+		// cp, which the board holds in B at that cycle (status item 205).
+		int top = js.getSP() - 3;
 		StringBuilder sb = new StringBuilder();
 		sb.append(stackDumpN++).append(" sp=").append(top);
 		for (int k = Const.STACK_OFF; k <= top; ++k) sb.append(' ').append(js.stack[k]);
