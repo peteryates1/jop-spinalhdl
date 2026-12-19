@@ -69,38 +69,52 @@ object JopGenGcAppSim extends App {
       var done = false
       val shadow = ramData.map(_.toLong & 0xffffffffL).toArray.padTo(1 << 16, 0L)
       val stk = dut.jopCore.pipeline.stack
+      val mc = dut.jopCore.memCtrl.io
       var dumpN = 0
-      while (cycle < maxCycles && !done) {
-        // The RAM write at this edge uses the values sampled before it.
-        val wEn = dumpArg.isDefined && stk.wrEnaDly.toBoolean
-        val wAddr = if (wEn) stk.wrAddrDly.toInt else 0
-        val wData = if (wEn) stk.mmux.toLong else 0L
-        dut.clockDomain.waitSampling()
-        cycle += 1
-        if (wEn) shadow(wAddr) = wData
-        dumpArg.foreach { f =>
-          val mc = dut.jopCore.memCtrl.io
-          if (mc.ioRd.toBoolean && mc.ioAddr.toInt == 0xF3) {   // IO_GC_MUTATOR (-13)
-            val top = dut.io.debugSp.toInt
-            val sb = new StringBuilder(s"$dumpN sp=$top")
-            for (k <- 64 to top) sb.append(' ').append(shadow(k).toInt)
-            val w = new java.io.FileWriter(f, true); w.write(sb.append('\n').toString); w.close()
-            dumpN += 1
+      // The stack RAM's write at an edge uses the values sampled before it:
+      // the edge's own callback applies what the previous one latched.
+      var wEn = false
+      var wAddr = 0
+      var wData = 0L
+      def latchWrite(): Unit = {
+        wEn = dumpArg.isDefined && stk.wrEnaDly.toBoolean
+        wAddr = if (wEn) stk.wrAddrDly.toInt else 0
+        wData = if (wEn) stk.mmux.toLong else 0L
+      }
+      latchWrite()
+      // A callback per sampling edge, not a thread that waits for each one:
+      // a SpinalSim thread switch per cycle was two thirds of the run time
+      // (GenBarrierTest's 67.1M cycles: 626 s as a waitSampling loop, 199 s
+      // as this, every output line and stackdump word the same).
+      dut.clockDomain.onSamplings {
+        if (cycle < maxCycles && !done) {
+          cycle += 1
+          if (wEn) shadow(wAddr) = wData
+          dumpArg.foreach { f =>
+            if (mc.ioRd.toBoolean && mc.ioAddr.toInt == 0xF3) {   // IO_GC_MUTATOR (-13)
+              val top = dut.io.debugSp.toInt
+              val sb = new StringBuilder(s"$dumpN sp=$top")
+              for (k <- 64 to top) sb.append(' ').append(shadow(k).toInt)
+              val w = new java.io.FileWriter(f, true); w.write(sb.append('\n').toString); w.close()
+              dumpN += 1
+            }
           }
-        }
-        if (dut.io.uartTxValid.toBoolean) {
-          val c = dut.io.uartTxData.toInt
-          if (c == 10) {
-            val line = cur.toString
-            cur.clear()
-            println(line)
-            lines += line
-            if (line == want || line.contains("FAIL") || line.contains("JVM exit!")) done = true
-          } else if (c >= 32 && c < 127) {
-            cur.append(c.toChar)
+          if (dut.io.uartTxValid.toBoolean) {
+            val c = dut.io.uartTxData.toInt
+            if (c == 10) {
+              val line = cur.toString
+              cur.clear()
+              println(line)
+              lines += line
+              if (line == want || line.contains("FAIL") || line.contains("JVM exit!")) done = true
+            } else if (c >= 32 && c < 127) {
+              cur.append(c.toChar)
+            }
           }
+          if (dumpArg.isDefined) latchWrite()
         }
       }
+      waitUntil(cycle >= maxCycles || done)
       if (cur.nonEmpty) lines += cur.toString
 
       new java.io.File(outPath).getParentFile.mkdirs()
