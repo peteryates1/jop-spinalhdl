@@ -66,6 +66,16 @@ public class Jopa {
 	/** length of microcode instruction including nxt and opd */	
 	static final int DATABITS = Instruction.INSTLEN+2;
 	static final int CONST_ADDR = 32;
+	/**
+	 * The scratch area: variables at 0..CONST_ADDR-1, constants at
+	 * CONST_ADDR..SCRATCH_LEN-1. The Java stack starts at SCRATCH_LEN
+	 * (Const.STACK_OFF, StackStage's scratchSize), and ld/st/ldi carry a 5-bit
+	 * operand, so each area holds 32 (status item 52;
+	 * JavaToolConstantsTest holds these to the hardware's values).
+	 */
+	static final int SCRATCH_LEN = 64;
+	static final int MAX_VARS = CONST_ADDR;
+	static final int MAX_CONSTS = SCRATCH_LEN - CONST_ADDR;
 	static final int VER_ADDR = 96-2;
 	static final int RAM_LEN = 256;
 	static final int ROM_LEN = 1<<ADDRBITS;
@@ -308,6 +318,10 @@ public class Jopa {
 						if (symMap.containsKey(l.symVal)) {
 							error(in, "symbol "+l.symVal+" allready defined");
 						} else {
+							if (memcnt >= MAX_VARS) {
+								error(in, "too many variables: "+(memcnt+1)
+									+" (the scratch area holds "+MAX_VARS+", at 0.."+(MAX_VARS-1)+")");
+							}
 							symMap.put(l.symVal, Integer.valueOf(memcnt++));
 							varList.add(l.symVal);
 						}
@@ -512,6 +526,10 @@ public class Jopa {
 							if (constMap.containsKey(i)) {
 								addr = constMap.get(i);
 							} else {
+								if (constMap.size() >= MAX_CONSTS) {
+									error(in, "too many constants: "+(constMap.size()+1)
+										+" (the scratch area holds "+MAX_CONSTS+", at "+CONST_ADDR+".."+(SCRATCH_LEN-1)+")");
+								}
 								addr = Integer.valueOf(constMap.size());
 								constMap.put(i, addr);
 								constList.add(i);
@@ -623,7 +641,7 @@ public class Jopa {
 			line += "--\n\n";
 			ram.write( line );
 			
-			if (constMap.size()>VER_ADDR-CONST_ADDR) {
+			if (constMap.size()>MAX_CONSTS) {
 				error(in, "too many constants: "+constMap.size());
 				return;
 			}

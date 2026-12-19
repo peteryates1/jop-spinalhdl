@@ -23,6 +23,8 @@ package com.jopdesign.tools;
 import java.util.*;
 import java.text.*;
 
+import com.jopdesign.sys.Const;
+
 public class Cache {
 
 	static final int MAX_BC = 1024;		// per function
@@ -52,11 +54,13 @@ public class Cache {
 		mem = main;
 		sim = js;
 
-		// The hardware's default: 8 KB in 64 blocks (JopCoreConfig jpcWidth 13,
-		// blockBits 6; status item 37). JopSim had 4 KB in 16, so its cache
-		// misses -- and the cycles they cost -- were not the board's (item 189).
-		// -Dmcache=<KB>,<blocks> for another geometry.
-		String g = System.getProperty("mcache", "8,64");
+		// The method cache the preset builds, from its generated Const (status
+		// item 52): it was a literal "8,64", the default geometry, wrong for
+		// any preset that changes it (item 53's SMP step-down). JopSim had
+		// 4 KB in 16 before that, so its misses -- and the cycles they cost --
+		// were not the board's (item 189). -Dmcache=<KB>,<blocks> overrides.
+		String g = System.getProperty("mcache",
+			(Const.METHOD_CACHE_BYTES / 1024) + "," + Const.METHOD_CACHE_BLOCKS);
 		int kb = Integer.parseInt(g.substring(0, g.indexOf(',')));
 		int blocks = Integer.parseInt(g.substring(g.indexOf(',') + 1));
 		test.add(new VarBlockCache(main, js, kb, blocks, false));

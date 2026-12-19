@@ -213,8 +213,10 @@ public class JOPModel implements ProcessorModel {
 
     @Override
     public int getMaxMethodSize() {
-        // TODO get this from cache config
-        return 512;
+        // In BYTES, as JVMModel's and JamuthModel's 65535 (the classfile
+        // limit): the linker's generated limit for this preset (status item
+        // 52; it was a hand-kept 512, the old cache's size in WORDS).
+        return com.jopdesign.build.LinkerConfig.methodMaxSize();
     }
 
     @Override

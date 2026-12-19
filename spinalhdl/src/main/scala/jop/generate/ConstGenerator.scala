@@ -106,6 +106,9 @@ object ConstGenerator {
     // The MINIMUM across cores: a heterogeneous SMP image must run on all of
     // them, so the smallest cache sets the limit.
     val minJpcWidth = allCores.map(_.jpcWidth).min
+    // The method cache JopSim models: the first system's (one system is what
+    // JopSim simulates), after resolvedSystems' board step-down.
+    val mcCore = config.resolvedSystems.head.coreConfig
     val hwMethodMaxWords = math.min(1 << (minJpcWidth - 2), 1023)
     // NOTE: methodMaxWords below must agree with ConstGenerator.methodMaxWords,
     // which the linker properties use. Same expression, deliberately not a
@@ -305,6 +308,11 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	 * hardware ceiling ${hwMethodMaxWords * 4} bytes${if (methodMaxWords < hwMethodMaxWords) s", capped to ${methodMaxWords * 4} by methodMaxSizeOverride" else ""}.
          |	 */
          |	public static final int METHOD_MAX_SIZE = ${methodMaxWords * 4};
+         |	/** The method cache this build gives its first system's cores, as
+         |	 *  JopSim models it (status item 52): 2^jpcWidth bytes in
+         |	 *  2^blockBits blocks, after the board's SMP step-down (item 53). */
+         |	public static final int METHOD_CACHE_BYTES = ${1 << mcCore.jpcWidth};
+         |	public static final int METHOD_CACHE_BLOCKS = ${1 << mcCore.blockBits};
          |	/** Locals and args are 5-bit fields in the method struct's word2
          |	 *  (`cpoolAddress << 10 | mreallocals << 5 | margs`), so 31 is a FORMAT
          |	 *  limit, not a cache one. Changing it means changing that packing and

@@ -58,7 +58,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 6. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
 7. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
 8. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-9. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+9. **[#211](#item-211)** — The Ethernet and VGA drivers (`EthMac.java`, `VgaText.java`, `VgaDma.java`) restate their RTL's register bits by hand, and nothing ties the copies (SdNative's are checked). One definition per register map, as item 192 did for Sys
 10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
 11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
 12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
@@ -127,7 +127,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
 - **[41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not; on DDR2 the 4-core misses too (2026-10-12)
 - **[42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-- **[52](#item-52)** — The Java tools duplicate the hardware config by hand — three stale copies found while documenting item 51
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
 - **[56](#item-56)** — WBNI: derive the hardware config from the application. JOPizer static profile done; the measurement framework is the bulk
@@ -139,6 +138,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[205](#item-205)** — JopSim's stack is bytecode-level; the stale words a conservative scan reads differ from the board's at every collection
 - **[209](#item-209)** — the clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently
 - **[210](#item-210)** — the Wukong's console drops or swaps bytes at 2 Mbaud, in every SmpGcTest run; once in five it garbled the verdict
+- **[211](#item-211)** — the Ethernet and VGA drivers restate their RTL's register bits, and nothing ties the copies
 
 ### Closed
 
@@ -177,6 +177,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-49"></a>~~**[49](status/item-49.md)**~~ — ~~The UART divided the clock by an integer, so the baud was only right on lucky clocks~~ — **FIXED** (`UartBaudTick`)
 - <a id="item-50"></a>~~**[50](status/item-50.md)**~~ — Memory-stall profile on real memory, on hardware — DONE. Four boards, plus the dual-system run: the L2 as built is worth 3-5 %
 - <a id="item-51"></a>~~**[51](status/item-51.md)**~~ — Method cache — **CLOSED 2026-08-23. DEFAULT 8 KB/64 blocks, +35 % Kfl / +27.7 % UdpIp on four boards** (DDR2, SDR, DDR3; Quartus/Vivado/nextpnr). Fragmentation, not capacity. Both design options it left open were measured away; the remainder became [54](#item-54) and [55](#item-55)
+- <a id="item-52"></a>**[52](status/item-52.md)** — ~~The Java tools duplicate the hardware config by hand — three stale copies found while documenting item 51~~ — CLOSED 2026-12-19: JOPConfig's cache copies and JOPizer's method limit deleted (dead), JOPModel returns the linker's generated limit, JopSim's method cache defaults to the preset's generated geometry, Jopa's widths and scratch area and JopSim's harness memory are checked; Jopa refuses a 33rd variable or constant by name. Microcode identical, six differentials pass. Guard: `JavaToolConstantsTest`, `check-microcode-toolchain.sh`
 - <a id="item-53"></a>**[53](status/item-53.md)** — ~~the 8 KB method cache default broke 4-core Wukong SMP fit~~ — CLOSED 2026-12-13: at HEAD the 4-core defaults are bound by the compute units (the DCU ~5,300 LUTs/core), not the method cache -- `wukongSmp`'s own 15/6 + double:java is the way, 4 cores its ceiling; the measured rule is the method cache at 14/5 from 8 cores on the Wukong, which takes `wukongDdr3Smp 8` from -0.112 to +0.042 ns; SmpGcTest `SMPGC OK` x2 on the board at 8 cores. Guard: `SmpMethodCacheTest`
 - <a id="item-57"></a>~~**[57](status/item-57.md)**~~ — The XDC/QSF generators exist and nothing uses them — DONE 2026-08-31; every board reads generated constraints, and the tracked files are now ConstraintDriftTest's oracles
 - <a id="item-58"></a>~~**[58](status/item-58.md)**~~ — `source` inside an XDC was silently ignored by Vivado — **CLOSED 2026-10-12**: the GMII constraints are generated and the shared files deleted
@@ -727,85 +728,6 @@ leaving it out kept the first implementation tractable. Pure throughput, no
 correctness impact.
 
 
-<a id="item-52"></a>
-
-### Item 52 — The Java tools duplicate the hardware config by hand, and the copies are silently stale
-
-**How this surfaced.** Item 51 changed one number in one place —
-`JopCoreConfig.jpcWidth` 11 -> 13, `blockBits` 4 -> 6. Documenting that change
-turned up **three** hand-maintained copies of the same geometry in the Java
-tree, none of which moved with it, and none of which anything checks:
-
-| copy | file | held | should be |
-|---|---|---|---|
-| `CACHE_BLOCKS` | `JOPConfig.java` | 16 | 64 |
-| `CACHE_SIZE_WORDS` | `JOPConfig.java` | 1024 | 2048 |
-| `getMaxMethodSize()` | `JOPModel.java` | `return 512;` | unclear — see below |
-
-The first two are corrected as of 2026-08-20. **That is a patch, not a fix**,
-and the next configuration change will break them again.
-
-**Why it is worth an item rather than a shrug.** `CACHE_SIZE_WORDS` was
-*already* wrong before item 51 — it declared 1024 against a hardware 512. That
-error had been in the tree for years and was harmless by luck: it overstated the
-cache, but in the direction that made WCET analysis pessimistic. After item 51
-the same stale 1024 understates a 2048-word cache, and a WCET bound computed
-from it would be **unsound** rather than merely loose. The value did not change;
-the direction of its wrongness did, because the hardware moved past it. A
-duplicated constant is not a small problem in a WCET tool — being conservative
-by accident is not the same as being conservative.
-
-Nothing in the current build flow reads any of them, which is the only reason
-this has been survivable: `CACHE_BLOCKS` and `CACHE_SIZE_WORDS` are registered
-in `jopOptions[]` but the `JOPConfig` constructor never reads them into a field
-and there is no getter, and `getMaxMethodSize()` has no caller anywhere in
-`java/tools`. They are dead today and wrong today. The failure mode is someone
-wiring up the WCET analyser later and inheriting the drift without ever seeing
-it happen.
-
-**`getMaxMethodSize()` is left alone deliberately.** It carries its own
-`// TODO get this from cache config` and its unit is ambiguous: JOP returns
-512, which matched the *old* cache capacity in WORDS, while `JVMModel` and
-`JamuthModel` both return 65535, which is the classfile limit in BYTES. One of
-those readings is wrong and the code does not say which. Guessing a new number
-for a WCET input is worse than leaving a stale one next to a TODO, so it stays
-until someone establishes the unit.
-
-**Note the constraint inverted.** Method size used to be bound by the cache
-(`min(1024, 512) = 512` words); it is now bound by `METHOD_SIZE_BITS`
-(`min(1024, 2048) = 1024`). Any code or analysis carrying "the cache is the
-limit" is now wrong — see
-[architecture/constant-dependencies.md](architecture/constant-dependencies.md)
-section 3.
-
-#### What to build instead
-
-Two configs, not one hand-edited set:
-
-1. **A generated config per preset.** `JopCoreConfig` is already the single
-   source of truth in the SpinalHDL tree; emit the Java-side constants from it
-   at generation time, the way `DramPllGen` now emits the PLL rather than
-   having it hand-edited in `dram_pll.vhd` (see the EP4CGX150 PLL trap in
-   section 8 — same species of bug, already solved once here).
-2. **A checked-in default** for tools run without a preset, so `java/tools`
-   still builds and runs standalone.
-
-[architecture/configuration-driven-plan.md](architecture/configuration-driven-plan.md)
-section 3c already proposes exactly this (`JopSimConfig.java` generated from
-`JopCoreConfig`, then `JopSim.java` and `JOPConfig.java` importing from it).
-That plan predates item 51 and was never executed; item 51 is the evidence for
-why it should be. The plan's own example values were themselves stale (`// 16`,
-`// 512`) and were corrected on 2026-08-20 — a plan to stop hand-maintaining
-constants, whose constants had to be hand-maintained.
-
-**Minimum acceptable outcome** if the full generator is too much: a build-time
-cross-check that fails loudly when the Java copies and `JopCoreConfig` disagree.
-The drift is only dangerous because it is silent. `constant-dependencies.md`
-lists several other pairs with "NO LINK" against them (`METHOD_SIZE_BITS` vs
-`MAX_BC`, `pcWidth` vs `Jopa.ADDRBITS`, `ramWidth` vs `Jopa.RAM_LEN`), so a
-general checker would pay for itself well beyond the method cache.
-
-
 <a id="item-54"></a>
 
 ### Item 54 — Statics are Kfl's largest stall category (41 %) and no cache touches them
@@ -1005,6 +927,22 @@ If a call and return came down from ~130 cycles to ~30, Kfl would run about
 
 Measure both in simulation before choosing a remedy.
 
+
+<a id="item-211"></a>
+
+### Item 211 — The Ethernet and VGA drivers restate their RTL's register bits, and nothing ties the copies
+
+**Filed 2026-12-19** from item 52's audit. `EthMac.java` (`STATUS_TX_FLUSH`,
+`STATUS_TX_READY`, `STATUS_RX_FLUSH`, `STATUS_RX_VALID`, `CTRL_*`),
+`VgaText.java` and `VgaDma.java` in `java/runtime/src/jop/com/jopdesign/hw/`
+define their devices' register bits by hand, against `jop/io/Eth.scala`,
+`VgaText.scala` and `VgaBmbDma.scala`. `SdNative.java`'s status bits are
+already held to the RTL (`SdNativeTest`, "SdNative_java_status_bits_match_rtl");
+the other three have no such check, so an RTL change to a bit compiles,
+boots, and drives the device wrong.
+
+The fix is item 192's pattern: one definition per register map, the RTL and
+`ConstGenerator` (or a test) holding the Java side to it.
 
 <a id="item-56"></a>
 

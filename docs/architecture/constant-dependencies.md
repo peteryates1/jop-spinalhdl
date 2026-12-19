@@ -712,16 +712,16 @@ Board oscillator
   │           │
   │           └─→ JopCoreConfig
   │                 ├─→ pcWidth=12 ──→ ROM depth (4096)
-  │                 │     └─→ Jopa.ADDRBITS (NO LINK)
+  │                 │     └─→ Jopa.ADDRBITS (JavaToolConstantsTest)
   │                 ├─→ instrWidth=10 ──→ decode bit slices
-  │                 │     └─→ Instruction.INSTLEN (NO LINK)
+  │                 │     └─→ Instruction.INSTLEN (JavaToolConstantsTest)
   │                 ├─→ jpcWidth=13 ──→ JBC RAM depth
   │                 │     └─→ MethodCache(jpcWidth, blockBits)
-  │                 │           └─→ METHOD_SIZE_BITS (NO LINK to MAX_BC)
-  │                 │           └─→ JOPConfig.CACHE_SIZE_WORDS (NO LINK)
+  │                 │           └─→ Const.METHOD_MAX_SIZE, linker properties (generated)
+  │                 │           └─→ Const.METHOD_CACHE_BYTES/BLOCKS (generated; JopSim's default)
   │                 ├─→ ramWidth=8 ──→ stack depth (256)
-  │                 │     └─→ Jopa.RAM_LEN (NO LINK)
-  │                 │     └─→ STACK_OFF=64 (NO LINK to Const.java)
+  │                 │     └─→ Jopa.SCRATCH_LEN = Const.STACK_OFF (JavaToolConstantsTest)
+  │                 │     └─→ STACK_OFF=64 (generated into Const.java)
   │                 ├─→ BytecodeConfig ──→ jump table patching
   │                 │     └─→ Instruction.java (NO LINK)
   │                 │     └─→ jvm.asm (NO LINK)
@@ -740,33 +740,35 @@ Board oscillator
   │     ├─→ addressWidth=24 ──→ BMB address width
   │     ├─→ mainMemSize ──→ usableMemWords
   │     │     └─→ stackRegionWordsPerCore ──→ spill base addr
-  │     │           └─→ Startup.java heap end (NO LINK)
+  │     │           └─→ Startup.java heap end (IO_MEM_SIZE, read at boot)
   │     └─→ JopIoSpace
-  │           ├─→ SYS_BASE=0xF0 ──→ microcode (HARDCODED)
-  │           ├─→ UART_BASE=0xEE ──→ microcode (HARDCODED)
+  │           ├─→ SYS_BASE=0xF0 ──→ microcode (generated io.inc, item 192)
+  │           ├─→ UART_BASE=0xEE ──→ microcode (generated io.inc, item 192)
   │           └─→ IoAddressAllocator ──→ ConstGenerator ──→ Const.java
   │
   ├─→ SpinalHDL device RTL (Eth, SdNative, VgaText, ...)
-  │     └─→ Register bit definitions (NO LINK to Java drivers)
+  │     └─→ Register bit definitions (SdNative: SdNativeTest; Eth, VGA: NO LINK, item 211)
   │           └─→ EthMac.java, SdNative.java, VgaText.java, VgaDma.java
   │
   └─→ Java Toolchain
         ├─→ Jopa (assembler)
-        │     ├─→ ADDRBITS=12 (NO LINK to pcWidth)
-        │     ├─→ RAM_LEN=256 (NO LINK to ramWidth)
-        │     └─→ ROM_LEN=4096 (NO LINK to pcWidth)
+        │     ├─→ ADDRBITS=12 = pcWidth (JavaToolConstantsTest; ROM_LEN follows)
+        │     ├─→ SCRATCH_LEN=64: 32 vars + 32 consts, each refused past 32
+        │     │     (check-microcode-toolchain.sh); RAM_LEN only sizes the image
         ├─→ JOPizer (linker)
-        │     ├─→ METHOD_MAX_SIZE=2048 (NO LINK to cache size)
-        │     └─→ ClassStructConstants (NO LINK to GC.java)
+        │     ├─→ LinkerConfig.methodMaxSize (generated linker properties)
+        │     └─→ class/handle layout (ClassLayout, HandleLayout: items 119, 138)
         ├─→ JopSim (simulator)
-        │     ├─→ MAX_MEM=262144 (NO LINK to mainMemSize)
-        │     └─→ JOPConfig cache/timing (NO LINK to hardware)
+        │     ├─→ memory, card budget = the differential harness's (JavaToolConstantsTest)
+        │     └─→ method cache = Const.METHOD_CACHE_* (the preset's)
         └─→ GC.java (runtime)
-              └─→ HANDLE_SIZE=8, OFF_* fields (NO LINK to JOPizer)
+              └─→ HANDLE_*, OFF_* fields (generated from HandleLayout, item 119)
 ```
 
 Arrows marked **(NO LINK)** or **(HARDCODED)** are where mismatches can
-occur silently.
+occur silently. Updated 2026-12-19 (status item 52): every copy the Java tools -- Jopa,
+JOPizer, JopSim, the processor model -- carried is now generated or held by a
+named check; the arrows still marked are outside them.
 
 ---
 

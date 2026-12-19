@@ -63,12 +63,6 @@ public class JOPizer extends OldAppInfo implements Serializable {
 	public static final boolean CACHE_INVAL = false;
 	public static final boolean USE_RTTM = false;
 
-	/**
-	 * Maximum method size (for minimum cache) in bytes.
-	 * Is enforced in VHDL by an assertion statement.
-	 */
-	public static final int METHOD_MAX_SIZE = 2048;
-
 	public static boolean dumpMgci = false;
 
 	/** .jop output file */

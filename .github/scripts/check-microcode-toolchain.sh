@@ -3,6 +3,8 @@
 # Copyright (C) 2026 Peter Yates
 #
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
+# PROVED RED 2026-12-19 (the scratch-area cases) against the Jopa of HEAD
+# f63b689d: 33 constants said only "operand wrong: 32"; 33 variables assembled.
 # PROVED RED 2026-12-08 against the Jopa of HEAD 872ad97d (status item 191): it
 # assembled `foo`, `dupp`, `ldmm 3`, `ld0 5`, `add pop` and a bare `ldi` without
 # a word, took two `iadd:` handlers, accepted a source with no sys_noim, sys_int,
@@ -108,6 +110,30 @@ expect_error undefined-label "$(base)"$'\njmp nowhere\nnop\nnop' "symbol nowhere
 for s in sys_noim sys_int sys_exc sys_gcstop; do
   expect_error "no-$s" "$(base | command grep -v "^$s:")" "special handler $s: is missing"
 done
+
+# THE SCRATCH AREA HOLDS 32 VARIABLES AND 32 CONSTANTS (status item 52). Jopa
+# puts variables at 0.. and constants at 32..; `ldm`/`stm`/`ldi` carry a 5-bit
+# operand, and the Java stack starts at STACK_OFF = 64. Jopa's own limit was 62
+# constants and it never counted variables. A 33rd that is USED was already
+# refused, as "operand wrong: 32", which does not say the area is full; a 33rd
+# variable declared and unused assembled silently, its word shared with the
+# first constant. Now each is refused where it is declared, by name. In
+# December 2026 jvm.asm had 23 variables and 28 constants.
+ldis() { local i; for i in $(seq 1 "$1"); do echo "ldi $((1000 + i))"; echo "pop"; done; }
+vars() { local i; for i in $(seq 1 "$1"); do echo "v$i ?"; done; }
+# Controls: exactly 32 of each assemble (the base declares one variable).
+n=$((n + 1))
+run consts-at-limit "$(base)"$'
+'"$(ldis 32)"
+[ "$rc" -eq 0 ] || { echo "  FAIL control: 32 constants did not assemble (exit $rc)"; printf '%s\n' "$out" | head -4; fail=1; }
+n=$((n + 1))
+run vars-at-limit "$(base)"$'
+'"$(vars 31)"
+[ "$rc" -eq 0 ] || { echo "  FAIL control: 32 variables did not assemble (exit $rc)"; printf '%s\n' "$out" | head -4; fail=1; }
+expect_error too-many-consts "$(base)"$'
+'"$(ldis 33)" "too many constants: 33"
+expect_error too-many-vars   "$(base)"$'
+'"$(vars 32)" "too many variables: 33"
 
 # The microcode build (asm/Makefile, and asm/assemble.sh where the preprocessor
 # runs since item 201) must not cut gcc's preamble by line count: its length is
