@@ -11,7 +11,7 @@ import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, JopSimDefaults, TestHistory}
 import jop.memory.JopMemoryConfig
-import jop.sim.SimVerdict
+import jop.sim.{SimLoop, SimVerdict}
 import java.io.PrintWriter
 import jop.config.{JopCoreConfig, MicrocodePaths}
 
@@ -82,9 +82,9 @@ object JopJvmTestsBramSim extends App {
       // a hang.
       var cycle = 0
       var done = false
-      while (cycle < maxCycles && !done) {
-        dut.clockDomain.waitSampling()
-
+      // A clock callback, not a waitSampling() loop: a thread switch per
+      // cycle was two thirds of the run time (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         if (dut.io.uartTxValid.toBoolean) {
           val char = dut.io.uartTxData.toInt
           if (char == 10) {  // newline
