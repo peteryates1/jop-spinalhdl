@@ -929,9 +929,19 @@ jobs:
     needs: [build-microcode, check-recent-commits]
     if: needs.check-recent-commits.outputs.should-run == 'true'
     runs-on: ubuntu-24.04
-    # 60 until 2026-12-19: the job grew 31 -> ~50 min as GC steps were added and
-    # a run on 02f63c7e was cancelled at the limit. Split it if it nears 90.
-    timeout-minutes: 90
+    # SPLIT THREE WAYS (2026-12-19). Run serially the job took 32-50 min and a
+    # slow runner hit its 60-minute limit; one simulation, GenBarrierTest's
+    # differential, is 14-19 min of it. Each group repeats the setup and app
+    # build (~5 min) and runs only its own steps (`if: matrix.group == ...`):
+    #   gc            -- the generational-GC differential and GcTenureDrift
+    #   differentials -- the other JopSim/RTL differentials, interrupts, threads
+    #   components    -- the card-table, SMP and lock simulations
+    # A new step needs an `if:` naming its group, or it runs in all three.
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [gc, differentials, components]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -1011,15 +1021,18 @@ jobs:
       # programmed on 2026-09-02 and its sweep length is a parameter, not a
       # property of its DDR2.
       - name: CardTable component tests
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.memory.CardTableTest" 2>&1 | tee cardtable.log
 
       # The SMP half of item 131. CardTableTest covers the component; this one
       # covers the WIRING -- that JopCluster gives every core the sweep busy,
       # not just the core that asked. Cheap: one elaboration, no simulation.
       - name: Card-clear busy reaches every core
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.memory.CardBusyBroadcastTest" 2>&1 | tee cardbusy.log
 
       - name: Check broadcast result
+        if: matrix.group == 'components'
         run: |
           # An App exits 0 on success and throws on failure, but read the
           # verdict out of the log anyway -- the tee makes $? sbt's, and a
@@ -1031,6 +1044,7 @@ jobs:
           fi
 
       - name: Check CardTable result
+        if: matrix.group == 'components'
         run: |
           # An App exits 0 regardless; read the verdict out of the log.
           # NOT ^PASS: sbt prefixes every line with "[info] ", so an anchored
@@ -1063,9 +1077,11 @@ jobs:
       # lands in the window AND that object has no other root, so a soak passing
       # is not evidence the stall happened.
       - name: Card-clear stall simulation
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.system.JopCardClearStallSim" 2>&1 | tee cardstall.log
 
       - name: Check stall result
+        if: matrix.group == 'components'
         run: |
           if grep -q 'FAIL:' cardstall.log; then
             echo "::error::the card-clear stall check failed"
@@ -1085,9 +1101,11 @@ jobs:
       # and nothing noticed because nothing ran it (status item 139).
       # CardMarkTest.jop is built in the step above.
       - name: Card-marking barrier through the cache harness
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.system.JopCardMarkSim" 2>&1 | tee cardmark.log
 
       - name: Check card-marking result
+        if: matrix.group == 'components'
         run: |
           if grep -q 'FAIL:' cardmark.log; then
             echo "::error::JopCardMarkSim: the barrier marked the wrong cards"
@@ -1109,9 +1127,11 @@ jobs:
       # never acknowledged, 1,937 collector writes before the acknowledgement,
       # and core 0 then crashed in its report. ~1M simulated cycles.
       - name: Major collection waits for the world to stop
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.system.JopSmpMajorStopSim" 2>&1 | tee majorstop.log
 
       - name: Check major-stop result
+        if: matrix.group == 'components'
         run: |
           if grep -q 'FAIL:' majorstop.log; then
             echo "::error::JopSmpMajorStopSim: a collection did not wait for the world to stop"
@@ -1131,9 +1151,11 @@ jobs:
       # of the copy in the dead nursery copy. RED on that runtime: 2 wrong
       # elements in 3 copies a minor overlapped. ~2.7M simulated cycles.
       - name: arraycopy across a collection
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.system.JopSmpArrayCopySim" 2>&1 | tee arraycopy.log
 
       - name: Check arraycopy result
+        if: matrix.group == 'components'
         run: |
           if ! grep -q 'PASS: every arraycopy element right' arraycopy.log; then
             echo "::error::JopSmpArrayCopySim: an arraycopy lost or misread elements across a collection, or did not finish"
@@ -1150,6 +1172,7 @@ jobs:
       # re-reads. RED with core 1 silent: "T4: reverse fields STALE array
       # STALE". Both shapes, ~20 s each.
       - name: Cache coherence, uniform and big/little
+        if: matrix.group == 'components'
         run: |
           for mode in uniform little; do
             arg=""; [ "$mode" = little ] && arg=" little"
@@ -1157,6 +1180,7 @@ jobs:
           done
 
       - name: Check cache-coherence result
+        if: matrix.group == 'components'
         run: |
           for mode in uniform little; do
             if ! grep -q 'PASS: SMP cache coherency test passed' smpcache-$mode.log \
@@ -1175,9 +1199,11 @@ jobs:
       # cases lose the interrupt, the software divide-by-zero does not.
       # Here because it needs a java/apps/Small image. ~3.5M simulated cycles.
       - name: Interrupts after a caught exception
+        if: matrix.group == 'components'
         run: sbt "Test/runMain jop.system.JopExcIntSim" 2>&1 | tee excint.log
 
       - name: Check exception/interrupt result
+        if: matrix.group == 'components'
         run: |
           if ! grep -q 'PASS: a caught exception leaves interrupts enabled' excint.log; then
             echo "::error::JopExcIntSim: an interrupt was lost after a caught exception, or the sim did not finish"
@@ -1198,6 +1224,7 @@ jobs:
       # 202's fix moved the layout. The bad counts, which are what fail with
       # the barrier off, are still compared exactly.
       - name: JopSim against the RTL (generational GC)
+        if: matrix.group == 'gc'
         env:
           RETENTION_FIELDS: f p c x
         run: |
@@ -1208,6 +1235,7 @@ jobs:
       # IO_SWINT's aliasing, a timer in the past, cycles per microsecond
       # (TimerIntTest prints decisions only, never latencies). 2.5M cycles.
       - name: JopSim against the RTL (timer and interrupts)
+        if: matrix.group == 'differentials'
         run: |
           .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-timer.log
@@ -1222,6 +1250,7 @@ jobs:
       # (no stack cache: an overflow ends the program, by design). It found
       # JopSim's Java SP starting 2 below the board's.
       - name: JopSim against the RTL (stack limit)
+        if: matrix.group == 'differentials'
         run: |
           .github/scripts/jopsim-differential.sh Small StackLimitTest "STACKLIMIT OK" 2>&1 | tee differential-stack.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-stack.log
@@ -1229,6 +1258,7 @@ jobs:
       # The interrupt enable and the system's hold (status items 186, 196):
       # ExcIntTest's on/monitor/off cases, judged, in JopSim and on the RTL.
       - name: JopSim against the RTL (interrupt enable and hold)
+        if: matrix.group == 'differentials'
         run: |
           .github/scripts/jopsim-differential.sh Small ExcIntTest "ExcIntTest done" 2>&1 | tee differential-excint.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-excint.log
@@ -1239,6 +1269,7 @@ jobs:
       # claim nothing could falsify. Both sides must print every line the same.
       # ~0.25M cycles.
       - name: JopSim against the RTL (array casts)
+        if: matrix.group == 'differentials'
         run: |
           .github/scripts/jopsim-differential.sh Small ArrayCastTest "ARRAYCAST OK 36 checks" 2>&1 | tee differential-arraycast.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-arraycast.log
@@ -1252,6 +1283,7 @@ jobs:
       # 1 KB of conservative-scan noise (item 206). RED with a planted leak
       # (one array kept every 50 rounds): "LEAK 111688". JopSim, ~24 s.
       - name: GC tenure drift is recovered, no leak (JopSim)
+        if: matrix.group == 'gc'
         run: |
           java -cp build/ep4cgx150Serial/java/tools/jopsim.jar com.jopdesign.tools.JopSim \
             build/ep4cgx150Serial/java/apps/Small/GcTenureDrift.jop 2147483647 2>&1 | tee tenure-drift.log
@@ -1263,6 +1295,7 @@ jobs:
       # mutual exclusion. Two and four cores on IHLU. Compared by verdict, not
       # line for line -- JopSim interleaves cores differently.
       - name: SmpLockTest on the RTL (2 and 4 cores)
+        if: matrix.group == 'components'
         run: |
           for n in 2 4; do
             sbt "Test/runMain jop.system.JopIhluAppSim Small SmpLockTest \"SMPLOCK OK\" $n" 2>&1 | tee smplock$n.log
@@ -1276,6 +1309,7 @@ jobs:
       # silently not taken); f_athrow's lock(0) needed a slot of its own and
       # recursed; the failed monitorenter kept its count. ~0.5M cycles.
       - name: A full lock table on the RTL (2 cores)
+        if: matrix.group == 'components'
         run: |
           sbt "Test/runMain jop.system.JopIhluAppSim Small LockTableFull \"LOCKFULL OK\" 2" 2>&1 | tee lockfull.log
           grep -q 'PASS: LockTableFull printed "LOCKFULL OK" on 2 cores' lockfull.log
@@ -1288,6 +1322,7 @@ jobs:
       # generational collector and interrupts are held to the RTL by the
       # differentials above.
       - name: Interrupts, threads, and a handler across GC
+        if: matrix.group == 'differentials'
         run: |
           sbt "Test/runMain jop.system.JopInterruptSim" 2>&1 | tee interrupt.log
           grep -q 'PASS: Timer interrupt end-to-end test passed' interrupt.log
@@ -1301,7 +1336,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: card-table-diagnostics
+          name: card-table-diagnostics-${{ matrix.group }}
           path: |
             differential.log
             differential-timer.log
