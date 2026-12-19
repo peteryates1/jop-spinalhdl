@@ -54,29 +54,28 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-2. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-3. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
-4. **[#41](#item-41)** — Only the 8-core DDR3 build at 100 MHz still misses (-0.491 ns; the snoop and `a_reg` -> L2 request families) -- and 8-core DDR2 does not fit. **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` (+0.064/+0.125 ns) and `wukongDdr3SmpMshr 8 4` at 91.68 MHz (+0.008/+0.001 ns) meet, each verified on its board
-5. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-6. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-7. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-8. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-9. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-10. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-11. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-12. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-13. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-14. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-15. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-16. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-17. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-18. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-19. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-20. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-21. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-22. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-23. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+2. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
+3. **[#41](#item-41)** — Only the 8-core DDR3 build at 100 MHz still misses (-0.491 ns; the snoop and `a_reg` -> L2 request families) -- and 8-core DDR2 does not fit. **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` (+0.064/+0.125 ns) and `wukongDdr3SmpMshr 8 4` at 91.68 MHz (+0.008/+0.001 ns) meet, each verified on its board
+4. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -132,7 +131,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
 - **[56](#item-56)** — WBNI: derive the hardware config from the application. JOPizer static profile done; the measurement framework is the bulk
-- **[63](#item-63)** — One Wukong SDR startup crash in six runs, not reproduced — recorded so a second sighting is not treated as the first
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
@@ -189,6 +187,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-60"></a>~~**[60](status/item-60.md)**~~ — Everything generated belongs under `build/<config>/` — DONE 2026-09-04: boards finished 2026-08-31, but the legacy path stayed the DEFAULT in both trees for four more days; both branches now deleted and guarded
 - <a id="item-61"></a>~~**[61](status/item-61.md)**~~ — FIXED 2026-08-24 — no app in `apps/Small` built from clean; the runtime is now bulk-compiled and the app named
 - <a id="item-62"></a>**[62](status/item-62.md)** — ~~`JopFloatCuBramSim` reads a microcode variant that does not exist, so it has never run~~ — CLOSED 2026-11-05: retired; the float CU runs DoAll on the standard microcode, `JopConfigJvmTestsSim ep4cgx150HwFloat` 68/68
+- <a id="item-63"></a>**[63](status/item-63.md)** — ~~one Wukong SDR startup crash in six runs, not reproduced~~ — CLOSED 2026-12-19: explained by item 169 -- the transcript is its stray-byte serial-boot fault to the character (`32` printed `#"`, each byte ANDed with 0xEF), fixed 2026-10-28; on the Wukong the fixed loader boots through 10 and 20 stray bytes into DoAll 68/68. Guard: `SerialBootStackTest`
 - <a id="item-64"></a>**[64](status/item-64.md)** — ~~`GcStressTest`'s free memory declines ~0.40 B/round~~ — CLOSED 2026-12-12: NOT a leak. `freeMemory()` is the old generation's gap; each minor GC promotes what is live at that instant (exactly one `int[32]`, 128 B, measured in JopSim, on the RTL and on the XC7A100T), and a full GC gives all of it back. Guard: CI "GC tenure drift is recovered, no leak (JopSim)" (`GcTenureDrift`)
 - <a id="item-66"></a>~~**[66](status/item-66.md)**~~ — The EP4CGX150's Ethernet/VGA/SD was lost in migration `8641942` — **preset written back 2026-08-25, pin-identical to the historical project, 15,270 LE, all clocks MET.** Found a dead `"eth"` vs `"ethernet"` predicate that had silently dropped every `set_clock_groups`
 - <a id="item-65"></a>**[65](status/item-65.md)** — ~~Both SD exercisers fail on hardware~~ — CLOSED 2026-11-01: SdNative wrote inside NWR, SdSpi moved MOSI with SCLK, the SPI exerciser sent no idle byte before a command and gave up early; both pass on a cold card
@@ -945,41 +944,6 @@ develop on host JDK/sim -> analyser -> .jop + JopConfig for this target
 ```
 
 **[Full journal →](status/item-56.md)** — 106 lines of investigation detail.
-
-
-<a id="item-63"></a>
-
-### Item 63 — One unexplained Wukong SDR startup crash in six runs
-
-**Observed 2026-08-24**, first hardware run of the rebuilt `wukongSdram`
-bitstream. `DoAll` never reached its first test:
-
-```
-GC: generational, #"-word cards
-Uncaught exception: Uncaught exception: Uncaught exception: ...
-```
-
-The `#"` where a digit belongs, and a later `Uncaught pxcetion`, are character
-corruption on the CH340N — the crash loop floods it faster than it keeps up.
-That is a CONSEQUENCE, not the cause: `HelloWorld` on the same bitstream at the
-same 2 Mbaud printed a clean banner immediately afterwards.
-
-**Not reproduced.** Five subsequent runs of the identical bitstream, each with a
-fresh reprogram, gave 66/66.
-
-**Why this is filed rather than dismissed.** It was one run away from being
-reported as "this session's build-tree work broke the Wukong", which would have
-been wrong. What refuted it:
-
-- the **Aug 23 bitstream**, built before any of this session's work, passes
-  66/66 with today's image — so the image and the shared chain are sound
-- the same NEW bitstream then passed five times
-- the generated XDC is byte-identical to the pre-session one, and the Verilog
-  differs only in its git-hash comment
-
-So there is no regression to bisect, and equally no explanation. Recorded so a
-second sighting is recognised as the second, not the first. Note the design
-meets timing comfortably (WNS +0.414 ns), which argues against a marginal path.
 
 
 <a id="item-178"></a>
