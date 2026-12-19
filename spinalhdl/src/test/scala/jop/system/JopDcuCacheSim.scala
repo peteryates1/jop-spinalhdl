@@ -10,7 +10,7 @@ import spinal.core._
 import spinal.core.sim._
 import spinal.lib._
 import jop.utils.{JopFileLoader, JopSimDefaults, TestHistory}
-import jop.sim.SimVerdict
+import jop.sim.{SimLoop, SimVerdict}
 import java.io.PrintWriter
 
 /**
@@ -79,9 +79,10 @@ object JopDcuCacheSim extends App {
       var cycle = 0
       var testCount = 0
 
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop: a thread switch per
+      // cycle was two thirds of the run time (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         // Check for UART output
         if (dut.io.uartTxValid.toBoolean) {
