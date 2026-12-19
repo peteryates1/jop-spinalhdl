@@ -53,25 +53,24 @@ nothing depends on ranks below a measurement that could mislead someone.
 6. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
 7. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
 8. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-9. **[#67](#item-67)** — `ep4cgx150DbFull` has `useStackCache` off. Its gate, item 14, closed 2026-10-13 — the stack cache is hardware-validated ([item 133](#item-133)) — so turning it on is now a measurement to make -- **waits for the EP4CGX150 board** (no blaster on it now): a default change wants its board run
-10. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
-11. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-12. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-13. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-14. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-15. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-16. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-17. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-18. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-19. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-20. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-21. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
-22. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
-23. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
-24. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
-25. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-26. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-27. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+9. **[#52](#item-52)** — The Java tools hold hand-copied duplicates of the hardware config. Generate them from the preset instead
+10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+20. **[#205](#item-205)** — JopSim's stack is bytecode-level: the stale words a conservative stack scan reads (uninitialised locals, dead operand slots, timer values) differ from the board's stack RAM at every minor GC (13-22 slots in GenBarrierTest), so the two keep different dead objects. The GC differential now masks the retention-dependent fields; matching them needs a microcode-accurate stack
+21. **[#63](#item-63)** — One unexplained Wukong SDR startup crash in six runs; not reproduced, cause unknown
+22. **[#155](#item-155)** — `current-status.md` is past **11,000 lines** (2026-10-13), from the 4,828 item 116 left, and many sections exceed the 100-line split threshold in-file. The consistency guards hold; nothing guards SIZE
+23. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
+24. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+25. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+26. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -129,7 +128,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
 - **[56](#item-56)** — WBNI: derive the hardware config from the application. JOPizer static profile done; the measurement framework is the bulk
 - **[63](#item-63)** — One Wukong SDR startup crash in six runs, not reproduced — recorded so a second sighting is not treated as the first
-- **[67](#item-67)** — `ep4cgx150DbFull` runs with `useStackCache = false`; the original had it true. Item 14 has closed, so turning it on is now a measurement to make
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[155](#item-155)** — Item 116's split decayed — past 11,000 lines by 2026-10-13 — and nothing guards section size
@@ -190,6 +188,7 @@ Marked closed in the heading or here, sorted by ID.
 - **[64](#item-64)** — ~~`GcStressTest`'s free memory declines ~0.40 B/round~~ — CLOSED 2026-12-12: NOT a leak. `freeMemory()` is the old generation's gap; each minor GC promotes what is live at that instant (exactly one `int[32]`, 128 B, measured in JopSim, on the RTL and on the XC7A100T), and a full GC gives all of it back. Guard: CI "GC tenure drift is recovered, no leak (JopSim)" (`GcTenureDrift`)
 - ~~**[66](#item-66)**~~ — The EP4CGX150's Ethernet/VGA/SD was lost in migration `8641942` — **preset written back 2026-08-25, pin-identical to the historical project, 15,270 LE, all clocks MET.** Found a dead `"eth"` vs `"ethernet"` predicate that had silently dropped every `set_clock_groups`
 - **[65](#item-65)** — ~~Both SD exercisers fail on hardware~~ — CLOSED 2026-11-01: SdNative wrote inside NWR, SdSpi moved MOSI with SCLK, the SPI exerciser sent no idle byte before a command and gave up early; both pass on a cold card
+- **[67](#item-67)** — ~~`ep4cgx150DbFull` runs with `useStackCache = false`; the original had it true~~ — CLOSED 2026-12-19: measured, and it stays off. An SDR preset may now ask for the stack cache (the board's setting was the only switch, so the preset's flag was ignored) and gets its spill region with it. Turned on, `ep4cgx150DbFull` ran DoAll 68/68 x2, DeepAll 4/4 x2, and the TCP/IP stack (ping, UDP/TCP echo, 50 KB TCP echo identical) on the board, but cost +3,297 LE and the 80 MHz margin: seeds 1-5 +0.051/+0.093/−0.033/−0.049/+0.122 ns, against +0.450 at seed 1 without it. Guard: `JopConfigTest` (a preset that asks gets the cache and the region; the EP4CGX150 presets do not ask)
 - **[68](#item-68)** — ~~EP4CGX150 Ethernet: link comes up at 1 Gbps but NO packets move~~ — **FIXED** 2026-10-12: two causes. `BmbMemoryController` re-latched every I/O read after its strobe, so the MAC's pop-on-read RX register reached the CPU one word late (every board; Wukong A/B). And on the EP4CGX150 the generated SDC named `e_rxc` in a clock group but never created it: the receive domain went untimed and its placement failed hold by -1.763 ns. ping, UDP, TCP, DHCP and DNS on both GMII boards
 - ~~**[69](#item-69)**~~ — `DoAll` died at `FloatTest` on `wukongFull`. NOT because `"*" -> "hw"` forced hardware for `frem` (it could not — `frem` was absent from the registry): the wildcard drove `SUPPORT_FLOAT` false, which dropped the SoftFloat library `frem` runs in. FIXED 2026-08-31
 - **[70](#item-70)** — ~~UART baud is stated in THREE places that disagree — preset override, a 2 Mbaud default, and 12 Makefile constants~~ — CLOSED 2026-12-08: every flow reads the rate from its build's summary (`fpga/scripts/summary_baud`, items 125/126); `colorlight-i5`, the last board with its own `BAUD := 1000000` and download target, now takes download/monitor/reset from `console.mk`. Guard: `check-console-baud.sh` (no board keeps its own console; the exception list is empty)
@@ -4488,7 +4487,28 @@ pixel clock asynchronous); the exercisers' protocol fixes have no simulation
 
 <a id="item-67"></a>
 
-### Item 67 — `ep4cgx150DbFull` has `useStackCache` off; the original had it on
+### Item 67 — ~~`ep4cgx150DbFull` has `useStackCache` off; the original had it on~~ — CLOSED 2026-12-19: measured on the board, and it stays off
+
+> **2026-12-19 — closed: the cache works here, and costs the 80 MHz margin.**
+> On SDR, `effectiveUseStackCache` read the FPGA board's setting alone, so a
+> preset's `useStackCache` was silently ignored (item 130's trap). A preset
+> may now ask for it, and the spill region follows the decision (8192 words a
+> core), as on DDR. Turned on, `ep4cgx150DbFull` (seed 1) ran on the board:
+> DoAll 68/68 x2 (generational, 16-word cards), DeepAll 4/4 x2, and NetTest --
+> link up 100M, ping 5/5, `net_echo_check` PASS, 50 KB random TCP echo
+> identical. The cost: +3,297 LE (15,196 -> 18,493) and +10,240 memory bits,
+> and the margin at 80 MHz. Over fitter seeds 1-5 setup was +0.051, +0.093,
+> **−0.033**, **−0.049**, +0.122 ns; without the cache seed 1 gave +0.450.
+> Seed 3's worst path is the stack stage's `a` register into a stack-cache
+> RAM address (the cache's own logic); seed 4's is the MAC RX buffer's
+> `push_currentPtr` into its RAM (placement pressure from the larger design).
+> A build that fails timing two times in five is not a default for a board
+> whose priority is stability, and nothing is known to need the cache here
+> (the original's reason was never recorded), so the preset keeps it off
+> (owner, 2026-12-19). Re-open if a measurement wants it: the paths above are
+> where to start. Guard: `JopConfigTest` -- an SDR preset that asks gets the
+> cache and its region; `ep4cgx150DbFull`, `ep4cgx150Serial` and
+> `ep4cgx150Smp 4` do not ask (red on 0db2f89a, which turned it on).
 
 > **2026-10-13 — the gate is gone.** Item 14 closed: the stack cache is
 > hardware-validated on external memory ([item 133](#item-133)). Turning it on

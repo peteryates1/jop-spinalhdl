@@ -377,11 +377,14 @@ BmbSdramCtrl32's response path.
 
 **Status**: the figures above are from the original EP4CGX150 work, on
 `JopDbFpgaTopVerilog`, which was disabled pending a BmbSdramCtrl32 response
-pipeline. Its successor preset, `ep4cgx150DbFull`, still runs without the stack
-cache ([item 67](current-status.md#item-67)). The stack cache itself has passed
+pipeline. Its successor preset, `ep4cgx150DbFull`, runs without the stack
+cache by decision ([item 67](current-status.md#item-67), closed 2026-12-19):
+turned on, it passed DoAll, `DeepAll` and the TCP/IP stack on the board, but
+2 of 5 fitter seeds missed 80 MHz (worst −0.049 ns, on the stack stage's `a`
+register into a stack-cache RAM and on the MAC RX buffer) -- far smaller than
+the −2.7 ns above, which no longer appears. The stack cache itself has passed
 on hardware since 2026-10-02 — DoAll, `DeepAll` and `ThreadAll` on the Wukong's
-DDR3 and SDR ([item 133](current-status.md#item-133)); whether this SDR response
-path still misses on the EP4CGX150 has not been re-measured. The cache's own
+DDR3 and SDR ([item 133](current-status.md#item-133)). The cache's own
 timing margin is [item 163](current-status.md#item-163).
 
 ---

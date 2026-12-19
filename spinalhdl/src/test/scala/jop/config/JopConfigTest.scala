@@ -426,20 +426,25 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   // A PRESET MAY ASK FOR THE STACK CACHE on an SDR board whose default is off
-  // (status item 67): `ep4cgx150DbFull` does, as JopDbFpgaTopVerilog -- the
-  // configuration that ran the working TCP/IP stack -- did. The board setting
-  // stays the default, so the EP4CGX150's other SDR presets, its SMP builds
-  // included, keep it off; and the spill region follows the decision, not the
-  // board, or a cache would spill into a region nobody reserved.
-  test("ep4cgx150DbFull builds a stack cache and its spill region; the board's other SDR presets do not") {
+  // (status item 67), and gets the spill region with it -- the region follows
+  // the decision, not the board, or a cache would spill into a region nobody
+  // reserved. No shipped EP4CGX150 preset asks: on `ep4cgx150DbFull` the cache
+  // ran DoAll, DeepAll and the TCP/IP stack on the board, but cost 3.3 k LE and
+  // the 80 MHz margin (2 of 5 fitter seeds failed setup), so it stays off.
+  test("an SDR preset that asks for the stack cache gets it and its spill region; the EP4CGX150 presets do not ask") {
     def built(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig)
-    val full = built(JopConfig.ep4cgx150DbFull)
-    assert(full.useStackCache, "ep4cgx150DbFull builds no stack cache")
-    assert(full.memConfig.stackRegionWordsPerCore > 0, "ep4cgx150DbFull's stack cache has no spill region")
-    for ((name, c) <- Seq("ep4cgx150Serial" -> JopConfig.ep4cgx150Serial,
+    val base = JopConfig.ep4cgx150DbFull
+    val s = base.system
+    val asked = base.copy(systems = Seq(s.copy(coreConfig = s.coreConfig.copy(useStackCache = true,
+      memConfig = s.coreConfig.memConfig.copy(stackRegionWordsPerCore = 8192)))))
+    val a = built(asked)
+    assert(a.useStackCache, "an SDR preset that asks for the stack cache builds none")
+    assert(a.memConfig.stackRegionWordsPerCore > 0, "an SDR preset's stack cache has no spill region")
+    for ((name, c) <- Seq("ep4cgx150DbFull" -> JopConfig.ep4cgx150DbFull,
+                          "ep4cgx150Serial" -> JopConfig.ep4cgx150Serial,
                           "ep4cgx150Smp 4" -> JopConfig.ep4cgx150Smp(4))) {
       val b = built(c)
-      assert(!b.useStackCache, s"$name builds a stack cache")
+      assert(!b.useStackCache, s"$name builds a stack cache (item 67: it costs this board its 80 MHz margin)")
       assert(b.memConfig.stackRegionWordsPerCore == 0, s"$name reserves a spill region")
     }
   }
