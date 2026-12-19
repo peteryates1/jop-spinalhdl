@@ -10,6 +10,7 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.memory.JopMemoryConfig
 import java.io.PrintWriter
 import jop.config.MicrocodePaths
@@ -76,9 +77,18 @@ object JopSmpCacheStressSim extends App {
       var done = false
       var cycle = 0
 
-      while (cycle < maxCycles && !done) {
+      def progressReport(): Unit =
+        if (cycle > 0 && cycle % reportInterval == 0) {
+          val pcStr = (0 until cpuCnt).map(i => f"C${i}:PC=${dut.io.pc(i).toInt}%04x").mkString(" ")
+          val haltedStr = (0 until cpuCnt).map(i => if (dut.io.halted(i).toBoolean) "H" else ".").mkString
+          println(f"\n[$cycle%8d] $pcStr halted=$haltedStr")
+        }
+
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop). The
+      // edge that completes the PASS/FAIL line sets done; the flush, and what
+      // that edge had left to do, run after the loop in the order they did.
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         // Check for exception firing (core 0)
         if (dut.io.excFired.toBoolean) {
@@ -96,32 +106,30 @@ object JopSmpCacheStressSim extends App {
               val line = lineBuffer.toString
               println(line)
               logLine(f"[$cycle%8d] $line")
-              // Check for completion
-              if (line.contains("SmpCacheTest PASS") || line.contains("SmpCacheTest FAIL")) {
-                // Run a bit more to flush
-                for (_ <- 0 until 5000) {
-                  dut.clockDomain.waitSampling()
-                  if (dut.io.uartTxValid.toBoolean) {
-                    val c = dut.io.uartTxData.toInt
-                    uartOutput.append(if (c >= 32 && c < 127) c.toChar else '\n')
-                  }
-                }
-                done = true
-              }
+              // Check for completion (the flush is after the loop)
+              if (line.contains("SmpCacheTest PASS") || line.contains("SmpCacheTest FAIL")) done = true
               lineBuffer.clear()
             }
           } else if (char >= 32 && char < 127) {
             lineBuffer.append(char.toChar)
           }
-          uartOutput.append(if (char >= 32 && char < 127) char.toChar else '\n')
+          if (!done) uartOutput.append(if (char >= 32 && char < 127) char.toChar else '\n')
         }
 
         // Progress report
-        if (cycle > 0 && cycle % reportInterval == 0) {
-          val pcStr = (0 until cpuCnt).map(i => f"C${i}:PC=${dut.io.pc(i).toInt}%04x").mkString(" ")
-          val haltedStr = (0 until cpuCnt).map(i => if (dut.io.halted(i).toBoolean) "H" else ".").mkString
-          println(f"\n[$cycle%8d] $pcStr halted=$haltedStr")
+        if (!done) progressReport()
+      }
+      if (done) {
+        // Run a bit more to flush, from the next edge on
+        SimLoop.forSamplings(dut.clockDomain, 5000) {
+          if (dut.io.uartTxValid.toBoolean) {
+            val c = dut.io.uartTxData.toInt
+            uartOutput.append(if (c >= 32 && c < 127) c.toChar else '\n')
+          }
         }
+        // then the rest of the completing edge: its newline, its report
+        uartOutput.append('\n')
+        progressReport()
       }
 
       if (lineBuffer.nonEmpty) {
