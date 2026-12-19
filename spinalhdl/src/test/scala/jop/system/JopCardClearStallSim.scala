@@ -8,6 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.core.sim._
 import jop.utils.{JopFileLoader, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.config.{JopCoreConfig, MicrocodePaths}
 import jop.memory.JopMemoryConfig
 
@@ -96,9 +97,9 @@ object JopCardClearStallSim extends App {
       var lastPc = -1
       var sawClear = false
 
-      while (cycle < 12000000 && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < 12000000 && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         // THE PC, NOT io.memBusy. `io.memBusy` is exported at JopCore.scala:471
         // as `memCtrl.io.memOut.busy` ALONE -- it deliberately omits the other

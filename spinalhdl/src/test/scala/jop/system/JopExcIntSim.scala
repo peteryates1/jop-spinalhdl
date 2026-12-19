@@ -8,6 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.core.sim._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.config.MicrocodePaths
 
 /**
@@ -55,8 +56,8 @@ object JopExcIntSim extends App {
       val maxCycles = 20000000
       var cycle = 0
       var done = false
-      while (!done && cycle < maxCycles) {
-        dut.clockDomain.waitSampling()
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(!done && cycle < maxCycles) {
         cycle += 1
         if (dut.io.uartTxValid.toBoolean) {
           val c = dut.io.uartTxData.toInt

@@ -8,6 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.core.sim._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.config.MicrocodePaths
 
 /**
@@ -62,8 +63,8 @@ object JopInterruptSim extends App {
       var done = false
       var cycle = 0
 
-      while (!done && cycle < maxCycles) {
-        dut.clockDomain.waitSampling()
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(!done && cycle < maxCycles) {
         cycle += 1
 
         // Capture UART output
@@ -82,17 +83,14 @@ object JopInterruptSim extends App {
 
         // Early exit when we see the specific test success pattern
         // (Boot also prints "OK" during startup, so match our unique marker)
-        if (uartOutput.toString.contains("TTTTTOK")) {
-          // Drain a few more cycles for any trailing output
-          for (_ <- 0 until 1000) {
-            dut.clockDomain.waitSampling()
-            if (dut.io.uartTxValid.toBoolean) {
-              val c = dut.io.uartTxData.toInt
-              uartOutput.append(if (c >= 32 && c < 127) c.toChar else '.')
-              print(if (c >= 32 && c < 127) c.toChar else '.')
-            }
-          }
-          done = true
+        if (uartOutput.toString.contains("TTTTTOK")) done = true
+      }
+      // Drain a few more cycles for any trailing output, from the next edge on
+      if (done) SimLoop.forSamplings(dut.clockDomain, 1000) {
+        if (dut.io.uartTxValid.toBoolean) {
+          val c = dut.io.uartTxData.toInt
+          uartOutput.append(if (c >= 32 && c < 127) c.toChar else '.')
+          print(if (c >= 32 && c < 127) c.toChar else '.')
         }
       }
 
