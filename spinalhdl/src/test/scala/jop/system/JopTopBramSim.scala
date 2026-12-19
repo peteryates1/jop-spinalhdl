@@ -9,6 +9,7 @@ import spinal.core._
 import spinal.core.sim._
 import jop.config._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import java.io.PrintWriter
 
 /**
@@ -114,8 +115,8 @@ object JopTopBramSim extends App {
 
       logLine(s"Starting simulation for $maxCycles cycles...")
 
-      for (cycle <- 0 until maxCycles) {
-        dut.clockDomain.waitSampling()
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.forEachSampling(dut.clockDomain, maxCycles) { cycle =>
 
         if (cycle > 0 && cycle % reportInterval == 0) {
           println(f"\n[$cycle%7d] UART so far: '${uartOutput.toString}'")

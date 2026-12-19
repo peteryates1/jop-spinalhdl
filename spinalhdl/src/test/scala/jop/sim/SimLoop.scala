@@ -41,4 +41,10 @@ object SimLoop {
     var left = n
     whileSampling(cd)(left > 0) { left -= 1; body }
   }
+
+  /** `for (i <- 0 until n) { cd.waitSampling(); body(i) }`, as a callback. */
+  def forEachSampling(cd: ClockDomain, n: Int)(body: Int => Unit): Unit = {
+    var i = 0
+    whileSampling(cd)(i < n) { body(i); i += 1 }
+  }
 }

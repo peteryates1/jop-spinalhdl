@@ -435,9 +435,9 @@ object JopSmpNCoreHelloWorldSim extends App {
       val lastWd = Array.fill(cpuCnt)(0)
       val wdToggles = Array.fill(cpuCnt)(0)
 
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         // Check for exception firing (core 0)
         if (dut.io.excFired.toBoolean) {
@@ -480,16 +480,15 @@ object JopSmpNCoreHelloWorldSim extends App {
         // Exit after all cores have toggled watchdog at least once
         if (wdToggles.forall(_ >= 1)) {
           println(s"\n*** All cores toggling watchdog! toggles=${wdToggles.mkString(",")} ***")
-          // Run a bit more to collect more UART output
-          for (_ <- 0 until 10000) {
-            dut.clockDomain.waitSampling()
-            if (dut.io.uartTxValid.toBoolean) {
-              val char = dut.io.uartTxData.toInt
-              uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
-              print(if (char >= 32 && char < 127) char.toChar else '.')
-            }
-          }
           done = true
+        }
+      }
+      // Run a bit more to collect more UART output, from the next edge on
+      if (done) SimLoop.forSamplings(dut.clockDomain, 10000) {
+        if (dut.io.uartTxValid.toBoolean) {
+          val char = dut.io.uartTxData.toInt
+          uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
+          print(if (char >= 32 && char < 127) char.toChar else '.')
         }
       }
 

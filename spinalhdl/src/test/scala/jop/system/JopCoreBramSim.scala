@@ -10,6 +10,7 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.memory.JopMemoryConfig
 import java.io.PrintWriter
 import jop.config.MicrocodePaths
@@ -73,8 +74,8 @@ object JopCoreBramSim extends App {
       var addrWrCount = 0
       var rdCount = 0
 
-      for (cycle <- 0 until maxCycles) {
-        dut.clockDomain.waitSampling()
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.forEachSampling(dut.clockDomain, maxCycles) { cycle =>
 
         val pc = dut.io.pc.toInt
         val jpc = dut.io.jpc.toInt
