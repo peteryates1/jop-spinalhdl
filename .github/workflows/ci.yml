@@ -984,34 +984,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build JOP tools and CardMarkTest.jop
+      # Each group builds only the apps its steps load (~9 s each after the
+      # tools): `gc` is the longest group, and its two apps instead of all 16
+      # take ~2 min off the job. A step added to a group needs its app here.
+      - name: Build JOP tools and this group's apps
         env:
           TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: |
           make -C java tools
           make -C java runtime
-          make -C java/apps/Small APP_NAME=CardMarkTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=SmpMajorStop APP_PKG=test
-          make -C java/apps/Small APP_NAME=SmpArrayCopy APP_PKG=test
-          make -C java/apps/Small APP_NAME=ExcIntTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=GenBarrierTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=TimerIntTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=StackLimitTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=SmpLockTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=LockTableFull APP_PKG=test
-          make -C java/apps/Small APP_NAME=IntHandlerGcTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=ArrayCastTest APP_PKG=test
-          make -C java/apps/Small APP_NAME=GcTenureDrift APP_PKG=test
-          make -C java/apps/InterruptTest
-          make -C java/apps/SmpCacheTest
-          make -C java/apps/JvmTests APP_NAME=ThreadAll
-          ls -l build/ep4cgx150Serial/java/apps/Small/CardMarkTest.jop \
-                build/ep4cgx150Serial/java/apps/Small/StackLimitTest.jop \
-                build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
-                build/ep4cgx150Serial/java/apps/Small/TimerIntTest.jop \
-                build/ep4cgx150Serial/java/apps/Small/SmpMajorStop.jop \
-                build/ep4cgx150Serial/java/apps/Small/SmpArrayCopy.jop \
-                build/ep4cgx150Serial/java/apps/Small/ExcIntTest.jop
+          small() { for a in "$@"; do make -C java/apps/Small APP_NAME=$a APP_PKG=test || exit 1; done; }
+          case "${{ matrix.group }}" in
+            gc)
+              small GenBarrierTest GcTenureDrift ;;
+            differentials)
+              small TimerIntTest StackLimitTest ExcIntTest ArrayCastTest IntHandlerGcTest
+              make -C java/apps/InterruptTest
+              make -C java/apps/JvmTests APP_NAME=ThreadAll ;;
+            components)
+              small CardMarkTest SmpMajorStop SmpArrayCopy ExcIntTest SmpLockTest LockTableFull
+              make -C java/apps/SmpCacheTest ;;
+            *) echo "unknown group ${{ matrix.group }}"; exit 1 ;;
+          esac
+          ls -l build/ep4cgx150Serial/java/apps/*/*.jop
 
       # CardTableTest needs no .jop and takes seconds. It covers marking,
       # tenure-window gating, the RMW forwarding path, and -- since item 131 --
