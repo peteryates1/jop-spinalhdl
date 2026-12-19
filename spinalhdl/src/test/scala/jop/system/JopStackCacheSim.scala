@@ -11,7 +11,7 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
-import jop.sim.SimVerdict
+import jop.sim.{SimLoop, SimVerdict}
 import jop.memory.JopMemoryConfig
 import jop.MicrocodeNames
 import java.io.PrintWriter
@@ -305,14 +305,13 @@ object JopJvmTestsStackCacheBramSim extends App {
       // activeEnd and each bank's end are registers kept in step with the
       // values they stand for; one missed update would steer rotation from a
       // stale window, and might pass an app by luck. Fail on the first cycle.
-      fork {
-        while (true) {
-          dut.clockDomain.waitSampling()
-          if (!dut.io.scShadowsOk.toBoolean) {
-            val msg = s"FAIL: stack-cache shadow registers disagree with the bank descriptors (rot=${dut.io.scRotState.toInt} active=${dut.io.scActiveBankIdx.toInt} bases=${(0 until 3).map(dut.io.scBankBase(_).toInt).mkString(",")})"
-            println(msg)
-            simFailure(msg)
-          }
+      // A clock callback, not a forked thread waiting for every edge: a
+      // thread switch per cycle was most of the run time (jop.sim.SimLoop).
+      dut.clockDomain.onSamplings {
+        if (!dut.io.scShadowsOk.toBoolean) {
+          val msg = s"FAIL: stack-cache shadow registers disagree with the bank descriptors (rot=${dut.io.scRotState.toInt} active=${dut.io.scActiveBankIdx.toInt} bases=${(0 until 3).map(dut.io.scBankBase(_).toInt).mkString(",")})"
+          println(msg)
+          simFailure(msg)
         }
       }
 
@@ -426,9 +425,8 @@ object JopJvmTestsStackCacheBramSim extends App {
       val traceAfter = sys.env.getOrElse("JOP_TRACE_AFTER", "")
       var traceLeft = sys.env.get("JOP_TRACE_CYCLES").map(_.toInt).getOrElse(4000)
       var traceOn = false
-      while (cycle < maxCycles && !done) {
-        dut.clockDomain.waitSampling()
-
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         // (mismatch detection removed — debug signals not present in committed StackStage)
 
         // JOP_TRACE_AFTER=<text> [JOP_TRACE_CYCLES=n]: once <text> is on the
