@@ -32,7 +32,7 @@ public final class SerialPort extends HardwareObject {
 	public static final int PARITY_ODD = 1;
 	public static final int PARITY_EVEN = 3;
 	
-	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_UART, 0);
+	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_UART, HardwareObject.H_SERIAL);
 	
 	public volatile int status;
 	public volatile int data;

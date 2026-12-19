@@ -39,7 +39,7 @@ public final class Mdio extends HardwareObject {
 	public static Mdio getInstance() {
 		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
-			instance = (Mdio) make(new Mdio(), Const.IO_MDIO, 0);
+			instance = (Mdio) make(new Mdio(), Const.IO_MDIO, H_MDIO);
 		return instance;
 	}
 

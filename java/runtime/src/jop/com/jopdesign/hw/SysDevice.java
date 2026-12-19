@@ -34,7 +34,7 @@ public final class SysDevice extends HardwareObject {
 	
 	public static SysDevice getInstance() {
 		if(instance==null)
-			instance = (SysDevice) make(new SysDevice(), Const.IO_SYS_DEVICE, 1);
+			instance = (SysDevice) make(new SysDevice(), Const.IO_SYS_DEVICE, H_SYS);
 		return instance;
 	}
 	

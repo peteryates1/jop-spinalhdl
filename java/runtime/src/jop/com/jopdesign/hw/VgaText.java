@@ -62,7 +62,7 @@ public final class VgaText extends HardwareObject {
 	public static VgaText getInstance() {
 		if (!Const.HAS_VGA_TEXT) return null;
 		if (instance == null)
-			instance = (VgaText) make(new VgaText(), Const.IO_VGA, 0);
+			instance = (VgaText) make(new VgaText(), Const.IO_VGA, H_VGA);
 		return instance;
 	}
 

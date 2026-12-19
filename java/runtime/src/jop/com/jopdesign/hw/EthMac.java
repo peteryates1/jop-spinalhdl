@@ -41,7 +41,7 @@ public final class EthMac extends HardwareObject {
 	public static EthMac getInstance() {
 		if (!Const.HAS_ETHERNET) return null;
 		if (instance == null)
-			instance = (EthMac) make(new EthMac(), Const.IO_ETH, 0);
+			instance = (EthMac) make(new EthMac(), Const.IO_ETH, H_ETH);
 		return instance;
 	}
 

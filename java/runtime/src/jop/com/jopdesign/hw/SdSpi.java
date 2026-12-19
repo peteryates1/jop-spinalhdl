@@ -39,7 +39,7 @@ public final class SdSpi extends HardwareObject {
 	public static SdSpi getInstance() {
 		if (!Const.HAS_SD_SPI) return null;
 		if (instance == null)
-			instance = (SdSpi) make(new SdSpi(), Const.IO_SD_SPI, 0);
+			instance = (SdSpi) make(new SdSpi(), Const.IO_SD_SPI, H_SD_SPI);
 		return instance;
 	}
 

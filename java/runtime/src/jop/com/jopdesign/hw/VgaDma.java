@@ -37,7 +37,7 @@ public final class VgaDma extends HardwareObject {
 	public static VgaDma getInstance() {
 		if (!Const.HAS_VGA_DMA) return null;
 		if (instance == null)
-			instance = (VgaDma) make(new VgaDma(), Const.IO_VGA_DMA, 0);
+			instance = (VgaDma) make(new VgaDma(), Const.IO_VGA_DMA, H_VGA_DMA);
 		return instance;
 	}
 

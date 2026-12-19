@@ -63,7 +63,7 @@ public final class SdNative extends HardwareObject {
 	public static SdNative getInstance() {
 		if (!Const.HAS_SD_NATIVE) return null;
 		if (instance == null)
-			instance = (SdNative) make(new SdNative(), Const.IO_SD, 0);
+			instance = (SdNative) make(new SdNative(), Const.IO_SD, H_SD);
 		return instance;
 	}
 
