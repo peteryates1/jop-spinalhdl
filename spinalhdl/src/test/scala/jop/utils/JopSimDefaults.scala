@@ -65,7 +65,43 @@ object JopSimDefaults {
 
   /** Everything every sim should get: the X-state defence and the model cache.
     * `TestVectorUtils.simWave`, which the unit tests build on, applies it too. */
-  def defaults(config: SpinalSimConfig): SpinalSimConfig = cachedModels(xInitial(config))
+  def defaults(config: SpinalSimConfig): SpinalSimConfig = {
+    holdTreeLock()
+    cachedModels(xInitial(config))
+  }
+
+  /** ONE SIM JVM AT A TIME PER TREE -- the rest wait.
+    *
+    * Every compile in a JVM writes `<workspace>/tmp/job_<n>`, n counting from 1
+    * in EACH JVM, and every model of one toplevel compiles in
+    * `<workspace>/<toplevel>`; SpinalSim keeps the names apart only within one
+    * JVM. Measured 2026-12-19, two `JopGenGcAppSim` runs started 2 s apart in
+    * one tree: the second's `.bin` images replaced the first's before its model
+    * read them, and the ExcIntTest run printed StackLimitTest's output, then
+    * ran on towards its 100M-cycle limit. No error -- the wrong program.
+    *
+    * With the model cache the damage could outlive the run: a model hashed from
+    * one sim's files but compiled from the other's would be reused by every
+    * later run of the first design. So the first `defaults` call in a JVM takes
+    * an exclusive lock on `<workspace>/.lock` and holds it until the JVM exits
+    * (the OS drops it even on a kill). A second sim in the same tree waits, and
+    * says so; separate clones have separate locks and run in parallel as before.
+    */
+  private var treeLock: java.nio.channels.FileLock = null
+  def holdTreeLock(): Unit = synchronized {
+    if (treeLock == null) {
+      val f = new java.io.File(s"$workspace/.lock")
+      f.getParentFile.mkdirs()
+      val ch = java.nio.channels.FileChannel.open(f.toPath,
+        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
+      treeLock = ch.tryLock()
+      if (treeLock == null) {
+        println(s"Waiting for ${f.getPath}: another sim is running in this tree")
+        treeLock = ch.lock()
+        println(s"Got ${f.getPath}")
+      }
+    }
+  }
 
   /** Where compiled Verilator models are kept for reuse, for every sim.
     *
@@ -93,10 +129,9 @@ object JopSimDefaults {
     * A sim that later replaces the SpinalConfig (`.withConfig(...)`) gets the
     * header back, and with it a per-commit cache -- correct, only slower.
     *
-    * CONCURRENCY. SpinalSim locks the cache only within one JVM. Two sims in
-    * one tree at once were already unsafe without it (both write
-    * `<workspace>/tmp/job_1` and the same `<workspace>/<toplevel>`), which is
-    * why sbt runs are serialised per tree; separate clones have separate caches.
+    * CONCURRENCY. SpinalSim locks the cache only within one JVM; `holdTreeLock`
+    * keeps a second sim JVM in the same tree out. Separate clones have separate
+    * caches.
     */
   // lazy: `workspace` is initialised further down this object.
   lazy val modelCache: String = s"$workspace/.cache"
