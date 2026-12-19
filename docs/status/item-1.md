@@ -1,5 +1,26 @@
 # Item 1 — ~~Generational GC is unsound on SMP — RESOLVED (2026-08-15~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 1](../current-status.md#item-1).
+
+
+~~**Generational GC is unsound on SMP**~~ — **RESOLVED (2026-08-15,
+`ef36d99`); the core-count guard is GONE as of 2026-08-16.** The long-standing
+>2-core failure was **not a GC bug and not a card-table bug**. It was two
+response-path defects in `AlteraSdramAdapter` that corrupted reads to zero
+(Avalon `readdatavalid` is a pulse and was dropped whenever the consumer
+stalled; locally-generated write responses, which hardcode `data := 0`, could
+overtake outstanding reads, which the consumer matches BY ORDER). It surfaced
+as an array-bounds exception on a valid index, which killed a publisher
+thread and wedged the cluster. Full narrative and every retraction along the
+way in the item-1 section below, entries (b1)-(b10).
+
+**[Full journal →](item-1.md)** — 1837 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 1](../current-status.md#item-1).
 
@@ -113,7 +134,7 @@ congestion, retries, and dies again. Killed after 4h20m elapsed / 18h27m CPU
 across three attempts. **Do not wait for this build: it is not slow, it is
 failing, and the failure is visible in the log within the first routing pass.**
 
-This is [item 53](#item-53) on a second board, with a different failure mode:
+This is [item 53](../current-status.md#item-53) on a second board, with a different failure mode:
 the Wukong hit slice packing at 98.7 % LUT, this hits routing congestion at
 86 % LE. Both are the same cause — the method cache is per core, so ~850
 LUTs/core multiplies — and both went undetected because no SMP build was made
@@ -138,7 +159,7 @@ So the answer at the top of the core-count range: **64 blocks does not route at
 12 cores; 32 blocks does**, for ~8,500 LE and 0.29 ns against the old 16-block
 default, and it buys the count that takes Kfl from 34.8 % to 0.6 % miss.
 
-This is the data [item 53](#item-53) was missing for its per-core-count
+This is the data [item 53](../current-status.md#item-53) was missing for its per-core-count
 threshold, and it confirms `14/5` as the floor: at 12 cores it is not a
 compromise, it is the largest geometry that routes, and it keeps the 512 B
 block size the sweep identified.
@@ -178,7 +199,7 @@ clkFreq/5 exactly" describes a divider this design no longer uses — it is why
 
 **Not yet done:** 8 and 10 cores, where `13/6` may well route; and confirming
 whether the 2026-08-15 baseline row was also really 60 MHz, which its own PLL
-file suggests. That last question is now [item 101](#item-101) — it had sat here
+file suggests. That last question is now [item 101](../current-status.md#item-101) — it had sat here
 as a sentence suspecting itself since 2026-08-15 without ever being acted on,
 which is precisely how a validation record decays.
 

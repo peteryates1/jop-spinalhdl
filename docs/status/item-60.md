@@ -1,5 +1,51 @@
 # Item 60 — ~~Everything generated should live under `build/<config>/`~~ — DONE
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 60](../current-status.md#item-60).
+
+
+> **Closed 2026-08-31.** `fpga/` went from 1,775 MB to 7 MB; no board directory
+> is a build directory any more, and `4471933` records the last of it. See also
+> [item 94](../current-status.md#item-94), which states the same completion and disagreed with this
+> heading for six days.
+
+> **Reopened and finished 2026-09-04 — and WHY it read as done when it was
+> not.** Every board flow had been converted, so every *build* landed in the
+> right place. What survived was the DEFAULT: `BUILDTREE ?= 0` in `java/`, and
+> `spinalhdl/generated` unless a caller passed `buildtree`. The correct layout
+> needed a flag and the legacy layout was what you got by not asking, so
+> anything not explicitly converted — a bare `make -C java`, 63 sims, five
+> auxiliary scripts, 22 standalone generators — silently kept writing into the
+> source tree. Both branches are now deleted; there is one layout, and
+> `check-no-legacy-rtl-path.sh` / `check-no-intree-jop-path.sh` fail the build
+> if either comes back.
+>
+> **A conversion is not finished while the old path is still the default.**
+> Counting converted boards measured the wrong thing: the boards were all
+> converted on 2026-08-31 and the source tree was still collecting build
+> products four days later. What made it invisible was `.gitignore` — lifting
+> the rules exposed a `Const.java` holding another configuration's constants,
+> 28 stale `.jop` images and 83 JOPizer sidecars, none of them seen in months.
+> An ignore rule on a path nothing should write is not tidiness; it is how a
+> stale artefact survives.
+>
+> The justifying comment had also gone stale: it claimed 51 Makefiles and TCL
+> scripts across ten boards read the legacy path, and by removal the real count
+> was five auxiliary scripts. Same failure as the EP4CGX150 PLL comment — a
+> reason to keep something outliving the thing that made it true.
+
+**Raised 2026-08-23, in progress.** The goal the user set: *nothing generated or
+built ends up anywhere other than under that build directory*, one directory per
+build CONFIGURATION (preset plus arguments — not `entityName`, which collapses
+core counts and overrides together). The layout itself is data
+(`jop.generate.BuildLayout`), so it can be changed later without another sweep.
+
+**[Full journal →](item-60.md)** — 241 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 60](../current-status.md#item-60).
 
@@ -7,7 +53,7 @@ Summary and current state: [item 60](../current-status.md#item-60).
 
 > **Closed 2026-08-31.** `fpga/` went from 1,775 MB to 7 MB; no board directory
 > is a build directory any more, and `4471933` records the last of it. See also
-> [item 94](#item-94), which states the same completion and disagreed with this
+> [item 94](../current-status.md#item-94), which states the same completion and disagreed with this
 > heading for six days.
 
 **Raised 2026-08-23, in progress.** The goal the user set: *nothing generated or
@@ -125,10 +171,10 @@ report: the natural conclusion was "the build-tree work broke the Wukong". Two
 checks refuted it — the Aug 23 bitstream, built before any of this session's
 work, passes 66/66 with today's image, and the same new bitstream then passed
 five times running. The generated XDC and the Verilog are byte-identical to the
-pre-session ones apart from the git-hash comment. See [item 63](#item-63).
+pre-session ones apart from the git-hash comment. See [item 63](../current-status.md#item-63).
 
 The last three EP4CGX150 tests matter for a second reason: they are REGENERATED `apps/Small`
-images, ~1.8 KB larger than the ones they replace ([item 61](#item-61)). Those
+images, ~1.8 KB larger than the ones they replace ([item 61](../current-status.md#item-61)). Those
 were the only genuinely new bytes in this work — everything else was verified
 byte-identical — so hardware was the only place they could be checked.
 
@@ -194,7 +240,7 @@ on an unresolved alias rather than letting an empty string flow into a device
 path.
 
 It records one line per run rather than a boolean, because a Wukong SDR build
-failed 1 run in 6 that day ([item 63](#item-63)) — collapsing that to "pass"
+failed 1 run in 6 that day ([item 63](../current-status.md#item-63)) — collapsing that to "pass"
 would make the next sighting look like the first.
 
 ```
@@ -221,7 +267,7 @@ already caught once.
    Board.ColorlightI5 ... which is the source of truth -- keep the two in
    step."* `TimingConstraints.toLpf` renders the timing half already; the pins
    and I/O attributes need an `LpfGenerator` sibling to `XdcGenerator`. Folds
-   into [item 57](#item-57).
+   into [item 57](../current-status.md#item-57).
 4. The other 48 flows — mechanical. **Not blocked by tooling**: every board's
    device is supported by the installed toolchains (Quartus 25.1 covers Cyclone
    10 LP / IV E / IV GX / V, MAX II / V and MAX 10; Vivado 2025.2 has artix7;
@@ -239,7 +285,7 @@ A-E115FB (sharing the Terasic blaster). The two real constraints are:
   in the tree. Many of the 48 are not JOP builds at all — blink, SDRAM and DDR3
   exercisers, SPI diagnostics, a UART echo — and several have never had a number
   recorded. For those a cold build proves the paths resolve and nothing more.
-  Worth fixing on its own account, and tracked as part of [item 60](#item-60)
+  Worth fixing on its own account, and tracked as part of [item 60](../current-status.md#item-60)
   rather than as a separate "60a", which was never a real item number.
 - **Time.** The Vivado DDR3 SMP builds run 30-60 minutes each.
 

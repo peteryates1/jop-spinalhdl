@@ -1,5 +1,32 @@
 # Item 50 — ~~Memory-stall profile measured on real memory, on hardware — DONE~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 50](../current-status.md#item-50).
+
+
+**DONE 2026-08-19.** The BRAM profile in item 37 was never going to transfer,
+and it did not. Measured with the `IO_PERFCNT` counters on three boards
+covering two memory technologies, two FPGA vendors and three toolchains, plus
+an SDR simulation as a cross-check.
+
+| board | bench | stall % | bytecode fill | idle/direct | statics | indirection |
+|---|---|---|---|---|---|---|
+| A-E115FB **DDR2** 75 MHz | Kfl | 52.2 % | **62.8 %** | 15.6 % | 16.6 % | 5.1 % |
+| | UdpIp | 51.9 % | 53.0 % | 19.0 % | 7.8 % | 17.1 % |
+| | Lift | 30.0 % | 3.1 % | 29.5 % | 6.8 % | **60.7 %** |
+| CYC5000 SDR 80 MHz | Kfl | 61.4 % | 56.8 % | 20.9 % | 18.1 % | 4.4 % |
+| | UdpIp | 60.8 % | 46.6 % | 25.2 % | 9.4 % | 15.6 % |
+| | Lift | 38.9 % | 2.2 % | 42.1 % | 8.0 % | 48.0 % |
+| Colorlight i5 SDR 40 MHz | Kfl | 46.4 % | 61.5 % | 16.1 % | 17.1 % | 5.5 % |
+| | UdpIp | 46.0 % | 50.3 % | 19.8 % | 8.6 % | 18.2 % |
+| | Lift | 26.0 % | 4.0 % | 29.7 % | 7.6 % | 59.2 % |
+
+**[Full journal →](item-50.md)** — 391 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 50](../current-status.md#item-50).
 

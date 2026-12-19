@@ -1,5 +1,87 @@
 # Item 57 — ~~The XDC/QSF generators exist and NOTHING USES THEM~~ — DONE
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 57](../current-status.md#item-57).
+
+
+> **CORRECTED 2026-09-10 (audit of closed items). The headline claim was false
+> when it was written.** This item said *"every board build now reads generated
+> constraints"* and *"the tracked `.xdc`/`.qsf` files that remain are no longer
+> INPUTS"*.
+>
+> **As of 2026-08-31**, nine Vivado targets passed **tracked** `.xdc` on the
+> command line, including the flagship DB V5 DDR3 build — and `git log -L` dates
+> two of those lines to 2026-08-26, five days *before* this item closed.
+>
+> **As of 2026-09-10** the DB V5 flagship, the Wukong SMP DDR3 path and
+> `wukong_jop_bram` are converted and the rest are declared: **9 by design,
+> 6 gap**. The live number is whatever `make check-build` prints — this
+> paragraph is dated because the previous version of it said "nine … including
+> the flagship DB V5 build" in the present tense and was false within a day of
+> being written. A count in prose is a snapshot; the guard is the fact.
+>
+> **Why nothing caught it:** `check-generated-deps.sh` enumerates boards by
+> `include ../quartus.mk`, reaching **7 of 12**. Every flow that would have
+> contradicted the claim sat outside the guard's own board list. *A guard that
+> enumerates its own subjects decides what it is allowed to find.*
+>
+> **The claim is now CHECKABLE, which is the actual fix.** Every tracked
+> constraint a build reads must be declared in `check-generated-deps.sh`, in one
+> of two categories, and an undeclared one fails the build:
+>
+> | | count | meaning |
+> |---|---|---|
+> | **by design** | 9 | nothing in a `JopConfig` knows these facts — PHY clock and false paths, `set_clock_groups` on an IP-created clock, SPI flash properties, stand-alone bring-up exercisers |
+> | **gap** | 6 | should be generated; each names what blocks it |
+>
+> Separating those two is the point. Item 57 could claim "every board build"
+> only because hand-written-on-purpose and not-yet-generated were never
+> distinguished — and **this guard repeated the mistake one level down**: it
+> matched `$(CONSTRAINTS)/` and `$(XDC)/` but not `$(SHARED_XDC)/`, so the three
+> references to the deliberately hand-written set in `fpga/constraints/` were
+> excluded *by a regex rather than by a decision*. They are declared now, which
+> is why the total went 13 → 15 while the work shrank.
+>
+> Converted and hardware-proven 2026-09-10: the DB V5 flagship (`DoAll` 3/3),
+> the Wukong SMP DDR3 path, and `wukong_jop_bram` (generated == tracked,
+> diff=0). The six remaining gaps are [item 149](../current-status.md#item-149).
+>
+> Guard: `.github/scripts/check-generated-deps.sh` — an undeclared tracked
+> constraint fails, and so does a declaration nothing reads any more. Both
+> proved red 2026-09-10.
+>
+> **This item stays DONE, and the DONE is honest for its TITLE:** the generators
+> existed and nothing used them; things use them now. What was false is the
+> closing summary below, which generalised from "the flows I converted" to
+> "every board build". Corrected in place rather than left for the next reader
+> to trip over.
+
+> **Closed 2026-08-31.** ~~Every board build now reads generated constraints.~~
+> **FALSE — see the correction above.** What was true on that date: the Wukong
+> and i5 Makefiles invoke `XdcGeneratorMain` / `LpfGeneratorMain`, the EP4CGX150
+> takes a generated `pins.tcl`, and `quartus.mk` generates the `.sdc` and the
+> project Tcl. ~~the Wukong's SMP SDR flow — the last one reading a tracked
+> file~~ — it was not the last: nine Vivado targets still read tracked `.xdc`,
+> two of them since 2026-08-26.
+>
+> ~~The tracked `.xdc`/`.qsf` files that remain are no longer INPUTS.~~ **Also
+> false.** Some are oracles — `ConstraintDriftTest` checks the generators
+> against them, and deleting those as "unused" would remove the only thing that
+> would notice the generator drifting. Others are still INPUTS, named on
+> `JOP_XDC=` command lines. Both kinds live in the same directory, which is
+> exactly why the distinction was easy to lose.
+>
+> And some are correctly hand-maintained and always will be: PHY timing
+> (`create_clock e_rxc`), clock-group exclusions on IP-created clocks, SPI flash
+> configuration, and the stand-alone bring-up exercisers. Nothing in a
+> `JopConfig` knows those exist.
+
+**[Full journal →](item-57.md)** — 124 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 57](../current-status.md#item-57).
 
@@ -41,7 +123,7 @@ So the config is not the source of truth for pins, and the two drift:
 | `wukong_ddr3_base.xdc` (what the build reads) | UART on **J11 -> Pico uart0** (A4/A5); the CH340N at E3/F3 is hardwired and "cannot be tapped" |
 
 The XDC is right and the config is wrong, and the generated summary faithfully
-reported the wrong one. [Item 52](#item-52) is the same disease pointing at the
+reported the wrong one. [Item 52](../current-status.md#item-52) is the same disease pointing at the
 Java tools; this is the constraints half.
 
 **Adopting the generator today would emit the wrong pins**, so this is not

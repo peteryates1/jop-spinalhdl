@@ -1,5 +1,23 @@
 # Item 51 — ~~The method cache is capped at 2 KB~~ — FIXED. Default is now 8 KB/64 blocks: **+35 % Kfl, +27.7 % UdpIp**, validated on FOUR BOARDS
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 51](../current-status.md#item-51).
+
+
+**Why this matters.** Item 50 measured where stall time goes on real memory:
+bytecode fill is **62.8 % of Kfl's stall and 52.9 % of UdpIp's**, and stall is
+~52 % of all cycles. So the method cache owns roughly **a third of every cycle
+Kfl executes** (0.522 x 0.628 = 32.8 %; UdpIp 27.5 %; Lift 0.9 %). It is the
+largest single line item in the whole profile, and item 50 also showed that a
+32 KB L2 in front of DRAM takes only 3 % off it — the fix has to be in the
+method cache itself, not behind it.
+
+**[Full journal →](item-51.md)** — 398 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 51](../current-status.md#item-51).
 
@@ -362,16 +380,16 @@ arithmetic still synthesises, so it would have saved toggling, not area.
 
 **What is left in this item is not method-cache work.** With bytecode fill gone,
 Kfl's top two stall categories are statics (41.2 %) and `idle/direct` (38.8 %),
-which are now [item 54](#item-54) and [item 55](#item-55). Item 51 is closed.
+which are now [item 54](../current-status.md#item-54) and [item 55](../current-status.md#item-55). Item 51 is closed.
 
 #### Other levers on stall time, from the same measurements
 
-- **Write buffer** — now [item 55](#item-55). `WRITE_WAIT` is *busy until `rsp.valid`*, and
+- **Write buffer** — now [item 55](../current-status.md#item-55). `WRITE_WAIT` is *busy until `rsp.valid`*, and
   putfield/iastore/putstatic are unconditionally write-through — **the core
   stalls waiting for a write whose result it never uses**. Those cycles are
   inside `idle/direct`, 16-42 % of stall. Needs read-after-write forwarding and
   an SMP coherence story.
-- **Statics in on-chip RAM** — now [item 54](#item-54). `statics` is a uniform **7-18 % of stall on every
+- **Statics in on-chip RAM** — now [item 54](../current-status.md#item-54). `statics` is a uniform **7-18 % of stall on every
   board and every workload** and no cache touches it. The region is small and
   known at link time; putting it in BRAM deletes the category. SMP needs a
   shared arbitrated port.

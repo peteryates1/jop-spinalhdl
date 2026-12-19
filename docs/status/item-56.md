@@ -33,7 +33,7 @@ develop on host JDK/sim -> analyser -> .jop + JopConfig for this target
   `MethodCacheSweepSim` counts misses per geometry, `ScaleL2` sweeps L2 capacity,
   and `docs/analysis/wukong-utilization-sweep.md` holds the per-feature LUT
   costs.
-- **[Item 52](#item-52) is the same idea pointing the other way** — generate the
+- **[Item 52](../current-status.md#item-52) is the same idea pointing the other way** — generate the
   Java tools' config FROM the preset. Both want one source of truth instead of
   hand-copied constants; doing either should consider the other.
 
@@ -51,7 +51,7 @@ nothing emits a config.
 **The traps, which are the reason this is an item and not a weekend:**
 
 - **Static presence is not need, and static absence is not safety.**
-  [Item 17](#item-17) is precisely this failure: the `needs*Compute` predicates
+  [Item 17](../current-status.md#item-17) is precisely this failure: the `needs*Compute` predicates
   under-approximated CU reachability and cost 10 JVM tests (66 -> 56) before
   being reverted. An analyser that concludes "no doubles" from the application's
   own bytecodes can be wrong via library code, `JVMHelp`, GC and exception
@@ -61,7 +61,7 @@ nothing emits a config.
   directions, so it needs counts — which means a profile or at least a call-graph
   weighting, not a grep.
 - **Dropping a CU is only safe where the fallback is both legal AND covered.**
-  `ImpConstraint` gives legality. Coverage is [item 18](#item-18), and it is
+  `ImpConstraint` gives legality. Coverage is [item 18](../current-status.md#item-18), and it is
   uneven: `lmul_sw` went years unexecuted with a `require` checking the wrong
   predicate. A generated config must be validated by the JVM suite, not just
   elaborated.

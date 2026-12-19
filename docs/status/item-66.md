@@ -1,5 +1,21 @@
 # Item 66 — the EP4CGX150's Ethernet/VGA/SD was lost in a migration, not removed
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 66](../current-status.md#item-66).
+
+
+**Found 2026-08-25** while deciding whether to convert the flow.
+
+`jop_dbfpga.qsf` assigns **95 pins**, including Ethernet (`e_mdc`, `e_mdio`,
+`e_rxd`, `e_txd`, `e_gtxc`, …), VGA (`vga_r/g/b`, `vga_hs`, `vga_vs`) and SD
+(`sd_clk`, `sd_cmd`, `sd_dat_*`, `sd_cd`).
+
+**[Full journal →](item-66.md)** — 116 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 66](../current-status.md#item-66).
 
@@ -102,7 +118,7 @@ they have produced byte-identical RTL ever since. Restored as a preset variant
 clock misses by **−1.011 ns** while Ethernet passes at +0.619 — so this is not
 the clock-group bug. The failing paths run into `BmbSdramCtrl32` from
 `BmbMemoryController` and `VgaBmbDma`'s CC FIFO: a third BMB master pushing the
-arbiter path over, which is [item 5](#item-5) / [item 31](#item-31) again rather
+arbiter path over, which is [item 5](../current-status.md#item-5) / [item 31](../current-status.md#item-31) again rather
 than anything specific to VGA.
 
 **The same bug, twice, from opposite sides.** The comment beside that predicate

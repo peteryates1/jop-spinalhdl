@@ -1,5 +1,21 @@
 # Item 91 — Two Altera boards, two cables, and a check that finally has a reason
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 91](../current-status.md#item-91).
+
+
+The level shifters arrived, so the EP4CGX150 now has its own pico-usb-blaster
+(serial `e6616408` -- the Pico then believed to be blocked driving 3.3 V into
+the A-E115FB's JTAG; that bank measured **3.25 V** on 2026-08-31, so it was
+never an over-voltage problem) and the Terasic (`91d28408`) stays on the
+A-E115FB. Both are attached at once and both were proven on hardware today:
+
+**[Full journal →](item-91.md)** — 108 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 91](../current-status.md#item-91).
 

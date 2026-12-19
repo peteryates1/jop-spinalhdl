@@ -21,6 +21,13 @@
 #   173 was reported ungoverned in 2 of 30 runs, first in a cold clone. Now
 #   a here-string: 0 failures in 200 runs, and still red on item 173 with
 #   its Guard: lines removed.
+# REWORKED 2026-12-19 (item 155): closed and record items' detail lives in
+#   docs/status/item-N.md, and the status file keeps §1, the §2 index, the
+#   OPEN items' detail and the history sections. Their anchors moved onto
+#   their §2 lines, so every `current-status.md#item-N` link still lands on
+#   the item. Checks 4c-4e and 6b are new; 1, 4, 6 and 7 read a moved item's
+#   heading from its journal. PROVED RED on the file before the move:
+#   183 closed/record items' detail in the file and 42 sections over 100 lines.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 #
@@ -51,6 +58,25 @@ f=docs/current-status.md
 [ -f "$f" ] || { echo "  SKIP ($f not present)"; exit 0; }
 fail=0
 
+# §2's entries, per sub-heading. An entry's OWN item is the link that opens it:
+# `- **[N](#item-N)**` for an open item, `- <a id="item-N"></a>**[N](status/item-N.md)**`
+# for a closed or record one (struck forms `- ~~**[N](...)**~~` too). Links
+# further along the line are references. Used by checks 1 and 7.
+s2_ids() {   # $1 = the §2 sub-heading that starts the list
+  sed -n '/^## 2\. All items/,/^## 3\. Item detail/p' "$f" \
+    | awk -v h="$1" 'index($0, "### ") == 1 { on = (index($0, h) == 1); next } on' \
+    | grep -oE '^- (~~)?(<a id="item-[0-9]+[a-z]?"></a>)?(~~)?\*\*\[[0-9]+[a-z]?\]\((#item-|status/item-)' \
+    | grep -oE '\[[0-9]+[a-z]?\]' | tr -d '[]' || true
+}
+# A moved item's heading is its journal's first line; an open item's is its
+# `### Item N` heading here. Checks 4, 6 and 7 read it through this.
+heading_of() {
+  local h
+  h=$(grep -m1 -E "^### (~~)?Item $1(~~)? " "$f")
+  if [ -z "$h" ] && [ -f "docs/status/item-$1.md" ]; then h=$(head -n 1 "docs/status/item-$1.md"); fi
+  printf '%s' "$h"
+}
+
 # 1. Every item section must have an anchor.
 # Sorted as STRINGS, because comm compares lexicographically and a numeric
 # sort makes it emit "input is not in sorted order" and give wrong answers.
@@ -67,7 +93,9 @@ section_nums() {
 }
 sections=$(section_nums "$f" | sort -u)
 anchors=$(grep -oE '<a id="item-[0-9]+[a-z]?"' "$f" | grep -oE '[0-9]+[a-z]?' | sort -u)
-missing=$(comm -23 <(echo "$sections") <(echo "$anchors") | sort -n | tr '\n' ' ')
+# Every item §2 indexes, too: a moved item's anchor is on its §2 line.
+s2_every=$( { s2_ids "### Open"; s2_ids "### Closed"; s2_ids "### Records"; } | sort -u)
+missing=$(comm -23 <(printf '%s\n%s\n' "$sections" "$s2_every" | grep -v '^$' | sort -u) <(echo "$anchors") | sort -n | tr '\n' ' ')
 if [ -n "${missing// /}" ]; then
   echo "  FAIL item sections with no anchor: $missing"
   fail=1
@@ -97,6 +125,14 @@ linked=$(grep -rhoE '#item-[0-9]+' --include='*.md' . | grep -oE '[0-9]+' | sort
 dangling=$(comm -23 <(echo "$linked") <(echo "$anchors") | sort -n | tr '\n' ' ')
 if [ -n "${dangling// /}" ]; then
   echo "  FAIL links to items with no anchor: $dangling"
+  fail=1
+fi
+# 3b. In a journal under docs/status/, `(#item-N)` points at the JOURNAL, where
+#     no such anchor exists -- it must be `(../current-status.md#item-N)`.
+#     Check 3 cannot see this: it matches the fragment, not the file.
+bare=$(grep -lE '\]\(#item-[0-9]' docs/status/*.md 2>/dev/null | tr '\n' ' ')
+if [ -n "${bare// /}" ]; then
+  echo "  FAIL journals with a bare (#item-N) link (write ../current-status.md#item-N): $bare"
   fail=1
 fi
 
@@ -166,12 +202,41 @@ for n in $listed; do
   # Found 2026-09-11 when item 132 closed: struck, still listed, still "none
   # closed". The header above already names this trap; the fix had been applied
   # to section_nums() and not here.
-  h=$(grep -m1 -E "^### (~~)?Item $n(~~)? " "$f")
+  h=$(heading_of "$n")
   case "$h" in *'~~'*) stale="$stale $n";; esac
 done
 if [ -n "${stale// /}" ]; then
   echo "  FAIL closed items still in the priority list:$stale"
   echo "       section 1 says it is the ground truth for what is OPEN"
+  exit 1
+fi
+
+# 4c-4e. ONLY OPEN ITEMS' DETAIL LIVES HERE, AND NO SECTION OUTGROWS 100 LINES.
+#
+# Item 155. Item 116 split the file from 9,671 lines to 4,828 and made a rule --
+# a section of 100 lines or more moves to docs/status/item-N.md -- that lived
+# only in item 116's text. By 2026-12-19 the file was 17,920 lines: 183 closed
+# and record items held 15,799 of them, and 42 sections broke the rule. Every
+# check here was about CONSISTENCY; nothing was about size, so nothing fired.
+#
+#   c. every item listed in §1 has its section here;
+#   d. every item section here is listed in §1 -- closing an item moves its
+#      section to docs/status/item-N.md and its anchor onto its §2 line;
+#   e. no section here (anchor to the next item, category or ## heading) is
+#      100 lines or more -- the rest goes to the item's journal.
+SECTION_MAX=100
+no_detail=$(comm -23 <(echo "$listed" | sort) <(echo "$sections") | sort -n | tr '\n' ' ')
+not_open=$(comm -13 <(echo "$listed" | sort) <(echo "$sections") | sort -n | tr '\n' ' ')
+long=$(awk -v max="$SECTION_MAX" '
+  function done_() { if (n != "" && NR - start >= max) printf "%s(%d) ", n, NR - start; n = "" }
+  /^<a id="item-[0-9]+[a-z]?"><\/a>$/ { done_(); match($0, /item-[0-9]+[a-z]?/); n = substr($0, RSTART + 5, RLENGTH - 5); start = NR; next }
+  /^## / || (/^### / && !/^### (~~)?Item / && !/^### Gotcha/) { done_() }
+  END { NR++; done_() }
+' "$f")
+if [ -n "${no_detail// /}" ] || [ -n "${not_open// /}" ] || [ -n "${long// /}" ]; then
+  [ -n "${no_detail// /}" ] && echo "  FAIL §1 lists items with no section here: $no_detail"
+  [ -n "${not_open// /}" ] && echo "  FAIL closed or record items whose detail is still here (move it to docs/status/item-N.md): $not_open"
+  [ -n "${long// /}" ] && echo "  FAIL sections of $SECTION_MAX lines or more (keep a summary, move the rest to docs/status/item-N.md): $long"
   exit 1
 fi
 
@@ -215,6 +280,15 @@ if [ -d docs/status ]; then
   while IFS= read -r target; do
     [ -f "docs/$target" ] || { echo "  FAIL $f links to docs/$target, which does not exist"; jfail=1; }
   done < <(grep -oE 'status/item-[0-9a-z]+\.md' "$f" | sort -u)
+  # 6b. A closed or record entry in §2 opens with its journal: that is where
+  #     its detail lives now (item 155).
+  # Read once; a here-string, not `sed | grep -q` -- see check 6 for the
+  # SIGPIPE race that pipe loses under pipefail (it did, here, at first).
+  s2_text=$(sed -n '/^## 2\. All items/,/^## 3\. Item detail/p' "$f")
+  for n in $( { s2_ids "### Closed"; s2_ids "### Records"; } ); do
+    grep -qE "^- (~~)?<a id=\"item-$n\"></a>(~~)?\*\*\[$n\]\(status/item-$n\.md\)" <<<"$s2_text" \
+      || { echo "  FAIL §2's entry for item $n does not open with its anchor and status/item-$n.md"; jfail=1; }
+  done
   [ "$jfail" -ne 0 ] && exit 1
   echo "  journals: $(ls docs/status/item-*.md 2>/dev/null | wc -l) split out, all linked, all present"
 fi
@@ -264,13 +338,16 @@ while IFS= read -r n; do
     }
     seen { print }
   ' "$f")
+  [ -n "$body" ] || body=$(cat "docs/status/item-$n.md" 2>/dev/null)
   # A here-string, NOT `printf | grep -q`: under pipefail, grep -q exits at its
   # first match and printf, still writing a long body, dies of SIGPIPE -- so
   # the pipeline failed and a governed item was reported ungoverned. Item
   # 173's 40 KB body did that in 2 of 30 runs on 2026-11-03.
   grep -qE '(^|[^A-Za-z])Guard:|\*\*No guard\.\*\*' <<<"$body" && continue
   ungoverned="$ungoverned $n"
-done < <(grep -oE '^### (~~Item [0-9]+~~|Item [0-9]+ ).*~~.*(DONE|FIXED|CLOSED|COMPLETE|RESOLVED|WITHDRAWN|MERGED)' "$f" \
+done < <( { grep -hoE '^### (~~Item [0-9]+~~|Item [0-9]+ ).*~~.*(DONE|FIXED|CLOSED|COMPLETE|RESOLVED|WITHDRAWN|MERGED)' "$f"
+            for j in docs/status/item-*.md; do head -n 1 "$j"; done \
+              | grep -oE '^# (~~Item [0-9]+~~|Item [0-9]+ ).*~~.*(DONE|FIXED|CLOSED|COMPLETE|RESOLVED|WITHDRAWN|MERGED)'; } \
          | grep -oE 'Item [0-9]+' | grep -oE '[0-9]+' | sort -un)
 
 if [ -n "$ungoverned" ]; then
@@ -300,24 +377,22 @@ echo "  closed items from $FIRST_GUARDED_ITEM up all name a guard or its absence
 # An entry's OWN item is the link that opens it, `- **[N](#item-N)**` or
 # `- ~~**[N](#item-N)**~~`; links further along the line are references.
 # ---------------------------------------------------------------------------
-s2_ids() {   # $1 = the §2 sub-heading that starts the list
-  sed -n '/^## 2\. All items/,/^## 3\. Item detail/p' "$f" \
-    | awk -v h="$1" 'index($0, "### ") == 1 { on = (index($0, h) == 1); next } on' \
-    | grep -oE '^- (~~)?\*\*\[[0-9]+[a-z]?\]\(#item-' | grep -oE '[0-9]+[a-z]?' || true
-}
 s2_open=$(s2_ids "### Open" | sort)
 s2_closed=$(s2_ids "### Closed" | sort)
 s2_records=$(s2_ids "### Records" | sort)
 s2_all=$(printf '%s\n%s\n%s\n' "$s2_open" "$s2_closed" "$s2_records" | grep -v '^$' | sort)
 s2fail=0
 twice=$(echo "$s2_all" | uniq -d | sort -n | tr '\n' ' ')
-unindexed=$(comm -23 <(echo "$sections") <(echo "$s2_all" | sort -u) | sort -n | tr '\n' ' ')
-phantom=$(comm -13 <(echo "$sections") <(echo "$s2_all" | sort -u) | sort -n | tr '\n' ' ')
+# An item exists if it has a section here or a journal under docs/status/.
+journals=$(ls docs/status/item-*.md 2>/dev/null | grep -oE 'item-[0-9]+[a-z]?\.md' | grep -oE '[0-9]+[a-z]?' | sort -u)
+items=$(printf '%s\n%s\n' "$sections" "$journals" | grep -v '^$' | sort -u)
+unindexed=$(comm -23 <(echo "$items") <(echo "$s2_all" | sort -u) | sort -n | tr '\n' ' ')
+phantom=$(comm -13 <(echo "$items") <(echo "$s2_all" | sort -u) | sort -n | tr '\n' ' ')
 open_not_s1=$(comm -23 <(echo "$s2_open") <(echo "$listed" | sort) | sort -n | tr '\n' ' ')
 s1_not_open=$(comm -13 <(echo "$s2_open") <(echo "$listed" | sort) | sort -n | tr '\n' ' ')
 struck_records=""
 for n in $s2_records; do
-  h=$(grep -m1 -E "^### (~~)?Item $n(~~)? " "$f")
+  h=$(heading_of "$n")
   case "$h" in *'~~'*) struck_records="$struck_records $n";; esac
 done
 [ -n "${twice// /}" ]       && { echo "  FAIL §2 lists these items more than once: $twice"; s2fail=1; }
@@ -328,7 +403,8 @@ done
 [ -n "${struck_records// /}" ] && { echo "  FAIL closed (struck) items filed under Records:$struck_records"; s2fail=1; }
 if [ "$s2fail" -ne 0 ]; then
   echo "       Filing an item: a §1 line and a §2 Open entry. Closing one: strike"
-  echo "       the heading, drop the §1 line, move the §2 entry to Closed."
+  echo "       the heading, drop the §1 line, move the §2 entry to Closed with the"
+  echo "       anchor on it, and move the section to docs/status/item-N.md."
   exit 1
 fi
 echo "  §2: $(echo "$s2_all" | wc -l) items indexed once each; Open matches §1 ($(echo "$s2_open" | grep -c .))"

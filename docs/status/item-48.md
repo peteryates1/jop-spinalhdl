@@ -1,5 +1,26 @@
 # Item 48 — ~~No runtime reset: the FPGA had to be reprogrammed before every download — DONE~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 48](../current-status.md#item-48).
+
+
+**DONE 2026-08-18, hardware-verified on the EP4CGX150.** Programmed once, then
+`HelloWorld -> reset -> CardMarkTest (CARD OK) -> HelloWorld`, with JTAG
+untouched after the initial configuration.
+
+**What the problem actually was.** Not the missing resets (item 45) -- the
+missing reset SOURCE. `ResetGenerator`'s `res_cnt` is `resetKind = BOOT`, so it
+initialises when the FPGA is CONFIGURED and never again, and `pll.io.areset` is
+tied `False`. Reprogramming was not a habit, it was the only reset in the
+design. The Xilinx boards were the accident: they already carry a `resetn` port
+into the clock wizard, which is why only Altera and Lattice felt the pain.
+
+**[Full journal →](item-48.md)** — 141 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 48](../current-status.md#item-48).
 

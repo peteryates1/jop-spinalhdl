@@ -1,5 +1,23 @@
 # Item 86 — Build port, phase 3a: the Vivado flow, once
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 86](../current-status.md#item-86).
+
+
+The Vivado side never had a shared flow. `vivado.mk` existed but was included by
+NO board, so the Make layer was untested -- and the real duplication was never
+in Make anyway: it was **56 Tcl scripts, 2,495 lines**, four boards each
+carrying its own copy of the same five families.
+
+Three shared scripts now under `fpga/scripts/`, all environment-driven the way
+`JOP_CFG_DIR` already reached the non-project builds:
+
+**[Full journal →](item-86.md)** — 113 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 86](../current-status.md#item-86).
 

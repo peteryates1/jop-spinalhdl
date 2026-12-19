@@ -1,4 +1,64 @@
-# Item 100 — The newcomer hardware path, and a JTAG cable that was INTERMITTENT
+# Item 100 — ~~The newcomer hardware path, and a JTAG cable that was INTERMITTENT~~ — CLOSED 2026-10-15: a level-shifted Pico cable is reliable on the EP4CGX150
+
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 100](../current-status.md#item-100).
+
+
+> **CLOSED 2026-10-15.** The question that mattered — can a level-shifted Pico
+> cable be relied on for the EP4CGX150 — is answered yes: 30/30 single-try chain
+> scans and 10/10 configurations on the pico-usb-debug-jtag carrier (note
+> below). The narrower confound, whether August's 3/10 was the breadboard cable
+> or the loose board-side plug, cannot be separated now that that Pico is dead,
+> and nothing depends on it. Guard: `fpga/scripts/jtag_probe_map
+> --assert-device` runs before every program and reports any cable that needs
+> a retry as FLAKY.
+>
+
+> **2026-10-15 — a Pico blaster is back on the EP4CGX150.** JTAG0 (J5) of the
+> pico-usb-debug-jtag carrier: a level-shifted pico-usb-blaster, serial
+> `e66440a2`. It configured `jop_dbfpga.sof` in ~72 s and DoAll ran 68/68. A
+> different Pico on a PCB rather than a breadboard, so the confound below can be
+> tested again, by the same ten single-try detections.
+>
+> **Tested the same day, ten full cycles:** 30/30 single-try chain scans (ten
+> before, one per cycle, ten after; `JTAG_SCAN_TRIES=1`), 10/10 configurations at
+> 74-75 s each, DoAll 68/68 after every one, and the cable never re-enumerated.
+> A level-shifted Pico at 6 MHz is reliable on this board, so the August 3/10
+> was that breadboard cable or the loose plug. Which of the two cannot be
+> separated now: that Pico is dead.
+>
+> **2026-10-12 — the EP4CGX150 has no cable at all now.** The Terasic moved to
+> the A-E115FB, which is back on hardware ([item 148](../current-status.md#item-148)). The confound
+> below stays unresolved until a working blaster is attached to the EP4CGX150.
+>
+
+> **2026-08-31 — measured, and it is not the cable.** The two Altera cables were
+> swapped: the Terasic (`91d28408`) onto the EP4CGX150, the level-shifted Pico
+> (`e6616408`) onto the A-E115FB. Ten single-try detections each, retries
+> disabled (`JTAG_SCAN_TRIES=1`, or the built-in retry hides exactly what is
+> being measured):
+>
+> | | Pico `e6616408` | Terasic `91d28408` |
+> |---|---|---|
+> | EP4CGX150 | 3/10 (before swap) | **10/10** |
+> | A-E115FB | **10/10** | worked (before swap) |
+>
+> The Pico is fine. It was 3/10 on the EP4CGX150 and is perfect on the
+> A-E115FB, so the fault travelled with the BOARD END, not the cable — which is
+> the opposite of what the old heading ("a cable that died") asserted.
+>
+> **BLOCKED 2026-09-09 — the Pico `e6616408` has since FAILED and the A-E115FB
+> is powered off ([item 148](../current-status.md#item-148)). The confound below cannot be resolved
+> the way it proposes: putting the Pico back on the EP4CGX150 requires a working
+> Pico. Either a replacement blaster, or accept the confound as unresolved.**
+>
+> **The experiment alone carries a confound**: the swap changed which cable AND
+
+**[Full journal →](item-100.md)** — 153 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
 
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 100](../current-status.md#item-100).
@@ -39,7 +99,7 @@ Summary and current state: [item 100](../current-status.md#item-100).
 > the reliable-looking end went unexamined.
 >
 > The EP4CGX150 now has a dependable cable either way, which is what
-> [item 101](#item-101) was blocked on.
+> [item 101](../current-status.md#item-101) was blocked on.
 
 Continuing the cold-newcomer exercise (items 95-99) onto real hardware. The
 agent derived the command sequence from the documentation alone; the commands

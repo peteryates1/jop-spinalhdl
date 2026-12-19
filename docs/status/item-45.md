@@ -1,5 +1,58 @@
 # Item 45 — ~~ONE unidentified register is read before it is written; the other ~401 look benign~~ — CLOSED 2026-12-08: no register; two inputs the testbench never drove
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 45](../current-status.md#item-45).
+
+
+**RESCOPED 2026-08-19 after the sweep. The "~405 registers" framing is not what
+the evidence supports, and two of my own diagnoses of it were wrong.**
+
+Across five seeds x 471 tests with X-state randomised, the register class
+produced **zero** failures. The one reproducible symptom is
+`BytecodeFetchStage: JumpTable integration` reading `entries[0xEC]` — an
+undefined bytecode — instead of NOP's `entries[0x00]`.
+
+**[Full journal →](item-45.md)** — 146 lines of investigation detail.
+
+**Closed 2026-12-08.** The one offender of the X-state sweep was the test,
+not the design.
+
+- **`io.gcStop` was never driven.** Item 165 added it after
+  `BytecodeFetchStageTest`'s fourteen hand-written input lists. With X-state
+  randomised it started high on about half the seeds, and every dispatch went
+  to `sys_gcstop` (0x758).
+- **On item 29's seed 360571106 the JBC write port was undriven too.**
+  SpinalSim passes `--x-initial-edge`, so Verilator's first evaluation clocked
+  the RAM with wrEn=1, wrAddr=0, wrData=0xe03e8376 before the test set any
+  input. With `--no-x-initial-edge`, word 0 keeps its init value 0x00a76000.
+  So Verilator does not discard `Mem` init; the 2026-08-19 diagnosis misread
+  that write.
+- **Not a hardware defect, and no RTL changed.** In `JopCore` both inputs come
+  from registers that reset to false, an FPGA gives no clock edge at
+  configuration, and the method cache fills the RAM before any bytecode in it
+  runs.
+- **The fix is in the testbench:**
+  - `driveInputDefaults` drives every input the test finds in `io`, so an
+    input added later cannot be missed. It replaces the fourteen lists.
+  - `loadJbc` writes the RAM image the test reads through the write port
+    while reset is held.
+- **Regression:** the whole file passes under `JOP_SIM_XINIT=random` (43/43,
+  three runs; 38/42 before). DoAll 68/68 at 44,477,651 cycles, unchanged.
+
+Guard: `BytecodeFetchStageTest` "JumpTable integration from any power-up
+state (item 45)" (`jop.pipeline`).
+
+- It compiles the design with X-state randomised and runs the scenario from 16
+  fixed power-up states: 360571106 and 1-15.
+- Red 9/16 on the old testbench, and 1/16 with only `gcStop` fixed.
+- Green 16/16, and 301/301 over seeds 1-300.
+
+**[Full journal →](item-45.md)**
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 45](../current-status.md#item-45).
 

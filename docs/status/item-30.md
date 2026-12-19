@@ -1,5 +1,25 @@
 # Item 30 — ~~`JopJvmTestsBramSim` — the CI baseline job — intermittently dies — FIXED~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 30](../current-status.md#item-30).
+
+
+**FIXED 2026-08-18 — Verilator X-state, the same cause as items 29 and 32.**
+
+**The proof is an A/B that needed no new instrumentation** — the fingerprints
+added on 2026-08-09 for exactly this purpose. Commit `caa8abbb` ran twice:
+
+| run | seed | outcome |
+|---|---|---|
+| [31915456539](https://github.com/peteryates1/jop-spinalhdl/actions/runs/31915456539) | **−748081925** | hangs, **0** results |
+| [31925196175](https://github.com/peteryates1/jop-spinalhdl/actions/runs/31925196175) | **564015666** | **132 ok**, 0 failed |
+
+**[Full journal →](item-30.md)** — 190 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 30](../current-status.md#item-30).
 

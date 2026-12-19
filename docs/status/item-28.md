@@ -1,5 +1,25 @@
 # Item 28 — ~~`DoAll` dies at `CollectionTest` on the Wukong — FIXED~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 28](../current-status.md#item-28).
+
+
+~~**`DoAll` dies at `CollectionTest` on the Wukong**~~ — **FIXED
+2026-08-08. Three real hardware defects, `wukongFull` now DoAll 66/66** with
+every compute unit in hardware (was 59/66 with a crash).
+
+| # | defect | symptom |
+|---|---|---|
+| 1 | **FCU compare**: a lone zero operand fell through to the exponent compare | `0.75f <= 0` TRUE |
+| 2 | **DCU compare**: identical defect in the sibling unit | same, for double |
+| 3 | **DCU divider**: dropped its last quotient bit | `Math.sqrt(9.0)` = 3.345 |
+
+**[Full journal →](item-28.md)** — 207 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 28](../current-status.md#item-28).
 

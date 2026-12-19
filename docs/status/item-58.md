@@ -1,4 +1,30 @@
-# Item 58 — `source` inside an XDC is silently ignored by Vivado — four shared constraint files have never been applied
+# Item 58 — ~~`source` inside an XDC is silently ignored by Vivado — four shared constraint files have never been applied~~ — CLOSED 2026-10-12
+
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 58](../current-status.md#item-58).
+
+
+> **CLOSED 2026-10-12 — the Ethernet half went with `f7e435f`.** `XdcGenerator`
+> emits the GMII constraints for every GMII design (`e_rxc` created, the clock
+> wizard's 125 MHz output grouped, RX captured in IOB flops), the Wukong reads
+> the generated block, and `rtl8211eg_gmii.{xdc,sdc,qsf}` are deleted. No
+> tracked `.xdc` or `.sdc` contains a `source` line any more. Guard:
+> `spinalhdl/src/test/scala/jop/config/GeneratedConstraintsTest.scala` pins the
+> generated GMII constraints; nothing scans tracked constraint files for a
+> `source` line.
+
+> **Partially closed 2026-08-31.** The SDR SDRAM IOB packing named below is now
+> applied: the Wukong's SMP SDR flow was reading a tracked `wukong_jop_sdram.xdc`
+> that lacked `set_property IOB TRUE` on `sdram_DQ`/`sdram_DQM`, while the
+> generated file carries both. Pointing that flow at the generated constraints
+> applied them for the first time. The Ethernet GMII half of this item is
+> untouched.
+
+**[Full journal →](item-58.md)** — 122 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
 
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 58](../current-status.md#item-58).

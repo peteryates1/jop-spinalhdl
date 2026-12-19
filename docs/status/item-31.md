@@ -1,4 +1,57 @@
-# Item 31 — The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)
+# Item 31 — ~~The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note)~~ — CLOSED 2026-12-13 as a duplicate of item 5
+
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 31](../current-status.md#item-31).
+
+
+> **CLOSED 2026-12-13 as a duplicate of [item 5](../current-status.md#item-5)** (triage). Both
+> items describe the same BMB arbiter path family capping the clock; this one
+> is its measurement table, kept below. The work on that family is [item
+> 41](../current-status.md#item-41): on 2026-12-13 a skid buffer per core, no adder on the command
+> address and registered fill decisions made the DDR2 4-core build meet at all
+> five seeds; the 8-core DDR3 and 4-core SDR builds are being worked there.
+
+**The BMB arbiter caps TIMING CLOSURE on both FPGA families (not throughput — see 2026-08-18 note).**
+Measured 2026-08-09 while validating item 1, and worth stating plainly
+because it is easy to blame whatever feature was added last:
+
+| build | cores | result |
+|---|---|---|
+| EP4CGX150 @80 MHz | 2 | MET +0.133 ns |
+| EP4CGX150 @80 MHz | 4 | **VIOLATED -2.399 ns** |
+| EP4CGX150 @65 MHz | 4 | VIOLATED -0.070 ns |
+| EP4CGX150 @60 MHz | 4 | MET +0.302 ns |
+| Wukong `wukongSmpMinimal` @100 MHz | 4 | MET +0.192 ns |
+| Wukong `wukongSmpMinimal` @100 MHz | 8 | **VIOLATED -0.227 ns** |
+| Wukong `wukongDdr3Smp` @100 MHz | 4 | MET +0.081 ns, 55.4 % LUT |
+| Wukong `wukongDdr3Smp` @100 MHz | 6 | VIOLATED -0.156 ns, 69.6 % LUT |
+| Wukong `wukongDdr3Smp` @100 MHz | 8 | VIOLATED -0.805 ns, 86.9 % LUT |
+| Wukong `wukongDdr3Smp` @91.68 MHz | 6 | **MET +0.018 ns**, 68.4 % LUT — validated |
+| Wukong `wukongSdrSmp` @100 MHz | 2 | **VIOLATED -2.327 ns** (default flow) |
+| Wukong `wukongSdrSmp` @100 MHz | 2 | VIOLATED -1.451 ns (closure directives) |
+| Wukong `wukongSdrSmp` @75 MHz | 2 | **MET +0.315 ns**, 23.7 % LUT |
+
+**SDR SMP joins the pattern, 2026-09-23, and at only TWO cores.** The worst
+path is the combinational ready chain
+`stackStg -> memCtrl -> bmbArbiter -> sdramCtrl -> memCtrl FSM enable`, 20
+logic levels, 67 % routing — it leaves the core, crosses the arbiter AND the
+SDRAM controller, and comes back to gate the core's own state machine.
+TNS -224.5 ns over **292 failing endpoints**, so it is the ceiling and not a
+stray path. Fit is irrelevant here (23.7 % LUT): this is frequency, exactly as
+the 2026-08-18 note says.
+
+Two cores rather than four because SMP SDR switches the memory controller to
+`burstLen = 4` (`JopConfig.builtCoreConfig`: `cpuCnt > 1 && isSdr`), a deeper
+design than the single-core SDR the "SDR builds have margin" assumption in
+`fpga/qmtech-xc7a100t-wukong/Makefile` was measured on. That flow now uses the
+closure directives like every other JOP build on the board; they bought
+0.876 ns, which was not enough on its own.
+
+**[Full journal →](item-31.md)** — 121 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
 
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 31](../current-status.md#item-31).

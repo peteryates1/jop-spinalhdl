@@ -1,5 +1,27 @@
 # Item 34 — ~~4-CORE STATUS after the fetch-stall fixes — the SDRAM row is~~
 
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 34](../current-status.md#item-34).
+
+
+~~**4-CORE STATUS after the fetch-stall fixes**~~ — **the SDRAM row is
+SOLVED (2026-08-16); one BRAM-sim row remains open.** Kept because the table
+below is the clean statement of which combinations were tried, and because
+two of its entries were retracted in ways worth not repeating.
+
+**The `SmpGcTest / Ihlu / SDRAM hardware / STALL` row was the
+`AlteraSdramAdapter` bug** (`ef36d99`) -- Avalon read data dropped when the
+consumer stalled, and write responses overtaking outstanding reads and
+answering them with 0. Nothing to do with Ihlu, the lock, or 4 cores as such;
+the core count only decided how often `rsp.ready` dropped. Full account in
+item 1. Generational SMP now runs at up to 12 cores.
+
+**[Full journal →](item-34.md)** — 385 lines of investigation detail.
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
+
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 34](../current-status.md#item-34).
 

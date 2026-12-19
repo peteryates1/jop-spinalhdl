@@ -1,4 +1,62 @@
-# Item 53 — REGRESSION: the 8 KB method cache default broke 4-core Wukong SMP fit
+# Item 53 — ~~REGRESSION: the 8 KB method cache default broke 4-core Wukong SMP fit~~ — CLOSED 2026-12-13: the defaults are compute-unit-bound; the method cache steps to 14/5 at eight cores
+
+Moved out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)):
+its entry in the index is [item 53](../current-status.md#item-53).
+
+
+> **CLOSED 2026-12-13** (626d56f1, 7a07a6ea; agent-measured, my board run).
+> Measured at HEAD on the XC7A100T-2 with the closure directives, WNS from
+> the final routed report over two placements:
+>
+> | preset | cores | settings | LUTs | WNS | |
+> |---|---|---|---|---|---|
+> | `wukongSmp` | 4 | 15/6, double:java (its own) | 45,690 (72.1 %) | +0.003 / +0.140 | MET |
+> | `wukongSmp`, plain defaults | 4 | 13/6, every CU | 67,891 synth (107 %) | -- | does not place |
+> | `wukongSmp` | 6 | 15/6, double:java | 64,088 synth (101 %) | -- | does not place |
+> | `wukongDdr3Smp` Ddr3_366 | 6 | 13/6 (default) | 42,742 (67.4 %) | +0.112 / +0.119 | MET |
+> | `wukongDdr3Smp` Ddr3_366 | 8 | 13/6 (default) | 54,896 (86.6 %) | **-0.112 / -0.299** | misses |
+> | `wukongDdr3Smp` Ddr3_366 | 8 | **14/5** | 51,966 (82.0 %) | **+0.019 / +0.042** | MET |
+>
+> - **"Does not build at defaults" is the compute units now, not the method
+>   cache.** The DCU alone is ~5,300 LUTs a core; even a 2 KB cache leaves the
+>   4-core all-CU build over 100 %. `wukongSmp`'s 15/6 + `double:java` is what
+>   builds, and four cores is its ceiling. No default rule fixes that.
+> - **The rule the data supports:** `JopBoardSettings.smpMethodCache` -- on the
+>   Wukong, from 8 cores the DEFAULT 13/6 geometry becomes 14/5 (32 blocks,
+>   ~380 LUT + 610 FF a core saved). A preset's own geometry stays (`wukongSmp`
+>   keeps 15/6); `mcache=` sets `JopCoreConfig.fixedMethodCache`, so the
+>   uniform 13/6 arm item 37's scaling study wanted is still buildable at 8
+>   cores (it misses timing there). Single-core and other boards unchanged.
+>   The rule's RTL is byte-identical to an explicit `mcache=14/5`.
+> - **On the board** (Wukong, `wukongDdr3Smp 8 Ddr3_366`, the Explore placement:
+>   WNS +0.042, WHS +0.045, MET -- `hw_verify` could not find that report next
+>   to the bitstream and said "timing unknown"; the md5 matches the Explore
+>   run's): **SmpGcTest `SMPGC OK` x2**, 8 rounds, `lost 0 haltLeak 0`.
+> - Not established: the rule on `wukongSdrSmp 8`, `wukongFullSmp 8`,
+>   `wukongDdr3SmpMshr 8 4` (asserted by the test only); `wukongSmp 6` at 14/5
+>   (estimated still over).
+>
+> Guard: `SmpMethodCacheTest` -- `wukongDdr3Smp 8` resolves to 14/5; 2/4/6
+> cores, `wukongSmp`, `mcache=`, and the EP4CGX150 and A-E115FB at 8 cores are
+> left alone. Red on the unchanged code (2 of 6: `Set((13, 6)) did not equal
+> Set((14, 5))`).
+
+**Found 2026-08-22 while measuring the L2 under SMP, not by anyone building
+SMP** — which is the point. Memory records 4/6/8-core Wukong DDR3 SMP validated
+on **2026-08-16**. The 8 KB/64-block method cache became the default on
+**2026-08-20** (item 51). Nothing rebuilt an SMP bitstream in between, so the
+regression sat undetected for two days.
+
+**[Full journal →](item-53.md)** — 147 lines of investigation detail.
+
+**The A-E115FB's 8-core DDR2 stopped fitting too** (2026-10-12):
+`ae115fbDdr2SmpMshr 8 4` needs 7,259 LABs and the EP4CE115 has 7,155 (99 % of
+LEs); August's 8-core, with the 4 KB cache, used 93 %. `mcache=12/5` fits it at
+91 % ([item 41](../current-status.md#item-41)).
+
+---
+
+## Journal (split out on 2026-08-31, item 116)
 
 Journal split out of `docs/current-status.md` on 2026-08-31 (item 116).
 Summary and current state: [item 53](../current-status.md#item-53).
