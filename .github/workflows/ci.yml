@@ -227,6 +227,27 @@ jobs:
     # GitHub evicts a cache after 7 days without a hit, so any quiet week
     # brings the cold path back. The budget has to cover it or the failure
     # recurs on a schedule nobody is watching for.
+    #
+    # SPLIT THREE WAYS (2026-12-19). Run as one, the proofs took ~19.5 min and
+    # set the length of every CI run; two suites were 76 % of it --
+    # CacheToMigAdapterFormal 539 s, BytecodeFetchStageFormal 349 s (one
+    # property, "stall freezes ...", ~300 s) -- and the other 21 ~280 s. Each
+    # group restores the same yosys cache. `rest` is jop.formal.* minus the
+    # two, so a new suite lands there without an edit here; a group whose
+    # filter matches nothing fails the "actually ran" step below.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: mig
+            testOnly: jop.formal.CacheToMigAdapterFormal
+            min_tests: 5
+          - group: fetch
+            testOnly: jop.formal.BytecodeFetchStageFormal
+            min_tests: 6
+          - group: rest
+            testOnly: jop.formal.* -jop.formal.CacheToMigAdapterFormal -jop.formal.BytecodeFetchStageFormal
+            min_tests: 50
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -304,7 +325,7 @@ jobs:
 
       - name: Run formal verification
         run: |
-          sbt -J-Xmx4g "testOnly jop.formal.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
+          sbt -J-Xmx4g "testOnly ${{ matrix.testOnly }} -- -u target/scalatest-reports" 2>&1 | tee suite.log
           # PIPESTATUS, not $?: the pipe through tee would otherwise report
           # tee's status and hide an sbt failure entirely (item 111).
           exit ${PIPESTATUS[0]}
@@ -324,12 +345,12 @@ jobs:
       # "all passed" from "none ran"; the count can.
       - name: Assert the suite actually ran
         env:
-          # 134 actually run today (measured 2026-09-04). The floor is set well
-          # below that so legitimately removing a suite does not break the job,
-          # while "the filter stopped matching most things" still fails. The
-          # exact defence is the `No tests to run` check above; this is the
-          # partial-match backstop.
-          MIN_TESTS: 50
+          # Per group (2026-12-19: mig 7, fetch 9, rest 147 run). Each floor
+          # is set below its count so legitimately removing a test does not
+          # break the job, while "the filter stopped matching most things"
+          # still fails. The exact defence is the `No tests to run` check
+          # above; this is the partial-match backstop.
+          MIN_TESTS: ${{ matrix.min_tests }}
         run: |
           if grep -q 'No tests to run' suite.log; then
             echo "::error::the testOnly filter matched NOTHING — sbt exits 0 for this"
@@ -368,7 +389,7 @@ jobs:
         # reporting fault from deciding whether CI is green.
         continue-on-error: true
         with:
-          name: Formal Verification Results
+          name: Formal Verification Results (${{ matrix.group }})
           path: target/scalatest-reports/**/*.xml
           reporter: java-junit
           # The reporter must not decide whether CI is green. It parses
@@ -395,7 +416,7 @@ jobs:
         if: always() && (steps.formal-reporter.outcome == 'failure' || steps.sanitise.outputs.stubbed != '0')
         uses: actions/upload-artifact@v4
         with:
-          name: formal-test-reports-${{ github.run_id }}
+          name: formal-test-reports-${{ github.run_id }}-${{ matrix.group }}
           path: |
             target/scalatest-reports/
             target/scalatest-reports-raw/
