@@ -8,6 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.core.sim._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.config.MicrocodePaths
 
 /**
@@ -33,9 +34,9 @@ object JopCardMarkSim extends App {
 
       val uart = new StringBuilder
       var cycle = 0; var done = false
-      while (cycle < 8000000 && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < 8000000 && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
         if (dut.io.uartTxValid.toBoolean) {
           val c = dut.io.uartTxData.toInt
           val ch = if (c >= 32 && c < 127) c.toChar else '.'
