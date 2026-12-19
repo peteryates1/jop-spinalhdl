@@ -470,8 +470,7 @@ case class JopCoreConfig(
     effectiveDevices.values.exists(_.deviceType == dt)
   def uartBaudRate: Int =
     effectiveDevices.values.find(_.deviceType == DeviceType.Uart)
-      .flatMap(_.params.get("baudRate").map(_.asInstanceOf[Int]))
-      .getOrElse(2000000)
+      .map(ConsoleRate.of).getOrElse(ConsoleRate.Default)
 
   /** Build device descriptors from effectiveDevices */
   def effectiveDeviceDescriptors(ctx: DeviceContext = DeviceContext()): Seq[IoDeviceDescriptor] = {

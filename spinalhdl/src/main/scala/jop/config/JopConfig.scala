@@ -2423,8 +2423,10 @@ object JopConfig {
       // now 2 M. The hosts read the rate from the build's summary
       // (fpga/scripts/summary_baud, items 125/126), so they follow this line;
       // a bitstream older than that date still needs 1000000, passed by hand.
-      devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CH340"),
-        params = Map("baudRate" -> 2000000))))))
+      // 1 M again since 2026-12-19: the CH340 garbles at 2 M (1,172 errors
+      // per million at full line rate, item 210) -- ConsoleRate's default
+      // for the part, so no rate is named here.
+      devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CH340"))))))
 
   /** A-E115FB + the bottom board's Ethernet: `ae115fbDdr2` plus a Marvell
     * 88E1111 on GMII at 1 Gb/s, transmitting on `pll_125` (25 MHz to 125 MHz).

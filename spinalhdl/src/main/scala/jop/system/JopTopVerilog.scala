@@ -269,7 +269,7 @@ object JopTopVerilog {
         line(f"${p}Eth clock:   ${jop.io.Rgmii100.TxClockMhz} MHz")
       val devs = sys.effectiveDevices
       devs.values.find(_.deviceType == DeviceType.Uart).foreach { u =>
-        val baud = u.params.get("baudRate").map(_.asInstanceOf[Int]).getOrElse(2000000)
+        val baud = jop.config.ConsoleRate.of(u)
         line(f"${p}UART baud:   $baud")
         // Which physical connector the console comes out of, DERIVED from the
         // device part and the board's connector map -- not restated. A build
@@ -362,7 +362,7 @@ object JopTopVerilog {
     val pllLines = if (jopConfig.assembly.fpgaBoard.name == "qmtech-ep4cgx150") {
       val mhz  = (sys.clkFreq.toBigDecimal / 1000000).toInt
       val baud = sys.effectiveDevices.values.find(_.deviceType == DeviceType.Uart)
-        .flatMap(_.params.get("baudRate").map(_.asInstanceOf[Int])).getOrElse(2000000)
+        .map(jop.config.ConsoleRate.of).getOrElse(jop.config.ConsoleRate.Default)
       // The rate the hardware actually transmits, from the generator the RTL
       // uses (UartBaudTick: fractional, so most rates are exact).
       val eff  = jop.io.UartBaudTick.actualRate(sys.clkFreq, baud, 5)

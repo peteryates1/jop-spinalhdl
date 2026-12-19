@@ -49,11 +49,14 @@ object HwVerifyDescriptor {
       case d            => Seq(("", d.devices, None))
     }
     def uart(devices: Map[String, DeviceInstance]) = devices.values.find(_.deviceType == DeviceType.Uart)
-    def baudOf(devices: Map[String, DeviceInstance]) = uart(devices)
-      .flatMap(_.params.get("baudRate").map(_.asInstanceOf[Int]))
+    def baudOf(devices: Map[String, DeviceInstance]) = uart(devices) match {
+      // A JOP preset's console: the one rate the RTL and the summary use.
+      case Some(u) if config.isInstanceOf[JopConfig] => ConsoleRate.of(u)
       // The exercisers declare no baudRate and run at 1 Mbaud, which is what
       // their Makefiles have always used.
-      .getOrElse(if (config.isInstanceOf[JopConfig]) 2000000 else 1000000)
+      case Some(u) => u.params.get("baudRate").map(_.asInstanceOf[Int]).getOrElse(1000000)
+      case None    => if (config.isInstanceOf[JopConfig]) ConsoleRate.Default else 1000000
+    }
     // The console a system talks through is the one wired to its UART part
     // (status item 173, step 3): `uart=PICO_UART0` moves a Wukong build off
     // the CH340N onto its Pico's first CDC.
