@@ -11,6 +11,7 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.memory.JopMemoryConfig
 import java.io.PrintWriter
 
@@ -375,9 +376,10 @@ object JopIhluGcBramSim extends App {
       var done = false
       var cycle = 0
 
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop: a thread switch per
+      // cycle was most of the run time (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         if (dut.io.excFired.toBoolean) {
           val pc0 = dut.io.pc(0).toInt
@@ -405,15 +407,15 @@ object JopIhluGcBramSim extends App {
         // minutes) despite the app completing around 10M.
         if (output.contains("SmpGcTest done")) {
           println("\n*** SmpGcTest completed with IHLU! ***")
-          for (_ <- 0 until 50000) {
-            dut.clockDomain.waitSampling()
-            if (dut.io.uartTxValid.toBoolean) {
-              val char = dut.io.uartTxData.toInt
-              uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
-              print(if (char >= 32 && char < 127) char.toChar else '.')
-            }
-          }
           done = true
+        }
+      }
+      // The drain after the marker, from the next edge on.
+      if (done) SimLoop.forSamplings(dut.clockDomain, 50000) {
+        if (dut.io.uartTxValid.toBoolean) {
+          val char = dut.io.uartTxData.toInt
+          uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
+          print(if (char >= 32 && char < 127) char.toChar else '.')
         }
       }
 
@@ -509,8 +511,8 @@ object JopIhluAppSim extends App {
       val cur = new StringBuilder
       var cycle = 0L
       var done = false
-      while (cycle < maxCycles && !done) {
-        dut.clockDomain.waitSampling()
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
         if (dut.io.uartTxValid.toBoolean) {
           val c = dut.io.uartTxData.toInt
