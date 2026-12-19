@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Peter Yates
+# DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
+# PROVED RED 2026-12-19 in a scratch tree: `prune` with no start mark exits 1
+# ("no start mark -- run 'start' first") rather than pruning against nothing;
+# after `start`, with entries old1/old2 untouched, kept touched and new1
+# created, it dropped exactly old1 and old2 ("2 used, 2 unused dropped") and
+# keyed on the two survivors. Not a guard of the tree -- a CI helper -- but it
+# decides what CI keeps, so it is held to the same rule.
 #
 # The CI half of the Verilator model cache (JopSimDefaults.cachedModels,
 # build/simWorkspace/.cache): which earlier run's models a job starts from, and
