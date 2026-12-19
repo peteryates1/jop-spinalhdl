@@ -12,6 +12,7 @@ import spinal.lib.memory.sdram.sdr._
 import spinal.lib.memory.sdram.sdr.sim.SdramModel
 import jop.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import java.io.PrintWriter
 import jop.config.MicrocodePaths
 
@@ -130,9 +131,9 @@ object JopCoreWithSdramSim extends App {
       var done = false
 
       var cycle = 0
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         val pc = dut.io.pc.toInt
         val jpc = dut.io.jpc.toInt
@@ -205,18 +206,19 @@ object JopCoreWithSdramSim extends App {
           logLine("")
           logLine("*** HelloWorld output detected! ***")
           println("\n*** HelloWorld output detected! ***")
-          // Continue a bit more to capture any remaining output
-          for (_ <- 0 until 10000) {
-            dut.clockDomain.waitSampling()
-            if (dut.io.uartTxValid.toBoolean) {
-              val char = dut.io.uartTxData.toInt
-              uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
-              print(if (char >= 32 && char < 127) char.toChar else '.')
-            }
-          }
-          logLine(s"Captured additional output, total: '${uartOutput.toString}'")
           done = true
         }
+      }
+      if (done) {
+        // Continue a bit more to capture any remaining output, from the next edge on
+        SimLoop.forSamplings(dut.clockDomain, 10000) {
+          if (dut.io.uartTxValid.toBoolean) {
+            val char = dut.io.uartTxData.toInt
+            uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
+            print(if (char >= 32 && char < 127) char.toChar else '.')
+          }
+        }
+        logLine(s"Captured additional output, total: '${uartOutput.toString}'")
       }
 
       // Final summary
