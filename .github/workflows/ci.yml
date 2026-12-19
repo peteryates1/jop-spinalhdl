@@ -442,6 +442,28 @@ jobs:
       - name: Install Verilator
         run: sudo apt-get update && sudo apt-get install -y verilator
 
+      # Compiled Verilator models from this job's last run (JopSimDefaults.
+      # cachedModels, .github/scripts/sim-model-cache.sh). SpinalSim reuses one
+      # only when the model's Verilog, memory images, flags and Verilator
+      # version hash to its name, so a restored model of a changed design is
+      # never used -- the key only picks which run's models to start from.
+      - name: Key for compiled sim models
+        id: simmodels
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prefix
+
+      - name: Restore compiled sim models
+        id: simmodels-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels.outputs.prefix }}
+          restore-keys: ${{ steps.simmodels.outputs.prefix }}
+
+      - name: Mark the sim models' start
+        run: .github/scripts/sim-model-cache.sh start
+
       # jop.system.* and jop.utils.* are deliberately NOT here: JopCoreTest,
       # JopCoreWithSdramTest and JopFileLoaderSpec all load
       # Smallest/HelloWorld.jop, a gitignored build artifact under build/<config>/java.
@@ -491,6 +513,21 @@ jobs:
             echo "::error::only $n test(s) ran, expected at least $MIN_TESTS"
             exit 1
           fi
+
+      # Keep the models this run used for the next one, and save only when it
+      # compiled a new one: the key fingerprints the models' names.
+      - name: Prune compiled sim models to this run's
+        id: simmodels-prune
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prune
+
+      - name: Save compiled sim models
+        if: steps.simmodels-prune.outputs.key != steps.simmodels-restore.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels-prune.outputs.key }}
 
       # ScalaTest's -u writer emits XML that is valid often enough to pass
       # locally and fail on a runner — three separate reporting-only breakages
@@ -665,6 +702,28 @@ jobs:
 
       - name: Install Verilator
         run: sudo apt-get update && sudo apt-get install -y verilator
+
+      # Compiled Verilator models from this job's last run (JopSimDefaults.
+      # cachedModels, .github/scripts/sim-model-cache.sh). SpinalSim reuses one
+      # only when the model's Verilog, memory images, flags and Verilator
+      # version hash to its name, so a restored model of a changed design is
+      # never used -- the key only picks which run's models to start from.
+      - name: Key for compiled sim models
+        id: simmodels
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prefix
+
+      - name: Restore compiled sim models
+        id: simmodels-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels.outputs.prefix }}
+          restore-keys: ${{ steps.simmodels.outputs.prefix }}
+
+      - name: Mark the sim models' start
+        run: .github/scripts/sim-model-cache.sh start
 
       # DoAll.jop is a gitignored build artifact, so CI has to build it. That
       # needs JDK 8 specifically: the app compiles with -source/-target 1.6, and
@@ -867,6 +926,21 @@ jobs:
             exit 1
           fi
 
+      # Keep the models this run used for the next one, and save only when it
+      # compiled a new one: the key fingerprints the models' names.
+      - name: Prune compiled sim models to this run's
+        id: simmodels-prune
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prune
+
+      - name: Save compiled sim models
+        if: steps.simmodels-prune.outputs.key != steps.simmodels-restore.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels-prune.outputs.key }}
+
       # simWorkspace is the one piece of a failing run that cannot be
       # reconstructed afterwards — it dies with the runner. Both CI failures so
       # far (items 29 and 30) were intermittent and did NOT reproduce locally on
@@ -968,6 +1042,29 @@ jobs:
 
       - name: Install Verilator
         run: sudo apt-get update && sudo apt-get install -y verilator
+
+      # Compiled Verilator models from this job's last run (JopSimDefaults.
+      # cachedModels, .github/scripts/sim-model-cache.sh). SpinalSim reuses one
+      # only when the model's Verilog, memory images, flags and Verilator
+      # version hash to its name, so a restored model of a changed design is
+      # never used -- the key only picks which run's models to start from.
+      # No `if: matrix.group`: every group restores and saves its own.
+      - name: Key for compiled sim models
+        id: simmodels
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prefix
+
+      - name: Restore compiled sim models
+        id: simmodels-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels.outputs.prefix }}
+          restore-keys: ${{ steps.simmodels.outputs.prefix }}
+
+      - name: Mark the sim models' start
+        run: .github/scripts/sim-model-cache.sh start
 
       # Same JDK split as jvm-suite-sims: JDK 8 for the app compile (-target 1.6
       # plus BCEL 5.2), 17 for sbt and the tools.
@@ -1326,6 +1423,21 @@ jobs:
           java -cp build/ep4cgx150Serial/java/tools/jopsim.jar com.jopdesign.tools.JopSim \
             build/ep4cgx150Serial/java/apps/Small/IntHandlerGcTest.jop 400000000 2>&1 | tee inthandlergc.log
           grep -q '^INTHANDLER GC OK' inthandlergc.log
+
+      # Keep the models this run used for the next one, and save only when it
+      # compiled a new one: the key fingerprints the models' names.
+      - name: Prune compiled sim models to this run's
+        id: simmodels-prune
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+        run: .github/scripts/sim-model-cache.sh prune
+
+      - name: Save compiled sim models
+        if: steps.simmodels-prune.outputs.key != steps.simmodels-restore.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: build/simWorkspace/.cache
+          key: ${{ steps.simmodels-prune.outputs.key }}
 
       - name: Upload failure diagnostics
         if: failure()
