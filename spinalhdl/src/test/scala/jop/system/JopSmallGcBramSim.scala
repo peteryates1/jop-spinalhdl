@@ -10,6 +10,7 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
+import jop.sim.SimLoop
 import jop.memory.JopMemoryConfig
 import java.io.PrintWriter
 import jop.config.MicrocodePaths
@@ -63,9 +64,9 @@ object JopSmallGcBramSim extends App {
       var done = false
       var cycle = 0
 
-      while (cycle < maxCycles && !done) {
+      // A clock callback, not a waitSampling() loop (jop.sim.SimLoop).
+      SimLoop.whileSampling(dut.clockDomain)(cycle < maxCycles && !done) {
         cycle += 1
-        dut.clockDomain.waitSampling()
 
         // Check for exception firing
         if (dut.io.excFired.toBoolean) {
@@ -105,16 +106,15 @@ object JopSmallGcBramSim extends App {
         val output = uartOutput.toString
         if (output.contains("R95 f=")) {
           println("\n*** Multiple GC cycles completed! ***")
-          // Capture a bit more
-          for (_ <- 0 until 50000) {
-            dut.clockDomain.waitSampling()
-            if (dut.io.uartTxValid.toBoolean) {
-              val char = dut.io.uartTxData.toInt
-              uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
-              print(if (char >= 32 && char < 127) char.toChar else '.')
-            }
-          }
           done = true
+        }
+      }
+      // Capture a bit more, from the next edge on
+      if (done) SimLoop.forSamplings(dut.clockDomain, 50000) {
+        if (dut.io.uartTxValid.toBoolean) {
+          val char = dut.io.uartTxData.toInt
+          uartOutput.append(if (char >= 32 && char < 127) char.toChar else '.')
+          print(if (char >= 32 && char < 127) char.toChar else '.')
         }
       }
 
