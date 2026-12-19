@@ -255,6 +255,16 @@ System.err.println("build VT on class: "+cli.clazz);
 				
 		for (i=0; i<f.length; ++i) {
 			Field field = f[i];
+			// A COMPILE-TIME CONSTANT GETS NO WORD (status item 212). javac
+			// copies a static final with a ConstantValue attribute into every
+			// use and never reads the field; JOP never loads the attribute, so
+			// its word held 0 and nothing read it -- 239 words of every image
+			// for Const alone. Left out of the table, a read of one, were
+			// javac ever to emit it, fails the link ("field ... not found")
+			// instead of reading 0. check-image-constants.sh holds this.
+			if (field.isStatic() && field.isFinal() && field.getConstantValue() != null) {
+				continue;
+			}
 			int size = field.getType().getSize();
 	
 			String fieldId = field.getName()+field.getSignature();

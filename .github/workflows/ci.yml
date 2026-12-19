@@ -1395,6 +1395,15 @@ jobs:
       # rounds, then requires a full collection to give it all back, within
       # 1 KB of conservative-scan noise (item 206). RED with a planted leak
       # (one array kept every 50 rounds): "LEAK 111688". JopSim, ~24 s.
+      # The linker gives a compile-time constant no word (status item 212):
+      # Const alone took 239 words of every image, all 0, read by nothing.
+      - name: A linked image holds no word for a compile-time constant
+        if: matrix.group == 'gc'
+        run: |
+          .github/scripts/check-image-constants.sh \
+            build/ep4cgx150Serial/java/apps/Small/GenBarrierTest.jop \
+            build/ep4cgx150Serial/java/apps/Small/GcTenureDrift.jop
+
       - name: GC tenure drift is recovered, no leak (JopSim)
         if: matrix.group == 'gc'
         run: |
