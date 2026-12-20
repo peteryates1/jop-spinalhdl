@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#41](#item-41)** — Only the 8-core DDR3 build at 100 MHz still misses (-0.491 ns; the snoop and `a_reg` -> L2 request families) -- and 8-core DDR2 does not fit. **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` (+0.064/+0.125 ns) and `wukongDdr3SmpMshr 8 4` at 91.68 MHz (+0.008/+0.001 ns) meet, each verified on its board
+1. **[#41](#item-41)** — 8-core DDR3 at 100 MHz MEETS since 2026-12-20 (+0.011 / +0.220 ns over two placements, was -0.501; SmpGcTest x2 and DoAll 68/68 x2 on the Wukong); what is left is 8-core DDR2, which does not fit the EP4CE115 ([53](#item-53)). **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` at 91.68 MHz
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -124,7 +124,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[27](#item-27)** — The `aastore` type check's cost was never measured
 - **[39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval
 - **[40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-- **[41](#item-41)** — No 8-core DRAM build closes timing, MSHRs or not; on DDR2 the 4-core misses too (2026-10-12)
+- **[41](#item-41)** — 8-core DRAM builds: DDR3 meets at 100 MHz since 2026-12-20 (board-verified); 8-core DDR2 does not fit the EP4CE115
 - **[42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
@@ -701,17 +701,19 @@ line at allocation, is the obvious fix.
 
 <a id="item-41"></a>
 
-### Item 41 — Neither 8-core DRAM build closes timing, MSHRs or not
+### Item 41 — 8-core DRAM builds: DDR3 meets at 100 MHz, DDR2 does not fit
 
-**Current state (2026-12-19):** only the 8-core DDR3 build at 100 MHz still
-misses (-0.491 ns: the snoop bus -- a core's write response reaching every other
-core's A$/O$ invalidation in the cycle -- and `a_reg` -> L2 request register), and
-8-core DDR2 does not fit ([item 53](#item-53)). Registering the snoop broadcast is
-the next lever; it is not cycle-neutral, so it needs the coherence sims and
-ObjectCacheFormal. Meeting and verified on the board: `ae115fbDdr2SmpMshr 4 4`
-(5/5 seeds), `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` at 91.68 MHz. The
-per-core skid (`registerCmdReady`) is set only where measured and board-verified
-(DDR2 and the Wukong); `CoreCmdReadyRegisterTest` pins that rule.
+**Current state (2026-12-20):** `wukongDdr3Smp 8` now meets at 100 MHz on both
+placements (+0.011 / +0.220 ns; was -0.501) and passes SmpGcTest x2 on all 8
+cores and DoAll 68/68 x2 on the board. Three cycle-neutral cuts: the snoop event
+registered, the read path's decodes of TOS registered beside A, HANDLE_READ's
+null check registered -- each with a structural test proved red
+(`SnoopRegisterTest`, `AoutDecodeRegisterTest`). What is left is 8-core DDR2,
+which does not FIT the EP4CE115 ([item 53](#item-53)) -- capacity, not timing.
+Meeting and verified on their boards: `ae115fbDdr2SmpMshr 4 4` (5/5 seeds),
+`wukongSdrSmp 4 75`, `wukongDdr3SmpMshr 8 4` at 91.68 MHz, `wukongDdr3Smp 8` at
+100 MHz. The per-core skid (`registerCmdReady`) is set only where measured and
+board-verified (DDR2 and the Wukong); `CoreCmdReadyRegisterTest` pins that rule.
 
 **[Full journal →](status/item-41.md)**
 

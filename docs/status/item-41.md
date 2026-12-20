@@ -1,9 +1,64 @@
-# Item 41 — Neither 8-core DRAM build closes timing, MSHRs or not
+# Item 41 — 8-core DRAM builds: DDR3 meets at 100 MHz, DDR2 does not fit
 
 Journal split out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)).
 Summary and current state: [item 41](../current-status.md#item-41).
 
 ---
+
+> **2026-12-20: `wukongDdr3Smp 8` MEETS AT 100 MHz** (12a57965, 16e1e5f1,
+> 1940bbae, 33007c83). XC7A100T-2, closure directives, `Ddr3_400`, WNS from the
+> final routed report over two placements (the build's ExtraTimingOpt, and
+> Explore from the same synthesised checkpoint):
+>
+> | build | ExtraTimingOpt | Explore | failing endpoints |
+> |---|---|---|---|
+> | HEAD before (62ebc9d7) | -0.501 ns | -- | 196 |
+> | + snoop registered, A decodes registered | +0.022 ns | -0.103 ns | 0 / 30 |
+> | + `addrReg === 0` registered | **+0.011 ns** | **+0.220 ns** | 0 / 0 |
+>
+> WHS +0.043 / +0.037 ns; no unclocked or unconstrained endpoints; 53,798 LUTs
+> (84.9 %). **On the board** (the ExtraTimingOpt bitstream, timing MET):
+> **SmpGcTest `SMPGC OK` x2** -- all 8 cores, every round `lost 0 haltLeak 0`,
+> `verified 192 errors 0`, `JVM exit!` -- and **DoAll 68/68 x2**. (A first pair
+> of SmpGcTest runs on the +0.022 ns bitstream passed the same way.)
+>
+> The baseline's 196 failing endpoints were two families, and a third surfaced
+> once they were cut. Each fix is cycle-identical or provably safe, and each
+> has a structural test proved red first:
+> 1. **The snoop bus** (41 endpoints): a store's snoop was combinational on its
+>    write response -- `rsp.fire` -> 7-way OR over the other cores -> every
+>    listener's O$/A$ valid-bit enable. The event now leaves the controller from
+>    a register, so other cores invalidate a cycle after the write completes.
+>    Safe: a hit in the response's cycle already read the old value (the valid
+>    bits are registers), all snoops are delayed alike, and a fill that read the
+>    old data has finished by the write's response. Cache stress (uniform and
+>    big/little) passes, cycle-identical (393,475 / 394,684). `SnoopRegisterTest`.
+> 2. **The decodes of TOS** (155 endpoints, all from `stackStg/a_reg[24]`): in
+>    IDLE a read's `cmd.valid` waited for `aout` is-I/O and `aout == 1` (null
+>    `arraylength`, item 129) -- 2.7 ns of compare in front of the 16-input
+>    arbiter's round-robin (8 cores + 8 stack DMA) and the L2's request
+>    register. `JopCore` now registers both beside A, from A's next value under
+>    A's own load enable (`AoutDecode.registered`). `AoutDecodeRegisterTest`.
+> 3. **HANDLE_READ's null check** (all 44 near-failing paths of the Explore
+>    placement after 1-2): `addrReg === 0`, full width, decided whether the
+>    handle read issues. Now `RegNext(addrReg.getAheadValue() === 0)`.
+>    `AoutDecodeRegisterTest` holds `cmd.valid`'s fan-in free of it.
+>
+> The structural tests share one fan-in walk (`jop.FanIn`) that follows when/
+> switch conditions as well as values: `SnoopRegisterTest`'s first version walked
+> values only and passed with the snoop unregistered. `CardSnoopRegisterTest`
+> now uses it too, and still passes.
+>
+> Checks at each step: all six JopSim/RTL differentials; DoAll 68/68 at
+> 44,483,611 cycles and JopSmpBramSim at 5,082,456, unchanged across 2-3;
+> MajorStop, ArrayCopy; ObjectCache/ArrayCache/controller formal 28/28; the CI
+> unit filter 1,099 + hw 12; a cold compile.
+>
+> **Left of the item:** 8-core DDR2 -- `ae115fbDdr2SmpMshr 8 4` does not FIT
+> the EP4CE115 (7,259 LABs of 7,155, [item 53](../current-status.md#item-53)), a
+> capacity limit rather than timing. The worst paths at 100 MHz are now the
+> arbiter's round-robin carry chain and its 162-load selection into the L2's
+> request register (~5.4 ns of the 10).
 
 > **2026-12-13: THE DDR2 4-CORE BUILD MEETS TIMING** (4e99e324..f9910fcb, six
 > commits, agent-led). `ae115fbDdr2SmpMshr 4 4`, worst Slow 100C setup, fitter
