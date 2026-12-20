@@ -49,13 +49,14 @@ case class DoAppSdrHarness(
   romInit: Seq[BigInt],
   ramInit: Seq[BigInt],
   clockFreqHz: Long = 80000000L,
-  registerCmd: Option[Boolean] = None
+  registerCmd: Option[Boolean] = None,
+  perfCounters: Boolean = false   // IO_PERFCNT, for apps that read it (CallCostSim)
 ) extends Component {
   val md = MemoryDevice.W9825G6JH6
   val layout: SdramLayout = SdramDeviceInfo.layoutFor(md)
 
   val config = JopCoreConfig(
-    memConfig = JopMemoryConfig(mainMemSize = layout.capacity.toInt),
+    memConfig = JopMemoryConfig(mainMemSize = layout.capacity.toInt, hasPerfCounters = perfCounters),
     clkFreq = HertzNumber(clockFreqHz)
   )
 
