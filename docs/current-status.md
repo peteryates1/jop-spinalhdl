@@ -844,83 +844,26 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Raised 2026-11-11**, from the cycle accounting in the
-[performance outlook](analysis/performance-outlook.md), section 2. This is the
-largest performance lever found so far, and it can be fixed without giving up
-predictability.
+**Current state (2026-12-20): measured, remedy not chosen.** A static call and
+return is **118.7 cycles** on SDR at 100 MHz -- `CallCostSim sdr` and the Wukong
+board (`wukongSdram perf`) agree to 0.1 cycle -- of which **86 are microcode
+execution (72 %)**, 28.7 simple-read stalls (24 %), 3.9 method-cache lookup;
+virtual 153.5, interface 182.1. On BRAM 95, which is the microcode's 94
+microinstructions: ~57 bookkeeping (13 decoding args/locals/cp bit fields, 17
+sp/vp arithmetic), ~28 the four reads and their waits.
 
-**What a call costs (from the microcode, `asm/src/jvm_call.inc`).**
+The remedies against the numbers:
 
-- `invokestatic` runs about 73 microinstructions (`invokestatic`,
-  `invoke_main`, `invoke`, `invoke_vpsave`). `return` runs about 21.
-- Between them they make four simple memory reads and two method-cache lookups.
-  The reads are the constant-pool entry, two words of the method structure, and
-  on return the caller's structure.
-- At the ~8 stall cycles a read measured below, that is about 130 cycles.
-  NetBench measured 129 for an empty static call on the i9+ (2026-11-10).
-- Other invokes cost more: `invokevirtual` and `invokespecial` make four reads,
-  `invokesuper` five and `invokeinterface` six.
+- **Inlining in JOPizer** (software only, removes the whole call): monomorphic
+  callees of 8 words or less are ~10 % of Kfl's cycles and ~15 % of UdpIp's and
+  Lift's (JopSim `-Dcallstat`); 11 of UdpIp's 15 such calls are virtual and need
+  devirtualising first.
+- **A hardware call/return sequencer**: the ~57 bookkeeping cycles of every call,
+  roughly 15-22 % on the three benchmarks; the largest RTL job.
+- **On-chip method tables and constant pool**: the 24-28 % that is reads, on
+  SDR; more on DDR2/DDR3, not yet measured there.
 
-**How much it costs (JopSim counts, 10,000 iterations of each loop).**
-
-| Per iteration | Calls | Cycles in calls (estimated) | Measured cycles |
-|---|---|---|---|
-| Kfl | 22.9 | ~2,980 (~49 %) | 6,128 |
-| UdpIp | 38.0 | ~4,940 (~35 %) | 14,296 |
-| Lift | 12.0 | ~1,560 (~28 %) | 5,545 |
-
-Measured cycles are from the Wukong SDR at 100 MHz, the 2026-08-20 perf-counter
-capture. For Kfl, the same per-operation accounting sums to within 1 % of the
-measured total: statics 18 %, branches 13 %, stack-only bytecodes 11 %.
-
-**`idle/direct` is the calls' reads.** Every simple read lands in `READ_WAIT`,
-which the counter files under `idle/direct`. Dividing the category by the reads
-the microcode issues gives the same cost on all three workloads:
-
-| Per iteration | Simple reads | Share from calls | `idle/direct` cycles | Cycles per read |
-|---|---|---|---|---|
-| Kfl | 93.2 | 98 % | 758 | 8.1 |
-| UdpIp | 240.1 | 69 % | 2,060 | 8.6 |
-| Lift | 68.1 | 78 % | 578 | 8.5 |
-
-This corrects [item 55](#item-55), which took the category for write waits.
-
-**What would fix it, keeping predictability.**
-
-- **Method structures and the constant pool in on-chip memory.** They are
-  read-only and fixed at link time, so they are as analysable as the method
-  cache. This removes the four reads, which are all of `idle/direct` that calls
-  account for, and speeds `ldc` too.
-- **A hardware call/return sequencer.** The microcode saves and restores sp, pc,
-  vp, cp and mp one register per microinstruction; hardware can do it in
-  parallel.
-- **Inlining small static, private and final methods in JOPizer.** The Kfl
-  image's median method is 9 bytes of bytecode, so the call costs more than the
-  callee. The method cache's block count has to absorb the larger code.
-
-If a call and return came down from ~130 cycles to ~30, Kfl would run about
-1.6x faster, UdpIp 1.36x and Lift 1.28x (estimated).
-
-**Measured 2026-12-20** (`java/apps/Small` CallCost: each call kind against a
-loop without it, split by IO_PERFCNT; warm method cache; cycles per call).
-`CallCostSim sdr` (W9825G6JH6 model, 100 MHz) and the Wukong SDR board
-(`wukongSdram perf`) agree to 0.1 cycle on every line:
-
-| call + return | cycles | exec | simple reads | method cache |
-|---|---|---|---|---|
-| `invokestatic` | 118.7 | 86.0 (72 %) | 28.7 (24 %) | 3.9 |
-| `invokestatic` (II)I | 122.6 | 90.0 | 28.6 | 4.0 |
-| `invokevirtual` | 153.5 | 113.0 | 36.5 | 3.9 |
-| `invokespecial` (private) | 153.5 | 114.0 | 35.5 | 3.9 |
-| `invokeinterface` | 182.1 | 128.0 | 50.2 | 3.9 |
-
-On BRAM (`CallCostSim bram`) `invokestatic` is 95.0. So the ~130 estimate holds
-(119 on SDR), but **the larger part is the microcode, not memory**: on SDR the
-on-chip method tables would remove ~24-28 % of a call, a hardware call/return
-sequencer targets the ~72 % that is execution, and inlining removes all of it
-where it applies. On slower memory (DDR2/DDR3) the reads' share grows; not yet
-measured there.
-
+**[Full journal →](status/item-179.md)**
 
 <a id="item-56"></a>
 

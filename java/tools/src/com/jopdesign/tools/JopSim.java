@@ -106,6 +106,15 @@ public class JopSim {
 
 	static int[] bcTiming = new int[256];
 	int[] bcStat = new int[256];
+
+	// -Dcallstat=true: every call counted by site and target -- the caller's
+	// method struct, the pc after the invoke, its kind, and the callee's --
+	// printed by stat() as "CALL ..." lines (status item 179: which calls an
+	// inliner could remove). `invokeKind` is set by each invoke bytecode just
+	// before invoke(); a call made any other way (boot, the JVM's own) is "sys".
+	static final boolean callStat = Boolean.getBoolean("callstat");
+	java.util.HashMap<String, long[]> callSites = new java.util.HashMap<String, long[]>();
+	String invokeKind = "sys";
 	int rdMemCnt;
 	int wrMemCnt;
 	int maxInstr;
@@ -415,6 +424,14 @@ public class JopSim {
 		int old_sp = sp-args;
 		vp = old_sp+1;
 		sp += locals;
+
+		if (callStat) {
+			String key = invokeKind+" "+old_mp+" "+cache.corrPc(pc)+" "+new_mp+" "+len+" "+args+" "+locals;
+			long[] n = callSites.get(key);
+			if (n == null) callSites.put(key, n = new long[1]);
+			n[0]++;
+			invokeKind = "sys";
+		}
 
 		stack[++sp] = old_sp;
 		stack[++sp] = cache.corrPc(pc);
@@ -1303,15 +1320,19 @@ public class JopSim {
 					putfield();
 					break;
 				case 182 :		// invokevirtual
+					invokeKind = "virtual";
 					invokevirtual();
 					break;
 				case 183 :		// invokespecial
+					invokeKind = "special";
 					invokespecial();
 					break;
 				case 184 :		// invokestatic
+					invokeKind = "static";
 					invokestatic();
 					break;
 				case 185 :		// invokeinterface
+					invokeKind = "interface";
 					invokeinterface();
 					break;
 				case 186 :		// unused_ba
@@ -1653,6 +1674,17 @@ public class JopSim {
 				if (bcStat[i] > 0) {
 					System.out.println("BC "+JopInstr.name(i)+" "+bcStat[i]);
 				}
+			}
+		}
+		if (callStat) {
+			// CALL <kind> <count> <caller>@<pc> -> <callee> len=<words> args=<n> locals=<n>
+			for (java.util.Map.Entry<String, long[]> e : callSites.entrySet()) {
+				String[] f = e.getKey().split(" ");
+				String caller = symbols != null ? symbols.methodContaining(Integer.parseInt(f[1])) : null;
+				String callee = symbols != null ? symbols.methodContaining(Integer.parseInt(f[3])) : null;
+				System.out.println("CALL "+f[0]+" "+e.getValue()[0]+" "+
+					(caller != null ? caller : "mp"+f[1])+"@"+f[2]+" -> "+
+					(callee != null ? callee : "mp"+f[3])+" len="+f[4]+" args="+f[5]+" locals="+f[6]);
 			}
 		}
 		System.out.println();
