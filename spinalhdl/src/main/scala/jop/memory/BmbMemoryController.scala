@@ -408,12 +408,26 @@ case class BmbMemoryController(
   io.debug.abLength := 0
   io.debug.abHandle := 0
 
-  // Snoop output defaults
-  io.snoopOut.foreach { s =>
-    s.valid   := False
-    s.isArray := False
-    s.handle  := 0
-    s.index   := 0
+  // Snoop output: the store event is decided here (`snoopEvt`, combinational
+  // on the write's response) and leaves the controller from a REGISTER, so
+  // the other cores invalidate a cycle after the write completes (status item
+  // 41). Combinational, the response's arrival ran through JopCluster's OR of
+  // every other core into each listener's O$/A$ valid-bit enables in one
+  // cycle -- one of the two families keeping `wukongDdr3Smp 8` from 100 MHz.
+  // The delay is safe: a hit in the response's cycle already read the old
+  // value (the valid bits are registers), all snoops are delayed alike so
+  // their order holds, and a fill that read the old data has finished by the
+  // write's response, so the later snoop still finds it. SnoopRegisterTest.
+  val snoopEvt = io.snoopOut.map { s =>
+    val e = CacheSnoopOut(s.handle.getWidth, s.index.getWidth)
+    e.valid   := False
+    e.isArray := False
+    e.handle  := 0
+    e.index   := 0
+    val r = RegNext(e)
+    r.valid.init(False)
+    s := r
+    e
   }
 
   // ==========================================================================
@@ -1285,7 +1299,7 @@ case class BmbMemoryController(
         }
 
         // Snoop output: broadcast store event to other cores
-        io.snoopOut.foreach { s =>
+        snoopEvt.foreach { s =>
           when(handleIsWrite) {
             s.valid   := True
             s.isArray := handleIsArray
