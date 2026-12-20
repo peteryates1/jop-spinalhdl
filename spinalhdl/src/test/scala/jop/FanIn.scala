@@ -24,9 +24,14 @@ object FanIn {
   /** Every signal in the combinational fan-in of `root`, `root` included.
     * The walk stops AT (and includes) any signal `stop` accepts; registers
     * always stop it. */
-  def signals(root: BaseType, stop: BaseType => Boolean = _ => false): Set[BaseType] = {
+  def signals(root: BaseType, stop: BaseType => Boolean = _ => false): Set[BaseType] =
+    expressions(root, stop).collect { case bt: BaseType => bt }
+
+  /** Every expression -- signals and operators -- in the combinational
+    * fan-in of `root`, on the same walk as `signals`. */
+  def expressions(root: BaseType, stop: BaseType => Boolean = _ => false): Set[Expression] = {
     val seen = mutable.HashSet[Any]()
-    val out = mutable.HashSet[BaseType]()
+    val out = mutable.HashSet[Expression]()
     def walk(e: Expression): Unit = if (seen.add(e)) e match {
       case bt: BaseType =>
         out += bt
@@ -38,7 +43,9 @@ object FanIn {
             scope = scope.parentStatement.parentScope
           }
         }
-      case other => other.foreachDrivingExpression(walk)
+      case other =>
+        out += other
+        other.foreachDrivingExpression(walk)
     }
     walk(root)
     out.toSet

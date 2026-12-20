@@ -456,6 +456,13 @@ case class BmbMemoryController(
   val aoutIsIo = aoutDecoded.ioAddress
   val rdfNullRef = io.memIn.rdf && aoutDecoded.wordOne
   val addrIsIo = JopAddressSpace.isIoAddress(addrReg, config.addressWidth)
+  // addrReg == 0, REGISTERED from addrReg's next value, so it always describes
+  // addrReg (status item 41). It is HANDLE_READ's null check, which decides
+  // whether the handle read issues: as a full-width compare there it was the
+  // family left once the A decodes were registered -- addrReg[27] through five
+  // LUT levels into the arbiter and the L2's request register, all 44 failing
+  // endpoints of `wukongDdr3Smp 8`'s Explore placement. AoutDecodeRegisterTest.
+  val addrRegIsZero = RegNext(addrReg.getAheadValue() === 0) init(True)
 
   // Memory read request (any variant)
   val memReadRequested = io.memIn.rd || io.memIn.rdc || io.memIn.rdf
@@ -1169,7 +1176,7 @@ case class BmbMemoryController(
       // - Negative array index: MSB of index is set
       // Sys's exception register, JopIoSpace.SYS_EXC -- the microcode's
       // io_excpt and Const.IO_EXCPT are generated from the same map (item 192).
-      when(addrReg === 0) {
+      when(addrRegIsZero) {
         io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
         io.ioWr := True
         io.ioWrData := B(ExcCode.NP, 32 bits)
