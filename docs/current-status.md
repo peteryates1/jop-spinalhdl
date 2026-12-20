@@ -45,7 +45,7 @@ Re-ranked the same day by that rule: correctness, stability and core
 functionality (#64, #206, #41, #167, #53, #3) above the performance projects.
 **Re-ranked 2026-12-19 (owner): correctness first** -- what decides whether a
 result can be trusted (#210's console, #63's unexplained crash, #205's
-JopSim stack, #209's clock-pin gap) above #41's timing closure and the
+JopSim stack, #209's clock-pin gap -- all four closed by 2026-12-20) above #41's timing closure and the
 performance work.
 
 The order is a proposal, not a decree. It puts work that CORRECTS OR PROTECTS
@@ -54,27 +54,26 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#209](#item-209)** — The clock-pin check is Xilinx-only: on Altera and Lattice a PHY or board clock on an ordinary pin builds silently (Quartus and nextpnr route it to a global through fabric), with the skew item 166 suspects on the EP4CGX150. Generalise `hw.ClockCapablePins` to every vendor's dedicated clock inputs and list the accepted exceptions. Filed for later (owner, 2026-12-12)
-2. **[#41](#item-41)** — Only the 8-core DDR3 build at 100 MHz still misses (-0.491 ns; the snoop and `a_reg` -> L2 request families) -- and 8-core DDR2 does not fit. **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` (+0.064/+0.125 ns) and `wukongDdr3SmpMshr 8 4` at 91.68 MHz (+0.008/+0.001 ns) meet, each verified on its board
-3. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-4. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-5. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-6. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-7. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-8. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-9. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-10. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-11. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-12. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-13. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-14. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-15. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-16. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-17. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-18. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-19. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-20. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-21. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#41](#item-41)** — Only the 8-core DDR3 build at 100 MHz still misses (-0.491 ns; the snoop and `a_reg` -> L2 request families) -- and 8-core DDR2 does not fit. **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` (+0.064/+0.125 ns) and `wukongDdr3SmpMshr 8 4` at 91.68 MHz (+0.008/+0.001 ns) meet, each verified on its board
+2. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -134,7 +133,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
-- **[209](#item-209)** — the clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently
 
 ### Closed
 
@@ -308,6 +306,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-206"></a>**[206](status/item-206.md)** — ~~the conservative stack scan promotes dead young objects through stale stack words~~ — CLOSED 2026-12-13: measured, and it costs nothing worth a remedy -- zero young survivors reachable only from the stack in GcStressTest and GenBarrierTest, on JopSim and the RTL; the JBE workloads (Kfl, UdpIp, Lift, DoApp) and DoAll never reach a minor GC; a full GC keeps 5-6 dead arrays. **No guard.** (a measurement, by a local instrumentation patch; the remedies were not built)
 - <a id="item-207"></a>**[207](status/item-207.md)** — ~~CI ran no test in `jop.net` or `jop.setup`, and `jop.net`'s three suites had not compiled since 2026-12-08~~ — CLOSED 2026-12-10: the stub `Const` lacked `HAS_ETHERNET` (16 failures nothing ran); both packages are in the unit job's filter now (31 tests). Guard: `check-test-packages.sh` (check-build) fails on a test package no CI `testOnly` filter runs
 - <a id="item-208"></a>**[208](status/item-208.md)** — ~~`xc7a100tDbFull` does not place~~ — CLOSED 2026-12-12: the dedicated-route waiver for a PHY clock now follows from its package pin (`hw.ClockCapablePins`, from Vivado's device data), and the per-preset flags it forgot are refused; the preset places, meets by +0.346 ns, DoAll 68/68 x2 on the board. Guard: `PhyClockPinTest` (every Xilinx preset's XDC against the pin data)
+- <a id="item-209"></a>**[209](status/item-209.md)** — ~~the clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently~~ — CLOSED 2026-12-20: `hw.ClockCapablePins` holds every device's dedicated clock inputs from each vendor's own data (Vivado, Quartus's device database, Trellis), and a clock on an ordinary Altera or Lattice pin must be listed with its reason -- three are (EP4CGX150 DB RX_CLK B10 and TX_CLK B17, item 166; A-E115FB RX_CLK P5); every board oscillator is on a dedicated input. Guard: `ClockPinTest`
 - <a id="item-210"></a>**[210](status/item-210.md)** — ~~the Wukong's console drops or swaps bytes at 2 Mbaud, in every SmpGcTest run; once in five it garbled the verdict~~ — CLOSED 2026-12-19: measured at full line rate with a new instrument (UartStream + uart_stream_check.py): the CH340N garbles 17,543 bytes per million at 2 Mbaud, the A-E115FB's CH340 1,172, the EP4CGX150's CP2102N 0 -- JOP's UART is clean; ConsoleRate gives CH340-class consoles 1 Mbaud by part; SmpGcTest 5/5 on the Wukong with no garbled line, DoAll 68/68 x2 on the A-E115FB. Guard: `ConsoleRateTest`
 - <a id="item-211"></a>**[211](status/item-211.md)** — ~~the Ethernet and VGA drivers restate their RTL's register bits, and nothing ties the copies~~ — CLOSED 2026-12-19: `jop.io.DeviceRegisters` defines the MAC, MDIO, VGA text and VGA DMA maps; the RTL decodes by it (Verilog equivalent), Const.java carries it, the four drivers, EthDriver and six apps use it (~110 sites by number); VgaText.java's two registers the RTL never had removed. Guard: `DeviceRegisterMapTest`
 - <a id="item-212"></a>**[212](status/item-212.md)** — ~~the linker gives every compile-time constant a word in each image; Const alone costs 239 words, never read~~ — CLOSED 2026-12-19: BuildVT gives a ConstantValue static no word (a read of one would now fail the link); 385-499 words saved per image; it exposed hardware-object handles written into ANOTHER class's statics (HardwareObject had none), seven drivers sharing one, and every handle 2 of its 8 words -- each driver now owns a whole handle in its own statics; differentials, DoAll on JopSim, RTL and the board, NetTest with ping and TCP echo on the board. Guard: `check-image-constants.sh`, `DeviceRegisterMapTest`
@@ -959,33 +958,6 @@ impedance and what the modules' flash holds stay open. **Deferred 2026-12-12
 
 **[Full journal →](status/item-178.md)**
 
-
-<a id="item-209"></a>
-
-### Item 209 — The clock-pin check covers Xilinx only; Altera and Lattice accept a clock on an ordinary pin silently
-
-**Filed 2026-12-12** from item 208; for later by the owner's decision, not a
-top priority.
-
-Item 208 gave the board model the pins of each Xilinx package that can take a
-single-ended clock (`hw.ClockCapablePins`) and made `XdcGenerator` derive
-Vivado's `CLOCK_DEDICATED_ROUTE FALSE` from them; `PhyClockPinTest` holds
-every Xilinx preset to it. That waiver is Xilinx-specific -- only Vivado
-REFUSES a clock on an ordinary pin (Place 30-574). Quartus and nextpnr accept
-it and carry it to a global network through general routing, so a board that
-routes a clock to ordinary I/O builds without a word, with the extra delay and
-skew that costs. The EP4CGX150's RX_CLK on B10 is such a pin, and one of item
-166's suspects.
-
-**What to do:** make the table vendor-neutral -- each device's dedicated clock
-inputs: Xilinx MRCC/SRCC P side (as now), Altera CLKn, Lattice ECP5 PCLK (the
-open toolchain's database lists them: `/usr/share/trellis/database/ECP5/
-<device>/iodb.json`, 36 PCLK functions on the LFE5U-25F); Altera's from
-Quartus's pin-out for the EP4CGX150, EP4CE115, 5CEBA2 and 10M08. Then hold
-every preset's PHY and board clocks to it: on Xilinx the waiver as now, on
-Altera and Lattice a failure unless the pin is on a short list of accepted
-exceptions, each with its reason (B10 -> item 166), so a new board's clock on
-ordinary I/O is a decision rather than a silence.
 
 <a id="item-82"></a>
 

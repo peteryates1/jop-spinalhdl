@@ -4,23 +4,34 @@
 package hw
 
 /**
- * Which package pins of a Xilinx 7-series device can bring a SINGLE-ENDED
- * clock onto the dedicated clock network (status item 208).
+ * Which package pins of each device take a SINGLE-ENDED clock on a dedicated
+ * route to the global clock network (status items 208, 209), and the pins this
+ * project has accepted as clock inputs WITHOUT one.
  *
- * Those are the P side of each clock-capable pair -- PIN_FUNC `IO_L<n>P_..._MRCC`
- * or `..._SRCC`. The N side is clock-capable only as half of a differential
- * pair. A single-ended clock on any other pin has no dedicated IBUF -> BUFG
- * route: Vivado stops at Place 30-574 unless the design waives it with
- * `CLOCK_DEDICATED_ROUTE FALSE`, and then routes the clock on general fabric.
+ * A board fact, so it is DATA here: the constraint generator derives Vivado's
+ * waiver from it, and `ClockPinTest` / `PhyClockPinTest` hold every preset's
+ * board and PHY clocks to it. The pins depend on the die and the package only,
+ * not the grade. Each vendor's rows come from that vendor's own device data:
  *
- * A board fact, so it is DATA here and the constraint generator derives the
- * waiver from it. It was a per-preset parameter (`rxClkNotClockCapable`), and
- * `xc7a100tDbFull` -- the same board and pin as `xc7a100tDbEth`, which had it
- * -- forgot it and did not place.
+ *   - Xilinx 7-series: the P side of each clock-capable pair (`IO_L<n>P_..._MRCC`
+ *     or `_SRCC`); the N side is clock-capable only as half of a differential
+ *     pair. `fpga/scripts/clock_capable_pins.tcl` (Vivado 2025.2).
+ *   - Altera: the dedicated clock inputs, both sides of each pair -- CLKn,
+ *     CLKnp/CLKnn, CLKIOn. `fpga/scripts/clock_capable_pins_quartus.tcl`
+ *     (Quartus 18.1's device database).
+ *   - Lattice ECP5: the TRUE side of each primary clock pair (PCLKTn_m) and of
+ *     each PLL input pair (GPLLnT_IN). `fpga/scripts/clock_capable_pins_ecp5.py`
+ *     (Project Trellis's iodb.json).
  *
- * Generated from Vivado's own device data by `fpga/scripts/clock_capable_pins.tcl`
- * (Vivado 2025.2): `get_package_pins -filter {IS_CLK_CAPABLE == 1}`, P side
- * kept. The pins depend on the die and the package only, not the grade.
+ * WHY IT MATTERS DIFFERENTLY BY VENDOR. A single-ended clock on any other pin
+ * has no dedicated route. Vivado stops at Place 30-574 unless the design waives
+ * it with `CLOCK_DEDICATED_ROUTE FALSE`; that waiver was a per-preset flag
+ * (`rxClkNotClockCapable`), and `xc7a100tDbFull` -- the same board and pin as
+ * `xc7a100tDbEth`, which had it -- forgot it and did not place, so it is now
+ * derived from this table. Quartus and nextpnr say nothing: they carry the
+ * clock to a global through general routing, with the extra delay and skew,
+ * and the build is silent. So on those a clock on an ordinary pin must be
+ * listed in `acceptedOrdinary` with its reason.
  */
 object ClockCapablePins {
 
@@ -35,9 +46,58 @@ object ClockCapablePins {
       "L3", "L19", "R4", "T5", "U20", "V4", "V18", "W19", "Y4", "Y18"),
     // 24 clock-capable, 12 P side
     ("XC7A35T", "FTG256") -> Set(
-      "C11", "D4", "D13", "E3", "E11", "E12", "F4", "F5", "N11", "N13", "N14", "P10"))
+      "C11", "D4", "D13", "E3", "E11", "E12", "F4", "F5", "N11", "N13", "N14", "P10"),
+
+    // Altera: every dedicated clock input, p and n sides
+    ("EP4CGX150", "DF27") -> Set(
+      "A14", "AF13", "AF14", "B14", "L9", "L10", "L14", "L15", "N25", "N26", "P26", "R26",
+      "T9", "T10", "T14", "T15"),
+    ("EP4CE115", "F23") -> Set(
+      "A11", "A12", "AA11", "AA12", "AB11", "AB12", "B11", "B12", "G1", "G21", "G22",
+      "T1", "T2", "T21", "T22"),
+    ("5CEBA2", "U15") -> Set(
+      "F6", "F9", "F10", "F11", "F12", "F14", "G6", "G14", "N13", "P13", "R11", "T11", "T12", "U12"),
+    ("10M08SA", "U169") -> Set("E13", "F13", "G5", "G9", "G10", "H4", "H5", "H6"),
+    ("10M08SA", "E144") -> Set("26", "27", "28", "29", "88", "89", "90", "91"),
+    ("EP4CE6", "E22") -> Set("23", "24", "25", "88", "89", "90", "91"),
+
+    // Lattice ECP5 (CABGA381): PCLKT and GPLLnT_IN
+    ("LFE5U-25F", "BG381") -> Set(
+      "A10", "B11", "B12", "D11", "F2", "G2", "G3", "H2", "J19", "J20", "L19", "L20", "P3", "U16"))
 
   /** The pins of `dev` that take a single-ended clock, or None if this table
     * does not know the device -- never a guess. */
   def singleEnded(dev: FpgaDevice): Option[Set[String]] = table.get((dev.die, dev.pkg))
+
+  /** A board's pin as the package names it: the Altera boards spell theirs as
+    * Quartus assigns them, `PIN_B14`. */
+  def packagePin(pin: String): String = pin.stripPrefix("PIN_")
+
+  /** Clock inputs on ORDINARY pins of an Altera or Lattice device, accepted on
+    * purpose: (die, package, pin) -> why. Each is a board's routing that this
+    * project lives with, not a pin to copy. (Xilinx needs no entry: Vivado
+    * refuses such a clock, and the XDC waiver says so in the build itself.) */
+  private val accepted: Map[(String, String, String), String] = Map(
+    // The QMTECH EP4CGX150 core module brings the DB_FPGA's J3 to these balls;
+    // both DB versions (V4, V5) use them. Nothing on the module routes a J3
+    // pin to a clock input.
+    ("EP4CGX150", "DF27", "B10") ->
+      ("the DB_FPGA's RX_CLK (J3:35). At 1 Gb/s this ball picks up an extra edge when six or " +
+        "more RXD lines rise together (item 166), so the EP4CGX150 presets run MII at 100 Mb/s, " +
+        "clean on the V4 and V5; ep4cgx150DbV5Eth keeps GMII to reproduce the fault"),
+    ("EP4CGX150", "DF27", "B17") ->
+      ("the DB_FPGA's TX_CLK (J3:20), the PHY's 25 MHz transmit clock in MII -- the mode item " +
+        "166 moved these presets to; verified clean on the V4 and V5"),
+    // The A-E115FB's bottom board brings the 88E1111's RX_CLK to an ordinary
+    // row pin; it cannot feed a PLL either (Quartus error 176554).
+    ("EP4CE115", "F23", "P5") ->
+      ("the A-E115FB bottom board's RX_CLK (88E1111, GMII). Clean at 1 Gb/s, " +
+        "ae115fbDdr2Eth 2026-10-12 (docs/boards/ep4ce115-ddr2-board.md)"))
+
+  /** Why `pin` of `dev` is accepted as a clock input without a dedicated route,
+    * if it is. */
+  def acceptedOrdinary(dev: FpgaDevice, pin: String): Option[String] = accepted.get((dev.die, dev.pkg, packagePin(pin)))
+
+  /** Every accepted exception, as (die, package, pin). */
+  def acceptedOrdinaryPins: Set[(String, String, String)] = accepted.keySet
 }
