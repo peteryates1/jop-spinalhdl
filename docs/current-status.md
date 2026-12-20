@@ -45,7 +45,7 @@ Re-ranked the same day by that rule: correctness, stability and core
 functionality (#64, #206, #41, #167, #53, #3) above the performance projects.
 **Re-ranked 2026-12-19 (owner): correctness first** -- what decides whether a
 result can be trusted (#210's console, #63's unexplained crash, #205's
-JopSim stack, #209's clock-pin gap -- all four closed by 2026-12-20) above #41's timing closure and the
+JopSim stack, #209's clock-pin gap -- all four closed by 2026-12-20) above #41's timing closure (closed 2026-12-20) and the
 performance work.
 
 The order is a proposal, not a decree. It puts work that CORRECTS OR PROTECTS
@@ -54,26 +54,25 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#41](#item-41)** — 8-core DDR3 at 100 MHz MEETS since 2026-12-20 (+0.011 / +0.220 ns over two placements, was -0.501; SmpGcTest x2 and DoAll 68/68 x2 on the Wukong); what is left is 8-core DDR2, which does not fit the EP4CE115 ([53](#item-53)). **Done 2026-12-13/14:** DDR2 4-core (5/5 seeds), `wukongSdrSmp 4 75` and `wukongDdr3SmpMshr 8 4` at 91.68 MHz
-2. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -124,7 +123,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[27](#item-27)** — The `aastore` type check's cost was never measured
 - **[39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval
 - **[40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-- **[41](#item-41)** — 8-core DRAM builds: DDR3 meets at 100 MHz since 2026-12-20 (board-verified); 8-core DDR2 does not fit the EP4CE115
 - **[42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
 - **[54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
@@ -164,6 +162,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-36"></a>~~**[36](status/item-36.md)**~~ — The `stall freezes jpc, jinstr and the dispatch address` formal
 - <a id="item-37"></a>~~**[37](status/item-37.md)**~~ — The method cache dominates real memory traffic — CLOSED 2026-11-11: since [51](#item-51)'s 8 KB default, bytecode fill is 3-6 % of stall, re-measured at HEAD
 - <a id="item-38"></a>~~**[38](status/item-38.md)**~~ — ANSWERED: stall share is 34-55 % — Measure DoApp's memory-stall fraction — decides between items 37, 39 and 5/31. Where that 34-55 % GOES was then measured on hardware in [50](#item-50)
+- <a id="item-41"></a>**[41](status/item-41.md)** — ~~neither 8-core DRAM build closes timing, MSHRs or not~~ — CLOSED 2026-12-20: `wukongDdr3Smp 8` meets at 100 MHz on two placements (+0.011 / +0.220 ns, was -0.501) after three cycle-neutral cuts (snoop event, TOS decodes, HANDLE_READ null check registered), SmpGcTest x2 on all 8 cores and DoAll 68/68 x2 on the Wukong; DDR2 4-core met 2026-12-13; 8-core DDR2 does not fit the EP4CE115, a capacity limit recorded under [53](#item-53). Guard: `SnoopRegisterTest`, `AoutDecodeRegisterTest`, `CardSnoopRegisterTest`
 - <a id="item-43"></a>~~**[43](status/item-43.md)**~~ — Colorlight i5 SDRAM "regression" — FALSE ALARM, my own documented trap
 - <a id="item-46"></a>~~**[46](status/item-46.md)**~~ — ~~`formal-verification` fails intermittently~~ — **ALREADY FIXED** 2026-08-15 (`6bce639b`, formal timeout 300→900 s)
 - <a id="item-47"></a>~~**[47](status/item-47.md)**~~ — ~~A push cancelled the nightly scheduled CI run~~ — **FIXED** (concurrency group)
@@ -698,25 +697,6 @@ Since 4 MSHRs is already an under-provision for 8 cores — each core holds one
 outstanding BMB transaction — the measured 4.38x is a FLOOR for the approach,
 not its best. Storing write data only for write entries, or merging into the
 line at allocation, is the obvious fix.
-
-<a id="item-41"></a>
-
-### Item 41 — 8-core DRAM builds: DDR3 meets at 100 MHz, DDR2 does not fit
-
-**Current state (2026-12-20):** `wukongDdr3Smp 8` now meets at 100 MHz on both
-placements (+0.011 / +0.220 ns; was -0.501) and passes SmpGcTest x2 on all 8
-cores and DoAll 68/68 x2 on the board. Three cycle-neutral cuts: the snoop event
-registered, the read path's decodes of TOS registered beside A, HANDLE_READ's
-null check registered -- each with a structural test proved red
-(`SnoopRegisterTest`, `AoutDecodeRegisterTest`). What is left is 8-core DDR2,
-which does not FIT the EP4CE115 ([item 53](#item-53)) -- capacity, not timing.
-Meeting and verified on their boards: `ae115fbDdr2SmpMshr 4 4` (5/5 seeds),
-`wukongSdrSmp 4 75`, `wukongDdr3SmpMshr 8 4` at 91.68 MHz, `wukongDdr3Smp 8` at
-100 MHz. The per-core skid (`registerCmdReady`) is set only where measured and
-board-verified (DDR2 and the Wukong); `CoreCmdReadyRegisterTest` pins that rule.
-
-**[Full journal →](status/item-41.md)**
-
 
 <a id="item-42"></a>
 

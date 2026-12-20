@@ -49,6 +49,10 @@ regression sat undetected for two days.
 
 **[Full journal →](item-53.md)** — 147 lines of investigation detail.
 
+> **2026-12-20:** [item 41](../current-status.md#item-41) closed on timing and
+> left the 8-core DDR2 fit here: it is still 7,259 LABs of 7,155, and nothing
+> since has been measured to change that.
+
 **The A-E115FB's 8-core DDR2 stopped fitting too** (2026-10-12):
 `ae115fbDdr2SmpMshr 8 4` needs 7,259 LABs and the EP4CE115 has 7,155 (99 % of
 LEs); August's 8-core, with the 4 KB cache, used 93 %. `mcache=12/5` fits it at

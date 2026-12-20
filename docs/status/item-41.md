@@ -1,7 +1,18 @@
-# Item 41 — 8-core DRAM builds: DDR3 meets at 100 MHz, DDR2 does not fit
+# Item 41 — ~~Neither 8-core DRAM build closes timing, MSHRs or not~~ — CLOSED 2026-12-20: 8-core DDR3 meets at 100 MHz and is board-verified; 8-core DDR2 does not fit (item 53)
 
 Journal split out of `docs/current-status.md` on 2026-12-19 ([item 155](../current-status.md#item-155)).
 Summary and current state: [item 41](../current-status.md#item-41).
+
+> **CLOSED 2026-12-20** (owner). Both timing halves are done: DDR2 at 4 cores
+> since 2026-12-13 (5/5 seeds, SmpGcTest and DoAll on the A-E115FB) and DDR3 at
+> 8 cores and 100 MHz since 2026-12-20 (two placements, SmpGcTest x2 and DoAll
+> x2 on the Wukong) -- the entry below. 8-core DDR2 does not FIT the EP4CE115
+> (7,259 LABs of 7,155): a capacity limit, recorded under [item
+> 53](../current-status.md#item-53), not a timing one.
+>
+> Guard: `SnoopRegisterTest`, `AoutDecodeRegisterTest` and
+> `CardSnoopRegisterTest` hold the three registered cuts structurally;
+> `CoreCmdReadyRegisterTest` the skid rule.
 
 ---
 
