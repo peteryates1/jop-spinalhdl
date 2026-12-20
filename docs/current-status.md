@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#179](#item-179)** — A method call and its return cost ~130 cycles — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
 4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
@@ -901,13 +901,25 @@ This corrects [item 55](#item-55), which took the category for write waits.
 If a call and return came down from ~130 cycles to ~30, Kfl would run about
 1.6x faster, UdpIp 1.36x and Lift 1.28x (estimated).
 
-**Not yet established.**
+**Measured 2026-12-20** (`java/apps/Small` CallCost: each call kind against a
+loop without it, split by IO_PERFCNT; warm method cache; cycles per call).
+`CallCostSim sdr` (W9825G6JH6 model, 100 MHz) and the Wukong SDR board
+(`wukongSdram perf`) agree to 0.1 cycle on every line:
 
-- A cycle-accurate measurement of one call and return at 100 MHz. The ~130 rests
-  on the i9+'s 129 at 50 MHz and on the read cost above.
-- How the cost splits among the remedies.
+| call + return | cycles | exec | simple reads | method cache |
+|---|---|---|---|---|
+| `invokestatic` | 118.7 | 86.0 (72 %) | 28.7 (24 %) | 3.9 |
+| `invokestatic` (II)I | 122.6 | 90.0 | 28.6 | 4.0 |
+| `invokevirtual` | 153.5 | 113.0 | 36.5 | 3.9 |
+| `invokespecial` (private) | 153.5 | 114.0 | 35.5 | 3.9 |
+| `invokeinterface` | 182.1 | 128.0 | 50.2 | 3.9 |
 
-Measure both in simulation before choosing a remedy.
+On BRAM (`CallCostSim bram`) `invokestatic` is 95.0. So the ~130 estimate holds
+(119 on SDR), but **the larger part is the microcode, not memory**: on SDR the
+on-chip method tables would remove ~24-28 % of a call, a hardware call/return
+sequencer targets the ~72 % that is execution, and inlining removes all of it
+where it applies. On slower memory (DDR2/DDR3) the reads' share grows; not yet
+measured there.
 
 
 <a id="item-56"></a>
