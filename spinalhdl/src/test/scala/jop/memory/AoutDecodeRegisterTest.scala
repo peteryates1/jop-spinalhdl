@@ -7,11 +7,8 @@ package jop.memory
 
 import org.scalatest.funsuite.AnyFunSuite
 import spinal.core._
-import spinal.core.internals._
 import jop.config.JopCoreConfig
 import jop.system.JopCluster
-
-import scala.collection.mutable
 
 /**
  * A READ'S COMMAND VALID DOES NOT WAIT FOR A DECODE OF THE STACK'S A
@@ -36,26 +33,10 @@ import scala.collection.mutable
  */
 class AoutDecodeRegisterTest extends AnyFunSuite {
 
-  /** The registers the combinational fan-in of `root` stops at. */
-  private def registersReached(root: BaseType): Set[BaseType] = {
-    val seen = mutable.HashSet[Any]()
-    val regs = mutable.HashSet[BaseType]()
-    def walk(e: Expression): Unit = if (seen.add(e)) e match {
-      case bt: BaseType =>
-        if (bt.isReg) regs += bt
-        else bt.foreachStatements { s =>
-          s.foreachDrivingExpression(walk)
-          var scope = s.parentScope
-          while (scope != null && scope.parentStatement != null) {
-            scope.parentStatement.foreachDrivingExpression(walk)
-            scope = scope.parentStatement.parentScope
-          }
-        }
-      case other => other.foreachDrivingExpression(walk)
-    }
-    walk(root)
-    regs.toSet
-  }
+  /** The registers the combinational fan-in of `root` stops at (jop.FanIn:
+    * values and the when/switch conditions they sit under). */
+  private def registersReached(root: BaseType): Set[BaseType] =
+    jop.FanIn.signals(root).filter(_.isReg)
 
   test("no core's BMB command valid is combinational on its stack's A register") {
     var dut: JopCluster = null

@@ -7,11 +7,8 @@ package jop.memory
 
 import org.scalatest.funsuite.AnyFunSuite
 import spinal.core._
-import spinal.core.internals._
 import jop.config.JopCoreConfig
 import jop.system.JopCluster
-
-import scala.collection.mutable
 
 /**
  * A CORE'S SNOOP OUTPUT IS A REGISTER -- status item 41.
@@ -38,34 +35,12 @@ class SnoopRegisterTest extends AnyFunSuite {
 
   /** The INPUT ports the combinational fan-in of `root` crosses, stopping at
     * registers and the top's inputs, through both the assigned values and the
-    * when/switch conditions they are assigned under. A snoop that comes out of a register in
-    * the writing core crosses none of that core's inputs; one that is
-    * combinational on its write response crosses its `bmb.rsp`. */
-  private def inputsCrossed(top: Component, root: BaseType): Set[BaseType] = {
-    val seen = mutable.HashSet[Any]()
-    val inputs = mutable.HashSet[BaseType]()
-    def walk(e: Expression): Unit = if (seen.add(e)) e match {
-      case bt: BaseType =>
-        if (bt.isInput) inputs += bt
-        val stop = bt.isReg || (bt.component == top && bt.isInput)
-        if (!stop) bt.foreachStatements { s =>
-          s.foreachDrivingExpression(walk)
-          // and every condition the assignment sits under: `when(rsp.fire)`
-          // is a fan-in too, and the one this test exists for
-          var scope = s.parentScope
-          while (scope != null && scope.parentStatement != null) {
-            scope.parentStatement.foreachDrivingExpression(walk)
-            scope = scope.parentStatement.parentScope
-          }
-        }
-      case other => other.foreachDrivingExpression(walk)
-    }
-    walk(root)
-    inputs.toSet
-  }
-
-  private def within(c: Component, root: Component): Boolean =
-    c == root || (c.parent != null && within(c.parent, root))
+    * when/switch conditions they are assigned under (jop.FanIn). A snoop that
+    * comes out of a register in the writing core crosses none of that core's
+    * inputs; one that is combinational on its write response crosses its
+    * `bmb.rsp`. */
+  private def inputsCrossed(top: Component, root: BaseType): Set[BaseType] =
+    jop.FanIn.signals(root, bt => bt.component == top && bt.isInput).filter(_.isInput)
 
   test("a 2-core cluster's snoop input reaches no other core combinationally") {
     var dut: JopCluster = null
@@ -77,7 +52,7 @@ class SnoopRegisterTest extends AnyFunSuite {
       val si = dut.cores(i).io.snoopIn.getOrElse(fail(s"core $i has no snoop input"))
       val others = dut.cores.indices.filter(_ != i).map(dut.cores(_))
       for ((name, sig) <- Seq("valid" -> si.valid, "handle" -> si.handle, "index" -> si.index, "isArray" -> si.isArray)) {
-        val crossed = inputsCrossed(dut, sig).filter(in => others.exists(o => within(in.component, o)))
+        val crossed = inputsCrossed(dut, sig).filter(in => others.exists(o => jop.FanIn.within(in.component, o)))
         assert(crossed.isEmpty,
           s"core $i's snoopIn.$name is combinational on another core's inputs: " +
             crossed.map(_.getName()).toSeq.distinct.sorted.take(8).mkString(", ") +

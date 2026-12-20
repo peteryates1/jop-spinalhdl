@@ -7,11 +7,8 @@ package jop.memory
 
 import org.scalatest.funsuite.AnyFunSuite
 import spinal.core._
-import spinal.core.internals._
 import jop.config.JopCoreConfig
 import jop.system.JopCluster
-
-import scala.collection.mutable
 
 /**
  * BEHIND AN ARBITER THE CARD TABLE'S SNOOP IS REGISTERED BEFORE THE MUX --
@@ -30,19 +27,11 @@ import scala.collection.mutable
  */
 class CardSnoopRegisterTest extends AnyFunSuite {
 
-  private def fanInComponents(top: Component, root: BaseType): Set[Component] = {
-    val seen = mutable.HashSet[Any]()
-    val comps = mutable.HashSet[Component]()
-    def walk(e: Expression): Unit = if (seen.add(e)) e match {
-      case bt: BaseType =>
-        comps += bt.component
-        val stop = bt.isReg || (bt.component == top && bt.isInput)
-        if (!stop) bt.foreachStatements(s => s.foreachDrivingExpression(walk))
-      case other => other.foreachDrivingExpression(walk)
-    }
-    walk(root)
-    comps.toSet
-  }
+  /** The components the combinational fan-in of `root` passes through,
+    * stopping at registers and the top's inputs -- through values AND the
+    * when/switch conditions they are assigned under (jop.FanIn). */
+  private def fanInComponents(top: Component, root: BaseType): Set[Component] =
+    jop.FanIn.signals(root, bt => bt.component == top && bt.isInput).map(_.component)
 
   test("a 2-core cluster's card table snoop is registered before the arbiter's choice reaches it") {
     var dut: JopCluster = null
