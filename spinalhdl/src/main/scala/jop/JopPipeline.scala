@@ -49,6 +49,9 @@ case class JopPipeline(
     val memCtrl    = out(MemCtrlInput())
     val aout       = out Bits(config.dataWidth bits)
     val bout       = out Bits(config.dataWidth bits)
+    /** A's next value and load enable (StackStage.io.aNext/aLoad). */
+    val aNext      = out Bits(config.dataWidth bits)
+    val aLoad      = out Bool()
     val bcopd      = out Bits(16 bits)
 
     // === Interrupt / Exception ===
@@ -325,6 +328,8 @@ case class JopPipeline(
   // Stack outputs
   io.aout := stack.io.aout
   io.bout := stack.io.bout
+  io.aNext := stack.io.aNext
+  io.aLoad := stack.io.aLoad
 
   // Bytecode operand
   io.bcopd := bcfetch.io.opd

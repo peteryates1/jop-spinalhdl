@@ -85,7 +85,12 @@ case class JbcWritePort(jpcWidth: Int) extends Bundle {
 case class BmbMemoryController(
   config: JopMemoryConfig = JopMemoryConfig(),
   jpcWidth: Int = 11,
-  blockBits: Int = 4
+  blockBits: Int = 4,
+  /** Take the decodes of io.aout as REGISTERED inputs (`io.aoutDecode`),
+    * which JopCore makes beside the stack's A (status item 41). Off, the
+    * controller decodes io.aout itself, combinationally -- for a harness that
+    * drives io.aout directly and has no A register to register them with. */
+  aoutDecodeIn: Boolean = false
 ) extends Component {
 
   val io = new Bundle {
@@ -145,6 +150,9 @@ case class BmbMemoryController(
       val abLength = out UInt(config.addressWidth bits)
       val abHandle = out UInt(config.addressWidth bits)
     }
+
+    // The decodes of io.aout, registered by the provider (aoutDecodeIn)
+    val aoutDecode = if (aoutDecodeIn) Some(in(AoutDecode())) else None
 
     // Snoop bus for cross-core cache invalidation (only when caches are enabled)
     val snoopOut = if (config.hasSnoopOut) {
@@ -435,14 +443,18 @@ case class BmbMemoryController(
   // ==========================================================================
 
   val aoutAddr = io.aout(config.addressWidth - 1 downto 0).asUInt
-  val aoutIsIo = JopAddressSpace.isIoAddress(aoutAddr, config.addressWidth)
 
-  // Null `arraylength` -- see the long note at the rdf read below. Computed
-  // here, beside the other address decode, rather than inline in the IDLE
-  // priority chain: it is a comparator on `io.aout`, and hoisting it lets
-  // synthesis evaluate it in parallel with aoutIsIo instead of threading it
-  // through the chain's mux.
-  val rdfNullRef = io.memIn.rdf && aoutAddr === 1
+  // THE DECODES OF io.aout THAT DECIDE WHETHER A READ ISSUES A COMMAND: an
+  // I/O address is answered here, and word 1 under `stmraf` is a null
+  // `arraylength` (see the long note at the rdf read below). In a JopCore
+  // they come REGISTERED, made beside the stack's A from its next value
+  // under its own load enable (status item 41): computed here from io.aout
+  // they were 2.7 ns of compare in front of BMB cmd.valid, the arbiter's
+  // round-robin and the L2's request register -- 146 of the 196 failing
+  // endpoints of `wukongDdr3Smp 8` at 100 MHz. AoutDecodeRegisterTest.
+  val aoutDecoded = io.aoutDecode.getOrElse(AoutDecode.of(io.aout, config.addressWidth))
+  val aoutIsIo = aoutDecoded.ioAddress
+  val rdfNullRef = io.memIn.rdf && aoutDecoded.wordOne
   val addrIsIo = JopAddressSpace.isIoAddress(addrReg, config.addressWidth)
 
   // Memory read request (any variant)
@@ -1613,6 +1625,37 @@ case class BmbMemoryController(
 /**
  * Generate Verilog for BmbMemoryController
  */
+/** The decodes of the stack's TOS (io.aout) the controller's read path needs:
+  * an I/O address, and word 1 (a null `arraylength` under `stmraf`). Both on
+  * the address's low `addressWidth` bits, as the controller addresses. */
+case class AoutDecode() extends Bundle {
+  val ioAddress = Bool()
+  val wordOne   = Bool()
+}
+
+object AoutDecode {
+  /** The decodes of `aout`, combinationally. */
+  def of(aout: Bits, addressWidth: Int): AoutDecode = {
+    val addr = aout(addressWidth - 1 downto 0).asUInt
+    val d = AoutDecode()
+    d.ioAddress := JopAddressSpace.isIoAddress(addr, addressWidth)
+    d.wordOne   := addr === 1
+    d
+  }
+
+  /** The decodes REGISTERED beside a register A that takes `aNext` when
+    * `aLoad`: they change exactly when A does, so they always describe A.
+    * A resets to 0, which is neither. */
+  def registered(aNext: Bits, aLoad: Bool, addressWidth: Int): AoutDecode = {
+    val next = of(aNext, addressWidth)
+    val r = Reg(AoutDecode())
+    r.ioAddress.init(False)
+    r.wordOne.init(False)
+    when(aLoad) { r := next }
+    r
+  }
+}
+
 object BmbMemoryControllerVerilog extends App {
   SpinalConfig(
     mode = Verilog,

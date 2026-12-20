@@ -253,6 +253,11 @@ case class StackStage(
     val lt      = out Bool()
     val aout    = out Bits(config.width bits)
     val bout    = out Bits(config.width bits)
+    /** A's next value and its load enable: `a` takes `aNext` at the edge
+      * where `aLoad` is high, and at no other. For state that must change
+      * exactly when A does -- JopCore's registered decodes of A (item 41). */
+    val aNext   = out Bits(config.width bits)
+    val aLoad   = out Bool()
 
     // === Stack Cache Ports (only when enabled) ===
     val rotationBusy = if (useCache) Some(out Bool()) else None
@@ -1552,9 +1557,12 @@ case class StackStage(
   // without gating, enaA/enaB (still asserted from frozen decode) would latch
   // that wrong data into A/B, corrupting TOS/NOS.
 
-  when(io.enaA && !rotBusyDly) {
+  val aLoad = io.enaA && !rotBusyDly
+  when(aLoad) {
     a := amux
   }
+  io.aNext := amux
+  io.aLoad := aLoad
 
   when(io.enaB && !rotBusyDly) {
     when(io.selBmux === False) {

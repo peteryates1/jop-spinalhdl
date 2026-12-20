@@ -193,7 +193,7 @@ case class JopCore(
   // Memory Controller
   // ==========================================================================
 
-  val memCtrl = BmbMemoryController(config.memConfig, config.jpcWidth, config.blockBits)
+  val memCtrl = BmbMemoryController(config.memConfig, config.jpcWidth, config.blockBits, aoutDecodeIn = true)
 
   // Connect BMB controller to external interface
   io.bmb <> memCtrl.io.bmb
@@ -206,6 +206,9 @@ case class JopCore(
   // Pipeline -> MemCtrl
   memCtrl.io.memIn := pipeline.io.memCtrl
   memCtrl.io.aout := pipeline.io.aout
+  // The read path's decodes of TOS, registered beside the stack's A (item 41).
+  memCtrl.io.aoutDecode.get := AoutDecode.registered(pipeline.io.aNext, pipeline.io.aLoad,
+    config.memConfig.addressWidth)
   memCtrl.io.bout := pipeline.io.bout
   memCtrl.io.bcopd := pipeline.io.bcopd
 
