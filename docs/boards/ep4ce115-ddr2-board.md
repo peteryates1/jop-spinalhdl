@@ -68,8 +68,13 @@ Reference files: `/srv/git/cycloneEthernet/`
 | Signal | Pin | Notes |
 |--------|-----|-------|
 | CLK25M (25 MHz) | PIN_AB11 | Main user clock (core board oscillator) |
-| CLK100M (100 MHz) | PIN_A11 | Secondary clock |
-| CLK27M (27 MHz) | — | Listed before bring-up as the DDR2 PLL reference, but the DDR2 IP is built for CLK25M; no FPGA pin known |
+| CLK100M (100 MHz) | PIN_A11 | Secondary clock; measured 99,998,604 Hz against CLK25M (2026-12-22) |
+| CLK27M (27 MHz) | — | Listed before bring-up as the DDR2 PLL reference, but the DDR2 IP is built for CLK25M; no FPGA pin known (litex-boards puts it on A11, which measures 100 MHz) |
+
+A11 was measured on 2026-12-22 with a one-off counter design: a free-running
+counter on A11, read through a Gray-code synchroniser into the CLK25M domain
+once per second, gave 99,998,604 Hz, steady to 1 Hz -- 100 MHz, 14 ppm from
+the 25 MHz oscillator it is counted against.
 
 `Board.AE115FB` declares CLK25M and CLK100M, and JOP's designs take CLK25M
 (status item 173). Until 2026-11-02 it declared one clock, `CLOCK_50MHz` on
