@@ -40,10 +40,10 @@ stops forwarding when DTR is deasserted.
 |:------:|:-----------:|:------:|:-------------:|:--------------:|----------|
 | GPIO0 | J3_IO7 | 7 | B5 | C21 | UART0 TX (RP2040→FPGA RX) |
 | GPIO1 | J3_IO8 | 8 | A5 | B22 | UART0 RX (FPGA TX→RP2040) |
-| GPIO2 | J2_IO44 | J2:42 | T24 | AD10 | — |
-| GPIO3 | J2_IO43 | J2:41 | T25 | — | — |
-| GPIO4 | J2_IO42 | J2:40 | R25 | AF12 | UART1 TX (not working) |
-| GPIO5 | J2_IO41 | J2:39 | P25 | — | UART1 RX (not working) |
+| GPIO2 | J2_IO44 | J2:44 | T24 | AD10 | — |
+| GPIO3 | J2_IO43 | J2:43 | T25 | AC10 | — |
+| GPIO4 | J2_IO42 | J2:42 | R25 | AF12 | UART1 TX (not working) |
+| GPIO5 | J2_IO41 | J2:41 | P25 | AF11 | UART1 RX (not working) |
 | GPIO16 | J1_5 | — | JTAG TDI | JTAG TDI | DirtyJTAG |
 | GPIO17 | J1_4 | — | JTAG TDO | JTAG TDO | DirtyJTAG |
 | GPIO18 | J1_3 | — | JTAG TCK | JTAG TCK | DirtyJTAG |
@@ -72,8 +72,10 @@ See [V4 doc pin tables](qmtech-db-fpga-v4.md#pin-assignments) — J3 pinout is i
 | Ethernet (RTL8211EG, GMII) | J3 | `Eth` + `Mdio` | Same J3 pins as V4 |
 | VGA (RGB 5-6-5) | J3 | `VgaText` (80×30) | Same J3 pins as V4 |
 | SD card (native / SPI) | J3 | `SdNative` / `SdSpi` | Same J3 pins as V4 |
-| PMOD J10, J11, JP1 | J2 | — | Some J2 pins now conflict with RP2040 GPIO6-15 |
+| PMOD J10, J11, JP1 | J2 | — | Same J2 pins as V4; none shared with the RP2040 |
 
-Note on PMOD conflicts with RP2040: GPIO6-15 are on J2 pins 38-29, overlapping
-with PMOD J10/J11 upper ranges and the V4 LED/7-seg area. Check the GPIO table above
-before using those J2 pins for PMOD on V5.
+The RP2040's GPIOs take J2_IO15/16 and J2_IO25-44 (GPIO6-15 are J2_IO40-31), the
+area V4 gives its UART, 7-segment display, LEDs and buttons SW2-SW5. PMOD J11
+(J2_IO7-14), J10 (J2_IO17-24) and JP1 (J2_IO45-60) share none of them. Until
+2026-12-22 this note put GPIO6-15 on J2 pins 38-29 and said they overlapped the
+PMODs; neither was right.

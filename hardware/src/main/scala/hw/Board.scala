@@ -950,18 +950,18 @@ object Board {
    * Key difference: RP2040 replaces CP2102N
    * for USB-UART, and additionally provides DirtyJTAG for Xilinx FPGAs.
    *
-   * UART pins differ from V4: RP2040 UART0 is on J3:5/6,
-   * NOT J2:13/14 like V4's CP2102N. Different FPGA pins required.
+   * UART pins differ from V4: RP2040 UART0 is on J3:7/8,
+   * NOT J2:15/16 like V4's CP2102N. Different FPGA pins required.
    */
   def QmtechFpgaDbV5 = Board(
     name = "qmtech-fpga-db-v5",
     devices = Seq(
       // RP2040 DirtyJTAG + 2x UART (USB 1209:c0ca)
       // DirtyJTAG pins: TMS=GP19, TDI=GP16, TDO=GP17, TCK=GP18
-      // UART0 (/dev/ttyACM0): GPIO0 (TX) → J3 pin 5 (J3_IO7), GPIO1 (RX) → J3 pin 6 (J3_IO8)
-      // UART1 (/dev/ttyACM1): GPIO4 (TX) → J2 pin 40 (J2_IO42), GPIO5 (RX) → J2 pin 39 (J2_IO41)
+      // UART0 (/dev/ttyACM0): GPIO0 (TX) → J3 pin 7 (J3_IO7), GPIO1 (RX) → J3 pin 8 (J3_IO8)
+      // UART1 (/dev/ttyACM1): GPIO4 (TX) → J2 pin 42 (J2_IO42), GPIO5 (RX) → J2 pin 41 (J2_IO41)
       // UART1 on J2 — does NOT conflict with Ethernet (which is on J3)
-      // (V4 CP2102N was on J2:13/14 — V5 RP2040 UART0 uses J3:5/6, different connector!)
+      // (V4 CP2102N was on J2:15/16 — V5 RP2040 UART0 uses J3:7/8, different connector!)
       // Firmware: pico-dirtyJtag with BOARD_PICO config, CDC_UART_INTF_COUNT=2
       // NAMED FROM THE FPGA'S SIDE. "TXD" here means the FPGA's ser_txd, the
       // convention recorded for the MAX1000's FT2232H below ("TXD/RXD were

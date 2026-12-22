@@ -3,8 +3,8 @@
 
 # QMTECH XC7A100T + DB_FPGA V5 — UART Echo Test
 #
-# RP2040 UART0: GPIO0 (TX) → J3 pin 5 = B5 (FPGA rxd)
-#               GPIO1 (RX) → J3 pin 6 = A5 (FPGA txd)
+# RP2040 UART0: GPIO0 (TX) → J3 pin 7 = B5 (FPGA rxd)
+#               GPIO1 (RX) → J3 pin 8 = A5 (FPGA txd)
 # Verified working with pin loopback test.
 
 set_property PACKAGE_PIN U22 [get_ports {clk_in}]
