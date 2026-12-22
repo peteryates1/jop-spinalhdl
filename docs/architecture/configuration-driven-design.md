@@ -2202,6 +2202,10 @@ Factor common sim patterns into a `SimRunner` utility. New sims use it; old sims
 
 ## Phase 8: Build System
 
+> **2026-12-22:** the roles, the platform hand-off, a generic board layer and
+> the build-system question are discussed further in
+> [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md).
+
 ### Problem
 
 Today the build is spread across 4 directories with independent Makefiles:
@@ -2642,6 +2646,10 @@ java/tools/src/com/jopdesign/build/
 This lives alongside the existing JOP tools (`Jopa.java`, `PreLinker.java`, etc.) and builds into the same `jopa.jar` (or a separate `jop-build.jar`). Both CLI and Eclipse depend on this JAR.
 
 ## Phase 9: IDE Integration (Eclipse)
+
+> **2026-12-22:** see [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md)
+> for the Eclipse decisions since: JDWP for Java-level debugging, the plugin
+> asking the repository instead of copying it, and SpinalHDL through Metals.
 
 ### Vision
 
