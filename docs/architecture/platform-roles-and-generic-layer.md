@@ -331,16 +331,13 @@ Not committed; each would become a status item when started.
   framework, JOP, Atari. Each part should be reusable without the others where
   possible, so dependencies only point one way from now on: the generic layer
   never imports `jop.*`.
+- **Eclipse order:** a setup that needs no plugin first, then the plugin for
+  what remains. The repository provides a classpath for the platform's library,
+  ready-made launch configurations for the build, JopSim, programming and the
+  console, and Eclipse's own "Remote Java Application" launch through the JDWP
+  proxy. jop-eclipse then adds what stock Eclipse cannot do: project wizard,
+  platform picker, configuration form, microcode debugging.
 
 ## Open questions
 
-- **Eclipse, in which order?** Either:
-  - first a setup that needs no plugin, then the plugin for what remains. The
-    repository provides a classpath for the platform's library, ready-made
-    launch configurations for the build, JopSim, programming and the console,
-    and Eclipse's own "Remote Java Application" launch through the JDWP proxy;
-  - or start in jop-eclipse with the full plugin: project wizard, platform
-    picker, configuration form, microcode debugging.
-
-  The first gets app developers working sooner and checks the commands the
-  plugin will call anyway.
+None recorded; new ones go here.
