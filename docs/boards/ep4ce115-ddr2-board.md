@@ -69,12 +69,22 @@ Reference files: `/srv/git/cycloneEthernet/`
 |--------|-----|-------|
 | CLK25M (25 MHz) | PIN_AB11 | Main user clock (core board oscillator) |
 | CLK100M (100 MHz) | PIN_A11 | Secondary clock; measured 99,998,604 Hz against CLK25M (2026-12-22) |
-| CLK27M (27 MHz) | — | Listed before bring-up as the DDR2 PLL reference, but the DDR2 IP is built for CLK25M; no FPGA pin known (litex-boards puts it on A11, which measures 100 MHz) |
+| — | PIN_A12, PIN_G1 | Not used: the silkscreen says "Not use" for both |
 
 A11 was measured on 2026-12-22 with a one-off counter design: a free-running
 counter on A11, read through a Gray-code synchroniser into the CLK25M domain
 once per second, gave 99,998,604 Hz, steady to 1 Hz -- 100 MHz, 14 ppm from
 the 25 MHz oscillator it is counted against.
+
+The board's silkscreen, beside the FPGA, lists the clocks: `CLK100M_PIN_A11`,
+`CLK25M_PIN_AB11`, `Not use_PIN_A12`, `Not use_PIN_G1`. The vendor's 2007
+schematic (`A-E115FB_core_V2/EP4CE115_sch_pdf原理图/PDF/E115-FPGA-V2.pdf`) is
+for an earlier version: oscillators Y1 25M on AB11, Y2 27M on A11, Y3 "USER"
+on G1 and Y4 48M on A12. The core package's `CLK_27M_TEST` project reappears
+unchanged in the 2019 bottom-board package as `CLK_100M_TEST`, described as
+"the 100M crystal oscillator". litex-boards follows the schematic (27 MHz on A11). Some vendor
+demos (`Audio_Bypass`, `WM8731_input_FFT_VGA`) take a 50 MHz clock on G1, which
+this board leaves unused.
 
 `Board.AE115FB` declares CLK25M and CLK100M, and JOP's designs take CLK25M
 (status item 173). Until 2026-11-02 it declared one clock, `CLOCK_50MHz` on
@@ -548,7 +558,7 @@ Key differences from MIG adapter:
 Core board (`/srv/git/cycloneEthernet/A-E115FB_core_V2/E115_core_test/`):
 - `DDR667_read_write/` — DDR2 read/write test (16 addresses × 4 patterns)
 - `read_write_1G/` — Full 1 GB DDR2 test
-- `CLK_27M_TEST/` — Clock test
+- `CLK_27M_TEST/` — Clock test on A11 (100 MHz on this board; see [Clocks](#clocks))
 - `KEY_LED/`, `LED-TEST/` — GPIO tests
 
 Bottom board (`/srv/git/cycloneEthernet/A-E115FB_bottom_2019/.../E115_core_test/`):

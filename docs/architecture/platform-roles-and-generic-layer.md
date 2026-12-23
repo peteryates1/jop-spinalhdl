@@ -205,10 +205,12 @@ without executing it:
 | Alchitry Au V2, MAX1000 | 12 and 49 pins agree |
 | DB_FPGA V4/V5 | positions agree; orderings below |
 
-- **LiteX is wrong in three places:** DB_FPGA VGA colour bits reversed (the
+- **LiteX is wrong in two places:** DB_FPGA VGA colour bits reversed (the
   schematic's resistor weights put R[4] on J3_IO57); the V5 PHY reset (J3_IO26
-  is PHYRSTB, not INTB); the A-E115FB's A11 clock (measured 99,998,604 Hz, not
-  27 MHz).
+  is PHYRSTB, not INTB).
+- **A board version differs:** LiteX gives the A-E115FB a 27 MHz clock on A11,
+  as the vendor's 2007 schematic does. Ours is a later version: its silkscreen
+  says `CLK100M_PIN_A11`, and A11 measures 99,998,604 Hz.
 - **Ours were wrong too:** the DB_FPGA docs' header pin numbers were two low
   (fixed 2026-12-22), and the V4 buttons and 7-segment digit selects were
   assigned to the wrong nets in the docs.
