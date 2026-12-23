@@ -105,6 +105,55 @@ byte-identical until stage 4.
    `setup/host.toml`), the CI job's JDK 8, and the docs that ask for it. Check:
    a cold clone builds and passes with only the host JDK.
 
+## Progress
+
+### Stage 1, the A/B check: done 2026-12-23
+
+`.github/scripts/check-linker-ab.sh [<rev>]`, run by hand. It takes about
+7 minutes, so it is in neither `make check-build` (seconds) nor CI.
+
+- **What it compares.** PreLinker's whole output directory, plus the `.jop`
+  with JOPizer's side files (`.txt`, `.link.txt`, `.stats.txt`) and anything
+  else either step writes; their console logs are left out. Each input is
+  compiled once by its own Makefile's `classes` target, copied, and linked by
+  each linker from the same absolute paths and working directory.
+- **The reference** comes from `git archive` of `java/tools`, `java/lib` and
+  `java/runtime` at the revision, rather than from a worktree. That leaves
+  nothing registered to clean up, and the working tree is never touched. Both
+  jars are built by the host javac against one `Const.java`. The `Const` fields
+  the linker uses are the same in every current configuration; the two that
+  vary (`METHOD_CACHE_BYTES`, `METHOD_MAX_SIZE`) appear only in comments.
+- **Inputs: 31.**
+  - The 24 app/configuration pairs CI links, in `ep4cgx150Serial`, its
+    `stack=2048` variant, and `wukongDdr3`.
+  - 7 that the docs build outside CI: NetTest, DhcpTest and HttpServer (the
+    network and FAT32 libraries), Smallest, ZeroBench, GcPauseTest, and
+    JbeBench's LoopKfl. They are built in `ep4cgx150DbFull`,
+    `colorlightDbI5Eth` and `colorlightDbI9PlusSdram`.
+  - The linker reads the same four `jop-linker.properties` values in all 70
+    configurations built here. So its output depends on the class files alone,
+    and the inputs are chosen for variety of code.
+- **Determinism, measured first.** HEAD (cfea68b2) was run against itself on
+  the first 24 inputs, 1855 files: all identical. Each was identical again
+  with every identity hash 1 (`-XX:hashCode=2`), which the check repeats on
+  every input of every run. So the linker's output is a function of its input
+  over the whole set, not only in DoAll's `<clinit>` table, which is item
+  142's check.
+- **Red first,** with each fault in the working tree and restored by
+  `git checkout`:
+  - (a) the `<clinit>` table's count written one too high: all 24 inputs
+    DIFF, in the `.jop` alone;
+  - (b) `-instsize` written for `-instSize`: all 24 DIFF, in `.link.txt`
+    alone. So the side files are compared, not only the image.
+- **It links as the build does.** The reference link of DoAll and HelloWorld
+  is byte-identical to the images `make -C java/apps/...` builds.
+- **Green:** 31 inputs, 2385 files, identical; 6 min 46 s.
+- **Side effect.** Like any build, it runs `make -C java tools runtime` for
+  each configuration, which rebuilds `build/java/tools/jopizer.jar` from the
+  working tree.
+
+Next: stage 2, BCEL 6.
+
 ## Done when
 
 - JOPizer and PreLinker run on BCEL 6 with no deprecated calls, enforced by

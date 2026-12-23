@@ -353,8 +353,11 @@ one item per step, opened when the step starts.
 
 ### Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
 
-**Current state (2026-12-23): opened, plan drafted, nothing changed yet.** Step 1
-of the platform plan. javac 12+ cannot target 6, Eclipse 4.33+ only 8 and up,
+**Current state (2026-12-23): stage 1 done; stage 2 (BCEL 6) next.** Step 1
+of the platform plan. The A/B check, `.github/scripts/check-linker-ab.sh`, is in
+place. It links 31 inputs with a revision's linker and the working tree's and
+compares 2385 files byte for byte. It found the linker deterministic, hashing
+included, and was proved red twice, on the image and on a side file. javac 12+ cannot target 6, Eclipse 4.33+ only 8 and up,
 and every runtime and app build still needs a JDK 8; BCEL 5.2 cannot read class
 files above version 50. Decided (owner): BCEL 6, the deprecated calls fixed in
 the same change, on main.
