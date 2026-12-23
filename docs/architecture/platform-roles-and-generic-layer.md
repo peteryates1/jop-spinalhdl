@@ -241,6 +241,39 @@ notes and per-board scripts; it has no board model.
   5. Rig facts kept out of board definitions: our Wukong declares JOP's two Pico
      UARTs on J11, where Atari runs an SPI link.
 
+## The third user: a RISC-V core
+
+Agreed 2026-12-23, for step 3 of [the order](#a-possible-order), not before.
+Each user checks only the parts it touches:
+
+| Part of the generic layer | JOP | Atari 800 | RISC-V |
+|---|---|---|---|
+| Boards, pins, clocks, constraints | yes | yes | yes |
+| Memory controllers (SDR, DDR2, DDR3) | yes | no | yes |
+| Peripherals on a non-JOP bus (RegIf) | no | no | yes |
+| Composition through Fiber | maybe | no | yes |
+| Platform export for another language (a C header) | no | no | yes |
+| Level 2 with another toolchain (C, gdb, Eclipse CDT) | no | no | yes |
+
+Atari 800 has no processor bus, generic peripherals or software stack, so
+before step 3 a RISC-V core would only repeat what Atari checks. Without one,
+the peripheral and memory layers would be shaped by JOP alone.
+
+- **Its own repository,** depending on the generic layer through sbt as a
+  component would. It cannot reach `jop.*`, so it enforces the dependency rule
+  and tries out the repository split.
+- **VexiiRiscv's MicroSoc as the start:** already Fiber-based and already
+  writing a C header. Its on-chip RAM is replaced by one of our memory
+  controllers through SpinalHDL's TileLink-to-BMB bridge, its UART and LEDs by
+  RegIf peripherals.
+- **On the Colorlight i5:** open toolchain, the newcomer board, SDR SDRAM; LiteX
+  already runs VexRiscv there, a known-good comparison.
+- **Done when** a C program built only from the exported platform runs from
+  SDRAM, with pins from the board binding, peripherals from RegIf, and no
+  hand-written constraints or addresses.
+- **Kept small:** one board, one demo, its own CI, and no support beyond being
+  the third user.
+
 ## JDK 8
 
 - **No RTL or microcode change.** Java 8 class files add one instruction,
@@ -313,9 +346,10 @@ Not committed; each would become a status item when started.
 1. Move the toolchain to `-target 8`: upgrade BCEL, prove images unchanged,
    switch. Removes the JDK 8 requirement.
 2. Board binding (`request()`) and the constraint generators moved out of
-   `jop.*`, with Atari 800 as the first user.
+   `jop.*`, with Atari 800 as the first user besides JOP.
 3. The device registry opened and configuration as data, with Fiber at the
-   system level and RegIf for register maps.
+   system level and RegIf for register maps; a RISC-V core as
+   [the third user](#the-third-user-a-risc-v-core).
 4. Platform export, then the newcomer path.
 5. Lambdas and a larger library, Eclipse integration, the debugger.
 
@@ -340,6 +374,8 @@ Not committed; each would become a status item when started.
   console, and Eclipse's own "Remote Java Application" launch through the JDWP
   proxy. jop-eclipse then adds what stock Eclipse cannot do: project wizard,
   platform picker, configuration form, microcode debugging.
+- **A third user:** a RISC-V core at step 3, in its own repository; see
+  [The third user](#the-third-user-a-risc-v-core).
 
 ## Open questions
 
