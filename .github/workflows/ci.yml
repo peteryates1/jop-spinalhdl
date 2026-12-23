@@ -138,30 +138,12 @@ jobs:
       - name: Install Verilator
         run: sudo apt-get update && sudo apt-get install -y verilator
 
-      # JDK 8 for the JOP runtime and apps -- step 3 needs it. The runtime
-      # compiles -source/-target 1.6, JDK 9 dropped target 6 and the linker
-      # accepts only Java 6 class files (until item 213's stage 4), so 8 is
-      # the only version that works.
-      # JAVA_HOME stays on 17 for sbt; only the app compiler is pinned.
-      - name: Set up JDK 8 for the JOP runtime
-        id: jdk8_walk
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '8'
-
-      - name: Set up JDK 17 (sbt)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
       # No microcode download here on purpose: step 1 of the walk-through builds
       # it, and the point is to prove the README's own sequence works from a
-      # clean checkout.
+      # clean checkout. JDK 17 alone builds everything, the JOP runtime and
+      # apps included (-target 8, java/config.mk; item 213): no JDK 8 since
+      # 2026-12-23.
       - name: Run the README walk-through (steps 1-8)
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8_walk.outputs.path }}
         run: .github/scripts/run-readme-walkthrough.sh 1-8
 
   check-build-guards:
@@ -489,9 +471,11 @@ jobs:
       # jop.system.* and jop.utils.* are deliberately NOT here: JopCoreTest,
       # JopCoreWithSdramTest and JopFileLoaderSpec all load
       # Smallest/HelloWorld.jop, a gitignored build artifact under build/<config>/java.
-      # CI builds jopa.jar and the microcode but not the Java apps — those need
-      # JDK 6 — so those three fail in CI while passing locally. Adding the
-      # packages wholesale is exactly the mistake that broke this job once.
+      # This job does not build the Java apps, so those three would fail here
+      # while passing locally. Since item 213 (2026-12-23) the apps need only
+      # this job's JDK 17, so adding them takes a build step, not another JDK.
+      # Adding the packages wholesale is exactly the mistake that broke this
+      # job once.
       # The hardware layer's suites (package hw) are another sbt project's,
       # which root's testOnly does not reach, so they run first under their
       # own -- and its "No tests to run" fails the check below like root's.
@@ -747,37 +731,15 @@ jobs:
       - name: Mark the sim models' start
         run: .github/scripts/sim-model-cache.sh start
 
-      # DoAll.jop is a gitignored build artifact, so CI has to build it. That
-      # needs JDK 8 specifically: the app compiles with -source/-target 1.6, and
-      # JDK 9 dropped target 6, while the linker accepts only Java 6 class files
-      # (until item 213's stage 4). JDK 8 is the only version satisfying both. JAVA_HOME
-      # stays on 17 for sbt and the tools; only javac for the app is pinned.
-      - name: Set up JDK 8 for the JOP app compile
-        id: jdk8
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '8'
-
-      - name: Set up JDK 17 (sbt, tools, JOPizer)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
+      # DoAll.jop is a gitignored build artifact, so CI has to build it, with the
+      # JDK 17 set up above: it also compiles the app, at -target 8
+      # (java/config.mk). A separate JDK 8 did that until item 213 (2026-12-23).
       # Use the java/ Makefile targets, not java/tools directly: JOPizer imports
       # com.jopdesign.sys.Const, which is generated from JopConfig and
       # gitignored, so building the tools first fails with 'cannot find symbol'.
       # `make -C java tools` declares that dependency; calling the sub-make
       # bypasses it. Locally it is masked because Const.java already exists.
       - name: Build JOP tools and ${{ matrix.app }}.jop
-        # TARGET_JDK_HOME as step env, not a make argument: seven Makefiles set
-        # it with ?=, so one environment variable overrides all of them. Passing
-        # it to a single sub-make only moves the failure to the next one that
-        # needs it. (Was JDK6_HOME until 2026-08-09 — the name was a lie here,
-        # since this points at a JDK 8.)
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: |
           make -C java tools
           make -C java runtime
@@ -788,13 +750,8 @@ jobs:
       # DoAll just built under three identity-hash modes and both <clinit>
       # tie-breaks; once, on the baseline entry, since every DoAll entry links
       # the same image.
-      # TARGET_JDK_HOME: its fixture is built through java/apps/Small, which
-      # otherwise falls back to setup/host.toml's JDK path -- present on the
-      # dev host, absent here (the first push failed with javac not found).
       - name: Check the <clinit> order is reproducible and dependencies-first
         if: matrix.sim == 'JopJvmTestsBramSim'
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: .github/scripts/check-clinit-order.sh
 
       # Hash the sim's inputs on EVERY run, passing or failing. Chasing the
@@ -872,8 +829,6 @@ jobs:
       # Const says it has none.
       - name: Build SpOvAll.jop for a stack-cache preset
         if: matrix.app == 'DeepAll'
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: |
           make -C java JOP_PRESET=wukongDdr3 tools runtime
           make -C java/apps/JvmTests APP_NAME=SpOvAll JOP_PRESET=wukongDdr3
@@ -898,8 +853,6 @@ jobs:
       # words, passes with no stack cache at all.
       - name: Build SpOvWrap, SmpGcTest (default 512) and DeepAll (2048) for a deep non-cache stack
         if: matrix.app == 'DeepAll'
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: |
           make -C java JOP_PRESET=ep4cgx150Serial tools runtime
           make -C java/apps/JvmTests APP_NAME=SpOvWrap JOP_PRESET=ep4cgx150Serial
@@ -1088,16 +1041,10 @@ jobs:
       - name: Mark the sim models' start
         run: .github/scripts/sim-model-cache.sh start
 
-      # Same JDK split as jvm-suite-sims: JDK 8 for the app compile (-target 1.6,
-      # all the linker accepts), 17 for sbt and the tools.
-      - name: Set up JDK 8 for the JOP app compile
-        id: jdk8
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '8'
-
-      - name: Set up JDK 17 (sbt, tools, JOPizer)
+      # One JDK for everything: sbt, the tools, and javac for the apps, which
+      # compiles at -target 8 (java/config.mk). A separate JDK 8 compiled the
+      # apps until item 213 (2026-12-23).
+      - name: Set up JDK 17 (sbt, tools, the apps)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -1107,8 +1054,6 @@ jobs:
       # tools): `gc` is the longest group, and its two apps instead of all 16
       # take ~2 min off the job. A step added to a group needs its app here.
       - name: Build JOP tools and this group's apps
-        env:
-          TARGET_JDK_HOME: ${{ steps.jdk8.outputs.path }}
         run: |
           make -C java tools
           make -C java runtime

@@ -128,8 +128,9 @@ build, whose SDRAM controller `fetch-altera-sdram-ip.sh` copies out of it (25.1
 no longer ships it; vendor files are not tracked, THIRD-PARTY.md) -- and
 `host.mk` (repository root) says
 where this host keeps it, from `setup/host.toml`. Setting `QUARTUS_DIR`,
-`VIVADO_BIN`, `TARGET_JDK_HOME` or `QUESTA_HOME` still wins. Scripts ask
-`fpga/scripts/jop_setup.py host <tool> <version>`.
+`VIVADO_BIN` or `QUESTA_HOME` still wins. Scripts ask
+`fpga/scripts/jop_setup.py host <tool> <version>`. No JDK is listed: the one
+that runs sbt also compiles the JOP runtime and apps (`java/config.mk`).
 
 ```bash
 fpga/scripts/jtag_probe_map              # list attached probes and their boards

@@ -17,9 +17,9 @@
 #   QUARTUS_DIR ?= $(call host_tool,quartus,$(QUARTUS_VERSION),QUARTUS_DIR)
 #
 # The flow names the tool and the version it needs; the host says where that
-# is. Setting the variable (environment, command line) still wins -- CI sets
-# TARGET_JDK_HOME so. With neither it nor a host.toml entry, the first use
-# stops make and says which to add.
+# is. Setting the variable (environment, command line) still wins. With
+# neither it nor a host.toml entry, the first use stops make and says which
+# to add.
 # ---------------------------------------------------------------------------
 ifndef JOP_HOST_MK
 JOP_HOST_MK := 1

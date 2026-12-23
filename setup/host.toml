@@ -9,8 +9,11 @@
 # Read through fpga/scripts/jop_setup.py: Make through host.mk (a cache in
 # build/setup/, remade when this file changes), the scripts with
 # `jop_setup.py host <tool> <version>`. A variable set in the environment or
-# on the command line (QUARTUS_DIR, VIVADO_BIN, TARGET_JDK_HOME, ...) still
-# wins; CI sets TARGET_JDK_HOME that way.
+# on the command line (QUARTUS_DIR, VIVADO_BIN, QUESTA_HOME, ...) still wins.
+#
+# No JDK: the one that runs sbt and the tools also compiles the JOP runtime
+# and apps, at -target 8 (java/config.mk). A [jdk] table here named a JDK 8
+# for that until item 213 (2026-12-23).
 
 [quartus]
 "25.1" = "/opt/altera/25.1/quartus"
@@ -21,9 +24,3 @@
 
 [vivado]
 "2025.2" = "/opt/xilinx/2025.2/Vivado"
-
-# The JOP target code is compiled by JDK 8's javac (it sets the image size);
-# the tools run on JDK 17 in CI (java/apps/JvmTests/Makefile).
-[jdk]
-"8" = "/opt/jdk8u492-b09"
-"17" = "/opt/jdk-17.0.19+10"
