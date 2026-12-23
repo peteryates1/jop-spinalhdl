@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.Type;
 
 import java.util.Arrays;
@@ -80,7 +80,7 @@ public class Descriptor {
     }
 
     public boolean isArray() {
-        return type.getType() == Constants.T_ARRAY;
+        return type.getType() == Const.T_ARRAY;
     }
 
     public boolean isMethod() {

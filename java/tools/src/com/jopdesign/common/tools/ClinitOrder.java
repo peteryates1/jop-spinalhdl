@@ -31,7 +31,7 @@ import com.jopdesign.common.logger.LogConfig;
 import com.jopdesign.common.misc.JavaClassFormatError;
 import com.jopdesign.common.type.ClassRef;
 import com.jopdesign.common.type.ConstantMethodInfo;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -125,7 +125,7 @@ public class ClinitOrder implements ClassVisitor {
             MethodInfo minfo;
 
             switch (co.getTag()) {
-                case Constants.CONSTANT_Class:
+                case Const.CONSTANT_Class:
                     classRef = classInfo.getConstantInfo(co).getClassRef();
 
                     clinfo = classRef.getClassInfo();
@@ -150,11 +150,11 @@ public class ClinitOrder implements ClassVisitor {
 //				}
 
                     break;
-                case Constants.CONSTANT_Fieldref:
-                case Constants.CONSTANT_InterfaceMethodref:
+                case Const.CONSTANT_Fieldref:
+                case Const.CONSTANT_InterfaceMethodref:
                     classRef = classInfo.getConstantInfo(co).getClassRef();
                     break;
-                case Constants.CONSTANT_Methodref:
+                case Const.CONSTANT_Methodref:
                     ConstantMethodInfo mref = (ConstantMethodInfo) classInfo.getConstantInfo(co);
 
                     classRef = mref.getClassRef();

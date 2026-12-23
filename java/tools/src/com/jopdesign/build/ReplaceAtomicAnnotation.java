@@ -21,7 +21,7 @@
 package com.jopdesign.build;
 
 import com.jopdesign.common.bcel.AnnotationAttribute;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
@@ -32,7 +32,7 @@ import org.apache.bcel.generic.DSTORE;
 import org.apache.bcel.generic.IINC;
 import org.apache.bcel.generic.IndexedInstruction;
 import org.apache.bcel.generic.Instruction;
-import org.apache.bcel.generic.InstructionConstants;
+import org.apache.bcel.generic.InstructionConst;
 import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
@@ -193,19 +193,19 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 		{
 //			InstructionHandle ih_0 = il.append(new PUSH(_cp, -559038737));
 //			il.append(_factory.createStore(Type.INT, transactionLocalsBaseIndex-2+1));
-			InstructionHandle ih_3 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Constants.GETSTATIC));
+			InstructionHandle ih_3 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Const.GETSTATIC));
 			il.append(new PUSH(_cp, -122));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Constants.INVOKESTATIC));
-			il.append(InstructionConstants.BALOAD);
-			    BranchInstruction ifne_12 = InstructionFactory.createBranchInstruction(Constants.IFNE, null);
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Const.INVOKESTATIC));
+			il.append(InstructionConst.BALOAD);
+			    BranchInstruction ifne_12 = InstructionFactory.createBranchInstruction(Const.IFNE, null);
 			il.append(ifne_12);
 			il.append(new PUSH(_cp, 1));
-			    BranchInstruction goto_16 = InstructionFactory.createBranchInstruction(Constants.GOTO, null);
+			    BranchInstruction goto_16 = InstructionFactory.createBranchInstruction(Const.GOTO, null);
 			il.append(goto_16);
 			InstructionHandle ih_19 = il.append(new PUSH(_cp, 0));
 			InstructionHandle ih_20 = il.append(InstructionFactory.createStore(Type.INT, transactionLocalsBaseIndex-2+2));
 			InstructionHandle ih_21 = il.append(InstructionFactory.createLoad(Type.INT, transactionLocalsBaseIndex-2+2));
-			    BranchInstruction ifeq_22 = InstructionFactory.createBranchInstruction(Constants.IFEQ, null);
+			    BranchInstruction ifeq_22 = InstructionFactory.createBranchInstruction(Const.IFEQ, null);
 			il.append(ifeq_22);
 //			InstructionHandle ih_25 = il.append(_factory.createLoad(Type.INT, transactionLocalsBaseIndex-2+0));
 //			il.append(_factory.createStore(Type.INT, transactionLocalsBaseIndex-2+1));
@@ -221,23 +221,23 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 			
 			InstructionHandle ih_27 = il.append(new PUSH(_cp, 0));
 			il.append(new PUSH(_cp, -128));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wr", Type.VOID, new Type[] { Type.INT, Type.INT }, Constants.INVOKESTATIC));
-			InstructionHandle ih_33 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Constants.GETSTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wr", Type.VOID, new Type[] { Type.INT, Type.INT }, Const.INVOKESTATIC));
+			InstructionHandle ih_33 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Const.GETSTATIC));
 			il.append(new PUSH(_cp, -122));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Constants.INVOKESTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Const.INVOKESTATIC));
 			il.append(new PUSH(_cp, 1));
-			il.append(InstructionConstants.BASTORE);
+			il.append(InstructionConst.BASTORE);
 			
 			// transaction loop
 			
 			InstructionHandle ih_43 = il.append(InstructionFactory.createLoad(Type.INT, transactionLocalsBaseIndex-2+2));
-			    BranchInstruction ifeq_44 = InstructionFactory.createBranchInstruction(Constants.IFEQ, null);
+			    BranchInstruction ifeq_44 = InstructionFactory.createBranchInstruction(Const.IFEQ, null);
 			il.append(ifeq_44);
 			InstructionHandle ih_47 = il.append(new PUSH(_cp, 1));
 			il.append(new PUSH(_cp, LinkerConfig.memTmMagic()));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wrMem", Type.VOID, new Type[] { Type.INT, Type.INT }, Constants.INVOKESTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wrMem", Type.VOID, new Type[] { Type.INT, Type.INT }, Const.INVOKESTATIC));
 //			InstructionHandle ih_53 = il.append(_factory.createLoad(Type.INT, transactionLocalsBaseIndex-2+0));
-//			il.append(_factory.createInvoke("rttm.swtest.Transaction", "atomicSection", Type.INT, new Type[] { Type.INT }, Constants.INVOKESTATIC));
+//			il.append(_factory.createInvoke("rttm.swtest.Transaction", "atomicSection", Type.INT, new Type[] { Type.INT }, Const.INVOKESTATIC));
 //			il.append(_factory.createStore(Type.INT, transactionLocalsBaseIndex-2+3));
 			
 			InstructionHandle ih_53 = oldIl.getStart();
@@ -260,7 +260,7 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 		    		}
 			    	
 		    		BranchInstruction goto_transactionCommit = 
-		    			InstructionFactory.createBranchInstruction(Constants.GOTO, null);
+		    			InstructionFactory.createBranchInstruction(Const.GOTO, null);
 			    	nl.append(goto_transactionCommit);
 			    	gotos_transactionCommit.add(goto_transactionCommit);
 			    	
@@ -284,19 +284,19 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 		    }
 			
 			InstructionHandle ih_58 = il.append(InstructionFactory.createLoad(Type.INT, transactionLocalsBaseIndex-2+2));
-			    BranchInstruction ifeq_59 = InstructionFactory.createBranchInstruction(Constants.IFEQ, null);
+			    BranchInstruction ifeq_59 = InstructionFactory.createBranchInstruction(Const.IFEQ, null);
 			il.append(ifeq_59);
 			InstructionHandle ih_62 = il.append(new PUSH(_cp, 0));
 			il.append(new PUSH(_cp, LinkerConfig.memTmMagic()));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wrMem", Type.VOID, new Type[] { Type.INT, Type.INT }, Constants.INVOKESTATIC));
-			InstructionHandle ih_68 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Constants.GETSTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wrMem", Type.VOID, new Type[] { Type.INT, Type.INT }, Const.INVOKESTATIC));
+			InstructionHandle ih_68 = il.append(_factory.createFieldAccess("rttm.internal.Utils", "inTransaction", new ArrayType(Type.BOOLEAN, 1), Const.GETSTATIC));
 			il.append(new PUSH(_cp, -122));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Constants.INVOKESTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd", Type.INT, new Type[] { Type.INT }, Const.INVOKESTATIC));
 			il.append(new PUSH(_cp, 0));
-			il.append(InstructionConstants.BASTORE);
+			il.append(InstructionConst.BASTORE);
 			InstructionHandle ih_78 = il.append(new PUSH(_cp, 1));
 			il.append(new PUSH(_cp, -128));
-			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wr", Type.VOID, new Type[] { Type.INT, Type.INT }, Constants.INVOKESTATIC));
+			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wr", Type.VOID, new Type[] { Type.INT, Type.INT }, Const.INVOKESTATIC));
 //			InstructionHandle ih_84 = il.append(_factory.createLoad(Type.INT, transactionLocalsBaseIndex-2+3));
 //			il.append(_factory.createReturn(Type.INT));
 			
@@ -321,7 +321,7 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 			// if (isNotNestedTransaction) {
 			InstructionHandle nih_87 = il.append(InstructionFactory.createLoad(Type.INT, transactionLocalsBaseIndex-2+2));
 			BranchInstruction ifeq_88 = InstructionFactory.createBranchInstruction(
-					Constants.IFEQ, null);
+					Const.IFEQ, null);
 			il.append(ifeq_88);
 
 			InstructionHandle nih_91 = il
@@ -329,9 +329,9 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 		    il.append(_factory.createFieldAccess("com.jopdesign.sys.RetryException", 
 		    		"instance", new ObjectType(
 		    				"com.jopdesign.sys.RetryException"), 
-		    		Constants.GETSTATIC));
+		    		Const.GETSTATIC));
 			BranchInstruction if_acmpne_95 = InstructionFactory.createBranchInstruction(
-					Constants.IF_ACMPNE, null);
+					Const.IF_ACMPNE, null);
 			il.append(if_acmpne_95);
 			// InstructionHandle nih_98 = il.append(_factory.createLoad(Type.INT,
 			// 1));
@@ -346,28 +346,28 @@ public class ReplaceAtomicAnnotation extends JOPizerVisitor {
 		    	}
 		    }
 			
-			    BranchInstruction goto_110 = InstructionFactory.createBranchInstruction(Constants.GOTO, ih_43);
+			    BranchInstruction goto_110 = InstructionFactory.createBranchInstruction(Const.GOTO, ih_43);
 		    InstructionHandle ih_110 = il.append(goto_110);
 			
 			// exception was manually aborted or a bug triggered
 			InstructionHandle nih_103 = il.append(_factory.createFieldAccess(
 					"rttm.internal.Utils", "inTransaction", new ArrayType(
-							Type.BOOLEAN, 1), Constants.GETSTATIC));
+							Type.BOOLEAN, 1), Const.GETSTATIC));
 			il.append(new PUSH(_cp, -122));
 			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "rd",
-					Type.INT, new Type[] { Type.INT }, Constants.INVOKESTATIC));
+					Type.INT, new Type[] { Type.INT }, Const.INVOKESTATIC));
 			il.append(new PUSH(_cp, 0));
-			il.append(InstructionConstants.BASTORE);
+			il.append(InstructionConst.BASTORE);
 			InstructionHandle nih_113 = il.append(new PUSH(_cp, 1));
 			il.append(new PUSH(_cp, -128));
 			il.append(_factory.createInvoke("com.jopdesign.sys.Native", "wrMem",
 					Type.VOID, new Type[] { Type.INT, Type.INT },
-					Constants.INVOKESTATIC));
+					Const.INVOKESTATIC));
 			InstructionHandle nih_119 = il.append(InstructionFactory
 					.createLoad(Type.OBJECT, transactionLocalsBaseIndex-2+3));
 			// il.append(_factory.createCheckCast(new
 			// ObjectType("java.lang.RuntimeException")));
-			il.append(InstructionConstants.ATHROW);
+			il.append(InstructionConst.ATHROW);
 			
 
 			

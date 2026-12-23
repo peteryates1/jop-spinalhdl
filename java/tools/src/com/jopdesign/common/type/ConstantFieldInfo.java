@@ -21,7 +21,7 @@
 package com.jopdesign.common.type;
 
 import com.jopdesign.common.FieldInfo;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantFieldref;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -35,7 +35,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantFieldInfo extends ConstantInfo<FieldRef, Type> {
 
     public ConstantFieldInfo(FieldRef value) {
-        super(Constants.CONSTANT_Fieldref, value);
+        super(Const.CONSTANT_Fieldref, value);
     }
 
     @Override

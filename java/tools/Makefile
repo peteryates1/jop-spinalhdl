@@ -59,6 +59,11 @@ TARGET_SRC := ../runtime/src/jop
 GEN_SRC_HERE := $(if $(GEN_SRC),$(abspath $(if $(filter /%,$(GEN_SRC)),$(GEN_SRC),../$(GEN_SRC))))
 TARGET_SRC_PATH := $(TARGET_SRC)$(if $(GEN_SRC_HERE),:$(GEN_SRC_HERE))
 
+# NO DEPRECATED CALLS (status item 213). The tools had 81 when BCEL 5.2 was
+# replaced and 201 just after; with none left, a new one fails the build here
+# rather than piling up until the next library upgrade breaks it.
+JAVAC_FLAGS := -encoding Latin1 -Xlint:deprecation -Werror
+
 # JARs needed for compilation
 include $(LIB_DIR)/jars.mk
 LIB_CP := $(call linker_classpath,$(LIB_DIR))
@@ -124,7 +129,7 @@ CONST_JAVA_DEP := $(wildcard $(GEN_SRC_HERE)/com/jopdesign/sys/Const.java)
 $(JOPIZER_JAR): $(shell find $(SRC_DIR) -name '*.java')
 	rm -rf $(JOPIZER_CLASSES)
 	mkdir -p $(JOPIZER_CLASSES) $(dir $@)
-	$(JAVAC) -encoding Latin1 -d $(JOPIZER_CLASSES) \
+	$(JAVAC) $(JAVAC_FLAGS) -d $(JOPIZER_CLASSES) \
 		-classpath $(COMPILE_CP) \
 		-sourcepath $(SRC_DIR):$(TARGET_SRC_PATH) \
 		$(SRC_DIR)/com/jopdesign/build/JOPizer.java \
@@ -141,7 +146,7 @@ SIM_CP := $(TARGET_SRC_PATH)
 $(JOPSIM_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java') $(CONST_JAVA_DEP)
 	rm -rf $(JOPSIM_CLASSES)
 	mkdir -p $(JOPSIM_CLASSES) $(dir $@)
-	$(JAVAC) -encoding Latin1 -d $(JOPSIM_CLASSES) \
+	$(JAVAC) $(JAVAC_FLAGS) -d $(JOPSIM_CLASSES) \
 		-classpath $(SIM_CP) \
 		-sourcepath $(SRC_DIR):$(TARGET_SRC_PATH) \
 		$(SRC_DIR)/com/jopdesign/tools/JopSim.java
@@ -152,7 +157,7 @@ $(JOPSIM_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java') $(CON
 $(JOPA_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java')
 	rm -rf $(JOPA_CLASSES)
 	mkdir -p $(JOPA_CLASSES) $(dir $@)
-	$(JAVAC) -encoding Latin1 -d $(JOPA_CLASSES) \
+	$(JAVAC) $(JAVAC_FLAGS) -d $(JOPA_CLASSES) \
 		-sourcepath $(SRC_DIR) \
 		$(SRC_DIR)/com/jopdesign/tools/Jopa.java
 	$(JAR) cfe $@ com.jopdesign.tools.Jopa -C $(JOPA_CLASSES) .

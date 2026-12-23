@@ -22,7 +22,7 @@ package com.jopdesign.common.type;
 
 import com.jopdesign.common.MethodInfo;
 import com.jopdesign.common.misc.AppInfoError;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.ALOAD;
 import org.apache.bcel.generic.ASTORE;
 import org.apache.bcel.generic.BasicType;
@@ -63,20 +63,20 @@ public class TypeHelper {
 
     public static StoreInstruction createStoreInstruction(Type type, int slot) {
         switch (type.getType()) {
-            case Constants.T_BOOLEAN:
-            case Constants.T_BYTE:
-            case Constants.T_CHAR:
-            case Constants.T_SHORT:
-            case Constants.T_INT:
+            case Const.T_BOOLEAN:
+            case Const.T_BYTE:
+            case Const.T_CHAR:
+            case Const.T_SHORT:
+            case Const.T_INT:
                 return new ISTORE(slot);
-            case Constants.T_FLOAT:
+            case Const.T_FLOAT:
                 return new FSTORE(slot);
-            case Constants.T_LONG:
+            case Const.T_LONG:
                 return new LSTORE(slot);
-            case Constants.T_DOUBLE:
+            case Const.T_DOUBLE:
                 return new DSTORE(slot);
-            case Constants.T_OBJECT:
-            case Constants.T_ARRAY:
+            case Const.T_OBJECT:
+            case Const.T_ARRAY:
                 return new ASTORE(slot);
             default:
                 throw new AppInfoError("Unsupported type "+type+" for slot "+slot);
@@ -85,20 +85,20 @@ public class TypeHelper {
 
     public static LoadInstruction createLoadInstruction(Type type, int slot) {
         switch (type.getType()) {
-            case Constants.T_BOOLEAN:
-            case Constants.T_BYTE:
-            case Constants.T_CHAR:
-            case Constants.T_SHORT:
-            case Constants.T_INT:
+            case Const.T_BOOLEAN:
+            case Const.T_BYTE:
+            case Const.T_CHAR:
+            case Const.T_SHORT:
+            case Const.T_INT:
                 return new ILOAD(slot);
-            case Constants.T_FLOAT:
+            case Const.T_FLOAT:
                 return new FLOAD(slot);
-            case Constants.T_LONG:
+            case Const.T_LONG:
                 return new LLOAD(slot);
-            case Constants.T_DOUBLE:
+            case Const.T_DOUBLE:
                 return new DLOAD(slot);
-            case Constants.T_OBJECT:
-            case Constants.T_ARRAY:
+            case Const.T_OBJECT:
+            case Const.T_ARRAY:
                 return new ALOAD(slot);
             default:
                 throw new AppInfoError("Unsupported type "+type+" for slot "+slot);
@@ -128,15 +128,15 @@ public class TypeHelper {
             if (from.getType() == to.getType()) return true;
 
             switch (from.getType()) {
-                case Constants.T_BOOLEAN:
-                    return to.getType() == Constants.T_CHAR ||
-                           to.getType() == Constants.T_SHORT ||
-                           to.getType() == Constants.T_INT;
-                case Constants.T_CHAR:
-                    return to.getType() == Constants.T_SHORT ||
-                           to.getType() == Constants.T_INT;
-                case Constants.T_SHORT:
-                    return to.getType() == Constants.T_INT;
+                case Const.T_BOOLEAN:
+                    return to.getType() == Const.T_CHAR ||
+                           to.getType() == Const.T_SHORT ||
+                           to.getType() == Const.T_INT;
+                case Const.T_CHAR:
+                    return to.getType() == Const.T_SHORT ||
+                           to.getType() == Const.T_INT;
+                case Const.T_SHORT:
+                    return to.getType() == Const.T_INT;
                 default:
                     return false;
             }

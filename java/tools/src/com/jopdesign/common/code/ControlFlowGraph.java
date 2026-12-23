@@ -39,7 +39,7 @@ import com.jopdesign.common.misc.Iterators;
 import com.jopdesign.common.misc.MiscUtils;
 import com.jopdesign.common.misc.MiscUtils.F1;
 import com.jopdesign.common.type.MethodRef;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
@@ -696,7 +696,7 @@ public class ControlFlowGraph {
             if (bbf.isExit()) { // exit edge
                 // do not connect exception edges
                 if (bbNode.getBasicBlock().getLastInstruction().getInstruction().getOpcode()
-                        == Constants.ATHROW)
+                        == Const.ATHROW)
                 {
                     if (ignoreATHROW) {
                         // Yep, you are looking at a hack.. We know that ATHROW is bad, no need to spam the log output.

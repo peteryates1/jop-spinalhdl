@@ -25,7 +25,7 @@
 package com.jopdesign.build;
 
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantFieldref;
@@ -55,7 +55,11 @@ import java.util.TreeMap;
 /**
  * Find a correct order of static class initializers (<clinit>)
  * @author martin
- * @deprecated Use ClinitOrder from common.tools with new *Info classes instead
+ * <p>Part of JOPizer's class model, the only one the linker has. It was marked
+ * deprecated in favour of {@code com.jopdesign.common}, but JOPizer was never
+ * ported, so the mark came off in status item 213, where the tools build
+ * started refusing deprecated calls. The mark said: use ClinitOrder from
+ * common.tools with the new *Info classes instead.
  */
 public class OldClinitOrder extends AppVisitor {
 
@@ -122,7 +126,7 @@ public class OldClinitOrder extends AppVisitor {
 			OldClassInfo clinfo;
 			OldMethodInfo minfo;
 			switch(co.getTag()) {
-			case Constants.CONSTANT_Class:
+			case Const.CONSTANT_Class:
 				cocl = (ConstantClass) co;
 				clname = cocl.getBytes(cpool).replace('/','.');
 				clinfo = (OldClassInfo) ai.cliMap.get(clname);
@@ -147,10 +151,10 @@ public class OldClinitOrder extends AppVisitor {
 //				}
 
 				break;
-			case Constants.CONSTANT_InterfaceMethodref:
+			case Const.CONSTANT_InterfaceMethodref:
 				cocl = (ConstantClass) cpool.getConstant(((ConstantInterfaceMethodref) co).getClassIndex());
 				break;
-			case Constants.CONSTANT_Methodref:
+			case Const.CONSTANT_Methodref:
 				cocl = (ConstantClass) cpool.getConstant(((ConstantMethodref) co).getClassIndex());
 				clname = cocl.getBytes(cpool).replace('/','.');
 				clinfo = (OldClassInfo) ai.cliMap.get(clname);
@@ -177,7 +181,7 @@ public class OldClinitOrder extends AppVisitor {
 //				}
 				
 				break;
-			case Constants.CONSTANT_Fieldref:
+			case Const.CONSTANT_Fieldref:
 				cocl = (ConstantClass) cpool.getConstant(((ConstantFieldref) co).getClassIndex());
 				break;
 			}

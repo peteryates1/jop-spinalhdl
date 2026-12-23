@@ -11,7 +11,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantInteger;
 import org.apache.bcel.classfile.ConstantLong;
@@ -454,9 +454,9 @@ public abstract class LoopBoundExpr {
 			int cpix = cv.getConstantValueIndex();
 	        Constant c = cp.getConstant(cpix);
 	        switch (c.getTag()) {
-	        	case Constants.CONSTANT_Integer:
+	        	case Const.CONSTANT_Integer:
 	        		return Long.valueOf(((ConstantInteger) c).getBytes());
-	            case Constants.CONSTANT_Long:
+	            case Const.CONSTANT_Long:
 	            	return ((ConstantLong) c).getBytes();
 	            default:
 	            	return null;

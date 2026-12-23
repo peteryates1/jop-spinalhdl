@@ -22,7 +22,7 @@ package com.jopdesign.common.type;
 
 import com.jopdesign.common.misc.AppInfoError;
 import com.jopdesign.common.misc.Ternary;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.ArrayType;
 import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.ReferenceType;
@@ -38,19 +38,19 @@ public class TypeInfo<T extends Type> {
 
     public static TypeInfo getTypeInfo(Type type) {
         switch (type.getType()) {
-            case Constants.T_UNKNOWN:   return new TypeInfo<Type>(Type.UNKNOWN);
-            case Constants.T_VOID:      return new BasicTypeInfo(Type.VOID);
-            case Constants.T_BOOLEAN:   return new BasicTypeInfo(Type.BOOLEAN);
-            case Constants.T_BYTE:      return new BasicTypeInfo(Type.BYTE);
-            case Constants.T_CHAR:      return new BasicTypeInfo(Type.CHAR);
-            case Constants.T_SHORT:     return new BasicTypeInfo(Type.SHORT);
-            case Constants.T_INT:       return new BasicTypeInfo(Type.INT);
-            case Constants.T_LONG:      return new BasicTypeInfo(Type.LONG);
-            case Constants.T_FLOAT:     return new BasicTypeInfo(Type.FLOAT);
-            case Constants.T_DOUBLE:    return new BasicTypeInfo(Type.DOUBLE);
-            case Constants.T_ARRAY:
+            case Const.T_UNKNOWN:   return new TypeInfo<Type>(Type.UNKNOWN);
+            case Const.T_VOID:      return new BasicTypeInfo(Type.VOID);
+            case Const.T_BOOLEAN:   return new BasicTypeInfo(Type.BOOLEAN);
+            case Const.T_BYTE:      return new BasicTypeInfo(Type.BYTE);
+            case Const.T_CHAR:      return new BasicTypeInfo(Type.CHAR);
+            case Const.T_SHORT:     return new BasicTypeInfo(Type.SHORT);
+            case Const.T_INT:       return new BasicTypeInfo(Type.INT);
+            case Const.T_LONG:      return new BasicTypeInfo(Type.LONG);
+            case Const.T_FLOAT:     return new BasicTypeInfo(Type.FLOAT);
+            case Const.T_DOUBLE:    return new BasicTypeInfo(Type.DOUBLE);
+            case Const.T_ARRAY:
                 return new ArrayTypeInfo((ArrayType) type);
-            case Constants.T_REFERENCE:
+            case Const.T_REFERENCE:
                 if ( type instanceof ObjectType) {
                     return new ObjectTypeInfo((ObjectType) type);
                 }
@@ -91,23 +91,23 @@ public class TypeInfo<T extends Type> {
      */
     public static byte getMachineType(Type type) {
         switch ( type.getType() ) {
-            case Constants.T_LONG:
-            case Constants.T_FLOAT:
-            case Constants.T_DOUBLE:
-            case Constants.T_INT:
-            case Constants.T_VOID:
-            case Constants.T_UNKNOWN:
+            case Const.T_LONG:
+            case Const.T_FLOAT:
+            case Const.T_DOUBLE:
+            case Const.T_INT:
+            case Const.T_VOID:
+            case Const.T_UNKNOWN:
                 return type.getType();
 
-            case Constants.T_BYTE:
-            case Constants.T_BOOLEAN:
-            case Constants.T_CHAR:
-            case Constants.T_SHORT:
-                return Constants.T_INT;
+            case Const.T_BYTE:
+            case Const.T_BOOLEAN:
+            case Const.T_CHAR:
+            case Const.T_SHORT:
+                return Const.T_INT;
 
-            case Constants.T_ARRAY:
-            case Constants.T_REFERENCE:
-                return Constants.T_REFERENCE;
+            case Const.T_ARRAY:
+            case Const.T_REFERENCE:
+                return Const.T_REFERENCE;
             default:
                 throw new AppInfoError("Unknown BCEL type ID: " + type.getType());
         }
@@ -149,7 +149,7 @@ public class TypeInfo<T extends Type> {
     }
 
     public boolean isArray() {
-        return type.getType() == Constants.T_ARRAY;
+        return type.getType() == Const.T_ARRAY;
     }
 
     /**

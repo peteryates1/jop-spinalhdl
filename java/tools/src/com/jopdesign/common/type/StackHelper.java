@@ -22,7 +22,7 @@ package com.jopdesign.common.type;
 
 import com.jopdesign.common.misc.AppInfoError;
 import com.jopdesign.common.misc.MiscUtils;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.ANEWARRAY;
 import org.apache.bcel.generic.ArithmeticInstruction;
 import org.apache.bcel.generic.ArrayInstruction;
@@ -60,294 +60,294 @@ public class StackHelper {
         // TODO any better (BCEL) way to do this?
 
         switch (instruction.getOpcode()) {
-            case Constants.NOP:
-            case Constants.ACONST_NULL:
-            case Constants.ICONST_M1:
-            case Constants.ICONST_0:
-            case Constants.ICONST_1:
-            case Constants.ICONST_2:
-            case Constants.ICONST_3:
-            case Constants.ICONST_4:
-            case Constants.ICONST_5:
-            case Constants.BIPUSH:
-            case Constants.SIPUSH:
-            case Constants.LCONST_0:
-            case Constants.LCONST_1:
-            case Constants.FCONST_0:
-            case Constants.FCONST_1:
-            case Constants.FCONST_2:
-            case Constants.DCONST_0:
-            case Constants.DCONST_1:
-            case Constants.LDC:
-            case Constants.LDC_W:
-            case Constants.LDC2_W:
-            case Constants.ILOAD_0:
-            case Constants.ILOAD_1:
-            case Constants.ILOAD_2:
-            case Constants.ILOAD_3:
-            case Constants.ILOAD:
-            case Constants.LLOAD_0:
-            case Constants.LLOAD_1:
-            case Constants.LLOAD_2:
-            case Constants.LLOAD_3:
-            case Constants.LLOAD:
-            case Constants.FLOAD_0:
-            case Constants.FLOAD_1:
-            case Constants.FLOAD_2:
-            case Constants.FLOAD_3:
-            case Constants.FLOAD:
-            case Constants.DLOAD_0:
-            case Constants.DLOAD_1:
-            case Constants.DLOAD_2:
-            case Constants.DLOAD_3:
-            case Constants.DLOAD:
-            case Constants.ALOAD_0:
-            case Constants.ALOAD_1:
-            case Constants.ALOAD_2:
-            case Constants.ALOAD_3:
-            case Constants.ALOAD:
+            case Const.NOP:
+            case Const.ACONST_NULL:
+            case Const.ICONST_M1:
+            case Const.ICONST_0:
+            case Const.ICONST_1:
+            case Const.ICONST_2:
+            case Const.ICONST_3:
+            case Const.ICONST_4:
+            case Const.ICONST_5:
+            case Const.BIPUSH:
+            case Const.SIPUSH:
+            case Const.LCONST_0:
+            case Const.LCONST_1:
+            case Const.FCONST_0:
+            case Const.FCONST_1:
+            case Const.FCONST_2:
+            case Const.DCONST_0:
+            case Const.DCONST_1:
+            case Const.LDC:
+            case Const.LDC_W:
+            case Const.LDC2_W:
+            case Const.ILOAD_0:
+            case Const.ILOAD_1:
+            case Const.ILOAD_2:
+            case Const.ILOAD_3:
+            case Const.ILOAD:
+            case Const.LLOAD_0:
+            case Const.LLOAD_1:
+            case Const.LLOAD_2:
+            case Const.LLOAD_3:
+            case Const.LLOAD:
+            case Const.FLOAD_0:
+            case Const.FLOAD_1:
+            case Const.FLOAD_2:
+            case Const.FLOAD_3:
+            case Const.FLOAD:
+            case Const.DLOAD_0:
+            case Const.DLOAD_1:
+            case Const.DLOAD_2:
+            case Const.DLOAD_3:
+            case Const.DLOAD:
+            case Const.ALOAD_0:
+            case Const.ALOAD_1:
+            case Const.ALOAD_2:
+            case Const.ALOAD_3:
+            case Const.ALOAD:
                 return Type.NO_ARGS;
 
-            case Constants.ISTORE_0:
-            case Constants.ISTORE_1:
-            case Constants.ISTORE_2:
-            case Constants.ISTORE_3:
-            case Constants.ISTORE:
-            case Constants.ASTORE_0:
-            case Constants.ASTORE_1:
-            case Constants.ASTORE_2:
-            case Constants.ASTORE_3:
-            case Constants.ASTORE:
-            case Constants.LSTORE_0:
-            case Constants.LSTORE_1:
-            case Constants.LSTORE_2:
-            case Constants.LSTORE_3:
-            case Constants.LSTORE:
-            case Constants.DSTORE_0:
-            case Constants.DSTORE_1:
-            case Constants.DSTORE_2:
-            case Constants.DSTORE_3:
-            case Constants.DSTORE:
-            case Constants.FSTORE_0:
-            case Constants.FSTORE_1:
-            case Constants.FSTORE_2:
-            case Constants.FSTORE_3:
-            case Constants.FSTORE: {
+            case Const.ISTORE_0:
+            case Const.ISTORE_1:
+            case Const.ISTORE_2:
+            case Const.ISTORE_3:
+            case Const.ISTORE:
+            case Const.ASTORE_0:
+            case Const.ASTORE_1:
+            case Const.ASTORE_2:
+            case Const.ASTORE_3:
+            case Const.ASTORE:
+            case Const.LSTORE_0:
+            case Const.LSTORE_1:
+            case Const.LSTORE_2:
+            case Const.LSTORE_3:
+            case Const.LSTORE:
+            case Const.DSTORE_0:
+            case Const.DSTORE_1:
+            case Const.DSTORE_2:
+            case Const.DSTORE_3:
+            case Const.DSTORE:
+            case Const.FSTORE_0:
+            case Const.FSTORE_1:
+            case Const.FSTORE_2:
+            case Const.FSTORE_3:
+            case Const.FSTORE: {
                 StoreInstruction instr = (StoreInstruction) instruction;
                 return new Type[] { instr.getType(cpg) };
             }
 
-            case Constants.DUP:
+            case Const.DUP:
                 return new Type[] {Type.UNKNOWN};
-            case Constants.DUP_X1:
+            case Const.DUP_X1:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP_X2:
+            case Const.DUP_X2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2:
+            case Const.DUP2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2_X1:
+            case Const.DUP2_X1:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2_X2:
+            case Const.DUP2_X2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.POP:
+            case Const.POP:
                 return new Type[] {Type.UNKNOWN};
-            case Constants.POP2:
+            case Const.POP2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.SWAP:
+            case Const.SWAP:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
 
-            case Constants.IASTORE:
-            case Constants.FASTORE:
-            case Constants.LASTORE:
-            case Constants.DASTORE:
-            case Constants.CASTORE:
-            case Constants.SASTORE:
-            case Constants.BASTORE:
-            case Constants.AASTORE: {
+            case Const.IASTORE:
+            case Const.FASTORE:
+            case Const.LASTORE:
+            case Const.DASTORE:
+            case Const.CASTORE:
+            case Const.SASTORE:
+            case Const.BASTORE:
+            case Const.AASTORE: {
                 Type t = ((ArrayInstruction)instruction).getType(cpg);
                 return new Type[] { new ArrayType(t, 1), Type.INT, t };
             }
 
-            case Constants.IALOAD:
-            case Constants.LALOAD:
-            case Constants.FALOAD:
-            case Constants.DALOAD:
-            case Constants.CALOAD:
-            case Constants.SALOAD:
-            case Constants.BALOAD:
-            case Constants.AALOAD: {
+            case Const.IALOAD:
+            case Const.LALOAD:
+            case Const.FALOAD:
+            case Const.DALOAD:
+            case Const.CALOAD:
+            case Const.SALOAD:
+            case Const.BALOAD:
+            case Const.AALOAD: {
                 Type t = ((ArrayInstruction)instruction).getType(cpg);
                 return new Type[] { new ArrayType(t, 1), Type.INT };
             }
 
-            case Constants.IINC:
+            case Const.IINC:
                 return Type.NO_ARGS;
 
-            case Constants.IADD:
-            case Constants.ISUB:
-            case Constants.IMUL:
-            case Constants.IDIV:
-            case Constants.IREM:
-            case Constants.ISHL:
-            case Constants.ISHR:
-            case Constants.IUSHR:
-            case Constants.IAND:
-            case Constants.IOR:
-            case Constants.IXOR:
+            case Const.IADD:
+            case Const.ISUB:
+            case Const.IMUL:
+            case Const.IDIV:
+            case Const.IREM:
+            case Const.ISHL:
+            case Const.ISHR:
+            case Const.IUSHR:
+            case Const.IAND:
+            case Const.IOR:
+            case Const.IXOR:
                 return new Type[] {Type.INT, Type.INT};
-            case Constants.INEG:
+            case Const.INEG:
                 return new Type[] {Type.INT};
-            case Constants.LADD:
-            case Constants.LSUB:
-            case Constants.LMUL:
-            case Constants.LDIV:
-            case Constants.LREM:
-            case Constants.LAND:
-            case Constants.LOR:
-            case Constants.LXOR:
+            case Const.LADD:
+            case Const.LSUB:
+            case Const.LMUL:
+            case Const.LDIV:
+            case Const.LREM:
+            case Const.LAND:
+            case Const.LOR:
+            case Const.LXOR:
                 return new Type[] {Type.LONG, Type.LONG};
-            case Constants.LSHL:
-            case Constants.LSHR:
-            case Constants.LUSHR:
+            case Const.LSHL:
+            case Const.LSHR:
+            case Const.LUSHR:
                 return new Type[] {Type.LONG, Type.INT};
-            case Constants.LNEG:
+            case Const.LNEG:
                 return new Type[] {Type.LONG};
-            case Constants.FADD:
-            case Constants.FSUB:
-            case Constants.FMUL:
-            case Constants.FDIV:
-            case Constants.FREM:
+            case Const.FADD:
+            case Const.FSUB:
+            case Const.FMUL:
+            case Const.FDIV:
+            case Const.FREM:
                 return new Type[] {Type.FLOAT, Type.FLOAT};
-            case Constants.FNEG:
+            case Const.FNEG:
                 return new Type[] {Type.FLOAT};
-            case Constants.DADD:
-            case Constants.DSUB:
-            case Constants.DMUL:
-            case Constants.DDIV:
-            case Constants.DREM:
+            case Const.DADD:
+            case Const.DSUB:
+            case Const.DMUL:
+            case Const.DDIV:
+            case Const.DREM:
                 return new Type[] {Type.DOUBLE, Type.DOUBLE};
-            case Constants.DNEG:
+            case Const.DNEG:
                 return new Type[] {Type.DOUBLE};
 
-            case Constants.I2B:
-            case Constants.I2C:
-            case Constants.I2S:
-            case Constants.I2L:
-            case Constants.I2F:
-            case Constants.I2D:
+            case Const.I2B:
+            case Const.I2C:
+            case Const.I2S:
+            case Const.I2L:
+            case Const.I2F:
+            case Const.I2D:
                 return new Type[] {Type.INT};
-            case Constants.L2I:
-            case Constants.L2F:
-            case Constants.L2D:
+            case Const.L2I:
+            case Const.L2F:
+            case Const.L2D:
                 return new Type[] {Type.LONG};
-            case Constants.F2I:
-            case Constants.F2L:
-            case Constants.F2D:
+            case Const.F2I:
+            case Const.F2L:
+            case Const.F2D:
                 return new Type[] {Type.FLOAT};
-            case Constants.D2I:
-            case Constants.D2L:
-            case Constants.D2F:
+            case Const.D2I:
+            case Const.D2L:
+            case Const.D2F:
                 return new Type[] {Type.FLOAT};
 
-            case Constants.LCMP:
-            case Constants.FCMPL:
-            case Constants.FCMPG:
-            case Constants.DCMPL:
-            case Constants.DCMPG: {
+            case Const.LCMP:
+            case Const.FCMPL:
+            case Const.FCMPG:
+            case Const.DCMPL:
+            case Const.DCMPG: {
                 Type t = ((TypedInstruction)instruction).getType(cpg);
                 return new Type[] {t, t};
             }
 
-            case Constants.IFNULL:
-            case Constants.IFNONNULL:
+            case Const.IFNULL:
+            case Const.IFNONNULL:
                 return new Type[] {Type.OBJECT};
-            case Constants.IFEQ:
-            case Constants.IFNE:
-            case Constants.IFLT:
-            case Constants.IFGE:
-            case Constants.IFLE:
-            case Constants.IFGT:
+            case Const.IFEQ:
+            case Const.IFNE:
+            case Const.IFLT:
+            case Const.IFGE:
+            case Const.IFLE:
+            case Const.IFGT:
                 return new Type[] {Type.INT};
-            case Constants.IF_ICMPEQ:
-            case Constants.IF_ICMPNE:
-            case Constants.IF_ICMPLT:
-            case Constants.IF_ICMPGE:
-            case Constants.IF_ICMPGT:
-            case Constants.IF_ICMPLE:
+            case Const.IF_ICMPEQ:
+            case Const.IF_ICMPNE:
+            case Const.IF_ICMPLT:
+            case Const.IF_ICMPGE:
+            case Const.IF_ICMPGT:
+            case Const.IF_ICMPLE:
                 return new Type[] {Type.INT, Type.INT};
-            case Constants.IF_ACMPEQ:
-            case Constants.IF_ACMPNE:
+            case Const.IF_ACMPEQ:
+            case Const.IF_ACMPNE:
                 return new Type[] {Type.OBJECT, Type.OBJECT};
 
-            case Constants.GOTO:
-            case Constants.JSR:
-            case Constants.RET:
+            case Const.GOTO:
+            case Const.JSR:
+            case Const.RET:
                 return Type.NO_ARGS;
 
-            case Constants.RETURN:
+            case Const.RETURN:
                 return Type.NO_ARGS;
-            case Constants.ARETURN:
-            case Constants.IRETURN:
-            case Constants.LRETURN:
-            case Constants.FRETURN:
-            case Constants.DRETURN: {
+            case Const.ARETURN:
+            case Const.IRETURN:
+            case Const.LRETURN:
+            case Const.FRETURN:
+            case Const.DRETURN: {
                 Type t = ((ReturnInstruction)instruction).getType();
                 return new Type[] {t};
             }
 
-            case Constants.LOOKUPSWITCH:
-            case Constants.TABLESWITCH:
+            case Const.LOOKUPSWITCH:
+            case Const.TABLESWITCH:
                 return new Type[] {Type.INT};
 
-            case Constants.PUTFIELD: {
+            case Const.PUTFIELD: {
                 PUTFIELD p = (PUTFIELD)instruction;
                 return new Type[] {p.getReferenceType(cpg), p.getFieldType(cpg)};
             }
-            case Constants.PUTSTATIC: {
+            case Const.PUTSTATIC: {
                 PUTSTATIC p = (PUTSTATIC)instruction;
                 return new Type[] {p.getFieldType(cpg)};
             }
-            case Constants.GETFIELD: {
+            case Const.GETFIELD: {
                 GETFIELD g = (GETFIELD)instruction;
                 return new Type[] {g.getReferenceType(cpg)};
             }
-            case Constants.GETSTATIC:
+            case Const.GETSTATIC:
                 return Type.NO_ARGS;
 
-            case Constants.INVOKESTATIC: {
+            case Const.INVOKESTATIC: {
                 InvokeInstruction invoke = (InvokeInstruction)instruction;
                 return invoke.getArgumentTypes(cpg); 
             }
-            case Constants.INVOKEVIRTUAL:
-            case Constants.INVOKEINTERFACE:
-            case Constants.INVOKESPECIAL: {
+            case Const.INVOKEVIRTUAL:
+            case Const.INVOKEINTERFACE:
+            case Const.INVOKESPECIAL: {
                 InvokeInstruction invoke = (InvokeInstruction)instruction;
                 return MiscUtils.concat(invoke.getReferenceType(cpg), invoke.getArgumentTypes(cpg));
             }
 
-            case Constants.MONITORENTER:
-            case Constants.MONITOREXIT:
+            case Const.MONITORENTER:
+            case Const.MONITOREXIT:
                 return new Type[] {Type.OBJECT};
 
-            case Constants.ATHROW:
+            case Const.ATHROW:
                 return new Type[] {Type.OBJECT};
                 
-            case Constants.CHECKCAST:
-            case Constants.INSTANCEOF:
+            case Const.CHECKCAST:
+            case Const.INSTANCEOF:
                 return new Type[] {Type.OBJECT};
 
-            case Constants.NEW:
+            case Const.NEW:
                 return Type.NO_ARGS;
 
-            case Constants.NEWARRAY:
-            case Constants.ANEWARRAY:
+            case Const.NEWARRAY:
+            case Const.ANEWARRAY:
                 return new Type[] {Type.INT};
-            case Constants.MULTIANEWARRAY: {
+            case Const.MULTIANEWARRAY: {
                 Type[] t = new Type[((MULTIANEWARRAY)instruction).getDimensions()];
                 Arrays.fill(t, Type.INT);
                 return t;
             }
-            case Constants.ARRAYLENGTH:
+            case Const.ARRAYLENGTH:
                 return new Type[] {new ArrayType(Type.UNKNOWN, 1)};
 
             default:
@@ -359,242 +359,242 @@ public class StackHelper {
     public static Type[] produceStack(ConstantPoolGen cpg, Instruction instruction) {
 
         switch (instruction.getOpcode()) {
-            case Constants.NOP:
+            case Const.NOP:
                 return Type.NO_ARGS;
 
-            case Constants.ACONST_NULL:
+            case Const.ACONST_NULL:
                 return new Type[] {Type.NULL};
 
-            case Constants.ICONST_M1:
-            case Constants.ICONST_0:
-            case Constants.ICONST_1:
-            case Constants.ICONST_2:
-            case Constants.ICONST_3:
-            case Constants.ICONST_4:
-            case Constants.ICONST_5:
-            case Constants.BIPUSH:
-            case Constants.SIPUSH:
-            case Constants.LCONST_0:
-            case Constants.LCONST_1:
-            case Constants.FCONST_0:
-            case Constants.FCONST_1:
-            case Constants.FCONST_2:
-            case Constants.DCONST_0:
-            case Constants.DCONST_1: {
+            case Const.ICONST_M1:
+            case Const.ICONST_0:
+            case Const.ICONST_1:
+            case Const.ICONST_2:
+            case Const.ICONST_3:
+            case Const.ICONST_4:
+            case Const.ICONST_5:
+            case Const.BIPUSH:
+            case Const.SIPUSH:
+            case Const.LCONST_0:
+            case Const.LCONST_1:
+            case Const.FCONST_0:
+            case Const.FCONST_1:
+            case Const.FCONST_2:
+            case Const.DCONST_0:
+            case Const.DCONST_1: {
                 ConstantPushInstruction instr = (ConstantPushInstruction)instruction;
                 return new Type[] {instr.getType(cpg)};
             }
 
-            case Constants.LDC:
-            case Constants.LDC_W:
-            case Constants.LDC2_W: {
+            case Const.LDC:
+            case Const.LDC_W:
+            case Const.LDC2_W: {
                 CPInstruction instr = (CPInstruction) instruction;
                 return new Type[] {instr.getType(cpg)};
             }
 
-            case Constants.ISTORE_0:
-            case Constants.ISTORE_1:
-            case Constants.ISTORE_2:
-            case Constants.ISTORE_3:
-            case Constants.ISTORE:
-            case Constants.ASTORE_0:
-            case Constants.ASTORE_1:
-            case Constants.ASTORE_2:
-            case Constants.ASTORE_3:
-            case Constants.ASTORE:
-            case Constants.LSTORE_0:
-            case Constants.LSTORE_1:
-            case Constants.LSTORE_2:
-            case Constants.LSTORE_3:
-            case Constants.LSTORE:
-            case Constants.DSTORE_0:
-            case Constants.DSTORE_1:
-            case Constants.DSTORE_2:
-            case Constants.DSTORE_3:
-            case Constants.DSTORE:
-            case Constants.FSTORE_0:
-            case Constants.FSTORE_1:
-            case Constants.FSTORE_2:
-            case Constants.FSTORE_3:
-            case Constants.FSTORE:
+            case Const.ISTORE_0:
+            case Const.ISTORE_1:
+            case Const.ISTORE_2:
+            case Const.ISTORE_3:
+            case Const.ISTORE:
+            case Const.ASTORE_0:
+            case Const.ASTORE_1:
+            case Const.ASTORE_2:
+            case Const.ASTORE_3:
+            case Const.ASTORE:
+            case Const.LSTORE_0:
+            case Const.LSTORE_1:
+            case Const.LSTORE_2:
+            case Const.LSTORE_3:
+            case Const.LSTORE:
+            case Const.DSTORE_0:
+            case Const.DSTORE_1:
+            case Const.DSTORE_2:
+            case Const.DSTORE_3:
+            case Const.DSTORE:
+            case Const.FSTORE_0:
+            case Const.FSTORE_1:
+            case Const.FSTORE_2:
+            case Const.FSTORE_3:
+            case Const.FSTORE:
                 return Type.NO_ARGS;
 
-            case Constants.ILOAD_0:
-            case Constants.ILOAD_1:
-            case Constants.ILOAD_2:
-            case Constants.ILOAD_3:
-            case Constants.ILOAD:
-            case Constants.LLOAD_0:
-            case Constants.LLOAD_1:
-            case Constants.LLOAD_2:
-            case Constants.LLOAD_3:
-            case Constants.LLOAD:
-            case Constants.FLOAD_0:
-            case Constants.FLOAD_1:
-            case Constants.FLOAD_2:
-            case Constants.FLOAD_3:
-            case Constants.FLOAD:
-            case Constants.DLOAD_0:
-            case Constants.DLOAD_1:
-            case Constants.DLOAD_2:
-            case Constants.DLOAD_3:
-            case Constants.DLOAD:
-            case Constants.ALOAD_0:
-            case Constants.ALOAD_1:
-            case Constants.ALOAD_2:
-            case Constants.ALOAD_3:
-            case Constants.ALOAD: {
+            case Const.ILOAD_0:
+            case Const.ILOAD_1:
+            case Const.ILOAD_2:
+            case Const.ILOAD_3:
+            case Const.ILOAD:
+            case Const.LLOAD_0:
+            case Const.LLOAD_1:
+            case Const.LLOAD_2:
+            case Const.LLOAD_3:
+            case Const.LLOAD:
+            case Const.FLOAD_0:
+            case Const.FLOAD_1:
+            case Const.FLOAD_2:
+            case Const.FLOAD_3:
+            case Const.FLOAD:
+            case Const.DLOAD_0:
+            case Const.DLOAD_1:
+            case Const.DLOAD_2:
+            case Const.DLOAD_3:
+            case Const.DLOAD:
+            case Const.ALOAD_0:
+            case Const.ALOAD_1:
+            case Const.ALOAD_2:
+            case Const.ALOAD_3:
+            case Const.ALOAD: {
                 LoadInstruction instr = (LoadInstruction) instruction;
                 return new Type[] {instr.getType(cpg)};
             }
 
-            case Constants.DUP:
+            case Const.DUP:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP_X1:
+            case Const.DUP_X1:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP_X2:
+            case Const.DUP_X2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2:
+            case Const.DUP2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2_X1:
+            case Const.DUP2_X1:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
-            case Constants.DUP2_X2:
+            case Const.DUP2_X2:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN,
                                    Type.UNKNOWN, Type.UNKNOWN, Type.UNKNOWN};
 
-            case Constants.POP:
-            case Constants.POP2:
+            case Const.POP:
+            case Const.POP2:
                 return Type.NO_ARGS;
 
-            case Constants.SWAP:
+            case Const.SWAP:
                 return new Type[] {Type.UNKNOWN, Type.UNKNOWN};
 
-            case Constants.IASTORE:
-            case Constants.LASTORE:
-            case Constants.FASTORE:
-            case Constants.DASTORE:
-            case Constants.CASTORE:
-            case Constants.SASTORE:
-            case Constants.BASTORE:
-            case Constants.AASTORE:
+            case Const.IASTORE:
+            case Const.LASTORE:
+            case Const.FASTORE:
+            case Const.DASTORE:
+            case Const.CASTORE:
+            case Const.SASTORE:
+            case Const.BASTORE:
+            case Const.AASTORE:
                 return Type.NO_ARGS;
 
-            case Constants.IALOAD:
-            case Constants.LALOAD:
-            case Constants.FALOAD:
-            case Constants.DALOAD:
-            case Constants.CALOAD:
-            case Constants.SALOAD:
-            case Constants.BALOAD:
-            case Constants.AALOAD:
+            case Const.IALOAD:
+            case Const.LALOAD:
+            case Const.FALOAD:
+            case Const.DALOAD:
+            case Const.CALOAD:
+            case Const.SALOAD:
+            case Const.BALOAD:
+            case Const.AALOAD:
                 return new Type[] { ((ArrayInstruction)instruction).getType(cpg) };
 
-            case Constants.IINC:
+            case Const.IINC:
                 return Type.NO_ARGS;
 
-            case Constants.IADD:
-            case Constants.ISUB:
-            case Constants.IMUL:
-            case Constants.IDIV:
-            case Constants.INEG:
-            case Constants.IREM:
-            case Constants.LADD:
-            case Constants.LSUB:
-            case Constants.LMUL:
-            case Constants.LDIV:
-            case Constants.LNEG:
-            case Constants.LREM:
-            case Constants.FADD:
-            case Constants.FSUB:
-            case Constants.FMUL:
-            case Constants.FDIV:
-            case Constants.FNEG:
-            case Constants.FREM:
-            case Constants.DADD:
-            case Constants.DSUB:
-            case Constants.DMUL:
-            case Constants.DDIV:
-            case Constants.DNEG:
-            case Constants.DREM:
-            case Constants.ISHL:
-            case Constants.ISHR:
-            case Constants.IUSHR:
-            case Constants.LSHL:
-            case Constants.LSHR:
-            case Constants.LUSHR:
-            case Constants.IAND:
-            case Constants.IOR:
-            case Constants.IXOR:
-            case Constants.LAND:
-            case Constants.LOR:
-            case Constants.LXOR:
+            case Const.IADD:
+            case Const.ISUB:
+            case Const.IMUL:
+            case Const.IDIV:
+            case Const.INEG:
+            case Const.IREM:
+            case Const.LADD:
+            case Const.LSUB:
+            case Const.LMUL:
+            case Const.LDIV:
+            case Const.LNEG:
+            case Const.LREM:
+            case Const.FADD:
+            case Const.FSUB:
+            case Const.FMUL:
+            case Const.FDIV:
+            case Const.FNEG:
+            case Const.FREM:
+            case Const.DADD:
+            case Const.DSUB:
+            case Const.DMUL:
+            case Const.DDIV:
+            case Const.DNEG:
+            case Const.DREM:
+            case Const.ISHL:
+            case Const.ISHR:
+            case Const.IUSHR:
+            case Const.LSHL:
+            case Const.LSHR:
+            case Const.LUSHR:
+            case Const.IAND:
+            case Const.IOR:
+            case Const.IXOR:
+            case Const.LAND:
+            case Const.LOR:
+            case Const.LXOR:
                 return new Type[] { ((ArithmeticInstruction)instruction).getType(cpg) };
 
-            case Constants.I2B:
-            case Constants.I2C:
-            case Constants.I2S:
-            case Constants.I2L:
-            case Constants.I2F:
-            case Constants.I2D:
-            case Constants.L2I:
-            case Constants.L2F:
-            case Constants.L2D:
-            case Constants.F2I:
-            case Constants.F2L:
-            case Constants.F2D:
-            case Constants.D2I:
-            case Constants.D2L:
-            case Constants.D2F:
+            case Const.I2B:
+            case Const.I2C:
+            case Const.I2S:
+            case Const.I2L:
+            case Const.I2F:
+            case Const.I2D:
+            case Const.L2I:
+            case Const.L2F:
+            case Const.L2D:
+            case Const.F2I:
+            case Const.F2L:
+            case Const.F2D:
+            case Const.D2I:
+            case Const.D2L:
+            case Const.D2F:
                 return new Type[] { ((ConversionInstruction)instruction).getType(cpg) };
 
-            case Constants.LCMP:
-            case Constants.FCMPL:
-            case Constants.FCMPG:
-            case Constants.DCMPL:
-            case Constants.DCMPG:
+            case Const.LCMP:
+            case Const.FCMPL:
+            case Const.FCMPG:
+            case Const.DCMPL:
+            case Const.DCMPG:
                 return new Type[] {Type.INT};
 
-            case Constants.IFNULL:
-            case Constants.IFNONNULL:
-            case Constants.IFEQ:
-            case Constants.IFNE:
-            case Constants.IFLT:
-            case Constants.IFGE:
-            case Constants.IFLE:
-            case Constants.IFGT:
-            case Constants.IF_ICMPEQ:
-            case Constants.IF_ICMPNE:
-            case Constants.IF_ICMPLT:
-            case Constants.IF_ICMPGE:
-            case Constants.IF_ICMPGT:
-            case Constants.IF_ICMPLE:
-            case Constants.IF_ACMPEQ:
-            case Constants.IF_ACMPNE:
-            case Constants.GOTO:
-            case Constants.ARETURN:
-            case Constants.RETURN:
-            case Constants.IRETURN:
-            case Constants.LRETURN:
-            case Constants.FRETURN:
-            case Constants.DRETURN:
-            case Constants.LOOKUPSWITCH:
-            case Constants.TABLESWITCH:
+            case Const.IFNULL:
+            case Const.IFNONNULL:
+            case Const.IFEQ:
+            case Const.IFNE:
+            case Const.IFLT:
+            case Const.IFGE:
+            case Const.IFLE:
+            case Const.IFGT:
+            case Const.IF_ICMPEQ:
+            case Const.IF_ICMPNE:
+            case Const.IF_ICMPLT:
+            case Const.IF_ICMPGE:
+            case Const.IF_ICMPGT:
+            case Const.IF_ICMPLE:
+            case Const.IF_ACMPEQ:
+            case Const.IF_ACMPNE:
+            case Const.GOTO:
+            case Const.ARETURN:
+            case Const.RETURN:
+            case Const.IRETURN:
+            case Const.LRETURN:
+            case Const.FRETURN:
+            case Const.DRETURN:
+            case Const.LOOKUPSWITCH:
+            case Const.TABLESWITCH:
                 return Type.NO_ARGS;
 
-            case Constants.PUTFIELD:
-            case Constants.PUTSTATIC:
+            case Const.PUTFIELD:
+            case Const.PUTSTATIC:
                 return Type.NO_ARGS;
 
-            case Constants.GETFIELD:
-            case Constants.GETSTATIC: {
+            case Const.GETFIELD:
+            case Const.GETSTATIC: {
                 FieldInstruction instr = (FieldInstruction)instruction;
                 return new Type[] {instr.getFieldType(cpg)};
             }
 
-            case Constants.INVOKEVIRTUAL:
-            case Constants.INVOKEINTERFACE:
-            case Constants.INVOKESTATIC:
-            case Constants.INVOKESPECIAL: {
+            case Const.INVOKEVIRTUAL:
+            case Const.INVOKEINTERFACE:
+            case Const.INVOKESTATIC:
+            case Const.INVOKESPECIAL: {
                 InvokeInstruction invoke = (InvokeInstruction)instruction;
                 Type t = invoke.getReturnType(cpg);
                 if (Type.VOID.equals(t)) {
@@ -604,32 +604,32 @@ public class StackHelper {
                 }
             }
 
-            case Constants.MONITORENTER:
-            case Constants.MONITOREXIT:
-            case Constants.ATHROW:
+            case Const.MONITORENTER:
+            case Const.MONITOREXIT:
+            case Const.ATHROW:
                 return Type.NO_ARGS;
 
-            case Constants.CHECKCAST:
+            case Const.CHECKCAST:
                 return new Type[] { ((CHECKCAST)instruction).getType(cpg) };
-            case Constants.INSTANCEOF:
+            case Const.INSTANCEOF:
                 return new Type[] { Type.INT };
 
-            case Constants.NEW:
+            case Const.NEW:
                 return new Type[] { ((NEW)instruction).getType(cpg) };
-            case Constants.NEWARRAY: {
+            case Const.NEWARRAY: {
                 Type t = ((NEWARRAY)instruction).getType();
                 return new Type[] { new ArrayType(t, 1) };
             }
-            case Constants.ANEWARRAY: {
+            case Const.ANEWARRAY: {
                 Type t = ((ANEWARRAY)instruction).getType(cpg);
                 return new Type[] { new ArrayType(t, 1) };
             }
-            case Constants.MULTIANEWARRAY: {
+            case Const.MULTIANEWARRAY: {
                 MULTIANEWARRAY instr = (MULTIANEWARRAY) instruction;
                 return new Type[] { new ArrayType(instr.getType(cpg), instr.getDimensions()) };
             }
 
-            case Constants.ARRAYLENGTH:
+            case Const.ARRAYLENGTH:
                 return new Type[] {Type.INT};
 
             default:

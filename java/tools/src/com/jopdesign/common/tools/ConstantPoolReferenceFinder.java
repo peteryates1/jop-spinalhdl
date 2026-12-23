@@ -46,7 +46,7 @@ import com.jopdesign.common.type.Descriptor;
 import com.jopdesign.common.type.FieldRef;
 import com.jopdesign.common.type.MethodRef;
 import com.jopdesign.common.type.MemberID;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Code;
 import org.apache.bcel.classfile.CodeException;
 import org.apache.bcel.classfile.Constant;
@@ -738,7 +738,7 @@ public class ConstantPoolReferenceFinder {
         ///////// End Instruction visitor /////////
 
         private void visitStackType(StackMapType type) {
-            if (type.getType() == Constants.ITEM_Object && type.getIndex() != -1) {
+            if (type.getType() == Const.ITEM_Object && type.getIndex() != -1) {
                 visitConstantClass(type.getIndex());
             }
         }

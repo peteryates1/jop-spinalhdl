@@ -33,7 +33,10 @@ import org.apache.bcel.generic.MethodGen;
  * Info for methods. Shall be extended fo application specific
  * type and use the funny factory contructor.
  * @author Martin Schoeberl
- * @deprecated
+ * <p>Part of JOPizer's class model, the only one the linker has. It was marked
+ * deprecated in favour of {@code com.jopdesign.common}, but JOPizer was never
+ * ported, so the mark came off in status item 213, where the tools build
+ * started refusing deprecated calls.
  */
 public class OldMethodInfo {
 

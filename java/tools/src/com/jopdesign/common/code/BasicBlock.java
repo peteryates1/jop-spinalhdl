@@ -26,7 +26,7 @@ import com.jopdesign.common.MethodCode;
 import com.jopdesign.common.MethodInfo;
 import com.jopdesign.common.logger.LogConfig;
 import com.jopdesign.common.processormodel.ProcessorModel;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.ATHROW;
 import org.apache.bcel.generic.BranchInstruction;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -514,7 +514,7 @@ public class BasicBlock {
                 // be nice to DFA stuff, and ignore NOPs
                 for (int i = bb.getInstructions().size() - 1; i >= 0; --i) {
                     InstructionHandle x = bb.getInstructions().get(i);
-                    if (x.getInstruction().getOpcode() != Constants.NOP) {
+                    if (x.getInstruction().getOpcode() != Const.NOP) {
                         throw new AssertionError("[INTERNAL ERROR] Last instruction " + x +
                                 " in code does not change control flow - this is impossible");
                     }

@@ -27,7 +27,7 @@ import com.jopdesign.common.code.CallString;
 import com.jopdesign.common.misc.JavaClassFormatError;
 import com.jopdesign.common.type.MemberID;
 import com.jopdesign.common.type.MethodRef;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.AccessFlags;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.Synthetic;
@@ -140,11 +140,11 @@ public abstract class MemberInfo {
      * @param type the access type to set.
      */
     public void setAccessType(AccessType type) {
-        int af = accessFlags.getAccessFlags() & ~(Constants.ACC_PRIVATE|Constants.ACC_PROTECTED|Constants.ACC_PUBLIC);
+        int af = accessFlags.getAccessFlags() & ~(Const.ACC_PRIVATE|Const.ACC_PROTECTED|Const.ACC_PUBLIC);
         switch (type) {
-            case ACC_PRIVATE: af |= Constants.ACC_PRIVATE; break;
-            case ACC_PROTECTED: af |= Constants.ACC_PROTECTED; break;
-            case ACC_PUBLIC: af |= Constants.ACC_PUBLIC; break;
+            case ACC_PRIVATE: af |= Const.ACC_PRIVATE; break;
+            case ACC_PROTECTED: af |= Const.ACC_PROTECTED; break;
+            case ACC_PUBLIC: af |= Const.ACC_PUBLIC; break;
         }
         accessFlags.setAccessFlags(af);
     }

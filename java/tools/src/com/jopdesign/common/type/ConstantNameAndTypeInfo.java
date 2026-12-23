@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantNameAndType;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -33,7 +33,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantNameAndTypeInfo extends ConstantInfo<MemberID, Type> {
     
     public ConstantNameAndTypeInfo(MemberID value) {
-        super(Constants.CONSTANT_NameAndType, value);
+        super(Const.CONSTANT_NameAndType, value);
     }
 
     @Override

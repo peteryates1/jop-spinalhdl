@@ -21,7 +21,7 @@
 package com.jopdesign.common.type;
 
 import com.jopdesign.common.ClassInfo;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -36,11 +36,11 @@ import org.apache.bcel.generic.ReferenceType;
 public class ConstantClassInfo extends ConstantInfo<ClassRef, ReferenceType> {
     
     public ConstantClassInfo(ClassRef value) {
-        super(Constants.CONSTANT_Class, value);
+        super(Const.CONSTANT_Class, value);
     }
 
     public ConstantClassInfo(ClassInfo value) {
-        super(Constants.CONSTANT_Class, value.getClassRef());
+        super(Const.CONSTANT_Class, value.getClassRef());
     }
 
     @Override

@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantFloat;
 import org.apache.bcel.generic.BasicType;
@@ -38,7 +38,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantFloatInfo extends ConstantInfo<Float, BasicType> {
 
     public ConstantFloatInfo(Float value) {
-        super(Constants.CONSTANT_Float, value);
+        super(Const.CONSTANT_Float, value);
     }
 
     @Override

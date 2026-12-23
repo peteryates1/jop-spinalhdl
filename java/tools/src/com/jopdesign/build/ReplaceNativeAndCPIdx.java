@@ -35,6 +35,7 @@ import org.apache.bcel.generic.BasicType;
 import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.FieldInstruction;
+import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.GETFIELD;
 import org.apache.bcel.generic.GETSTATIC;
 import org.apache.bcel.generic.INVOKESPECIAL;
@@ -173,7 +174,11 @@ public class ReplaceNativeAndCPIdx extends JOPizerVisitor {
 				InstructionHandle   ih = match[0];
 				FieldInstruction fi = (FieldInstruction) ih.getInstruction();
 
-				JavaClass jc = JOPizer.jz.cliMap.get(fi.getClassName(cpoolgen)).clazz;
+				// A field reference always names a class, never an array type (JVMS
+				// 4.4.2), so its reference type is the ObjectType the deprecated
+				// FieldOrMethod.getClassName(cpg) used to name (status item 213).
+				String fieldClass = ((ObjectType) fi.getReferenceType(cpoolgen)).getClassName();
+				JavaClass jc = JOPizer.jz.cliMap.get(fieldClass).clazz;
 				Field field = null;
 				while (field == null) {
 					Field [] fields = jc.getFields();

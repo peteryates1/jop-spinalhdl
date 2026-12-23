@@ -21,7 +21,7 @@
 package com.jopdesign.common.type;
 
 import com.jopdesign.common.AppInfo;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantString;
 import org.apache.bcel.classfile.ConstantUtf8;
@@ -38,15 +38,15 @@ import org.apache.bcel.generic.Type;
 public class ConstantStringInfo extends ConstantInfo<String, ObjectType> {
 
     public ConstantStringInfo(String value) {
-        super(Constants.CONSTANT_String, value);
+        super(Const.CONSTANT_String, value);
     }
 
     public ConstantStringInfo(String value, boolean isUtf8Entry) {
-        super(isUtf8Entry ? Constants.CONSTANT_Utf8 : Constants.CONSTANT_String, value);
+        super(isUtf8Entry ? Const.CONSTANT_Utf8 : Const.CONSTANT_String, value);
     }
 
     public boolean isUtf8Entry() {
-        return getTag() == Constants.CONSTANT_Utf8;
+        return getTag() == Const.CONSTANT_Utf8;
     }
 
     @Override
@@ -64,7 +64,7 @@ public class ConstantStringInfo extends ConstantInfo<String, ObjectType> {
 
     @Override
     public Constant createConstant(ConstantPoolGen cpg) {
-        if ( getTag() == Constants.CONSTANT_Utf8 ) {
+        if ( getTag() == Const.CONSTANT_Utf8 ) {
             return new ConstantUtf8(getValue());
         }
         int i = cpg.addUtf8(getValue());
@@ -73,7 +73,7 @@ public class ConstantStringInfo extends ConstantInfo<String, ObjectType> {
 
     @Override
     public int addConstant(ConstantPoolGen cpg) {
-        if ( getTag() == Constants.CONSTANT_Utf8 ) {
+        if ( getTag() == Const.CONSTANT_Utf8 ) {
             return cpg.addUtf8(getValue());
         }
         return cpg.addString(getValue());
@@ -81,7 +81,7 @@ public class ConstantStringInfo extends ConstantInfo<String, ObjectType> {
 
     @Override
     public int lookupConstant(ConstantPoolGen cpg) {
-        if ( getTag() == Constants.CONSTANT_Utf8 ) {
+        if ( getTag() == Const.CONSTANT_Utf8 ) {
             return cpg.lookupUtf8(getValue());
         }
         return cpg.lookupString(getValue());
@@ -89,7 +89,7 @@ public class ConstantStringInfo extends ConstantInfo<String, ObjectType> {
 
     @Override
     public Instruction createPushInstruction(ConstantPoolGen cpg) {
-        if (getTag() == Constants.CONSTANT_Utf8) {
+        if (getTag() == Const.CONSTANT_Utf8) {
             return null;
         }
         int index = addConstant(cpg);

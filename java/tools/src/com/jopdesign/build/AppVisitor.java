@@ -32,7 +32,10 @@ import org.apache.bcel.classfile.*;
  * application specific visitors for easy access to ClassInfo.
  * 
  * @author Martin
- * @deprecated Use ClassVisitor instead
+ * <p>Part of JOPizer's class model, the only one the linker has. It was marked
+ * deprecated in favour of {@code com.jopdesign.common}, but JOPizer was never
+ * ported, so the mark came off in status item 213, where the tools build
+ * started refusing deprecated calls. The mark said: use ClassVisitor instead.
  */
 public class AppVisitor extends EmptyVisitor {
 

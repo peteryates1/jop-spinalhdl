@@ -27,7 +27,7 @@ package com.jopdesign.build;
 
 import java.util.Iterator;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
@@ -94,14 +94,14 @@ public class FindUsedConstants extends JOPizerVisitor {
 			Constant co = cpool.getConstant(idx);
 			int len = 1;
 			switch(co.getTag()) {
-				case Constants.CONSTANT_Long:
-				case Constants.CONSTANT_Double:
+				case Const.CONSTANT_Long:
+				case Const.CONSTANT_Double:
 					len = 2;
 					break;
 			}
 // System.out.println(co+" "+idx+" "+len);
 			// we don't need the field references in the cpool anymore
-			if (co.getTag()!=Constants.CONSTANT_Fieldref) {
+			if (co.getTag()!=Const.CONSTANT_Fieldref) {
 				getCli().addUsedConst(idx, len);				
 			}
 			

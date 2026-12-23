@@ -57,7 +57,7 @@ public abstract class CustomAttribute extends Attribute {
     }
 
     public String getName() {
-        return constant_pool.getConstant(name_index).toString();
+        return getConstantPool().getConstant(getNameIndex()).toString();
     }
 
     /**

@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.bcel;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.ConstantPool;
 
@@ -231,7 +231,7 @@ public class StackMapTable extends CustomAttribute {
     private final List<StackMapFrame> entries;
 
     public StackMapTable(int name_index, int length, DataInputStream file, ConstantPool constant_pool) throws IOException {
-        super(Constants.ATTR_UNKNOWN, name_index, length, constant_pool);
+        super(Const.ATTR_UNKNOWN, name_index, length, constant_pool);
 
         int num = file.readUnsignedShort();
         entries = new ArrayList<StackMapFrame>(num);
@@ -242,7 +242,7 @@ public class StackMapTable extends CustomAttribute {
     }
 
     public StackMapTable(int name_index, int length, List<StackMapFrame> entries, ConstantPool constant_pool) {
-        super(Constants.ATTR_UNKNOWN, name_index, length, constant_pool);
+        super(Const.ATTR_UNKNOWN, name_index, length, constant_pool);
         this.entries = new ArrayList<StackMapFrame>(entries);
     }
 
@@ -269,7 +269,7 @@ public class StackMapTable extends CustomAttribute {
     public Attribute copy(ConstantPool _constant_pool) {
         // TODO deep copy
         List<StackMapFrame> newEntries = new ArrayList<StackMapFrame>(entries);
-        return new StackMapTable(name_index, length, newEntries, _constant_pool);
+        return new StackMapTable(getNameIndex(), getLength(), newEntries, _constant_pool);
     }
 
     @Override

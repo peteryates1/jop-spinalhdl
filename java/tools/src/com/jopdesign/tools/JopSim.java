@@ -1840,7 +1840,7 @@ public class JopSim {
 		for (int i=0; i<nrCpus; ++i) {
 			if (ioDevice!=null) {
 				try {
-					io = (IOSimMin) Class.forName("com.jopdesign.tools."+ioDevice).newInstance();
+					io = (IOSimMin) Class.forName("com.jopdesign.tools."+ioDevice).getDeclaredConstructor().newInstance();
 				} catch (Exception e) {
 					e.printStackTrace();
 					io = new IOSimMin();

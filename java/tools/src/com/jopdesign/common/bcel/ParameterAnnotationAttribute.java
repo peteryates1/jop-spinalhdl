@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.bcel;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.ConstantPool;
 
@@ -40,7 +40,7 @@ public class ParameterAnnotationAttribute extends CustomAttribute {
     public ParameterAnnotationAttribute(int name_index, int length, ConstantPool constant_pool,
                                         boolean visible, int numParameters)
     {
-        super(Constants.ATTR_UNKNOWN, name_index, length, constant_pool);
+        super(Const.ATTR_UNKNOWN, name_index, length, constant_pool);
         this.visible = visible;
         //noinspection unchecked
         parameterAnnotations = (List<Annotation>[])new List[numParameters];
@@ -88,7 +88,7 @@ public class ParameterAnnotationAttribute extends CustomAttribute {
     @Override
     public Attribute copy(ConstantPool _constant_pool) {
         ParameterAnnotationAttribute attribute =
-                new ParameterAnnotationAttribute(name_index, length, _constant_pool, visible, getNumParameters());
+                new ParameterAnnotationAttribute(getNameIndex(), getLength(), _constant_pool, visible, getNumParameters());
 
         for (int i = 0; i < getNumParameters(); i++) {
             for (Annotation a : parameterAnnotations[i]) {

@@ -28,7 +28,7 @@
 package com.jopdesign.build;
 
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ConstantCP;
 import org.apache.bcel.classfile.ConstantClass;
@@ -59,7 +59,8 @@ import java.util.Map;
  * It fails however in the presence of reflection code.
  *
  * @author	<A HREF="mailto:markus.dahm@berlin.de">M. Dahm</A>
- * @deprecated
+ * <p>Used by JOPizer's OldAppInfo. Its deprecation mark came off in status item
+ * 213, where the tools build started refusing deprecated calls.
  */
 public class TransitiveHull extends org.apache.bcel.classfile.EmptyVisitor {
 
@@ -198,7 +199,7 @@ public class TransitiveHull extends org.apache.bcel.classfile.EmptyVisitor {
 		add(class_name);
 
 		ConstantNameAndType cnat = (ConstantNameAndType)_cp.
-			getConstant(ccp.getNameAndTypeIndex(), Constants.CONSTANT_NameAndType);
+			getConstant(ccp.getNameAndTypeIndex(), Const.CONSTANT_NameAndType);
 
 		String signature = cnat.getSignature(_cp);
 

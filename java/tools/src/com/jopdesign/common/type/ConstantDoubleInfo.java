@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantDouble;
 import org.apache.bcel.generic.BasicType;
@@ -37,7 +37,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantDoubleInfo extends ConstantInfo<Double, BasicType> {
 
     public ConstantDoubleInfo(Double value) {
-        super(Constants.CONSTANT_Double, value);
+        super(Const.CONSTANT_Double, value);
     }
 
     @Override

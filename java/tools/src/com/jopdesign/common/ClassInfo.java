@@ -32,7 +32,7 @@ import com.jopdesign.common.type.ConstantInfo;
 import com.jopdesign.common.type.Descriptor;
 import com.jopdesign.common.type.MemberID;
 import com.jopdesign.common.type.MethodRef;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.Field;
@@ -197,7 +197,7 @@ public final class ClassInfo extends MemberInfo {
      * @return true if the ACC_SUPER flag is set.
      */
     public boolean hasSuperFlag() {
-        return (classGen.getAccessFlags() & Constants.ACC_SUPER) != 0;
+        return (classGen.getAccessFlags() & Const.ACC_SUPER) != 0;
     }
 
     //////////////////////////////////////////////////////////////////////////////
@@ -986,7 +986,7 @@ public final class ClassInfo extends MemberInfo {
         }
 
         Descriptor desc = memberID.getDescriptor();
-        int flags = (code == null) ? Constants.ACC_ABSTRACT : 0;
+        int flags = (code == null) ? Const.ACC_ABSTRACT : 0;
 
         method = new MethodInfo(this, new MethodGen(flags, desc.getType(), desc.getArgumentTypes(), argNames,
                 memberID.getMemberName(), classGen.getClassName(), code, cpg));

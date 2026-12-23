@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantInteger;
 import org.apache.bcel.generic.BIPUSH;
@@ -40,7 +40,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantIntegerInfo extends ConstantInfo<Integer, BasicType> {
 
     public ConstantIntegerInfo(Integer value) {
-        super(Constants.CONSTANT_Integer, value);
+        super(Const.CONSTANT_Integer, value);
     }
 
     @Override

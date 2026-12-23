@@ -21,7 +21,7 @@
 package com.jopdesign.common.type;
 
 import com.jopdesign.common.misc.Ternary;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantMethodref;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -35,12 +35,12 @@ public class ConstantMethodInfo extends ConstantInfo<MethodRef, Type> {
 
     public ConstantMethodInfo(MethodRef value) {
         super(value.isInterfaceMethod() == Ternary.TRUE ?
-                Constants.CONSTANT_InterfaceMethodref : Constants.CONSTANT_Methodref,
+                Const.CONSTANT_InterfaceMethodref : Const.CONSTANT_Methodref,
                 value);
     }
 
     public boolean isInterfaceMethod() {
-        return getTag() == Constants.CONSTANT_InterfaceMethodref;
+        return getTag() == Const.CONSTANT_InterfaceMethodref;
     }
 
     public MethodRef getMethodRef() {

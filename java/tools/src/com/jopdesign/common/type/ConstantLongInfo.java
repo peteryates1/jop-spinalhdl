@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.type;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantLong;
 import org.apache.bcel.generic.BasicType;
@@ -36,7 +36,7 @@ import org.apache.bcel.generic.Type;
 public class ConstantLongInfo extends ConstantInfo<Long, BasicType> {
 
     public ConstantLongInfo(Long value) {
-        super(Constants.CONSTANT_Long, value);
+        super(Const.CONSTANT_Long, value);
     }
 
     @Override

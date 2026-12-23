@@ -35,7 +35,7 @@ import com.jopdesign.common.graphutils.ClassVisitor;
 import com.jopdesign.common.graphutils.DescendingClassTraverser;
 import com.jopdesign.common.graphutils.EmptyClassElementVisitor;
 import com.jopdesign.common.misc.JavaClassFormatError;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
@@ -168,13 +168,13 @@ public class ConstantPoolRebuilder implements ClassVisitor {
                 e.setConstantPool(cp);
                 for (StackMapType t : e.getTypesOfLocals()) {
                     t.setConstantPool(cp);
-                    if (t.getIndex() != -1 && t.getType() == Constants.ITEM_Object) {
+                    if (t.getIndex() != -1 && t.getType() == Const.ITEM_Object) {
                         t.setIndex(mapIndex(t.getIndex()));
                     }
                 }
                 for (StackMapType t : e.getTypesOfStackItems()) {
                     t.setConstantPool(cp);
-                    if (t.getIndex() != -1 && t.getType() == Constants.ITEM_Object) {
+                    if (t.getIndex() != -1 && t.getType() == Const.ITEM_Object) {
                         t.setIndex(mapIndex(t.getIndex()));
                     }
                 }

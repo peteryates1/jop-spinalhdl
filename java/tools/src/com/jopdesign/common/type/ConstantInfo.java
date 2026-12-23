@@ -23,7 +23,7 @@ package com.jopdesign.common.type;
 import com.jopdesign.common.AppInfo;
 import com.jopdesign.common.logger.LogConfig;
 import com.jopdesign.common.misc.JavaClassFormatError;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantDouble;
@@ -74,42 +74,42 @@ public abstract class ConstantInfo<T, U extends Type> {
 
         byte tag = constant.getTag();
         switch (tag) {
-            case Constants.CONSTANT_Class:
+            case Const.CONSTANT_Class:
                 ClassRef classRef = appInfo.getClassRef(((ConstantClass)constant).getBytes(cp).replace('/','.'));
                 return new ConstantClassInfo(classRef);
-            case Constants.CONSTANT_Fieldref:
+            case Const.CONSTANT_Fieldref:
                 ConstantFieldref fRef = (ConstantFieldref) constant;
                 nRef = (ConstantNameAndType) cp.getConstant(fRef.getNameAndTypeIndex());
                 sig = new MemberID(fRef.getClass(cp), nRef.getName(cp), nRef.getSignature(cp));
                 FieldRef fieldRef = appInfo.getFieldRef(sig);
                 return new ConstantFieldInfo(fieldRef);
-            case Constants.CONSTANT_Methodref:
+            case Const.CONSTANT_Methodref:
                 ConstantMethodref mRef = (ConstantMethodref) constant;
                 nRef = (ConstantNameAndType) cp.getConstant(mRef.getNameAndTypeIndex());
                 sig = new MemberID(mRef.getClass(cp), nRef.getName(cp), nRef.getSignature(cp));
                 methodRef = appInfo.getMethodRef(sig, false);
                 return new ConstantMethodInfo(methodRef);
-            case Constants.CONSTANT_InterfaceMethodref:
+            case Const.CONSTANT_InterfaceMethodref:
                 ConstantInterfaceMethodref imRef = (ConstantInterfaceMethodref) constant;
                 nRef = (ConstantNameAndType) cp.getConstant(imRef.getNameAndTypeIndex());
                 sig = new MemberID(imRef.getClass(cp), nRef.getName(cp), nRef.getSignature(cp));
                 methodRef = appInfo.getMethodRef(sig, true);
                 return new ConstantMethodInfo(methodRef);
-            case Constants.CONSTANT_String:
+            case Const.CONSTANT_String:
                 return new ConstantStringInfo(((ConstantString)constant).getBytes(cp), false);
-            case Constants.CONSTANT_Integer:
+            case Const.CONSTANT_Integer:
                 return new ConstantIntegerInfo(((ConstantInteger)constant).getBytes());
-            case Constants.CONSTANT_Float:
+            case Const.CONSTANT_Float:
                 return new ConstantFloatInfo(((ConstantFloat)constant).getBytes());
-            case Constants.CONSTANT_Long:
+            case Const.CONSTANT_Long:
                 return new ConstantLongInfo(((ConstantLong)constant).getBytes());
-            case Constants.CONSTANT_Double:
+            case Const.CONSTANT_Double:
                 return new ConstantDoubleInfo(((ConstantDouble)constant).getBytes());
-            case Constants.CONSTANT_NameAndType:
+            case Const.CONSTANT_NameAndType:
                 String name = ((ConstantNameAndType)constant).getName(cp);
                 String signature = ((ConstantNameAndType)constant).getSignature(cp);
                 return new ConstantNameAndTypeInfo(new MemberID(name, signature));
-            case Constants.CONSTANT_Utf8:
+            case Const.CONSTANT_Utf8:
                 return new ConstantStringInfo(((ConstantUtf8)constant).getBytes(), true);
             default:
                 throw new JavaClassFormatError("Invalid byte tag in constant pool: " + tag);

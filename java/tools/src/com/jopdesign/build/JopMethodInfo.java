@@ -31,7 +31,11 @@ import java.util.List;
 
 /**
  * @author Flavius, Martin
- * @deprecated code needs to be moved to other class, data should be attached to methodinfo using CustomKeys
+ * <p>Part of JOPizer's class model, the only one the linker has. It was marked
+ * deprecated in favour of {@code com.jopdesign.common}, but JOPizer was never
+ * ported, so the mark came off in status item 213, where the tools build
+ * started refusing deprecated calls. The mark said: code needs to be moved
+ * to other class, data should be attached to methodinfo using CustomKeys.
  */
 public class JopMethodInfo extends OldMethodInfo implements Serializable {
 

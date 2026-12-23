@@ -24,7 +24,7 @@ import com.jopdesign.common.AppInfo;
 import com.jopdesign.common.type.Descriptor;
 import com.jopdesign.common.type.MemberID;
 import com.jopdesign.common.type.MethodRef;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantNameAndType;
@@ -42,7 +42,7 @@ public class EnclosingMethod extends CustomAttribute {
     private int methodIndex;
 
     public EnclosingMethod(int name_index, ConstantPool constant_pool, int classIndex, int methodIndex) {
-        super(Constants.ATTR_UNKNOWN, name_index, 4, constant_pool);
+        super(Const.ATTR_UNKNOWN, name_index, 4, constant_pool);
         this.classIndex = classIndex;
         this.methodIndex = methodIndex;
     }
@@ -80,14 +80,14 @@ public class EnclosingMethod extends CustomAttribute {
             // not directly enclosed by a method
             return new MemberID(getClassName());
         }
-        ConstantNameAndType nat = (ConstantNameAndType) constant_pool.getConstant(methodIndex);
-        return new MemberID(getClassName(), nat.getName(constant_pool),
-                Descriptor.parse(nat.getSignature(constant_pool)));
+        ConstantNameAndType nat = (ConstantNameAndType) getConstantPool().getConstant(methodIndex);
+        return new MemberID(getClassName(), nat.getName(getConstantPool()),
+                Descriptor.parse(nat.getSignature(getConstantPool())));
     }
 
     public String getClassName() {
-        ConstantClass cls = (ConstantClass) constant_pool.getConstant(classIndex);
-        return cls.getBytes(constant_pool).replace('/','.');
+        ConstantClass cls = (ConstantClass) getConstantPool().getConstant(classIndex);
+        return cls.getBytes(getConstantPool()).replace('/','.');
     }
 
     public MethodRef getMethodRef() {
@@ -103,7 +103,7 @@ public class EnclosingMethod extends CustomAttribute {
 
     @Override
     public Attribute copy(ConstantPool _constant_pool) {
-        return new EnclosingMethod(name_index, _constant_pool, classIndex, methodIndex);
+        return new EnclosingMethod(getNameIndex(), _constant_pool, classIndex, methodIndex);
     }
 
     @Override

@@ -24,7 +24,7 @@ import java.util.*;
 import java.io.PrintWriter;
 
 import org.apache.bcel.classfile.*;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.*;
 import org.apache.bcel.verifier.exc.*;
 import org.apache.bcel.verifier.structurals.*;
@@ -288,7 +288,7 @@ public class GCRTMethodInfo {
 			FrameFrame fStart = new FrameFrame(mg.getMaxLocals(), mg
 					.getMaxStack());
 			if (!mg.isStatic()) {
-				if (mg.getName().equals(Constants.CONSTRUCTOR_NAME)) {
+				if (mg.getName().equals(Const.CONSTRUCTOR_NAME)) {
 					Frame.setThis(new UninitializedObjectType(new ObjectType(
 							jc.getClassName())));
 					fStart.getLocals().set(0, Frame.getThis());

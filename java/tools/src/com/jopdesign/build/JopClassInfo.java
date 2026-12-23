@@ -30,7 +30,6 @@ import java.io.Serializable;
 import java.util.*;
 import java.util.Map.Entry;
 
-import org.apache.bcel.Constants;
 
 import com.jopdesign.sys.Const;
 import org.apache.bcel.classfile.*;
@@ -500,11 +499,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                 boolean isInterface = false;
                 // System.out.println("cpool@"+pos+" = orig_cp@"+i+" "+co);
                 switch (co.getTag()) {
-                case Constants.CONSTANT_Integer:
+                case org.apache.bcel.Const.CONSTANT_Integer:
                     cpoolArry[pos] = ((ConstantInteger) co).getBytes();
                     cpoolComments[pos] = "Integer";
                     break;
-                case Constants.CONSTANT_Long:
+                case org.apache.bcel.Const.CONSTANT_Long:
                     long lval = ((ConstantLong) co).getBytes();
                     // store LOW, HIGH words in this order
                     int loW = (int)(0xFFFFFFFF & lval);
@@ -514,12 +513,12 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     cpoolComments[pos] = "Long: " + lval;
                     cpoolComments[pos + 1] = "";
                     break;
-                case Constants.CONSTANT_Float:
+                case org.apache.bcel.Const.CONSTANT_Float:
                     float fval = ((ConstantFloat) co).getBytes();
                     cpoolArry[pos] = Float.floatToRawIntBits(fval);
                     cpoolComments[pos] = "Float: " + fval;
                     break;
-                case Constants.CONSTANT_Double:
+                case org.apache.bcel.Const.CONSTANT_Double:
                     double dval = ((ConstantDouble) co).getBytes();
                     long d_lval = Double.doubleToRawLongBits(dval);
                     // store LOW, HIGH words in this order
@@ -530,14 +529,14 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     cpoolComments[pos] = "Double: " + dval;
                     cpoolComments[pos + 1] = "";
                     break;
-                case Constants.CONSTANT_String:
+                case org.apache.bcel.Const.CONSTANT_String:
                     String str = ((ConstantString) co).getBytes(cp);
                     StringInfo si = StringInfo.getStringInfo(str);
                     cpoolArry[pos] = StringInfo.stringTableAddress
                             + si.getAddress();
                     cpoolComments[pos] = "String: " + si.getSaveString();
                     break;
-                case Constants.CONSTANT_Class:
+                case org.apache.bcel.Const.CONSTANT_Class:
                     String clname = ((ConstantClass) co).getBytes(cp).replace(
                             '/', '.');
                     JopClassInfo clinfo = (JopClassInfo) appInfo.cliMap
@@ -610,9 +609,9 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     cpoolArry[pos] = clinfo.classRefAddress;
                     cpoolComments[pos] = "Class: " + clname;
                     break;
-                case Constants.CONSTANT_InterfaceMethodref:
+                case org.apache.bcel.Const.CONSTANT_InterfaceMethodref:
                     isInterface = true;
-                case Constants.CONSTANT_Methodref:
+                case org.apache.bcel.Const.CONSTANT_Methodref:
                     // find the class for this method
                     int mclidx;
                     if (isInterface) {
@@ -710,7 +709,7 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                                 + minf.methodId;
                     }
                     break;
-                case Constants.CONSTANT_Fieldref:
+                case org.apache.bcel.Const.CONSTANT_Fieldref:
                     throw new Error("Fieldref should not be used anymore");
 //					int fidx = ((ConstantFieldref) co).getClassIndex();
 //					ConstantClass fcl = (ConstantClass) cp.getConstant(fidx);

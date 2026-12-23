@@ -44,7 +44,7 @@ import com.jopdesign.common.type.ClassRef;
 import com.jopdesign.common.type.FieldRef;
 import com.jopdesign.common.type.MemberID;
 import com.jopdesign.common.type.MethodRef;
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ClassFormatException;
 import org.apache.bcel.classfile.ClassParser;
@@ -1595,9 +1595,9 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
 
         String filename = className.replace(".", File.separator) + ".class";
 
-        int af = Constants.ACC_PUBLIC;
+        int af = Const.ACC_PUBLIC;
         if ( isInterface ) {
-            af |= Constants.ACC_INTERFACE;
+            af |= Const.ACC_INTERFACE;
         }
 
         ClassGen clsGen = new ClassGen(className, superClassName, filename, af, new String[0]);

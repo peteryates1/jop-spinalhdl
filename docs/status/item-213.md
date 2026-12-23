@@ -231,7 +231,49 @@ byte-identical until stage 4.
 
   The linker build is 284 classes.
 
-Next: stage 3, the deprecated calls.
+### Stage 3, no deprecated calls: done 2026-12-23
+
+- **BCEL 6's 123.**
+  - `Constants` became `Const` in 35 files.
+    - `JopClassInfo` also imports JOP's generated `com.jopdesign.sys.Const`,
+      so it names BCEL's in full.
+    - `OpcodeStats` uses `Const.getOpcodeName()` and `OPCODE_NAMES_LENGTH`,
+      because the array is no longer public.
+  - `InstructionConstants` became `InstructionConst` in
+    `ReplaceAtomicAnnotation`.
+  - `Attribute`'s protected fields gave way to their getters in six of JOP's
+    attribute classes.
+  - `FieldOrMethod.getClassName(cpg)` became the field reference's
+    `ObjectType`, in `ReplaceNativeAndCPIdx`. A field reference names a class,
+    never an array.
+- **JOP's old model: 78 uses, plus 7 `dep-ann` warnings.**
+  - Measured first: the deprecated classes and their users are 6806 lines in
+    26 files, which is all of JOPizer. Porting it to `com.jopdesign.common`
+    would mean rewriting the linker.
+  - Item 179's inliner does not need that port: it can be a PreLinker pass,
+    and PreLinker already uses the common model.
+  - So, as the plan allowed, the marks came off `OldAppInfo`, `OldClassInfo`,
+    `OldMethodInfo`, `JopMethodInfo`, `AppVisitor`, `OldClinitOrder` and
+    `TransitiveHull`. Each now has a note saying why, and keeps what its mark
+    recommended.
+  - No item is open for the port.
+- **JopSim.** It had one deprecated call: `Class.newInstance()` for
+  `-Dioclass`, which is now `getDeclaredConstructor().newInstance()`.
+  - The surrounding `catch (Exception)` still falls back to `IOSimMin`.
+  - Checked by hand: with `-Dioclass=IOSimMin`, HelloWorld prints with no
+    exception. With an unknown class, it reports `ClassNotFoundException` and
+    falls back, as before. No differential passes `-Dioclass`.
+- **The guard.** `java/tools/Makefile` builds all three jars with
+  `JAVAC_FLAGS := -encoding Latin1 -Xlint:deprecation -Werror`.
+  - Proved red: `new Integer(1)` planted in `JopWriter` stopped the tools
+    build with "warnings found and -Werror specified" (exit 2).
+  - JDK 17 (CI's) and JDK 21 (this host's) both build all three clean, with
+    `deprecation`, `dep-ann` and `removal` enabled.
+  - Jopa still builds with no preset, as CI builds it.
+- **A/B against c6ed3476:** 31 inputs and 2385 files identical, each
+  repeatable under `-XX:hashCode=2`.
+
+Next: stage 4, version 52 and `-target 8`.
 
 ## Done when
 
@@ -254,3 +296,10 @@ The guard is the A/B check plus `-Xlint:deprecation -Werror`.
   (avoidable with `-XDstringConcat=inline`). Not this item.
 - **The other old jars:** `log4j-1.2.15.jar` and `jgrapht-jdk1.5.jar` are old
   too; not this item unless BCEL 6 forces them.
+- **One class model or two.** JOPizer runs on the old model, and PreLinker on
+  `com.jopdesign.common`. Porting JOPizer would rewrite 6806 lines in 26 files.
+  It is not this item, and no item is open for it.
+- **JOP's attribute classes, or BCEL 6's.** `Bcel5Attributes` keeps the common
+  model on JOP's own annotation, `EnclosingMethod` and `StackMapTable` classes.
+  Moving its users to BCEL 6's classes would remove the shim, with the A/B
+  check as the guard. Not needed for any stage here.

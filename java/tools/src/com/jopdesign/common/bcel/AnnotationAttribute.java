@@ -20,7 +20,7 @@
 
 package com.jopdesign.common.bcel;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.ConstantPool;
 
@@ -55,7 +55,7 @@ public class AnnotationAttribute extends CustomAttribute {
     public AnnotationAttribute(int name_index, int length, ConstantPool constant_pool,
                                boolean visible, int initialNumAnnotations)
     {
-        super(Constants.ATTR_UNKNOWN, name_index, length, constant_pool);
+        super(Const.ATTR_UNKNOWN, name_index, length, constant_pool);
         this.visible = visible;
         annotations = new ArrayList<Annotation>(initialNumAnnotations);
     }
@@ -121,7 +121,7 @@ public class AnnotationAttribute extends CustomAttribute {
 
     @Override
     public Attribute copy(ConstantPool _constant_pool) {
-        AnnotationAttribute attribute = new AnnotationAttribute(name_index, length, _constant_pool,
+        AnnotationAttribute attribute = new AnnotationAttribute(getNameIndex(), getLength(), _constant_pool,
                 visible, annotations.size());
         for (Annotation a : annotations) {
             attribute.addAnnotation(a.copy());

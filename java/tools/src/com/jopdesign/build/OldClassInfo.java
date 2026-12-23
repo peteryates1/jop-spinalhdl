@@ -46,7 +46,10 @@ import java.util.Set;
 /**
  * The new version of ClassInfo
  * @author Martin Schoeberl
- * @deprecated
+ * <p>Part of JOPizer's class model, the only one the linker has. It was marked
+ * deprecated in favour of {@code com.jopdesign.common}, but JOPizer was never
+ * ported, so the mark came off in status item 213, where the tools build
+ * started refusing deprecated calls.
  */
 public class OldClassInfo implements Serializable {
 	

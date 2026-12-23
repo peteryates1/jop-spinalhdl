@@ -353,8 +353,8 @@ one item per step, opened when the step starts.
 
 ### Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
 
-**Current state (2026-12-23): stages 1 and 2 done; stage 3 (no deprecated
-calls) next.** Step 1 of the platform plan.
+**Current state (2026-12-23): stages 1-3 done; stage 4 (version 52 and
+`-target 8`) next.** Step 1 of the platform plan.
 - **Stage 1:** the A/B check, `.github/scripts/check-linker-ab.sh`. It links 31
   inputs with a revision's linker and the working tree's, and compares 2385
   files byte for byte. It was proved red twice.
@@ -365,8 +365,12 @@ calls) next.** Step 1 of the platform plan.
     would otherwise bypass.
   - `TransitiveHull` avoids a BCEL 6 bug: `ClassSet.add` returns the inverse.
 - **Checks:** the six differentials pass.
-- **Next:** 201 deprecations remain, 123 of them BCEL 6's and 78 in JOP's old
-  model.
+- **Stage 3:** no deprecated calls are left. BCEL 6's 123 were ported.
+  - The 78 on JOP's old class model went another way: that model is all of
+    JOPizer (6806 lines), not a leftover, so its marks came off.
+  - The tools build now runs `-Xlint:deprecation -Werror`, proved red, and
+    builds clean on JDK 17 and 21.
+  - A/B against stage 2: everything identical.
 
 Why: javac 12+ cannot target 6 and Eclipse 4.33+ accepts only 8 and up. Every
 runtime and app build still needs a JDK 8, because the linker accepts class

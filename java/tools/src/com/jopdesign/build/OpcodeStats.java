@@ -20,7 +20,7 @@ package com.jopdesign.build;
 import java.io.PrintWriter;
 import java.util.Arrays;
 
-import org.apache.bcel.Constants;
+import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Code;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.InstructionHandle;
@@ -174,8 +174,8 @@ public class OpcodeStats extends AppVisitor {
 			if (counts[op] == 0) {
 				continue;
 			}
-			String name = (op < Constants.OPCODE_NAMES.length)
-					? Constants.OPCODE_NAMES[op] : "(unknown)";
+			String name = (op < Const.OPCODE_NAMES_LENGTH)
+					? Const.getOpcodeName(op) : "(unknown)";
 			out.println(pad(hex(op), 8) + pad(name, 21) + counts[op]);
 		}
 		out.flush();
