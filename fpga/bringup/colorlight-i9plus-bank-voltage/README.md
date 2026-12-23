@@ -45,22 +45,42 @@ and returns at the next power cycle.
 
 ## Where to probe
 
-Meter ground: a joystick socket's pin 8, SRAM U3 pin 9 or 25, or SODIMM 157,
-158, 199 or 200.
+On this base board the SRAM sits under the module, and only the SODIMM socket's
+odd row, on the side away from the module, can be reached. The practical points:
+
+| Bank | Probe |
+|---|---|
+| 14 | SODIMM 171 (any odd pin 161-179) |
+| 15 | SODIMM 191 (any odd pin 185-195) |
+| 34 | Joystick socket J6 (joystick 1), pins 2, 3, 4, 5 |
+| 35 | Joystick socket J7 (joystick 2), pins 1-6, 9; J6 pins 1, 6, 9 |
+| 16 | Not reachable: only even SODIMM 180-198, and the module LED (A18) |
+| 0 | JTAG connector J2 pin 5 (TDO), with `vcco0.sh`: see below |
+
+Meter ground: pin 8 of either joystick socket, or J2 pin 1. Pin 7 of either
+joystick socket is the base board's 3V3, a reference.
+
+Finding the odd-row pins: counting in from the pin-199 end, 199 is ground, then
+come 20 toggled pins (197 down to 159: 8 of bank 15, then 12 of bank 14), then
+157, ground. The odd pins just past it, 125-155, are the RP2040 stamp's and hold
+steady. Every neighbour of a pin in the ranges above is in the same bank and
+toggles with it, so a large probe touching two pins still reads the bank. Avoid
+197 and 159, next to ground, and 181 and 183, where the banks meet.
+
+### Every toggled pin
+
+For another carrier, where more can be reached:
 
 | Bank | SRAM U3 pins | Joystick sockets | SODIMM pins free on the base board |
 |---|---|---|---|
 | 14 | 4, 6, 7, 10-13, 22, 23, 26-30 | none | odd 159-181 |
 | 15 | 14-21 | none | even 160-178, odd 183-197 |
 | 16 | none | none | even 180-198 |
-| 34 | 1, 3, 31 | J6 (joystick 1) pins 2, 3, 4, 5 | odd 41, 45, 47, 57-67, 73, 75, 77, 81, 85-93, 97, 101, 103, 113, 119-123 |
-| 35 | 2, 32 | J6 pins 1, 6, 9; J7 (joystick 2) pins 1-6, 9 | 43 (odd), 68 (even) |
+| 34 | 1, 3, 31 | J6 pins 2, 3, 4, 5 | odd 41, 45, 47, 57-67, 73, 75, 77, 81, 85-93, 97, 101, 103, 113, 119-123 |
+| 35 | 2, 32 | J6 pins 1, 6, 9; J7 pins 1-6, 9 | 43 (odd), 68 (even) |
 
-The base board's SRAM and joystick nets are all on even SODIMM pins. Bank 16
-reaches only even pins 180-198, and nothing on the base board.
-
-Pins that are not toggled serve as references: U3 pins 8 and 24, and pin 7 of
-J6 and J7, are the base board's 3V3. U3 pin 5 (CE#) sits at 3V3 through R23.
+The base board's SRAM and joystick nets are all on even SODIMM pins. U3 pins 8
+and 24 are the base board's 3V3; U3 pin 5 (CE#) sits at 3V3 through R23.
 
 The full list, with each pin's ball, bank, SODIMM row and base-board net, is the
 port list in `BankVoltage.v`. It was generated once from
@@ -70,9 +90,15 @@ data) and the base board's netlist of 2026-10-10.
 ## Not covered by the bitstream
 
 - **Bank 0 (configuration).** Its pins are dedicated, and on this base board the
-  RP2040 stamp drives the JTAG lines, so a pull-up reading would be the stamp's.
-  The way in: leave the TAP in Shift-DR with TDI high. TDO is then driven by
-  the FPGA, at VCCO_0, and the meter reads it on the JTAG connector J2.
+  RP2040 stamp drives the JTAG lines. At rest the FPGA leaves TDO undriven, and
+  the meter reads a pull-up (3.20 V here), not VCCO_0. `vcco0.sh` puts the TAP in
+  BYPASS and shifts ones for about 40 s, then zeros for about 40 s: the FPGA
+  drives TDO high, at VCCO_0, then low. The low phase proves the FPGA, not the
+  pull-up, holds the line. Probe J2 pin 5 against pin 1 and run:
+
+  ```
+  ./vcco0.sh colorlight-db
+  ```
 - **CFGBVS** is a ball under the chip. It can only be inferred: with VCCO_0 at
   2.5 or 3.3 V it must be tied to VCCO_0.
 - **The 25 MHz oscillator's output level.** Probe the four pads of the
@@ -84,7 +110,14 @@ data) and the base board's netlist of 2026-10-10.
 
 ## Results
 
+High readings in volts, multimeter, 2026-12-23. Bank 0 is TDO driven high by
+`vcco0.sh`; driven low it read 0.016 V.
+
 | Module | Bank 14 | Bank 15 | Bank 16 | Bank 34 | Bank 35 | Bank 0 | Oscillator supply | Base board 3V3 |
 |---|---|---|---|---|---|---|---|---|
-| V6.1 | | | | | | | | |
-| V6.0 | | | | | | | | |
+| V6.1 | | | not reachable | | | | | |
+| V6.0 | 3.3 | 3.3 | not reachable | 3.3 | 3.3 | 3.33 | | 3.31 |
+
+So on the V6.0 every reachable bank is 3.3 V, and CFGBVS is tied to VCCO_0. That
+matches what the i9+ designs here declare (`CFGBVS VCCO`, `CONFIG_VOLTAGE 3.3`,
+`LVCMOS33`).
