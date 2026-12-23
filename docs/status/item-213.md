@@ -1,8 +1,38 @@
-# Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
+# Item 213 — ~~The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8~~ — CLOSED 2026-12-23: the linker on BCEL 6.14.1 reads version 52; the runtime and apps compile with the host's javac at `-target 8`; no JDK 8 anywhere
+
+Moved out of `docs/current-status.md` on 2026-12-23 when it closed ([item 155](../current-status.md#item-155)): its entry in the index is [item 213](../current-status.md#item-213).
 
 Opened 2026-12-23 as step 1 of the platform plan
 ([platform-roles-and-generic-layer.md](../architecture/platform-roles-and-generic-layer.md#the-plan)).
-Summary and current state: [item 213](../current-status.md#item-213).
+
+> **CLOSED 2026-12-23.** Five stages, each on main behind its check:
+>
+> 1. `check-linker-ab.sh` links 31 inputs with two linkers and compares 2385
+>    files byte for byte. It was proved red twice, and showed the linker is
+>    deterministic under identity hashing.
+> 2. JOPizer and PreLinker run on BCEL 6.14.1. All 31 images are
+>    byte-identical to BCEL 5.2's.
+>    - `Bcel5Attributes` keeps JOP's attribute readers working.
+>    - `TransitiveHull` avoids BCEL 6's inverted `ClassSet.add`.
+> 3. No deprecated calls are left, and `-Xlint:deprecation -Werror` keeps it
+>    so. JOP's old class model is all of JOPizer, so its marks came off; it
+>    was not ported.
+> 4. The runtime and apps compile with the host's javac at `-source 8
+>    -target 8`, with an empty boot class path. The linker reads version 52
+>    and refuses `invokedynamic` by name.
+>    - JDK 8's `rt.jar` had been supplying three annotation types; the
+>      runtime now declares them.
+>    - Images change only by javac 9+'s bytecode (DoAll 23 words smaller).
+>      CI's JDK 17 and JDK 21 build the same image.
+>    - Every CI job that runs an image passed, and DoAll passed 68 of 68 on
+>      the EP4CGX150 with timing met.
+> 5. JDK 8 is gone from CI and from `setup/host.toml`. A cold clone with only
+>    JDK 21 builds and passes.
+>
+> Guard: `.github/scripts/check-target-javac.sh` (`make check-build`), the
+> tools' `-Xlint:deprecation -Werror`, and `.github/scripts/check-linker-ab.sh`
+> (by hand, for linker refactors). The summary this item had in `current-status.md` is folded
+> into the stage sections below.
 
 ---
 
@@ -396,7 +426,31 @@ byte-identical until stage 4.
   is +0.088 ns, over the 63 entries of its timing summary. The image is 75738
   words, against 75761 then: the same 23-word drop as on ep4cgx150Serial.
 
-Next: stage 5, remove JDK 8 from CI, `setup/host.toml` and the docs.
+### Stage 5, no JDK 8: done 2026-12-23
+
+- **CI.** `readme-walkthrough`, `jvm-suite-sims` and `card-table-tests` each
+  lost their JDK 8 step. The first two also lost a second "JDK 17" step that
+  existed only to restore 17 after it. Seven `TARGET_JDK_HOME` step
+  environments went too. Every job that builds Java now sets up JDK 17 alone.
+  - `simulation-tests` still leaves out the three suites that load
+    `Smallest/HelloWorld.jop`. Its comment blamed JDK 6. It now says that
+    they need only a build step, since JDK 17 builds the apps.
+- **The setup.** `setup/host.toml`'s `[jdk]` table, which named JDK 8 and 17,
+  is gone; nothing had read it since stage 4. `host.mk` and
+  `docs/build-structure.md` no longer name `TARGET_JDK_HOME`.
+  `test_jop_setup.py` keeps a `[jdk] "8"` entry as fixture data for the
+  generic lookup; it names no real JDK.
+- **Check: a cold clone of c8ad15a5** with only JDK 21 on the path, and with
+  `TARGET_JDK_HOME` and `JAVA_HOME` unset:
+  - the README walk-through, steps 1-8, from the microcode to the two-core
+    GC sim;
+  - DoAll built, and 68 of 68 on JopSim;
+  - SpOvWrap on the RTL (`JopJvmTestsBramSim`), "StackOverflowError
+    reported";
+  - `make check-build`.
+
+  No log names a JDK 8 or `-target 1.6`, and all 378 of DoAll's classes are
+  version 52.
 
 ## Done when
 
@@ -411,6 +465,10 @@ The guards are the A/B check, `-Xlint:deprecation -Werror`, and
 
 ## Open questions
 
+- **The HelloWorld suites in CI.** `JopCoreTest`, `JopCoreWithSdramTest` and
+  `JopFileLoaderSpec` (10 tests, passing here) load `Smallest/HelloWorld.jop`
+  and run in no CI job. JDK 6 was the reason they were left out; now they
+  need only a build step in `simulation-tests`. Not done here.
 - **Java 8 language features stay with step 5.** Lambdas and method
   references need linker work. Default and static interface methods already
   ran correctly in JopSim (stage 4); turning that into support needs a test in

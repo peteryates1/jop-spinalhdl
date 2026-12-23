@@ -374,6 +374,8 @@ each item links back here. Steps are detailed in their item when they start.
   new linker, while still at `-target 1.6`.
 - **Unblocks:** [item 179](../current-status.md#item-179)'s inliner and step 5's
   lambdas.
+- **Done 2026-12-23**, all five conditions met; item 213 is closed. The A/B
+  check (`check-linker-ab.sh`) stays for later linker refactors.
 
 ### Step 2 -- boards as their own concern
 
