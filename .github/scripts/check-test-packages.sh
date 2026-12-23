@@ -9,6 +9,11 @@
 # their Java since e79caf5d (2026-12-08) and nothing said so. Green once both
 # were added to the unit job's testOnly list. Red again with jop.io.* removed
 # from that list (a package dropped by an edit, not only one never added).
+# PROVED RED 2026-12-23 (status item 213's follow-up): jop.utils's exclusion
+# removed before ci.yml ran it -- "jop.utils is in no CI testOnly filter";
+# green once jop.utils.* joined the unit job. The named-suite check: ci.yml's
+# JopCoreWithSdramTest misspelt, then a runMain's JopCardMarkSim -- each
+# "no class or object ... is declared"; green with both restored.
 #
 # EVERY TEST PACKAGE RUNS IN CI, OR IS EXCLUDED BY NAME WITH A REASON.
 #
@@ -23,8 +28,7 @@ ci=.github/workflows/ci.yml
 
 # Packages CI deliberately does not run, and why. Each must still exist.
 declare -A EXCLUDED=(
-  [system]="loads gitignored Java images (build/<config>/java); its sims run as runMain steps"
-  [utils]="JopFileLoaderSpec loads a gitignored HelloWorld.jop"
+  [system]="its sims run as runMain steps; JopCoreTest and JopCoreWithSdramTest are named in the unit job"
 )
 
 filters=$(command grep -oE 'testOnly[^"]*' "$ci" | tr ' ' '\n' | command grep -oE '^jop\.[a-z0-9_]+\.\*$' | sort -u)
@@ -44,5 +48,23 @@ for pkg in "${!EXCLUDED[@]}"; do
   [ -d "spinalhdl/src/test/scala/jop/$pkg" ] || { echo "FAIL: excluded package jop.$pkg no longer exists -- drop it from EXCLUDED"; fail=1; }
 done
 
+# A SUITE NAMED IN CI MUST EXIST. A filter may name one suite rather than a
+# package (the unit job names two from the excluded jop.system), and sbt runs
+# whatever matches: a renamed or deleted suite drops out with exit 0 and,
+# while anything else matches, no "No tests to run" either. So every
+# jop.<package>.<Class> on a non-comment line of ci.yml -- testOnly names and
+# runMain mains alike -- must be declared in that package's sources.
+named=$(command grep -vE '^\s*#' "$ci" | command grep -oE 'jop\.[a-z0-9_]+\.[A-Z][A-Za-z0-9_]*' | sort -u)
+m=0
+while IFS= read -r q; do
+  [ -n "$q" ] || continue
+  pkg=${q#jop.}; cls=${pkg#*.}; pkg=${pkg%%.*}
+  m=$((m + 1))
+  command grep -rqE "(class|object|trait) $cls([^A-Za-z0-9_]|\$)" \
+      spinalhdl/src/test/scala/jop/"$pkg" spinalhdl/src/main/scala/jop/"$pkg" 2>/dev/null ||
+    { echo "FAIL: $ci names $q, and no class or object $cls is declared in jop.$pkg"; fail=1; }
+done <<< "$named"
+
 [ $fail -eq 0 ] || exit 1
-echo "  $n test packages: each runs in a CI testOnly filter, or is excluded by name (${!EXCLUDED[*]})"
+echo "  $n test packages: each runs in a CI testOnly filter, or is excluded by name (${!EXCLUDED[*]});" \
+     "the $m jop classes ci.yml names all exist"

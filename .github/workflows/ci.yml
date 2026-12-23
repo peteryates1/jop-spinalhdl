@@ -468,14 +468,19 @@ jobs:
       - name: Mark the sim models' start
         run: .github/scripts/sim-model-cache.sh start
 
-      # jop.system.* and jop.utils.* are deliberately NOT here: JopCoreTest,
-      # JopCoreWithSdramTest and JopFileLoaderSpec all load
-      # Smallest/HelloWorld.jop, a gitignored build artifact under build/<config>/java.
-      # This job does not build the Java apps, so those three would fail here
-      # while passing locally. Since item 213 (2026-12-23) the apps need only
-      # this job's JDK 17, so adding them takes a build step, not another JDK.
-      # Adding the packages wholesale is exactly the mistake that broke this
-      # job once.
+      # JopCoreTest, JopCoreWithSdramTest (jop.system) and JopFileLoaderSpec
+      # (jop.utils) load Smallest/HelloWorld.jop, a gitignored build artifact
+      # under build/<config>/java, so this job builds it first, in SimApp's
+      # default preset. They ran in no CI job until 2026-12-23: the apps needed
+      # a JDK 8 until item 213. jop.system.* stays out as a PACKAGE -- its
+      # sims run as runMain steps elsewhere -- so these two are named; adding
+      # that package wholesale is exactly the mistake that broke this job once.
+      - name: Build HelloWorld.jop for the suites that load it
+        run: |
+          make -C java tools runtime
+          make -C java/apps/Smallest
+          ls -l build/ep4cgx150Serial/java/apps/Smallest/HelloWorld.jop
+
       # The hardware layer's suites (package hw) are another sbt project's,
       # which root's testOnly does not reach, so they run first under their
       # own -- and its "No tests to run" fails the check below like root's.
@@ -485,7 +490,7 @@ jobs:
       # Both read only tracked files. A NEW test package needs adding here.
       - name: Run simulation tests
         run: |
-          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* jop.net.* jop.setup.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
+          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* jop.net.* jop.setup.* jop.utils.* jop.system.JopCoreTest jop.system.JopCoreWithSdramTest -- -u target/scalatest-reports" 2>&1 | tee suite.log
           exit ${PIPESTATUS[0]}
 
       # THE FILTER MATCHING NOTHING EXITS 0 -- status item 111.

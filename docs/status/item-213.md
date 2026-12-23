@@ -485,10 +485,16 @@ The guards are the A/B check, `-Xlint:deprecation -Werror`, and
 
 ## Open questions
 
-- **The HelloWorld suites in CI.** `JopCoreTest`, `JopCoreWithSdramTest` and
-  `JopFileLoaderSpec` (10 tests, passing here) load `Smallest/HelloWorld.jop`
-  and run in no CI job. JDK 6 was the reason they were left out; now they
-  need only a build step in `simulation-tests`. Not done here.
+- **The HelloWorld suites in CI: done 2026-12-23, after closing.**
+  `JopCoreTest`, `JopCoreWithSdramTest` and `JopFileLoaderSpec` load
+  `Smallest/HelloWorld.jop` and had run in no CI job. JDK 6 was the reason.
+  - `simulation-tests` now builds the image, then runs `jop.utils.*` and the
+    two `jop.system` suites by name. Run from `ci.yml` here: 1109 tests,
+    against 1099 before.
+  - `check-test-packages.sh` no longer excludes `jop.utils`. It also fails
+    when `ci.yml` names a `jop.*` class that no source declares, because a
+    renamed suite drops out of a named filter with exit 0. It was proved red
+    on both.
 - **Java 8 language features stay with step 5.** Lambdas and method
   references need linker work. Default and static interface methods already
   ran correctly in JopSim (stage 4); turning that into support needs a test in
