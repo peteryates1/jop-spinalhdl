@@ -12,8 +12,9 @@ layers of [board-instances.md](board-instances.md).
 
 - **The Java 6 toolchain is going.** javac stopped producing `-target 6` in JDK
   12 and `-target 7` in JDK 20; Eclipse 4.33 (2024) accepts `--source`,
-  `--target` and `--release` only from 8 up. Every app build here still needs a
-  separate JDK 8 (`TARGET_JDK_HOME`) to compile at `-target 1.6`.
+  `--target` and `--release` only from 8 up. Until item 213's stage 4
+  (2026-12-23), every app build here needed a separate JDK 8
+  (`TARGET_JDK_HOME`) to compile at `-target 1.6`.
 - **Starting should be easy.** The owner spent years getting JOP running; a new
   user should get from a clone to a running program quickly.
 - **The board layer should serve more than JOP.** The goal is "like LiteX, but
@@ -285,8 +286,10 @@ the peripheral and memory layers would be shaped by JOP alone.
   Java 6 source, and a version-52 reader also reads version-50 files.
 - **The first step is the class-file reader.** JOPizer used BCEL 5.2, which
   predates class-file versions 51 and 52. It moved to BCEL 6 with `-target 1.6`
-  images unchanged ([item 213](../current-status.md#item-213), 2026-12-23); next
-  is building at `-target 8`.
+  images unchanged, and the runtime and apps now compile at `-target 8` with
+  the host's javac ([item 213](../current-status.md#item-213), 2026-12-23).
+  Default and static interface methods already link, and four dispatch cases
+  ran correctly in JopSim; no suite test covers them yet.
   Item 179's inliner should be built on the new reader. Pass order: translate
   lambdas, build the class hierarchy (with default methods), devirtualise,
   inline.

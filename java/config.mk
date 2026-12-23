@@ -158,6 +158,29 @@ JOPA_JAR    := $(COMMON_TOOLS_OUT)/jopa.jar
 # Every source directory javac must see, generated code included.
 TARGET_SRCS := $(RUNTIME_SRCS) $(GEN_SRC)
 
+# THE TARGET JAVAC (item 213, stage 4). The runtime and every app are compiled
+# by the host's own javac, the JDK that also runs the tools, at Java 8:
+#
+#   -source 8 -target 8  class-file version 52, the newest the linker accepts.
+#                        javac's --release 8 cannot be used: it refuses a boot
+#                        class path, and the next flag needs one.
+#   -bootclasspath ''    NO platform classes. JOP's runtime sources are the
+#                        whole Java library the target code sees, so a class or
+#                        method JOP lacks fails the compile. With JDK 8's rt.jar
+#                        on this path (until 2026-12-23) javac could take the
+#                        JDK's copy instead: java.lang.Override, Deprecated and
+#                        SuppressWarnings came from there unnoticed.
+#   -encoding UTF-8      the sources are UTF-8, and some string literals that
+#                        reach the image are not ASCII; without it the host
+#                        locale decides.
+#   -Xlint:-options      JDK 21 calls source and target 8 obsolete.
+#
+# Until stage 4 a separate JDK 8 (TARGET_JDK_HOME) compiled the target code at
+# -target 1.6, because the linker read only Java 6 class files. TARGET_JAVAC=
+# still selects another javac, for a comparison.
+TARGET_JAVAC ?= javac
+TARGET_JAVAC_FLAGS := -source 8 -target 8 -bootclasspath '' -encoding UTF-8 -Xlint:-options
+
 # ---------------------------------------------------------------------------
 # THE APP BUILD RUNS JOPizer FROM A JAR IT NEVER BUILDS — status item 140.
 #

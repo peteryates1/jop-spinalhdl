@@ -353,8 +353,8 @@ one item per step, opened when the step starts.
 
 ### Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
 
-**Current state (2026-12-23): stages 1-3 done; stage 4 (version 52 and
-`-target 8`) next.** Step 1 of the platform plan.
+**Current state (2026-12-23): stages 1-4 done; stage 5 (JDK 8 out of CI and
+the setup) next.** Step 1 of the platform plan.
 - **Stage 1:** the A/B check, `.github/scripts/check-linker-ab.sh`. It links 31
   inputs with a revision's linker and the working tree's, and compares 2385
   files byte for byte. It was proved red twice.
@@ -371,10 +371,21 @@ one item per step, opened when the step starts.
   - The tools build now runs `-Xlint:deprecation -Werror`, proved red, and
     builds clean on JDK 17 and 21.
   - A/B against stage 2: everything identical.
+- **Stage 4:** the runtime and apps compile with the host's javac at
+  `-source 8 -target 8`, with an empty boot class path (`java/config.mk`).
+  The linker reads version 52 and refuses `invokedynamic` by name.
+  - JDK 8's `rt.jar` had been supplying `Override`, `Deprecated` and
+    `SuppressWarnings`; the runtime now declares them.
+  - The images change only because javac 9+ emits different bytecode (DoAll
+    is 23 words smaller). CI's JDK 17 and this host's JDK 21 build the same
+    image.
+  - Guard: `check-target-javac.sh`, proved red four ways.
+  - Checks: every CI job that runs an image passes, all six differentials
+    included, and DoAll passes 68 of 68 on the EP4CGX150 with timing met.
 
-Why: javac 12+ cannot target 6 and Eclipse 4.33+ accepts only 8 and up. Every
-runtime and app build still needs a JDK 8, because the linker accepts class
-files only up to version 50 (`AppInfo`) until stage 4. Decided (owner): BCEL 6,
+Why: javac 12+ cannot target 6 and Eclipse 4.33+ accepts only 8 and up. Until
+stage 4, every runtime and app build needed a JDK 8, because the linker
+accepted class files only up to version 50 (`AppInfo`). Decided (owner): BCEL 6,
 the deprecated calls fixed in the same change, on main. JDK 21's javac already
 compiles the whole runtime at `-source 8 -target 8` from JOP's sources, with an
 empty boot class path.

@@ -2041,7 +2041,7 @@ java/runtime/src/jdk/           # JDK classes adapted for JOP
 - Remove threading assumptions that don't match JOP's cooperative scheduling
 - Remove `SecurityManager` checks (JOP has no security manager)
 - Ensure all classes pass through JOPizer without `invokedynamic` or other unsupported bytecodes
-- Class file version: must compile with `-source 1.6 -target 1.6`
+- Class file version: compiled with `-source 8 -target 8` (item 213; was `-source 1.6 -target 1.6`)
 - Test incrementally: add one package at a time, verify with JVM test suite
 
 **Priority order** for JDK packages:
@@ -2108,7 +2108,7 @@ generate-runtime:
     cd java && make runtime SYSTEM=qmtech-serial
 ```
 
-The build collects source paths from all resolved modules, compiles with `javac6 -source 1.6 -target 1.6`, and produces a board-specific runtime. Different board configs produce different JARs — a CYC5000 without Ethernet gets no `EthMac.java`, no `Networking` module, smaller .jop file.
+The build collects source paths from all resolved modules, compiles with the host's javac at `-source 8 -target 8` (item 213), and produces a board-specific runtime. Different board configs produce different JARs — a CYC5000 without Ethernet gets no `EthMac.java`, no `Networking` module, smaller .jop file.
 
 ### Heterogeneous core considerations
 

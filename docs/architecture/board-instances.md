@@ -81,8 +81,8 @@ The two Atari-800 base boards, as instances:
 - **That generated layer is the board support package.** It holds the
   instance's hardware constants and the libraries its fitted parts allow,
   e.g. the net stack only where Ethernet is fitted. An app that needs a part
-  the instance lacks fails to build. The JDK is NOT per board: the linker
-  needs Java 6 class files everywhere (until item 213's stage 4).
+  the instance lacks fails to build. The JDK is NOT per board: the host's
+  javac compiles every image at `-target 8` (item 213).
 
 ## Network
 

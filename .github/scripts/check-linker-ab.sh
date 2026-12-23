@@ -39,6 +39,9 @@
 # Usage: check-linker-ab.sh [<rev>]
 #   Outputs land in build/linker-ab/; an input's are kept only if it differs,
 #   or always with KEEP=1. Takes about seven minutes.
+#   A <rev> before item 213's stage 4 cannot be a reference: the inputs are
+#   compiled at -target 8 now, and that linker refused class-file version 52,
+#   so every input fails at its reference link.
 # ---------------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2

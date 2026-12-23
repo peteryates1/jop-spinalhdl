@@ -48,6 +48,7 @@ import org.apache.bcel.Const;
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ClassFormatException;
 import org.apache.bcel.classfile.ClassParser;
+import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantPool;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.generic.ClassGen;
@@ -1571,16 +1572,59 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
         JavaClass javaClass = new ClassParser(is, className).parse();
         is.close();
         Bcel5Attributes.downgrade(javaClass);
-
-        if (javaClass.getMajor() > 50) {
-            // TODO this requires some work: Java 7 introduces new Attributes (must be parsed correctly and
-            //      handled by the UsedCodeFinder etc), new constantpool entry types a new invokedynamic
-            //      instruction (requires patching of BCEL code similar to Classpath and InstructionFinder)
-            throw new JavaClassFormatError
-                    ("Classfiles with versions 51.0 (Java 7) and above are currently not supported!");
-        }
+        checkClassFileVersion(javaClass);
 
         return new ClassInfo(new ClassGen(javaClass));
+    }
+
+    /** The newest class-file version the linker reads: 52, Java 8. */
+    public static final int MAX_CLASS_FILE_MAJOR = 52;
+
+    /**
+     * Accepts class files up to version 52 (Java 8), the target javac's output
+     * since item 213 stage 4; until then the limit was 50.
+     * <p>
+     * What versions 51 and 52 add is refused by what it is, not by version:
+     * <ul>
+     * <li>The constant-pool entries of invokedynamic (MethodHandle, MethodType,
+     *     InvokeDynamic; Dynamic, Module and Package come later). JOP has no
+     *     invokedynamic. javac emits them at -target 8 only for lambdas and
+     *     method references, which do not compile against JOP's runtime anyway
+     *     (it has no java.lang.invoke), so they arrive only in a class file
+     *     compiled elsewhere.</li>
+     * <li>New attributes, such as MethodParameters, are turned into unknown
+     *     attributes by {@link Bcel5Attributes#downgrade}, as before; the linker
+     *     reads none of them.</li>
+     * </ul>
+     */
+    private static void checkClassFileVersion(JavaClass javaClass) {
+        if (javaClass.getMajor() > MAX_CLASS_FILE_MAJOR) {
+            throw new JavaClassFormatError("Class " + javaClass.getClassName()
+                    + " has class-file version " + javaClass.getMajor() + "." + javaClass.getMinor()
+                    + "; the linker reads " + MAX_CLASS_FILE_MAJOR + " (Java 8) and older."
+                    + " Compile with -source 8 -target 8.");
+        }
+        // The raw array: BCEL 6's getConstant(i) throws on the empty slot after
+        // a long or a double, where the array holds null.
+        Constant[] pool = javaClass.getConstantPool().getConstantPool();
+        for (int i = 1; i < pool.length; i++) {
+            Constant c = pool[i];
+            if (c == null) continue;
+            switch (c.getTag()) {
+                case Const.CONSTANT_MethodHandle:
+                case Const.CONSTANT_MethodType:
+                case Const.CONSTANT_Dynamic:
+                case Const.CONSTANT_InvokeDynamic:
+                case Const.CONSTANT_Module:
+                case Const.CONSTANT_Package:
+                    throw new JavaClassFormatError("Class " + javaClass.getClassName()
+                            + " has a " + Const.getConstantName(c.getTag())
+                            + " constant (entry " + i + "): it uses invokedynamic"
+                            + " (a lambda or a method reference), which JOP cannot run.");
+                default:
+                    break;
+            }
+        }
     }
 
     private boolean checkClassExists(String className) {

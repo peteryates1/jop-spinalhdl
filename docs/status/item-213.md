@@ -273,7 +273,130 @@ byte-identical until stage 4.
 - **A/B against c6ed3476:** 31 inputs and 2385 files identical, each
   repeatable under `-XX:hashCode=2`.
 
-Next: stage 4, version 52 and `-target 8`.
+### Stage 4, version 52 and `-target 8`: done 2026-12-23
+
+- **The compile.** `java/config.mk` now holds the target javac for the
+  runtime and all eight app Makefiles:
+  - `TARGET_JAVAC ?= javac`, which is the host's javac, the JDK that runs the
+    tools;
+  - `TARGET_JAVAC_FLAGS := -source 8 -target 8 -bootclasspath '' -encoding
+    UTF-8 -Xlint:-options`.
+
+  The nine Makefiles lost their `TARGET_JDK_HOME` lines and their
+  `include host.mk`, which nothing else there used.
+  - The empty boot class path means JOP's runtime is the whole library javac
+    sees. javac 8, 17 and 21 all stop at "Unable to find package java.lang"
+    when nothing supplies it, so none of them falls back to the JDK.
+  - `-encoding UTF-8`: 71 target sources are UTF-8 with non-ASCII bytes, some
+    in string literals that reach the image, so the host locale no longer
+    decides.
+  - The runtime's `.built` stamp now also depends on `config.mk` and its own
+    Makefile, so a flag change recompiles it. Before, the runtime said "nothing
+    to be done" and kept JDK 8's classes.
+- **What `rt.jar` had been supplying: three annotation types.** With the empty
+  boot path, DoAll's compile failed with 12 "cannot find symbol" errors on
+  `java.lang.Override`, `Deprecated` and `SuppressWarnings`, used by
+  `BigInteger`, `BigDecimal`, `Arrays` and `Collections`. JOP's runtime now
+  declares them, written fresh under the project's licence, with the JDK's
+  retention: `Override` and `SuppressWarnings` at source, `Deprecated` at
+  runtime. None reaches an image or PreLinker's output, because a class file
+  names an annotation only by a descriptor string. Nothing else was missing.
+- **The linker.** `AppInfo` reads class-file versions up to 52. The check now
+  refuses, by name, the constant-pool entries `invokedynamic` needs
+  (MethodHandle, MethodType, InvokeDynamic; Dynamic, Module and Package come
+  later), and versions above 52.
+  - Red first: DoAll compiled at `-target 8` stopped at "Classfiles with
+    versions 51.0 (Java 7) and above are currently not supported!"
+  - A lambda cannot be compiled against JOP's runtime, which has no
+    `java.lang.invoke`: javac stops with "class file for
+    java.lang.invoke.MethodHandles not found". Compiled against the JDK and
+    linked, it is refused: "Class test.Lam has a CONSTANT_InvokeDynamic
+    constant (entry 7): it uses invokedynamic ... which JOP cannot run."
+  - With the check turned off, stage 2's visitor guard still stops it, but its
+    message blames `Bcel5Attributes`. So the check is the clearer first line,
+    not the only one.
+  - BCEL 6's `ConstantPool.getConstant(i)` throws on the empty slot after a
+    long or double, so the check reads the raw array.
+  - New attributes need nothing new: `Bcel5Attributes.downgrade` makes them
+    unknown, as before. JDK 21 writes `MethodParameters` (56 in DoAll's
+    classes) on inner-class constructors and enum `valueOf`, where javac marks
+    parameters as mandated; JDK 17 does not. It changes no image.
+- **What changes the image** (DoAll, ep4cgx150Serial):
+
+  | javac, flags | words | image |
+  |---|---|---|
+  | JDK 8, `-target 1.6`, `rt.jar` (before) | 75760 | reference |
+  | JDK 8, the new flags | 75760 | identical |
+  | JDK 17, the new flags (CI) | 75737 | differs |
+  | JDK 21, the new flags (this host) | 75737 | identical to JDK 17's |
+
+  - So version 52, the empty boot path and the annotation types change
+    nothing. The change is javac 8 against javac 9 or later, which emit
+    different bytecode for the same source:
+    - 29 redundant `checkcast`s dropped, all in `Arrays`;
+    - an enum's `values()` array built in a `$values()` helper
+      (`ElementType`, `RetentionPolicy`);
+    - anonymous classes no longer marked `final`. The build pipeline reads
+      no class's `final` flag; its one `isFinal()` call is on static fields;
+    - a different constant-pool order, so 146 `ldc` are the wide `ldc_w`
+      against 67. That alone explains the one moved handler range (in
+      `BigDecimal`) in the method-by-method comparison.
+  - CI (JDK 17) and this host (JDK 21) build the same image.
+  - The JVM that runs the linker: JDK 17 and JDK 21 give the same image words.
+    They differ only in some `//` comments in the `.jop`, because JDK 19
+    changed how `Float` and `Double` print. The JvmTests Makefile said this
+    JVM "sets the image LAYOUT"; that is corrected.
+- **Default and static interface methods already work, in JopSim.** They
+  compile against JOP's runtime and link with no change. Four dispatch cases
+  printed the right values: through the interface, overridden in a subclass,
+  a default overriding a default, and a direct call. No suite test covers
+  them, so this is an observation, not support.
+- **The guard: `check-target-javac.sh`**, in `make check-build`.
+  - It asks each of the nine Makefiles, through `make -n` with `TARGET_JAVAC`
+    set to a sentinel, for the compile it would run. Each must use the
+    sentinel with the whole flag string, and none may run a javac of its own.
+  - Then it compiles a probe with those flags: one naming
+    `java.util.concurrent.ConcurrentHashMap` must fail, and the same probe
+    without that field must compile.
+  - Proved red in a copy of `java/` on four defects, each alone:
+    - the `-bootclasspath ''` deleted;
+    - JDK 8's `rt.jar` as the boot path, the build as it was until today;
+    - one app spelling its own flags;
+    - one app calling `javac` directly.
+- **`check-linker-ab.sh`** cannot take a reference from before this stage: its
+  inputs are version 52 now, and that linker refuses them. Its header says so.
+- **Checks, all passing.** Every `ci.yml` job that builds or runs an image was
+  run here from `ci.yml` itself, each step with its own `env:`.
+  - `card-table-tests`, all three groups:
+    - the six JopSim/RTL differentials (GenBarrierTest with its
+      `RETENTION_FIELDS`, TimerIntTest at both clocks, StackLimitTest,
+      ExcIntTest, ArrayCastTest);
+    - the image-constants check;
+    - tenure drift on the RTL and on JopSim;
+    - the component and SMP sims.
+  - `jvm-suite-sims`, all four entries:
+    - DoAll 68 of 68 on the baseline, the microcode fallbacks and all compute
+      units;
+    - DeepAll 4 of 4;
+    - SpOvAll, SpOvWrap and SpOvTwice;
+    - SmpGcTest on two cores;
+    - DeepAll at 2048 words;
+    - `check-clinit-order.sh`.
+  - `readme-walkthrough`, steps 1-8.
+  - Outside CI:
+    - `make -C java jopsim-doall` (68 of 68), `jopsim-gc`, `jopsim-timer` and
+      `jopsim-smp`;
+    - the three suites that load `Smallest/HelloWorld.jop` (`JopCoreTest`,
+      `JopCoreWithSdramTest`, `JopFileLoaderSpec`), 10 tests. CI leaves them
+      out because they needed JDK 6.
+  - `make check-build`.
+- **Hardware: EP4CGX150 (DB_FPGA), `ep4cgx150DbFull`, DoAll 68 of 68**,
+  2026-12-23. `hw_verify.py` recorded `timing=MET`. The bitstream is the one
+  that passed DoAll on 2026-12-19, and is no older than its RTL. Worst slack
+  is +0.088 ns, over the 63 entries of its timing summary. The image is 75738
+  words, against 75761 then: the same 23-word drop as on ep4cgx150Serial.
+
+Next: stage 5, remove JDK 8 from CI, `setup/host.toml` and the docs.
 
 ## Done when
 
@@ -283,13 +406,16 @@ Next: stage 4, version 52 and `-target 8`.
 - The differentials and a hardware run pass.
 - `TARGET_JDK_HOME` and CI's JDK 8 are gone.
 
-The guard is the A/B check plus `-Xlint:deprecation -Werror`.
+The guards are the A/B check, `-Xlint:deprecation -Werror`, and
+`check-target-javac.sh`.
 
 ## Open questions
 
-- **Java 8 language features stay with step 5.** Lambdas and default methods
-  need linker work. This item only makes the version-52 class files javac emits
-  for Java 6-level source link.
+- **Java 8 language features stay with step 5.** Lambdas and method
+  references need linker work. Default and static interface methods already
+  ran correctly in JopSim (stage 4); turning that into support needs a test in
+  the JVM suite, which runs on the RTL and on hardware. This item only makes
+  the version-52 class files javac emits link.
 - **Beyond 8:** javac 21 already warns that `-source 8` will go. A later target
   (11 or above) needs the linker to handle nest-based access
   (`NestHost`/`NestMembers`) and string concatenation through `invokedynamic`

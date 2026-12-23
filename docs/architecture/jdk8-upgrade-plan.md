@@ -5,8 +5,18 @@ features, and a two-stage boot architecture (bootstrap from flash, load applicat
 SD card).
 
 > **2026-12-23:** written in March 2026; some facts below are dated. The
-> current direction, including the toolchain step that starts Phase A, is
+> current direction is
 > [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md).
+>
+> - **Phase A is done** ([item 213](../current-status.md#item-213), stage 4).
+>   The linker reads class-file version 52 on BCEL 6, the runtime and apps
+>   compile at `-target 8` with the host's javac, and a class that uses
+>   `invokedynamic` is refused by name.
+> - **Phase C may be smaller than estimated.** Default and static interface
+>   methods already link with no PreLinker change. Four dispatch cases gave
+>   the right results in JopSim: through the interface, overridden in a
+>   subclass, a default overriding a default, and a direct call. No suite test
+>   covers them yet.
 
 ## Current State
 

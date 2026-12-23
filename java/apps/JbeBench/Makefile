@@ -12,12 +12,6 @@
 # benchmarks. Upstream's DoAll additionally pulls in a `Jitter` class that lives
 # outside this package, so it is not carried over.
 #
-# JDK 6 for target compilation, system Java for running tools
-# JDK 8's javac compiles the target code; where this host keeps it is the
-# setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
-include ../../../host.mk
-TARGET_JDK_HOME ?= $(call host_tool,jdk,8,TARGET_JDK_HOME)
-TARGET_JAVAC = $(TARGET_JDK_HOME)/bin/javac
 JAVA ?= java
 
 ROOT := ../..
@@ -62,7 +56,7 @@ all: jop
 classes:
 	mkdir -p $(CLASSES_DIR) $(BUILD_DIR)
 	find $(APP_SRC) $(TARGET_SRCS) -name '*.java' $(CONST_EXCLUDE) > $(BUILD_DIR)/sources.txt
-	$(TARGET_JAVAC) -source 1.6 -target 1.6 -d $(CLASSES_DIR) @$(BUILD_DIR)/sources.txt
+	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -d $(CLASSES_DIR) @$(BUILD_DIR)/sources.txt
 
 preprocess: classes
 	mkdir -p $(PP_DIR)

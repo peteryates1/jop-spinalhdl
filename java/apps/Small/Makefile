@@ -2,12 +2,6 @@
 # This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
 # Processor (Martin Schoeberl et al.). Authorship: see the git history.
 
-# JDK 6 for target compilation, system Java for running tools
-# JDK 8's javac compiles the target code; where this host keeps it is the
-# setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
-include ../../../host.mk
-TARGET_JDK_HOME ?= $(call host_tool,jdk,8,TARGET_JDK_HOME)
-TARGET_JAVAC = $(TARGET_JDK_HOME)/bin/javac
 JAVA ?= java
 
 ROOT := ../..
@@ -84,7 +78,7 @@ all: jop
 classes:
 	mkdir -p $(CLASSES_DIR) $(APP_WORK_DIR)
 	find $(BULK_SRCS) -name '*.java' $(CONST_EXCLUDE) > $(APP_WORK_DIR)/sources.txt
-	$(TARGET_JAVAC) -source 1.6 -target 1.6 \
+	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) \
 		-sourcepath $(SRCPATH) \
 		-d $(CLASSES_DIR) \
 		@$(APP_WORK_DIR)/sources.txt $(APP_SRC)/$(APP_PKG)/$(APP_NAME).java

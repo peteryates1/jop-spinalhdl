@@ -2,12 +2,6 @@
 # This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
 # Processor (Martin Schoeberl et al.). Authorship: see the git history.
 
-# JDK 8's javac compiles the target code; where this host keeps it is the
-# setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
-include ../../host.mk
-TARGET_JDK_HOME ?= $(call host_tool,jdk,8,TARGET_JDK_HOME)
-TARGET_JAVAC = $(TARGET_JDK_HOME)/bin/javac
-
 PROJECT_ROOT := ../..
 TARGET_DIR   := .
 include ../config.mk
@@ -35,9 +29,10 @@ SRCPATH := $(subst $() $(),:,$(strip $(GEN_SRC) $(SRC_JOP) $(SRC_JVM) $(SRC_JDK)
 
 all: $(CLASSES_DIR)/.built
 
-$(CLASSES_DIR)/.built: $(shell find src $(GEN_SRC) -name '*.java' 2>/dev/null)
+# The javac flags live in config.mk, so a change there recompiles too.
+$(CLASSES_DIR)/.built: $(shell find src $(GEN_SRC) -name '*.java' 2>/dev/null) ../config.mk Makefile
 	mkdir -p $(CLASSES_DIR)
-	$(TARGET_JAVAC) -source 1.6 -target 1.6 -d $(CLASSES_DIR) \
+	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -d $(CLASSES_DIR) \
 		-sourcepath $(SRCPATH) \
 		$(SRC_JOP)/com/jopdesign/sys/Startup.java
 	touch $@

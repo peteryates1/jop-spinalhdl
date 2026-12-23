@@ -2,29 +2,19 @@
 # This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
 # Processor (Martin Schoeberl et al.). Authorship: see the git history.
 
-# TWO JVMs decide what the .jop image looks like, and both must match CI to
-# reproduce a CI result locally:
+# WHICH JDK decides what the .jop image looks like (measured 2026-12-23 on
+# DoAll, item 213 stage 4):
 #
-#   TARGET_JDK_HOME  javac for the JOP target code. Sets the image SIZE.
-#                    Must still emit -source/-target 1.6: the linker accepts
-#                    only Java 6 class files (item 213, stage 4), and JDK 9
-#                    dropped target 6 — so JDK 8 is the newest usable, not a
-#                    preference. Named for its role, not its version: the old
-#                    JDK6_HOME ended up pointing at a JDK 8 in CI, which is
-#                    exactly the sort of lie that costs an afternoon.
-#   JAVA             runs JOPizer/PreLinker. Sets the image LAYOUT — same size,
-#                    different bytes. CI uses 17.0.19; a stock system java is
-#                    usually newer and produces a different (valid) image.
+#   TARGET_JAVAC  compiles the target code (config.mk; the host's javac). JDK 17
+#                 and JDK 21 give the same image. JDK 8's javac gives a
+#                 different one, 23 words larger: newer javacs drop redundant
+#                 checkcasts, build an enum's values() array in a helper, and
+#                 no longer mark anonymous classes final.
+#   JAVA          runs PreLinker and JOPizer. JDK 17 and JDK 21 give the same
+#                 image words; only some of the comments in the .jop differ,
+#                 because JDK 19 changed how Float and Double print.
 #
-# Verified 2026-08-09: javac 8u492 + tools JDK 17.0.19 reproduces CI's
-# DoAll.jop byte for byte. For a CI-identical build:
-#   J17=$(../../../fpga/scripts/jop_setup.py host jdk 17)
-#   JAVA_HOME=$J17 PATH=$J17/bin:$PATH make     # javac 8 is the host.toml default
-# JDK 8's javac compiles the target code; where this host keeps it is the
-# setup's (setup/host.toml, through host.mk). TARGET_JDK_HOME= still wins.
-include ../../../host.mk
-TARGET_JDK_HOME ?= $(call host_tool,jdk,8,TARGET_JDK_HOME)
-TARGET_JAVAC = $(TARGET_JDK_HOME)/bin/javac
+# So a CI result (JDK 17) reproduces here with JDK 17 or 21.
 JAVA ?= java
 
 ROOT := ../..
@@ -64,7 +54,7 @@ all: jop
 classes:
 	mkdir -p $(CLASSES_DIR) $(BUILD_DIR)
 	find $(APP_SRC) $(TARGET_SRCS) -name '*.java' $(CONST_EXCLUDE) > $(BUILD_DIR)/sources.txt
-	$(TARGET_JAVAC) -source 1.6 -target 1.6 -d $(CLASSES_DIR) @$(BUILD_DIR)/sources.txt
+	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -d $(CLASSES_DIR) @$(BUILD_DIR)/sources.txt
 
 preprocess: classes
 	mkdir -p $(PP_DIR)

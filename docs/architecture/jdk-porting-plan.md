@@ -69,9 +69,9 @@ Collections (ArrayList, HashMap, etc.) are identical across all three sources �
 **Location**: `/srv/git/java/jdk8/jdk/src/share/classes/java/`
 
 Same structure as JDK 6 plus `java.time` package (JSR-310 date/time API: LocalDate, Duration, etc.).
-Useful if newer APIs are needed. JOP toolchain currently targets `-source 1.6 -target 1.6`; JDK 8
-source is available for reference but would require the JDK 8 toolchain upgrade (see
-`docs/architecture/configuration-driven-design.md`, AppInfo.java:1572 version check).
+Useful if newer APIs are needed. The runtime compiles at `-source 8 -target 8` since item 213
+(2026-12-23), so JDK 8 source ports without lowering its syntax, except for lambdas and method
+references (constraint 8).
 
 ## JOP Constraints
 
@@ -86,8 +86,9 @@ These constraints apply to every ported class:
    (e.g., `Arrays.sort()` 4,214-line version)
 5. **No `sun.*` packages** — strip internal API dependencies
 6. **No SecurityManager** — remove security checks
-7. **JDK 6 source level** — must compile with `-source 1.6 -target 1.6`
-8. **No invokedynamic** — no lambda expressions (JDK 8 feature)
+7. **Java 8 source level** — compiled with `-source 8 -target 8` and an empty boot class path
+   (`java/config.mk`, item 213), so a class that uses anything JOP's runtime lacks fails to compile
+8. **No invokedynamic** — no lambda expressions or method references (JDK 8 features)
 9. **32-bit stack slots** — long/double operations are software (~50 cycles each)
 10. **Limited heap** — BRAM: ~200KB, SDRAM: ~8MB. Prefer small default collection sizes.
 11. **Integer multiply ~18 cycles, divide ~36 cycles** — hash functions work but aren't free
@@ -500,8 +501,8 @@ See `docs/architecture/jdk8-upgrade-plan.md` for the full JDK 8 upgrade plan, co
 - Two-stage boot (bootstrap from SPI flash, application from SD card)
 - Native `invokedynamic` support (future)
 
-The JDK class library porting (Phases 0–8 above) uses `-source 1.6 -target 1.6` and is
-independent of the JDK 8 upgrade. Both can proceed in parallel.
+The JDK class library porting (Phases 0–8 above) was done at `-source 1.6 -target 1.6`. The
+toolchain part of the JDK 8 upgrade is done by item 213: the runtime compiles at `-target 8`.
 
 ## Verification
 

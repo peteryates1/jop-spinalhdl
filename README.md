@@ -179,27 +179,19 @@ jop/
 
 ### Prerequisites
 
-- **Java 11+** and **sbt** (Scala Build Tool)
+- **Java 11+** and **sbt** (Scala Build Tool). The same JDK compiles the JOP
+  runtime and applications, at `-source 8 -target 8` with an empty boot class
+  path (`java/config.mk`), so JOP's runtime is the only Java library they see.
+  JDK 17 and 21 build identical images. No separate JDK 8 is needed since
+  [item 213](docs/current-status.md#item-213)'s stage 4 (2026-12-23).
 - **Verilator** (simulation backend for SpinalSim)
 - **gcc**, **make** (for the Jopa microcode assembler)
-- **A JDK 8 specifically**, for the JOP runtime and applications — not 8+, *8*.
-  The runtime compiles with `-source/-target 1.6`; JDK 9 dropped target 6, and
-  the linker accepts only Java 6 class files until item 213's stage 4, so 8 is
-  the only version that satisfies both. Tell the build where it is, in your
-  setup's `host.toml` (`setup/host.toml`, or `$JOP_SETUP/host.toml`), or with
-  `TARGET_JDK_HOME`:
-
-  ```toml
-  [jdk]
-  "8" = "/path/to/jdk8"
-  ```
-
-  With neither, step 3 stops with `this host has no jdk 8: add it to
-  .../host.toml ... or set TARGET_JDK_HOME`. Your main `JAVA_HOME` stays on 11+
-  for sbt — only the app compiler is pinned. Quartus, Vivado and Questa are
-  found the same way: `[quartus] "25.1" = ...`, `[vivado] "2025.2" = ...`.
 - **Vivado** (for Alchitry Au V2 / Xilinx FPGA synthesis)
 - **Quartus Prime** (for QMTECH EP4CGX150 / Altera FPGA synthesis, optional)
+
+  The FPGA flows find Quartus, Vivado and Questa through your setup's
+  `host.toml` (`setup/host.toml`, or `$JOP_SETUP/host.toml`):
+  `[quartus] "25.1" = ...`, `[vivado] "2025.2" = ...`.
 
 ### Build and Run Simulation
 
@@ -611,7 +603,7 @@ Lower-priority or longer-term items:
 - Interrupt handling — timer interrupts verified; UART RX/TX interrupts exercised in simulation; scheduler preemption not tested
 - DDR3 burst optimization — method cache fills could use burst reads through the cache bridge
 - Debug tooling — host-side debug client connecting to on-chip debug controller over UART
-- Target JDK modernization (JDK 8 — requires `invokedynamic` support; JDK 6 class library Phases 0-8 complete: foundation interfaces, collections, extended lang/IO, extended collections, utility classes, BigInteger/BigDecimal, DecimalFormat)
+- Java 8 language features — the toolchain compiles at `-target 8` since item 213, but lambdas and method references need `invokedynamic`, which JOP does not have (the linker refuses them by name). Default and static interface methods link and passed a JopSim check, but no test in the suite covers them yet. The class library is JDK 6's (Phases 0-8 complete: foundation interfaces, collections, extended lang/IO, extended collections, utility classes, BigInteger/BigDecimal, DecimalFormat)
 - Performance measurement / benchmarking
 
 ## Key Technical Details
