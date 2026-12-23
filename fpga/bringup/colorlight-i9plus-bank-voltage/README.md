@@ -111,13 +111,14 @@ data) and the base board's netlist of 2026-10-10.
 ## Results
 
 High readings in volts, multimeter, 2026-12-23. Bank 0 is TDO driven high by
-`vcco0.sh`; driven low it read 0.016 V.
+`vcco0.sh`; driven low it read 0.016 V on both modules.
 
 | Module | Bank 14 | Bank 15 | Bank 16 | Bank 34 | Bank 35 | Bank 0 | Oscillator supply | Base board 3V3 |
 |---|---|---|---|---|---|---|---|---|
-| V6.1 | | | not reachable | | | | | |
+| V6.1 | 3.32 | 3.32 | not reachable | 3.31 | 3.31 | 3.33 | | |
 | V6.0 | 3.3 | 3.3 | not reachable | 3.3 | 3.3 | 3.33 | | 3.31 |
 
-So on the V6.0 every reachable bank is 3.3 V, and CFGBVS is tied to VCCO_0. That
-matches what the i9+ designs here declare (`CFGBVS VCCO`, `CONFIG_VOLTAGE 3.3`,
-`LVCMOS33`).
+So on both modules every reachable bank is 3.3 V, and CFGBVS is tied to VCCO_0.
+That matches what the i9+ designs here declare (`CFGBVS VCCO`,
+`CONFIG_VOLTAGE 3.3`, `LVCMOS33`). Bank 16 is still unmeasured: it needs a
+carrier that brings out the even SODIMM pins 180-198.
