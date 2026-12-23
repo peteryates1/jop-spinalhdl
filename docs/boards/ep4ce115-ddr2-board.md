@@ -77,14 +77,20 @@ once per second, gave 99,998,604 Hz, steady to 1 Hz -- 100 MHz, 14 ppm from
 the 25 MHz oscillator it is counted against.
 
 The board's silkscreen, beside the FPGA, lists the clocks: `CLK100M_PIN_A11`,
-`CLK25M_PIN_AB11`, `Not use_PIN_A12`, `Not use_PIN_G1`. The vendor's 2007
-schematic (`A-E115FB_core_V2/EP4CE115_sch_pdf原理图/PDF/E115-FPGA-V2.pdf`) is
-for an earlier version: oscillators Y1 25M on AB11, Y2 27M on A11, Y3 "USER"
-on G1 and Y4 48M on A12. The core package's `CLK_27M_TEST` project reappears
-unchanged in the 2019 bottom-board package as `CLK_100M_TEST`, described as
-"the 100M crystal oscillator". litex-boards follows the schematic (27 MHz on A11). Some vendor
-demos (`Audio_Bypass`, `WM8731_input_FFT_VGA`) take a 50 MHz clock on G1, which
-this board leaves unused.
+`CLK25M_PIN_AB11`, `Not use_PIN_A12`, `Not use_PIN_G1`. The oscillator on A11
+changed within "A-E115FB V2", between the two document packages in
+`/srv/git/cycloneEthernet/`:
+
+| | `A-E115FB_core_V2` (to 2018-03) | `A-E115FB_bottom_2019` (2019-08) |
+|---|---|---|
+| `how to use board V2.doc` | "CLK 25M/27M and one user input" | "CLK 25M/100M and one user input" |
+| Core pin list | `E115 Board PIN IO.xls` (2015): CLK 27M A11, CLK 48M A12, CLK 25M AB11, "CLK ONE PACK" G1 | `E115 core Board PIN IO核心板管脚.xls`: CLK 100M A11, CLK 25M AB11, A12 and G1 "not use" |
+| A11 clock test | `CLK_27M_TEST` | the same files, as `CLK_100M_TEST` ("the 100M crystal oscillator") |
+
+Both packages carry the same schematic (`E115-FPGA-V2.pdf`, saved 2007), which
+still shows Y1 25M on AB11, Y2 27M on A11, Y3 "USER" on G1 and Y4 48M on A12;
+litex-boards follows it. Some demos (`Audio_Bypass`, `WM8731_input_FFT_VGA`)
+take a 50 MHz clock on G1, which this board leaves unused.
 
 `Board.AE115FB` declares CLK25M and CLK100M, and JOP's designs take CLK25M
 (status item 173). Until 2026-11-02 it declared one clock, `CLOCK_50MHz` on

@@ -209,8 +209,9 @@ without executing it:
   schematic's resistor weights put R[4] on J3_IO57); the V5 PHY reset (J3_IO26
   is PHYRSTB, not INTB).
 - **A board version differs:** LiteX gives the A-E115FB a 27 MHz clock on A11,
-  as the vendor's 2007 schematic does. Ours is a later version: its silkscreen
-  says `CLK100M_PIN_A11`, and A11 measures 99,998,604 Hz.
+  as the vendor's schematic and 2018 documents do. The vendor's 2019 documents
+  say 100 MHz, still calling the board V2; ours is printed `CLK100M_PIN_A11`
+  and A11 measures 99,998,604 Hz.
 - **Ours were wrong too:** the DB_FPGA docs' header pin numbers were two low
   (fixed 2026-12-22), and the V4 buttons and 7-segment digit selects were
   assigned to the wrong nets in the docs.
