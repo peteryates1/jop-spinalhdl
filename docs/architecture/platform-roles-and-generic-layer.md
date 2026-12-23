@@ -146,6 +146,34 @@ single register definition, with a bus interface for JOP's I/O bus and Java
 (HardwareObject) and SVD generators added, instead of growing `DeviceRegisters`.
 A peripheral written this way attaches to any processor's bus.
 
+**JOP's negative I/O addresses** (checked 2026-12-23). RegIf describes registers
+relative to a device's base and never picks the base, so the allocator still
+places devices; the JOP adapter turns its word sub-address into RegIf's byte
+address. RegIf can answer a read in the same cycle (`readSync = false`, as its
+Wishbone adapter does), which JOP's I/O read needs.
+
+- **Why devices sit at -128..-1:** a constant there is Java's `bipush` (2 bytes,
+  2 cycles). `sipush` (-32768..32767) is 3 bytes and 3 cycles; anything wider is
+  an `ldc`, a constant-pool read from memory.
+- **The microcode does not limit peripherals.** Of the devices it reaches only
+  the boot device (the UART, or the config flash in flash boot); the other I/O
+  names in `jvm.asm` are Sys registers (CPU id, boot signal, lock, exceptions,
+  microsecond counter). `ldi` is a 5-bit index into a 32-entry table of full
+  32-bit constants, so an address's value never matters to it. The table is
+  full (32 of 32), which matters only to new microcode.
+- **Only the core's own registers use the short form.** All of the runtime's
+  `Native.rd`/`Native.wr` calls on `Const.IO_*` reach Sys, the boot UART, the
+  card table and zero-fill. The device drivers (UART, Ethernet, SD, VGA) are
+  hardware objects: the address sits in the handle, and a field access costs the
+  same wherever the device is.
+- **Room exists.** The top quarter of the word address space decodes as I/O,
+  but `ioAddr` passes only the low 8 bits, so most of it is aliases.
+
+Proposed: keep -128..-1 for the core's own registers. Put generic peripherals in a
+wider window (the `sipush` range or more) by widening `ioAddr`; their
+hardware-object drivers lose nothing. The short window stays a JOP convention,
+known only to the JOP adapter and the allocator.
+
 ## Board binding: the piece nobody has
 
 Neither Fiber nor `spinal.lib` places pins: `VivadoConstraintWriter` writes only
@@ -288,14 +316,31 @@ Not committed; each would become a status item when started.
 4. Platform export, then the newcomer path.
 5. Lambdas and a larger library, Eclipse integration, the debugger.
 
+## Answered (owner, 2026-12-23)
+
+- **Prebuilt platforms:** none for now; revisit once building from the
+  repository is easy.
+- **Library profile:** start with collections and functional interfaces; add
+  streams later.
+- **Debug link:** all three, depending on the setup; start with the UARTs (the
+  console UART and a second debug UART).
+- **Generic peripherals:** RegIf-style bus-independent registers, with JOP's I/O
+  bus as one adapter. How that meets the negative I/O addresses is under
+  [Register maps](#register-maps-spinalhdls-regif); the convention can change.
+- **Splitting the repository:** yes, at some point: library (licence), generic
+  framework, JOP, Atari. Each part should be reusable without the others where
+  possible, so dependencies only point one way from now on: the generic layer
+  never imports `jop.*`.
+
 ## Open questions
 
-- Prebuilt platforms: none for now; revisit once building from the repository
-  is easy.
-- The library profile: collections and functional interfaces only, or streams?
-- The debug link: the console UART, a second debug UART, or Ethernet?
-- Eclipse: a full plugin, or standard configuration first?
-- The bus for generic peripherals: RegIf-style bus-independent registers, with
-  JOP's I/O bus as one adapter?
-- When, if ever, to split the repository: library (licence), generic framework,
-  JOP, Atari.
+- **Eclipse, in which order?** Either:
+  - first a setup that needs no plugin, then the plugin for what remains. The
+    repository provides a classpath for the platform's library, ready-made
+    launch configurations for the build, JopSim, programming and the console,
+    and Eclipse's own "Remote Java Application" launch through the JDWP proxy;
+  - or start in jop-eclipse with the full plugin: project wizard, platform
+    picker, configuration form, microcode debugging.
+
+  The first gets app developers working sooner and checks the commands the
+  plugin will call anyway.
