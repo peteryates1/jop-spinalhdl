@@ -852,7 +852,21 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Current state (2026-12-20): measured, remedy not chosen.** A static call and
+**Current state (2026-12-23): remedy chosen (owner) -- the link-time inliner
+first; stage 1 done, stage 2 (correctness with it on) next.**
+- **Stage 1:** jcopter's `SimpleInliner` is ported into PreLinker, off by
+  default (`-Djop.inline=simple`). With it off, all 31 A/B inputs are
+  identical.
+- **Slack.** With jcopter's rule of no caller growth it inlines nothing hot.
+  With 8-16 bytes of slack per site, JopSim shows LoopKfl -2.3 %, LoopUdpIp
+  -1.0 % and LoopLift -5.1 %, with smaller images.
+- **A fix.** The slack exposed an upstream bug, the dropped `cs.push`, now
+  fixed.
+- **The gap.** What stays out is mostly callees with branches.
+
+Plan below the measurements.
+
+**Measured 2026-12-20.** A static call and
 return is **118.7 cycles** on SDR at 100 MHz -- `CallCostSim sdr` and the Wukong
 board (`wukongSdram perf`) agree to 0.1 cycle -- of which **86 are microcode
 execution (72 %)**, 28.7 simple-read stalls (24 %), 3.9 method-cache lookup;
@@ -870,6 +884,26 @@ The remedies against the numbers:
   roughly 15-22 % on the three benchmarks; the largest RTL job.
 - **On-chip method tables and constant pool**: the 24-28 % that is reads, on
   SDR; more on DDR2/DDR3, not yet measured there.
+
+**The plan (2026-12-23): port the original JOP's inliner.** The original JOP
+optimiser, jcopter (Stefan Hepp, 2011, GPL-3.0), has `SimpleInliner`. It is
+written against the same `com.jopdesign.common` model PreLinker uses here,
+which is unchanged apart from item 213's BCEL 6 edits. Its scope:
+- getters, wrappers and stubs: at most five instructions and a return;
+- no branches, no local stores, no exception handlers;
+- only where the caller gets no larger, which suits JOP's method-size limit;
+- class-hierarchy devirtualisation, sound because the application is closed.
+
+1. Port it into PreLinker, OFF by default. Check: `check-linker-ab.sh` finds
+   every image identical with it off. With it on, count the sites it inlines
+   in the three loop benchmarks.
+2. Turn it on for tests: the differentials, the JVM suite, and a new JVM test
+   for what inlining must keep (a null receiver's exception, overridden
+   methods, static and instance fields).
+3. Measure Kfl, UdpIp and Lift in JopSim and on a board, then decide the
+   default.
+4. Only if 1-3 fall well short of the measured potential: a general inliner
+   for callees with locals and branches, a separate decision.
 
 **[Full journal →](status/item-179.md)**
 

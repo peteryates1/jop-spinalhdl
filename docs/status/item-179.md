@@ -5,6 +5,78 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The inliner, stage 1: jcopter's SimpleInliner ported, off by default (2026-12-23)
+
+**Owner's choice (2026-12-23):** the link-time inliner first, then platform
+step 2. The plan is in [item 179's summary](../current-status.md#item-179).
+
+**What was ported.** The original JOP's jcopter (Stefan Hepp, 2011,
+GPL-3.0), from `/srv/git/jop.original/java/tools/src/com/jopdesign/jcopter`:
+`inline/SimpleInliner`, `InlineHelper`, `InlineConfig`,
+`optimizer/AbstractOptimizer` and `analysis/ValueMapAnalysis`, about 2,200
+lines, into `java/tools/src/com/jopdesign/jcopter/`.
+- **The model matches.** The common model it uses is the same as here:
+  `ValueInfo`, `TypeHelper`, `StackHelper`, `CallString`, `InvokeSite`,
+  `CallGraph` and `MethodInfo` are identical; `MethodCode`, `AppInfo` and
+  `JOPModel` differ only by item 213's BCEL 6 edits.
+- **Every change is marked `port:`.** The JCopter driver is gone. Its
+  settings become plain values from system properties (`InlineConfig`).
+  There is no WCA or DFA here, and the application is closed, so
+  devirtualisation by class hierarchy is sound. BCEL 6 names replace BCEL 5's
+  (`-Werror` found them).
+- **Where it runs.** PreLinker's last pass, after `InsertSynchronized` (a
+  synchronized method then has a handler, which the inliner refuses) and
+  after `InjectSwap` (its placeholder must keep its SWAP).
+- **What it inlines.** Getters, wrappers and stubs: at most five
+  instructions, one call and a return; no branches, no local stores, no
+  handlers; only when no explicit null check is needed. It refuses:
+  - `@atomic` methods (RTTM: their body would leave the transaction);
+  - `com.jopdesign.sys` (JVM, JVMHelp, GC, the scheduler, Startup, Native),
+    both as callee and as caller;
+  - hardware objects;
+  - JVM calls, meaning bytecodes implemented in Java.
+- **The settings:**
+  - `-Djop.inline=simple` turns it on;
+  - `-Djop.inline.exclude=` adds exclusions;
+  - `-Djop.inline.slack=<bytes>` lets a caller grow per site. The default is
+    0, jcopter's own rule. jcopter's TODO read "allow for some slack". Any
+    growth must keep the caller within JOP's largest method.
+
+**An upstream bug, found by the slack.** `SimpleInliner` called `cs.push(...)`
+and dropped the result; `CallString.push` returns a new callstring. After a
+callee that itself calls was inlined, the loop devirtualised through the old
+call site. Once that handle held another instruction, PreLinker stopped with
+"InvokeSite handle does not refer to an invoke instruction" (LoopKfl at
+slack 8: `Timer.init`'s `putstatic` had taken the call's handle). It also
+meant the recursion check never saw what had been inlined. Now
+`cs = cs.push(...)`.
+
+**Check, inliner off.** `check-linker-ab.sh HEAD`: 31 inputs and 2385 files
+identical, each repeatable under `-XX:hashCode=2`.
+
+**Inliner on, the loop benchmarks.** `colorlightDbI9PlusSdram`, JopSim,
+cycles for the whole run; each runs to `JVM exit!`:
+
+| | off | slack 0 | slack 8 | slack 16 |
+|---|---|---|---|---|
+| LoopKfl | 41,132,688 | -330 | **-2.3 %** | -2.3 % |
+| LoopUdpIp | 87,870,454 | -648 | -935 | **-1.0 %** |
+| LoopLift | 50,188,506 | -246 | **-5.1 %** | -5.1 % |
+| sites inlined (Kfl, UdpIp, Lift) | -- | 182, 186, 161 | 226, 224, 204 | 227, 226, 204 |
+| image words (Kfl, UdpIp, Lift) | 13916, 13886, 13274 | -101, -124, -79 | -96, -115, -71 | -95, -111, -71 |
+
+- **At slack 0 it inlines nothing hot.** Nearly every hot small callee makes
+  the caller a few bytes larger: `jbe.kfl.Native.rd` +1, `masterPoll` +2,
+  `Timer.usedTime` +5 and `Msg.readCmd` +7, each saving a ~119-cycle call.
+- **What stays out is mostly branches.** `Msg.loop`, `Triac.loop` and
+  `JopSys.wr` all branch, and so do most of the "unhandled instruction"
+  refusals. They make up most of the gap to the measured ~10 % (Kfl) and
+  ~15 % (UdpIp, Lift). UdpIp's small virtual callees are still to be
+  examined.
+- **Not yet a correctness result:** JopSim reaching the end proves only that
+  nothing crashed. Stage 2 runs the JVM suite and the differentials with it
+  on.
+
 ## Where a call's cycles go, and which calls could be inlined (2026-12-20)
 
 **The microcode, counted** (`build/microcode/simulation/jvm.asm`, the static

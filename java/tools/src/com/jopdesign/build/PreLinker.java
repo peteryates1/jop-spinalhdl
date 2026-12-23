@@ -22,6 +22,8 @@ package com.jopdesign.build;
 
 import com.jopdesign.common.AppInfo;
 import com.jopdesign.common.AppSetup;
+import com.jopdesign.jcopter.inline.InlineConfig;
+import com.jopdesign.jcopter.inline.SimpleInliner;
 
 /**
  * Pre-link transformations on class files before JOPizer.
@@ -45,6 +47,24 @@ public class PreLinker {
         ai.iterate(new ReplaceIinc());
         ai.iterate(new InsertSynchronized());
         ai.iterate(new InjectSwap());
+        inline(InlineConfig.fromSystemProperties());
+    }
+
+    /**
+     * INLINING AT LINK TIME (status item 179): the original JOP's jcopter
+     * SimpleInliner, which replaces a call to a getter, wrapper or stub by the
+     * callee's few instructions where that makes the caller no larger. OFF
+     * unless -Djop.inline=simple.
+     * <p>
+     * It runs last. After InsertSynchronized, a synchronized method carries an
+     * exception handler, which the inliner refuses. After InjectSwap, whose
+     * placeholder must keep the SWAP it was given.
+     */
+    static void inline(InlineConfig config) {
+        if (!config.isEnabled()) {
+            return;
+        }
+        new SimpleInliner(config).optimize();
     }
 
     public static void main(String[] args) {
