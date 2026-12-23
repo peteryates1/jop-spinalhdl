@@ -54,6 +54,10 @@ short=$(git rev-parse --short "$sha")
 
 # config (JOP_PRESET) | app directory | APP_NAME (blank: the Makefile's own) |
 #   one more make argument, if any
+# DhcpTest links in ep4cgx150DbFull, beside NetTest and HttpServer, not in the
+# colorlightDbI5Eth its docs build it for: docs/measurement-presets.md lists
+# that preset as driven by hand, and naming it here would make it a flow's
+# (PresetSelectionTest). For the linker the preset only supplies Const.
 inputs='ep4cgx150Serial|JvmTests|DoAll
 ep4cgx150Serial|JvmTests|DeepAll
 ep4cgx150Serial|JvmTests|ThreadAll
@@ -83,7 +87,7 @@ ep4cgx150Serial|Small|GcPauseTest
 ep4cgx150Serial|Smallest|
 colorlightDbI9PlusSdram|JbeBench|LoopKfl
 ep4cgx150DbFull|Small|NetTest|EXTRA_SRC=../../net/src
-colorlightDbI5Eth|Small|DhcpTest|EXTRA_SRC=../../net/src
+ep4cgx150DbFull|Small|DhcpTest|EXTRA_SRC=../../net/src
 ep4cgx150DbFull|Small|HttpServer|EXTRA_SRC=../../net/src ../../fat32/src'
 
 OUT=$root/build/linker-ab

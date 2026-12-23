@@ -452,6 +452,26 @@ byte-identical until stage 4.
   No log names a JDK 8 or `-target 1.6`, and all 378 of DoAll's classes are
   version 52.
 
+### CI red for two pushes, from stage 1's script: fixed 2026-12-23
+
+- **What failed.** CI's `simulation-tests` job failed on d72a1e31 (stages 1-3)
+  and on 53972544 (stage 4), in `PresetSelectionTest`: "no listed preset is
+  referenced by a flow". Every other job passed.
+  - `check-linker-ab.sh` linked DhcpTest in `colorlightDbI5Eth`.
+  - The test counts any non-comment mention of a preset under
+    `.github/scripts` as a flow selecting it.
+  - `docs/measurement-presets.md` lists that preset as driven by hand.
+- **Why it was missed.** The local checks ran the image jobs, never the unit
+  suites, which read the repository's scripts and docs.
+- **The fix.** DhcpTest now links in `ep4cgx150DbFull`, beside NetTest and
+  HttpServer. For the linker, the preset supplies only `Const`. The row
+  stays, because that preset's bitstream is still built by hand.
+  - `PresetSelectionTest` passes.
+  - The whole `simulation-tests` job, run from `ci.yml`, passes: 12
+    hardware-layer tests and 1099 others.
+  - `check-linker-ab.sh HEAD` passes: 31 inputs and 2385 files identical,
+    DhcpTest included, each repeatable under `-XX:hashCode=2`.
+
 ## Done when
 
 - JOPizer and PreLinker run on BCEL 6 with no deprecated calls, enforced by
