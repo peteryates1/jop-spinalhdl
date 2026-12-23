@@ -1,9 +1,10 @@
 # Platform, roles and a generic board layer
 
-**Status: discussion notes, 2026-12-22. Not a status item and not a plan of
-record.** They record what the owner and Claude agreed while discussing JDK 8,
-Eclipse and the repository's structure, what was measured to support it, and
-what is still open. They extend Phases 8 and 9 of
+**Status: [the plan](#the-plan) is the plan of record since 2026-12-23; the
+rest is the reasoning behind it**, from the owner's and Claude's discussion of
+JDK 8, Eclipse and the repository's structure (2026-12-22/23), with what was
+measured to support it. Each step becomes a status item when it starts; step 1
+is [item 213](../current-status.md#item-213). They extend Phases 8 and 9 of
 [configuration-driven-design.md](configuration-driven-design.md) and the three
 layers of [board-instances.md](board-instances.md).
 
@@ -243,7 +244,7 @@ notes and per-board scripts; it has no board model.
 
 ## The third user: a RISC-V core
 
-Agreed 2026-12-23, for step 3 of [the order](#a-possible-order), not before.
+Agreed 2026-12-23, for step 3 of [the plan](#the-plan), not before.
 Each user checks only the parts it touches:
 
 | Part of the generic layer | JOP | Atari 800 | RISC-V |
@@ -339,19 +340,81 @@ carry hard-won fixes (items 102, 107, 113), so moving the flows is a port, not
 a tidy-up. App developers need none of this: a platform plus the library and
 linker jars is enough.
 
-## A possible order
+## The plan
 
-Not committed; each would become a status item when started.
+Plan of record since 2026-12-23 (owner). One status item per step, opened when
+the step starts, closed with its own guard; this section is the umbrella and
+each item links back here. Steps are detailed in their item when they start.
 
-1. Move the toolchain to `-target 8`: upgrade BCEL, prove images unchanged,
-   switch. Removes the JDK 8 requirement.
-2. Board binding (`request()`) and the constraint generators moved out of
-   `jop.*`, with Atari 800 as the first user besides JOP.
-3. The device registry opened and configuration as data, with Fiber at the
-   system level and RegIf for register maps; a RISC-V core as
-   [the third user](#the-third-user-a-risc-v-core).
-4. Platform export, then the newcomer path.
-5. Lambdas and a larger library, Eclipse integration, the debugger.
+**Rules for every step:**
+
+- Main, not a branch: each change lands behind a check that would notice what
+  it broke.
+- Before anything moves, every capability it carries has a check that would
+  notice its loss. Flash boot ([item 82](../current-status.md#item-82)) was
+  lost to a refactor without one.
+- Dependencies point one way: the generic layer never imports `jop.*`, so the
+  repository can split later.
+- After a runtime, microcode or linker change, all six JopSim/RTL differentials
+  run.
+
+### Step 1 -- the toolchain to Java 8 ([item 213](../current-status.md#item-213))
+
+- **Goal:** no separate JDK 8 install; the linker on a reader that knows Java 8
+  class files.
+- **Done when:** JOPizer and PreLinker run on BCEL 6 with no deprecated calls;
+  the runtime and apps compile at `-target 8` with the host's JDK; the
+  differentials and a hardware run pass; `TARGET_JDK_HOME` and the CI's JDK 8
+  are gone.
+- **First:** an A/B check that every image is byte-identical between the old and
+  new linker, while still at `-target 1.6`.
+- **Unblocks:** [item 179](../current-status.md#item-179)'s inliner and step 5's
+  lambdas.
+
+### Step 2 -- boards as their own concern
+
+- **Goal:** board binding (`request()`) and the constraint generators out of
+  `jop.*`; a board is data and adding one touches only board files.
+- **Done when:** Atari 800 builds a board from the generic layer's data and
+  generators, and JOP's own builds use the same binding in place of
+  `DeviceType.verilogPins`.
+- **Carries:** the litex-boards cross-check as a test; untestable boards stay
+  out (PR #1); the V5 `TXD1`/`RXD1` swap; the A-E115FB's SMA and SD pins.
+
+### Step 3 -- devices and configuration as data
+
+- **Goal:** an open device registry, a system configuration as a data file,
+  Fiber at the system level, RegIf register maps with a JOP I/O-bus adapter and
+  Java and SVD output, and a wider I/O window for generic peripherals.
+- **Done when:** an existing preset written as a data file gives the same
+  design; a RegIf peripheral runs on JOP; the RISC-V core
+  ([the third user](#the-third-user-a-risc-v-core)) runs in its own repository.
+- **Absorbs:** the design side of [item 56](../current-status.md#item-56), and
+  a declared set of tested combinations, since free composition makes the gaps
+  of [items 18-20](../current-status.md#item-18) everyone's.
+
+### Step 4 -- the platform and the newcomer path
+
+- **Goal:** `build/<config>/` exported as a self-describing platform, the hand-off
+  from level 1 to level 2; JopSim, then the Colorlight i5, then vendor boards.
+- **Done when:** an app is built and run on JopSim and on an i5 from a platform
+  alone, with no FPGA tools; a newcomer's guide goes from clone to running
+  program.
+
+### Step 5 -- Java 8 language and library, Eclipse, debugging
+
+- **Goal:** lambdas and default methods in the linker; the library profile
+  (collections and functional interfaces, streams later); Eclipse without a
+  plugin, then jop-eclipse; Java debugging over a UART through the JDWP proxy.
+- **Done when:** the profile's tests give the same output on a desktop JDK 8
+  and on JopSim, and a debugging session runs in Eclipse against a board.
+
+### Alongside
+
+- **One build system:** each step moves the flows it touches into sbt; the
+  vendor flows go last, as a port that keeps their fixes.
+- **Splitting the repository:** library, generic layer, JOP, boards, Atari,
+  once step 3 has made the dependencies point one way.
 
 ## Answered (owner, 2026-12-23)
 

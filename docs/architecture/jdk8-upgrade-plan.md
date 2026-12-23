@@ -189,7 +189,7 @@ Disadvantage: ~3,000–5,000 lines of class file parser, significant memory over
    - **Decided 2026-12-23 (owner): upgrade to BCEL 6.x, on main**, and fix the
      tools' deprecated BCEL calls in the same change. Patching 5.2 and a
      class-file shim are dropped. Step 1 of
-     [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md#a-possible-order)
+     [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md#the-plan)
      carries it out:
      - first a guard: every app's `.jop` image byte-identical before and after
        the upgrade, still at `-target 1.6`;

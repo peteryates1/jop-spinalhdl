@@ -54,25 +54,26 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#213](#item-213)** — The toolchain to Java 8: JOPizer on BCEL 6 with no deprecated calls, the runtime and apps at `-target 8` with the host's JDK, and no separate JDK 8. Step 1 of the [platform plan](architecture/platform-roles-and-generic-layer.md#the-plan), and first because [#179](#item-179)'s inliner should be built on the new class-file reader
+2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -131,6 +132,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
+- **[213](#item-213)** — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8 (platform plan, step 1)
 
 ### Closed
 
@@ -341,6 +343,39 @@ open findings sat here unranked until 2026-10-13; [102](#item-102) and
 The OPEN items only, grouped as they were created; each closed or record item's
 detail is in `docs/status/item-N.md`, linked from its §2 entry.
 
+
+### Toolchain and platform
+
+The [platform plan](architecture/platform-roles-and-generic-layer.md#the-plan):
+one item per step, opened when the step starts.
+
+<a id="item-213"></a>
+
+### Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
+
+**Current state (2026-12-23): opened, plan drafted, nothing changed yet.** Step 1
+of the platform plan. javac 12+ cannot target 6, Eclipse 4.33+ only 8 and up,
+and every runtime and app build still needs a JDK 8; BCEL 5.2 cannot read class
+files above version 50. Decided (owner): BCEL 6, the deprecated calls fixed in
+the same change, on main.
+
+Measured: the linker build is 288 classes, 97 files import BCEL, and javac
+reports 81 deprecations (78 on JOPizer's own old class model, 3 BCEL). Two BCEL
+classes are copied into the tools, `ClassPath` carrying a fix that must survive.
+JDK 21's javac already compiles the whole runtime at `-source 8 -target 8` from
+JOP's sources with an empty boot class path.
+
+The stages, each on main behind its check, images byte-identical until the
+fourth:
+
+1. an A/B linker check (old and new linker, same class files, every output byte
+   compared; proved red first);
+2. BCEL 6;
+3. no deprecated calls, then `-Xlint:deprecation -Werror`;
+4. version 52 and `-target 8`, with the differentials and a hardware run;
+5. JDK 8 removed from the Makefiles, the setup and CI.
+
+**[Full plan and measurements →](status/item-213.md)**
 
 ### Performance
 
