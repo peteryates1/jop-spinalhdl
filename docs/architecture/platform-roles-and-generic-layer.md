@@ -376,6 +376,11 @@ Not committed; each would become a status item when started.
   platform picker, configuration form, microcode debugging.
 - **A third user:** a RISC-V core at step 3, in its own repository; see
   [The third user](#the-third-user-a-risc-v-core).
+- **The class-file reader:** upgrade BCEL to 6.x, not patch 5.2, and fix the
+  tools' deprecated BCEL calls in the same change; on main, not a branch.
+- **Boards nobody can test do not go in this repository** (PR #1, a Digilent
+  Arty S7-25, 2026-12-07). Boards are a separate concern from most of the
+  repository, which is what step 2 starts to make true.
 
 ## Open questions
 

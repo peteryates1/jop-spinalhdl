@@ -4,6 +4,10 @@ This document describes the plan for upgrading JOP to support JDK 8 class files,
 features, and a two-stage boot architecture (bootstrap from flash, load application from
 SD card).
 
+> **2026-12-23:** written in March 2026; some facts below are dated. The
+> current direction, including the toolchain step that starts Phase A, is
+> [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md).
+
 ## Current State
 
 JOP targets JDK 6 exclusively:
@@ -182,11 +186,20 @@ Disadvantage: ~3,000–5,000 lines of class file parser, significant memory over
 2. **BCEL upgrade** — handle new constant pool types
    - Current: `java/lib/bcel-5.2.jar` — cannot parse `CONSTANT_MethodHandle` (15),
      `CONSTANT_MethodType` (16), `CONSTANT_InvokeDynamic` (18)
-   - Options:
-     a. Upgrade to BCEL 6.x (API changes, moderate effort)
-     b. Patch BCEL 5.2 to skip/ignore unknown constant pool types (quick hack)
-     c. Use a shim that pre-processes class files to strip JDK 8 attributes
-   - Recommendation: start with (b), upgrade to (a) when stable
+   - **Decided 2026-12-23 (owner): upgrade to BCEL 6.x, on main**, and fix the
+     tools' deprecated BCEL calls in the same change. Patching 5.2 and a
+     class-file shim are dropped. Step 1 of
+     [platform-roles-and-generic-layer.md](platform-roles-and-generic-layer.md#a-possible-order)
+     carries it out:
+     - first a guard: every app's `.jop` image byte-identical before and after
+       the upgrade, still at `-target 1.6`;
+     - the two BCEL classes copied into `java/tools/src/org/apache/bcel/util/`
+       are rebased or removed. `ClassPath` carries a fix ("don't lookup first
+       in current JVM class loader"), which keeps the host JDK's classes from
+       replacing JOP's runtime. `InstructionFinder` may only exist because
+       BCEL 5.2 used Jakarta Regexp. Both are Apache-2.0 BCEL code under a GPL
+       header; whatever stays needs its Apache notice back;
+     - then accept version 52 and build at `-target 8`.
 
 3. **JOPizer constant pool handling** — skip or handle new entry types
    - `CONSTANT_InvokeDynamic` entries reference bootstrap methods
