@@ -22,7 +22,6 @@ package com.jopdesign.common.bcel;
 
 import com.jopdesign.common.logger.LogConfig;
 import org.apache.bcel.classfile.Attribute;
-import org.apache.bcel.classfile.AttributeReader;
 import org.apache.bcel.classfile.ConstantPool;
 import org.apache.log4j.Logger;
 
@@ -33,7 +32,7 @@ import java.io.IOException;
  * @author Peter Hilber (peter@hilber.name)
  * @author Stefan Hepp (stefan@stefant.org)
  */
-public class AnnotationReader implements AttributeReader {
+public class AnnotationReader implements JopAttributeReader {
 
     public static final String VISIBLE_ANNOTATION_NAME = "RuntimeVisibleAnnotations";
     public static final String INVISIBLE_ANNOTATION_NAME = "RuntimeInvisibleAnnotations";

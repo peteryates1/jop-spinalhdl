@@ -51,7 +51,8 @@ JOP_NAME ?= JbeBench.jop
 JOP_OUT  := $(if $(JAVA_OUT),$(JAVA_OUT)/apps/$(APP_DIR_NAME)/$(JOP_NAME),$(JOP_NAME))
 
 # Classpath for tools
-LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
+include $(LIB_DIR)/jars.mk
+LIB_CP := $(call linker_classpath,$(LIB_DIR))
 TOOLS_CP := $(JOPIZER_JAR):$(LIB_CP)
 
 .PHONY: all classes preprocess jop clean

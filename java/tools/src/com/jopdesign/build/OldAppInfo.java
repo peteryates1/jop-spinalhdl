@@ -35,7 +35,8 @@ import org.apache.bcel.classfile.DescendingVisitor;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Visitor;
 import org.apache.bcel.util.ClassPath;
-import org.apache.bcel.util.SyntheticRepository;
+import com.jopdesign.common.bcel.JopClassPath;
+import com.jopdesign.common.bcel.JopRepository;
 
 /**
  * Helper class for BCEL based class analysis and manipulation.
@@ -64,7 +65,7 @@ public class OldAppInfo implements Serializable {
 	protected String mainMethodName = "main";
 	
 	// we usually provide the classpath, so this is redundant.
-	public ClassPath classpath = new ClassPath(".");
+	public ClassPath classpath = new JopClassPath(".");
 	/**
 	 * class list from the arguments
 	 */
@@ -113,7 +114,7 @@ public class OldAppInfo implements Serializable {
 			for (int i = 0; i<args.length; i++) {
 				if (args[i].equals("-cp")) {
 					i++;
-					classpath = new ClassPath(args[i]);
+					classpath = new JopClassPath(args[i]);
 					continue;
 				}
 				if (args[i].equals("-o")) {
@@ -182,7 +183,7 @@ public class OldAppInfo implements Serializable {
 	public void load() throws IOException, ClassNotFoundException {
 		
 		JavaClass[] jcl = new JavaClass[clsArgs.size()];
-		Repository.setRepository(SyntheticRepository.getInstance(classpath));
+		Repository.setRepository(JopRepository.getInstance(classpath));
 		Iterator<String> i = clsArgs.iterator();
 		for (int nr=0; i.hasNext(); ++nr) {
 			String clname = i.next();
@@ -242,7 +243,7 @@ public class OldAppInfo implements Serializable {
 	
 	/** Configure the application (classpath, sourcepath, entry point) */
 	public void configure(String classpath, String sourcepath,String entryClass) {
-		this.classpath = new ClassPath(classpath);
+		this.classpath = new JopClassPath(classpath);
 		this.srcPath = sourcepath;
 		addClass(entryClass);
 		this.mainClass = entryClass;

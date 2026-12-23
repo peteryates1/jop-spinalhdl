@@ -60,7 +60,8 @@ GEN_SRC_HERE := $(if $(GEN_SRC),$(abspath $(if $(filter /%,$(GEN_SRC)),$(GEN_SRC
 TARGET_SRC_PATH := $(TARGET_SRC)$(if $(GEN_SRC_HERE),:$(GEN_SRC_HERE))
 
 # JARs needed for compilation
-LIB_CP := $(LIB_DIR)/bcel-5.2.jar:$(LIB_DIR)/log4j-1.2.15.jar:$(LIB_DIR)/jgrapht-jdk1.5.jar
+include $(LIB_DIR)/jars.mk
+LIB_CP := $(call linker_classpath,$(LIB_DIR))
 
 # Include target/src/jop for Const
 COMPILE_CP := $(LIB_CP):$(TARGET_SRC_PATH)
@@ -116,7 +117,12 @@ CONST_JAVA_DEP := $(wildcard $(GEN_SRC_HERE)/com/jopdesign/sys/Const.java)
 # NO Const.java PREREQUISITE ANY MORE -- item 140. The linker reads its four
 # configuration values from the generated jop-linker.properties at runtime, so
 # nothing about the target is compiled in and this jar is COMMON.
+# EACH JAR IS COMPILED INTO AN EMPTY DIRECTORY. The classes directories were
+# never cleaned, so a class whose source was deleted stayed in them and went
+# into the jar. Deleting the copies of BCEL's ClassPath and InstructionFinder
+# (status item 213) left both in jopizer.jar, where they shadowed BCEL 6's.
 $(JOPIZER_JAR): $(shell find $(SRC_DIR) -name '*.java')
+	rm -rf $(JOPIZER_CLASSES)
 	mkdir -p $(JOPIZER_CLASSES) $(dir $@)
 	$(JAVAC) -encoding Latin1 -d $(JOPIZER_CLASSES) \
 		-classpath $(COMPILE_CP) \
@@ -133,6 +139,7 @@ SIM_CP := $(TARGET_SRC_PATH)
 # jopizer is, and it was missing the prerequisite entirely: a preset switch
 # regenerated Const.java and this jar did not rebuild.
 $(JOPSIM_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java') $(CONST_JAVA_DEP)
+	rm -rf $(JOPSIM_CLASSES)
 	mkdir -p $(JOPSIM_CLASSES) $(dir $@)
 	$(JAVAC) -encoding Latin1 -d $(JOPSIM_CLASSES) \
 		-classpath $(SIM_CP) \
@@ -143,6 +150,7 @@ $(JOPSIM_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java') $(CON
 # Jopa needs no external libs — only its own package, and no Const, which is
 # why this one is COMMON rather than per-config.
 $(JOPA_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java')
+	rm -rf $(JOPA_CLASSES)
 	mkdir -p $(JOPA_CLASSES) $(dir $@)
 	$(JAVAC) -encoding Latin1 -d $(JOPA_CLASSES) \
 		-sourcepath $(SRC_DIR) \

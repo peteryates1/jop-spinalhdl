@@ -283,9 +283,10 @@ the peripheral and memory layers would be shaped by JOP alone.
   resolved in the linker. Only remote debugging touches microcode or RTL.
 - **Java 6 code keeps running; the Java 6 toolchain goes.** javac 8 compiles
   Java 6 source, and a version-52 reader also reads version-50 files.
-- **The first step is the class-file reader.** JOPizer uses BCEL 5.2
-  (`java/lib/bcel-5.2.jar`), which predates class-file versions 51 and 52.
-  Upgrade it with `-target 1.6` images unchanged, then build at `-target 8`.
+- **The first step is the class-file reader.** JOPizer used BCEL 5.2, which
+  predates class-file versions 51 and 52. It moved to BCEL 6 with `-target 1.6`
+  images unchanged ([item 213](../current-status.md#item-213), 2026-12-23); next
+  is building at `-target 8`.
   Item 179's inliner should be built on the new reader. Pass order: translate
   lambdas, build the class hierarchy (with default methods), devirtualise,
   inline.

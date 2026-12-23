@@ -22,7 +22,6 @@ package com.jopdesign.common.bcel;
 
 import com.jopdesign.common.logger.LogConfig;
 import org.apache.bcel.classfile.Attribute;
-import org.apache.bcel.classfile.AttributeReader;
 import org.apache.bcel.classfile.ConstantPool;
 import org.apache.log4j.Logger;
 
@@ -32,7 +31,7 @@ import java.io.IOException;
 /**
  * @author Stefan Hepp (stefan@stefant.org)
  */
-public class EnclosingMethodReader implements AttributeReader {
+public class EnclosingMethodReader implements JopAttributeReader {
 
     public static final String ATTRIBUTE_NAME = "EnclosingMethod";
 

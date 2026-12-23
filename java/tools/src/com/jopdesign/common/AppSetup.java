@@ -41,6 +41,7 @@ import com.jopdesign.common.tools.ClassWriter;
 import com.jopdesign.common.tools.SourceLineStorage;
 import com.jopdesign.common.type.MemberID;
 import org.apache.bcel.util.ClassPath;
+import com.jopdesign.common.bcel.JopClassPath;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -501,7 +502,7 @@ public class AppSetup {
 
         CustomAttribute.registerDefaultReader();
 
-        appInfo.setClassPath(new ClassPath(config.getOption(Config.CLASSPATH)));
+        appInfo.setClassPath(new JopClassPath(config.getOption(Config.CLASSPATH)));
         appInfo.setExitOnMissingClass(!config.getOption(Config.VERBOSE));
 
         // handle class loading options if set
@@ -850,7 +851,7 @@ public class AppSetup {
     private MemberID getMainSignature(String signature) throws BadConfigurationException {
         MemberID sMain;
 
-        ClassPath path = new ClassPath(config.getOption(Config.CLASSPATH));
+        ClassPath path = new JopClassPath(config.getOption(Config.CLASSPATH));
 
         MemberID sMainMethod = MemberID.parse(config.getOption(Config.MAIN_METHOD_NAME), path);
 

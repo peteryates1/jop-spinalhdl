@@ -289,11 +289,11 @@ public class GCRTMethodInfo {
 					.getMaxStack());
 			if (!mg.isStatic()) {
 				if (mg.getName().equals(Constants.CONSTRUCTOR_NAME)) {
-					fStart.setThis(new UninitializedObjectType(new ObjectType(
+					Frame.setThis(new UninitializedObjectType(new ObjectType(
 							jc.getClassName())));
-					fStart.getLocals().set(0, fStart.getThis());
+					fStart.getLocals().set(0, Frame.getThis());
 				} else {
-					fStart.setThis(null);
+					Frame.setThis(null);
 					fStart.getLocals()
 							.set(0, new ObjectType(jc.getClassName()));
 				}
@@ -1335,8 +1335,9 @@ public class GCRTMethodInfo {
 }
 
 /**
- * Extends org.apache.bcel.verifier.structurals.Frame just to get access to the
- * _this field, which the the operandWalker method in MethodInfo uses.
+ * Extended org.apache.bcel.verifier.structurals.Frame to reach its static _this
+ * field, which the operandWalker method in MethodInfo uses. BCEL 6 has the
+ * static Frame.getThis() and setThis() for that (status item 213).
  */
 class FrameFrame extends Frame {
 
@@ -1348,13 +1349,6 @@ class FrameFrame extends Frame {
 		super(locals, stack);
 	}
 
-	void setThis(UninitializedObjectType uot) {
-		_this = uot;
-	}
-
-	UninitializedObjectType getThis() {
-		return _this;
-	}
 }
 
 /**

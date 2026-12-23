@@ -353,20 +353,27 @@ one item per step, opened when the step starts.
 
 ### Item 213 — The toolchain to Java 8: JOPizer on BCEL 6, the runtime and apps at `-target 8`, no separate JDK 8
 
-**Current state (2026-12-23): stage 1 done; stage 2 (BCEL 6) next.** Step 1
-of the platform plan. The A/B check, `.github/scripts/check-linker-ab.sh`, is in
-place. It links 31 inputs with a revision's linker and the working tree's and
-compares 2385 files byte for byte. It found the linker deterministic, hashing
-included, and was proved red twice, on the image and on a side file. javac 12+ cannot target 6, Eclipse 4.33+ only 8 and up,
-and every runtime and app build still needs a JDK 8; BCEL 5.2 cannot read class
-files above version 50. Decided (owner): BCEL 6, the deprecated calls fixed in
-the same change, on main.
+**Current state (2026-12-23): stages 1 and 2 done; stage 3 (no deprecated
+calls) next.** Step 1 of the platform plan.
+- **Stage 1:** the A/B check, `.github/scripts/check-linker-ab.sh`. It links 31
+  inputs with a revision's linker and the working tree's, and compares 2385
+  files byte for byte. It was proved red twice.
+- **Stage 2:** JOPizer and PreLinker run on BCEL 6.14.1. All 31 images, link
+  files and stats are byte-identical to BCEL 5.2's. Only debug-only
+  local-variable lengths and the `.jop.txt` listing differ.
+  - `Bcel5Attributes` keeps JOP's attribute readers working, which BCEL 6
+    would otherwise bypass.
+  - `TransitiveHull` avoids a BCEL 6 bug: `ClassSet.add` returns the inverse.
+- **Checks:** the six differentials pass.
+- **Next:** 201 deprecations remain, 123 of them BCEL 6's and 78 in JOP's old
+  model.
 
-Measured: the linker build is 288 classes, 97 files import BCEL, and javac
-reports 81 deprecations (78 on JOPizer's own old class model, 3 BCEL). Two BCEL
-classes are copied into the tools, `ClassPath` carrying a fix that must survive.
-JDK 21's javac already compiles the whole runtime at `-source 8 -target 8` from
-JOP's sources with an empty boot class path.
+Why: javac 12+ cannot target 6 and Eclipse 4.33+ accepts only 8 and up. Every
+runtime and app build still needs a JDK 8, because the linker accepts class
+files only up to version 50 (`AppInfo`) until stage 4. Decided (owner): BCEL 6,
+the deprecated calls fixed in the same change, on main. JDK 21's javac already
+compiles the whole runtime at `-source 8 -target 8` from JOP's sources, with an
+empty boot class path.
 
 The stages, each on main behind its check, images byte-identical until the
 fourth:

@@ -22,7 +22,6 @@ package com.jopdesign.common.bcel;
 
 import com.jopdesign.common.logger.LogConfig;
 import org.apache.bcel.classfile.Attribute;
-import org.apache.bcel.classfile.AttributeReader;
 import org.apache.bcel.classfile.ConstantPool;
 import org.apache.log4j.Logger;
 
@@ -32,7 +31,7 @@ import java.io.IOException;
 /**
  * @author Stefan Hepp (stefan@stefant.org)
  */
-public class StackMapTableReader implements AttributeReader {
+public class StackMapTableReader implements JopAttributeReader {
 
     private static final Logger logger = Logger.getLogger(LogConfig.LOG_LOADING+".StackMapTableReader");
 

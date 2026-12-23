@@ -49,8 +49,11 @@ OUT=build/$PRESET/java
 PP=$OUT/apps/JvmTests/pp/classes
 JAR=build/java/tools/jopizer.jar
 PROPS=$OUT/gen/jop-linker.properties
-LIBS=java/lib/bcel-5.2.jar:java/lib/log4j-1.2.15.jar:java/lib/jgrapht-jdk1.5.jar
+# The linker's jars, as java/lib/jars.mk lists them (status item 213).
+LIBS=$(make -s --no-print-directory -C java/tools \
+       --eval 'linker-libs: ; @echo $(abspath $(subst :, ,$(LIB_CP)))' linker-libs | tr ' ' ':')
 
+[ -n "$LIBS" ] || { echo "check-clinit-order: cannot read the linker's jars from java/tools/Makefile"; exit 2; }
 for f in "$PP/jvm/DoAll.class" "$JAR" "$PROPS"; do
   [ -e "$f" ] || { echo "check-clinit-order: $f is missing -- build DoAll for $PRESET first"; exit 2; }
 done

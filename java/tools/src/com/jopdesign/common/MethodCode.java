@@ -571,6 +571,15 @@ public class MethodCode {
      * @param il the new list
      */
     public void setInstructionList(InstructionList il) {
+        // The method's local variables (javac's table, or MethodGen's `this'
+        // and arguments) still point into the old list, whose end handle
+        // dispose() empties: BCEL 5.2 then wrote a length of 65535 and BCEL 6
+        // throws a NullPointerException. They span the new code instead
+        // (status item 213).
+        for (LocalVariableGen lv : methodGen.getLocalVariables()) {
+            lv.setStart(il.getStart());
+            lv.setEnd(il.getEnd());
+        }
         methodGen.getInstructionList().dispose();
         methodGen.setInstructionList(il);
         modifyCode(false);

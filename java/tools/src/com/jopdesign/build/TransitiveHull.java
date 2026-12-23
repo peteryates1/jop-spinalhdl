@@ -41,11 +41,12 @@ import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.Type;
 import org.apache.bcel.util.ClassPath;
-import org.apache.bcel.util.ClassQueue;
-import org.apache.bcel.util.ClassSet;
-import org.apache.bcel.util.SyntheticRepository;
+import com.jopdesign.common.bcel.JopRepository;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.Map;
 
 /**
  * Find all classes referenced by given start class and all classes
@@ -61,7 +62,35 @@ import java.util.Arrays;
  * @deprecated
  */
 public class TransitiveHull extends org.apache.bcel.classfile.EmptyVisitor {
-	
+
+	/**
+	 * BCEL 5.2's ClassQueue and ClassSet, kept here (status item 213). BCEL
+	 * 6.12-6.14's ClassSet.add() returns true when the class was ALREADY in the
+	 * set, so the hull re-queued every class it had seen and never queued a new
+	 * one: JOPizer ran until its heap was gone. The set keeps 5.2's HashMap by
+	 * class name, so getClasses() and getClassNames() keep their order.
+	 */
+	private static final class ClassQueue {
+		private final LinkedList<JavaClass> list = new LinkedList<JavaClass>();
+		void enqueue(JavaClass clazz) { list.addLast(clazz); }
+		JavaClass dequeue() { return list.removeFirst(); }
+		boolean empty() { return list.isEmpty(); }
+	}
+
+	private static final class ClassSet {
+		private final Map<String, JavaClass> map = new HashMap<String, JavaClass>();
+		/** @return true if the class was not in the set before */
+		boolean add(JavaClass clazz) {
+			if (clazz == null || map.containsKey(clazz.getClassName())) {
+				return false;
+			}
+			map.put(clazz.getClassName(), clazz);
+			return true;
+		}
+		JavaClass[] toArray() { return map.values().toArray(new JavaClass[map.size()]); }
+		String[] getClassNames() { return map.keySet().toArray(new String[map.size()]); }
+	}
+
 	private ClassQueue	 _queue;
 	private ClassSet		 _set;
 	private ConstantPool _cp;
@@ -88,7 +117,7 @@ public class TransitiveHull extends org.apache.bcel.classfile.EmptyVisitor {
 
 	public TransitiveHull(ClassPath classpath, JavaClass[] clazz) {
 		
-		Repository.setRepository(SyntheticRepository.getInstance(classpath));
+		Repository.setRepository(JopRepository.getInstance(classpath));
 		_queue = new ClassQueue();
 		_set = new ClassSet();
 		for (int i=0; i<clazz.length; ++i) {

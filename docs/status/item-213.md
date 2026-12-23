@@ -152,7 +152,86 @@ byte-identical until stage 4.
   each configuration, which rebuilds `build/java/tools/jopizer.jar` from the
   working tree.
 
-Next: stage 2, BCEL 6.
+### Stage 2, BCEL 6: done 2026-12-23
+
+- **The jars.** BCEL 6.14.1, released 2026-11-30, needs Apache Commons Lang
+  3.22.0 and Commons IO 2.22.0 at run time. The last dependency-free 6.x
+  release, 6.5.0, predates the fix for CVE-2022-42920 (in 6.6.0).
+  - All three came from Maven Central, matched their published SHA-1, and
+    carry good signatures from a key in Apache Commons' `KEYS`.
+  - `THIRD-PARTY.md` records them with their SHA-256 sums. Each ships its own
+    `LICENSE` and `NOTICE`.
+  - `java/lib/jars.mk` is now the one list of the linker's jars. The old jar
+    was named in ten places: nine Makefiles and `check-clinit-order.sh`, which
+    now asks the tools Makefile.
+- **The copies.** `ClassPath`'s fix became
+  `com.jopdesign.common.bcel.JopClassPath`, a subclass that overrides both
+  `getInputStream` methods, so nothing shadows the jar. BCEL 6 still asks the
+  host class loader first. `InstructionFinder`'s copy is gone: 5.2's own
+  already used `java.util.regex`, and BCEL 6's behaves the same on all 31
+  inputs.
+- **JOP's attribute readers went dead.** BCEL 6 parses annotations,
+  `EnclosingMethod` and `StackMapTable` itself, and consults a registered
+  reader only for names it does not know. So JOP's readers would never run,
+  and every `instanceof` on JOP's attribute classes in the common model would
+  quietly fail. That includes the reference finder `AppLoader` uses to decide
+  which classes to load. DoAll's inputs carry 1336 `StackMapTable`,
+  19 `EnclosingMethod` and 8 `RuntimeVisibleAnnotations` attributes.
+  - `Bcel5Attributes.downgrade()` rebuilds, after each parse, every attribute
+    BCEL 5.2 did not know (it knew 12) from its own bytes. It goes through
+    JOP's reader if one is registered, or becomes `Unknown`.
+  - It runs at both parse sites: `AppInfo`, and `JopRepository` (BCEL's
+    repository with the call in `storeClass`) for `OldAppInfo` and
+    `TransitiveHull`.
+  - As under 5.2, PreLinker gets JOP's classes and JOPizer gets `Unknown`,
+    because `USE_RTTM` is false and registers nothing.
+  - The readers implement `JopAttributeReader`, not BCEL's deprecated
+    `AttributeReader`.
+  - The 14 visitor methods BCEL 6 added fail loudly if they are ever reached.
+- **A BCEL bug.** In BCEL 6.12 to 6.14, `ClassSet.add()` returns true when the
+  class was already present (`putIfAbsent(...) != null`). `TransitiveHull`
+  therefore never queued a new class, and re-queued every one it had seen
+  until JOPizer's heap was gone. `TransitiveHull` now keeps 5.2's `ClassSet`
+  and `ClassQueue`, with the same `HashMap` order. The bug is not yet reported
+  upstream.
+- **A method body replaced whole** (`InjectSwap`). Its local variables still
+  pointed into the disposed list: BCEL 5.2 wrote a length of 65535, and BCEL 6
+  threw a `NullPointerException`. `MethodCode.setInstructionList` now retargets
+  them to the new list.
+- **Smaller changes:**
+  - `FrameFrame`'s accessors became BCEL 6's static `Frame.getThis()` and
+    `setThis()`.
+  - The tools build now compiles each jar into an empty directory. The
+    deleted copies' classes had stayed in `jopizer.jar` and shadowed BCEL 6's.
+- **A/B against 65d28159 (BCEL 5.2):**
+  - Identical: all 31 images, and every `.link.txt` and `.stats.txt`. The
+    linker stays deterministic under `-XX:hashCode=2`.
+  - Different, in two debug outputs that nothing reads:
+    - PreLinker's class files, only in `LocalVariableTable` lengths. These are
+      the `this` and argument tables MethodGen makes for each method PreLinker
+      writes back, and all 4580 differing `javap` lines are such rows. A
+      one-instruction method goes from length 0 to 1, which BCEL 6 gets right.
+      A range ending at the last instruction is one shorter; both are legal.
+    - The `.jop.txt` listing: BCEL 6's `toString` format (`maxStack` for
+      `max_stack`, full type names, attribute headings), plus those lengths.
+
+  So the images are byte-identical, as the plan requires. The next A/B
+  reference is this commit, which makes stage 3 identical everywhere.
+- **Checks:**
+  - `check-clinit-order.sh` passes.
+  - All six JopSim/RTL differentials pass, run as `ci.yml` runs them.
+    GenBarrierTest needs `RETENTION_FIELDS="f p c x"`, which its CI step sets;
+    without it, `f` differs by 64 words, which is item 205's stale-stack
+    effect.
+  - `make check-build` passes.
+- **Deprecations now: 201.**
+  - BCEL 6: 123. `Constants` 96, `Attribute`'s protected fields 16,
+    `InstructionConstants` 10, `FieldOrMethod.getClassName` 1.
+  - JOP's old model: 78, unchanged.
+
+  The linker build is 284 classes.
+
+Next: stage 3, the deprecated calls.
 
 ## Done when
 

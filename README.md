@@ -184,8 +184,8 @@ jop/
 - **gcc**, **make** (for the Jopa microcode assembler)
 - **A JDK 8 specifically**, for the JOP runtime and applications — not 8+, *8*.
   The runtime compiles with `-source/-target 1.6`; JDK 9 dropped target 6, and
-  JOPizer's BCEL 5.2 cannot read class files newer than Java 6, so 8 is the
-  only version that satisfies both. Tell the build where it is, in your
+  the linker accepts only Java 6 class files until item 213's stage 4, so 8 is
+  the only version that satisfies both. Tell the build where it is, in your
   setup's `host.toml` (`setup/host.toml`, or `$JOP_SETUP/host.toml`), or with
   `TARGET_JDK_HOME`:
 

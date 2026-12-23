@@ -36,7 +36,6 @@ contradicts them.
 | `java/runtime/src/jop/com/jopdesign/sys/{SoftFloat32,SoftFloat64,BitUtils}.java` | David Clausen (soft float) | GPL-2.0-or-later |
 | the fdlibm routines inside `SoftFloat64.java` | Sun Microsystems fdlibm (1993) | fdlibm's notice: free use, copy, modification and distribution, the notice preserved |
 | `java/tools/src/com/jopdesign/common/graphutils/DirectedCycleDetector.java` | JGraphT-derived | LGPL-2.1-or-later |
-| `java/tools/src/org/apache/bcel/util/{ClassPath,InstructionFinder}.java` | Apache BCEL, modified for JOP (Stefan Hepp) | GPL-3.0-or-later (per their headers) |
 
 The OpenJDK and GNU Classpath classes are linked into every JOP application
 image with the JOP runtime, as upstream JOP has always done; the Classpath
@@ -44,16 +43,36 @@ exception is what permits linking them with independently licensed modules.
 
 ## Bundled libraries (`java/lib/`)
 
-Used by the build tools on the host (JOPizer, JopSim); not part of any FPGA
-image or application.
+Used by the build tools on the host (JOPizer, PreLinker); not part of any
+FPGA image or application. [`java/lib/jars.mk`](java/lib/jars.mk) is the one
+list the Makefiles take them from.
 
 | Jar | Licence |
 |---|---|
-| `bcel-5.2.jar` (Apache Byte Code Engineering Library) | Apache-2.0 |
+| `bcel-6.14.1.jar` (Apache Commons BCEL) | Apache-2.0 |
+| `commons-lang3-3.22.0.jar` (Apache Commons Lang, which BCEL 6 needs) | Apache-2.0 |
+| `commons-io-2.22.0.jar` (Apache Commons IO, which BCEL 6 needs) | Apache-2.0 |
 | `log4j-1.2.15.jar` (Apache log4j 1.x, end of life) | Apache-2.0 |
 | `jgrapht-jdk1.5.jar` (JGraphT 0.7.3) | LGPL-2.1-or-later |
 
+The three Apache Commons jars came from Maven Central on 2026-12-23. Each
+matched its published SHA-1 and carries a good signature from key
+F4DD59C90148BDC52BEB90A4530AA5F25C25011F (Gary Gregory), which is listed in
+https://downloads.apache.org/commons/KEYS. Each ships its own `LICENSE.txt` and
+`NOTICE.txt` in `META-INF/`, unmodified. SHA-256:
+
+```
+0c543fa27e791ae1dbf93fddcb9e7c0d388e97cb8e7df09957170b1ad0907bec  bcel-6.14.1.jar
+2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192  commons-lang3-3.22.0.jar
+2b9a7b1f726fb86216dbd2c8321eabe0221dbd5b1be81c18e1cb53811b104758  commons-io-2.22.0.jar
+```
+
 `jakarta-regexp-1.3.jar` was removed on 2026-12-07: nothing used it.
+`bcel-5.2.jar` was replaced by BCEL 6.14.1 on 2026-12-23
+([item 213](docs/current-status.md#item-213)). With it went JOP's modified
+copies of BCEL's `ClassPath` and `InstructionFinder`, which were Apache-2.0
+code by M. Dahm under a GPL header; JOP's `ClassPath` fix is now
+`com.jopdesign.common.bcel.JopClassPath`, a subclass.
 
 ## Removed
 

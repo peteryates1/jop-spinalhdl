@@ -53,6 +53,8 @@ import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.generic.ClassGen;
 import org.apache.bcel.generic.Type;
 import org.apache.bcel.util.ClassPath;
+import com.jopdesign.common.bcel.Bcel5Attributes;
+import com.jopdesign.common.bcel.JopClassPath;
 import org.apache.bcel.util.ClassPath.ClassFile;
 import org.apache.log4j.Logger;
 
@@ -133,7 +135,7 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
 
 
     private AppInfo() {
-        this.classPath = new ClassPath(".");
+        this.classPath = new JopClassPath(".");
 
         ignoreMissingClasses = false;
         loadNatives = true;
@@ -1568,6 +1570,7 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
         InputStream is = classPath.getInputStream(className);
         JavaClass javaClass = new ClassParser(is, className).parse();
         is.close();
+        Bcel5Attributes.downgrade(javaClass);
 
         if (javaClass.getMajor() > 50) {
             // TODO this requires some work: Java 7 introduces new Attributes (must be parsed correctly and

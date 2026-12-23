@@ -35,13 +35,15 @@ import java.util.Collection;
 public abstract class CustomAttribute extends Attribute {
 
     public static void registerDefaultReader() {
-        Attribute.addAttributeReader(EnclosingMethodReader.ATTRIBUTE_NAME, new EnclosingMethodReader());
+        // With Bcel5Attributes, not BCEL: BCEL 6 consults a registered reader
+        // only for names it does not parse itself, and it parses all of these.
+        Bcel5Attributes.addReader(EnclosingMethodReader.ATTRIBUTE_NAME, new EnclosingMethodReader());
 
         for (String name : AnnotationReader.ATTRIBUTE_NAMES) {
-            Attribute.addAttributeReader(name, new AnnotationReader(name));
+            Bcel5Attributes.addReader(name, new AnnotationReader(name));
         }
 
-        Attribute.addAttributeReader(StackMapTableReader.ATTRIBUTE_NAME, new StackMapTableReader());
+        Bcel5Attributes.addReader(StackMapTableReader.ATTRIBUTE_NAME, new StackMapTableReader());
 
         // SourceDebugExtension and LocalVariableTypeTable is not handled..
     }

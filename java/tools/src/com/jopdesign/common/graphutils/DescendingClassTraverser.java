@@ -272,6 +272,44 @@ public class DescendingClassTraverser implements ClassVisitor {
         public void visitStackMapEntry(StackMapEntry obj) {
             throw new JavaClassFormatError("Visiting StackMapEntry, but we do not call this..");
         }
+
+        // BCEL 6 added these. Bcel5Attributes turns each attribute below into
+        // JOP's own class or an Unknown before this traverser sees it, and the
+        // constants are Java 7 and later, which AppInfo refuses; so reaching
+        // one is a fault, and it fails here rather than going unvisited.
+
+        private void notBcel5(Object obj) {
+            throw new JavaClassFormatError("Visiting " + obj.getClass().getSimpleName()
+                    + ", which BCEL 5.2 did not parse and Bcel5Attributes should have replaced");
+        }
+
+        public void visitAnnotation(org.apache.bcel.classfile.Annotations obj) { notBcel5(obj); }
+
+        public void visitAnnotationDefault(org.apache.bcel.classfile.AnnotationDefault obj) { notBcel5(obj); }
+
+        public void visitAnnotationEntry(org.apache.bcel.classfile.AnnotationEntry obj) { notBcel5(obj); }
+
+        public void visitBootstrapMethods(org.apache.bcel.classfile.BootstrapMethods obj) { notBcel5(obj); }
+
+        public void visitConstantInvokeDynamic(org.apache.bcel.classfile.ConstantInvokeDynamic obj) { notBcel5(obj); }
+
+        public void visitConstantMethodHandle(org.apache.bcel.classfile.ConstantMethodHandle obj) { notBcel5(obj); }
+
+        public void visitConstantMethodType(org.apache.bcel.classfile.ConstantMethodType obj) { notBcel5(obj); }
+
+        public void visitConstantModule(org.apache.bcel.classfile.ConstantModule obj) { notBcel5(obj); }
+
+        public void visitConstantPackage(org.apache.bcel.classfile.ConstantPackage obj) { notBcel5(obj); }
+
+        public void visitEnclosingMethod(org.apache.bcel.classfile.EnclosingMethod obj) { notBcel5(obj); }
+
+        public void visitLocalVariableTypeTable(org.apache.bcel.classfile.LocalVariableTypeTable obj) { notBcel5(obj); }
+
+        public void visitMethodParameters(org.apache.bcel.classfile.MethodParameters obj) { notBcel5(obj); }
+
+        public void visitParameterAnnotation(org.apache.bcel.classfile.ParameterAnnotations obj) { notBcel5(obj); }
+
+        public void visitParameterAnnotationEntry(org.apache.bcel.classfile.ParameterAnnotationEntry obj) { notBcel5(obj); }
     }
 
     ///////////////////////////////////////////////////////////////////
