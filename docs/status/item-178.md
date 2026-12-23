@@ -73,7 +73,11 @@ The 16 Ethernet pairs match within 0.12 mm.
 
 **Open before the board is made:**
 
-- bank VCCO;
+- bank 16's VCCO. Banks 14, 15, 34, 35 and 0 were measured at 3.3 V on a
+  V6.0 and a V6.1 module on 2026-12-23
+  (`fpga/bringup/colorlight-i9plus-bank-voltage/`). Bank 16 carries `uart_rx`
+  (SODIMM 198) on every socket and link 3 between U1 and U4 (180, 192), and it
+  reaches only even pins 180-198, which no base board here brings out;
 - the speed grade;
 - the ETH1 LED nets on pins 41/43, which are FPGA balls R2/P6, not PHY
   outputs;
@@ -84,7 +88,8 @@ The 16 Ethernet pairs match within 0.12 mm.
   110-120 ohm differential where the PHYs expect 100 ohm;
 - EasyEDA's DRC, for clearances and the pours' and planes' connections.
 
-**Open after it:** the test plan's steps 2-5 -- the bank-voltage bitstream,
+**Open after it:** the test plan's steps 2-5 -- the bank-voltage bitstream for
+bank 16,
 per-link PRBS on the board (this design), `MeshPort`, and the cluster
 software.
 

@@ -115,10 +115,15 @@ High readings in volts, multimeter, 2026-12-23. Bank 0 is TDO driven high by
 
 | Module | Bank 14 | Bank 15 | Bank 16 | Bank 34 | Bank 35 | Bank 0 | Oscillator supply | Base board 3V3 |
 |---|---|---|---|---|---|---|---|---|
-| V6.1 | 3.32 | 3.32 | not reachable | 3.31 | 3.31 | 3.33 | | |
-| V6.0 | 3.3 | 3.3 | not reachable | 3.3 | 3.3 | 3.33 | | 3.31 |
+| V6.1 | 3.32 | 3.32 | not reachable | 3.31 | 3.31 | 3.33 | not probed | |
+| V6.0 | 3.3 | 3.3 | not reachable | 3.3 | 3.3 | 3.33 | not probed | 3.31 |
 
 So on both modules every reachable bank is 3.3 V, and CFGBVS is tied to VCCO_0.
 That matches what the i9+ designs here declare (`CFGBVS VCCO`,
 `CONFIG_VOLTAGE 3.3`, `LVCMOS33`). Bank 16 is still unmeasured: it needs a
 carrier that brings out the even SODIMM pins 180-198.
+
+The oscillator was not probed: its pads are small and sit beside the heatsink.
+Its output reaches the FPGA only at K4, in bank 35 (3.3 V), where every i9+
+design here clocks from it as `LVCMOS33`. So it swings above that input's 2.0 V
+threshold, which suggests a 3.3 V part but does not prove one.

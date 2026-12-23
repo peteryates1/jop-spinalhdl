@@ -71,7 +71,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
 16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
 17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
 19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
 20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
@@ -924,9 +924,9 @@ develop on host JDK/sim -> analyser -> .jop + JopConfig for this target
 made yet. One bitstream serves all four sockets, taking its straps and UART pins
 from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin
 plan v2, and each link's lines match in length to 1.1 mm. XDC fixes go back to
-its designer; bank VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs'
-impedance and what the modules' flash holds stay open. **Deferred 2026-12-12
-(owner): the board has to be built first.**
+its designer; bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet
+pairs' impedance and what the modules' flash holds stay open. **Deferred
+2026-12-12 (owner): the board has to be built first.**
 
 **[Full journal →](status/item-178.md)**
 

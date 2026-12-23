@@ -274,8 +274,13 @@ XDC already does each.
 
 These come from handoff section 8, with what this check adds:
 
-- **Bank VCCO** (14, 15, 16, 34, 35) is assumed 3.3 V. This check cannot
-  measure it; LVCMOS33 is legal in all five, which are HR banks.
+- **Bank VCCO.** Banks 14, 15, 34 and 35, and the configuration bank 0, read
+  3.3 V on a V6.0 and a V6.1 module (2026-12-23, with the multimeter jig in
+  `fpga/bringup/colorlight-i9plus-bank-voltage/`). Bank 16 is still assumed
+  3.3 V: it reaches only the even SODIMM pins 180-198, which the base boards
+  here do not bring out. Here it carries `uart_rx` (pin 198) on every socket
+  and link 3 between U1 and U4 (pins 180 and 192). LVCMOS33 is legal in all
+  five, which are HR banks.
 - **The speed grade.** This was built at -1, the slower grade.
 - **Pins 41 and 43**, the carrier's ETH1 LED nets, are FPGA balls R2 and P6
   on the i9+, not PHY outputs. The jack's LEDs light only if the FPGA drives
