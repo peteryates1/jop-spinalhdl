@@ -172,7 +172,11 @@ inline_comma   := ,
 inline_empty   :=
 inline_space   := $(inline_empty) $(inline_empty)
 inline_exclude := $(subst $(inline_space),$(inline_comma),$(strip $(NO_INLINE) $(INLINE_EXCLUDE)))
-LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude)))
+# INLINE=general (item 179, step 4, OFF by default) adds the general inliner
+# after the simple one: callees with branches, locals and several calls, up to
+# INLINE_MAXSIZE bytes.
+INLINE_MAXSIZE ?= 48
+LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude))$(if $(filter general,$(INLINE)), -Djop.inline.maxsize=$(INLINE_MAXSIZE)))
 JOPSIM_JAR  := $(TOOLS_OUT)/jopsim.jar
 JOPA_JAR    := $(COMMON_TOOLS_OUT)/jopa.jar
 

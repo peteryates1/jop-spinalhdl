@@ -5,6 +5,98 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## Step 4: the general inliner, off by default (2026-12-24)
+
+**What it is.** `GeneralInliner` (`java/tools/src/com/jopdesign/jcopter/inline/`)
+ports jcopter's `InlineOptimizer` code transformation, with
+`StacksizeAnalysis` unchanged. In place of jcopter's greedy, WCET-driven
+selection, the selection is static. It runs after SimpleInliner, with
+`INLINE=general` (`-Djop.inline=general`), and `INLINE_MAXSIZE` (default 48
+bytes) is the largest callee it copies. A callee is refused if it has an
+exception handler or jsr, fails any InlineHelper check, needs an empty stack,
+or needs a null check (JOP's `athrow` of null is not an NPE). The caller must
+stay within `method.max.size` and `method.max.locals` from
+`jop-linker.properties`. Inlined code is searched again, so a callee's own
+calls are inlined in turn.
+
+**Differences from jcopter's version, each marked `port:`:**
+- **The call string of a copied invoke ends with the callee's ORIGINAL
+  invoke,** as SimpleInliner's does. `CallString.contains` matches invokers,
+  and a copy's invoker is always the caller, so with copies B and C calling
+  each other would be inlined until the method was full. GeneralInlineTest's
+  `isEven`/`isOdd` stop after one round each.
+- **Locals:** a top-level site's callee takes slots from the caller's original
+  `max_locals`. Sequential inlines share them: a callee's locals are dead once
+  it returns, and javac writes every local before reading it. A site inside
+  inlined code takes slots past its enclosing callee's.
+- **Exception ranges** ending at the call are re-ended at the last
+  instruction that replaced it (`MethodCode.endRangesAt`).
+
+**Tests: GeneralInlineTest, DoAll's 70th.** Its callees are all ones
+SimpleInliner refuses:
+- branches, several returns, a loop, a tableswitch and a lookupswitch;
+- `long` and `double` arguments and locals, and a value on the stack under
+  the arguments;
+- nested inlining with the outer callee's local live across the inner one;
+- mutual recursion;
+- an exception from inlined code, also at a try range's end;
+- null receivers.
+
+It passes with the inliner off, simple and general. **Proved red** by five
+planted defects in GeneralInliner:
+- **locals from slot 0:** nothing runs;
+- **every copied branch to the end:** the run breaks;
+- **ranges not re-ended:** GeneralInlineTest, an uncaught NPE;
+- **the null-check refusal removed:** InlineTest, GeneralInlineTest and
+  NullPointer T1, T3 and T9 fail;
+- **nested locals overlapping:** GeneralInlineTest and Object Type Mix fail.
+
+Writing these tests found the two null-check faults above, both in the
+default build; the CI run found the third, also in the default build.
+
+**Guard: a CI step.** The general inliner is off by default, so nothing
+else in CI links with it. A new step in the baseline entry runs DoAll with
+`INLINE=general` in JopSim.
+
+**Checks.**
+- **With it off:** the A/B check finds all 34 inputs (2,619 files) identical
+  to 200193fa's linker and repeatable.
+- **With `INLINE=general`, every `ci.yml` job run locally:** the guards, the
+  unit suites, the card-table jobs (the six differentials among them), the
+  four jvm-suite-sims entries and the README walk-through.
+  - **The walk-through found a fault on the first run:** HelloWorld stopped
+    at boot, because `SysDevice.getInstance` had been inlined into `main`.
+  - **That was fixed separately in 9f41abab,** for both inliners (see the
+    section on code that reads the running method's state). Every job then
+    passed.
+- **DoAll on the EP4CGX150:** 70 of 70, twice, timing met; 1,888 simple and
+  1,505 general sites.
+
+**Measured on the EP4CGX150** (SDR, 80 MHz, `jbe.DoApp`, 1/s; repeats agree
+to 0.1 %; with 9f41abab's linker):
+
+| | off | simple (default) | general 32 B | general 48 B | general 64 B |
+|---|---|---|---|---|---|
+| Kfl | 11,018 | 11,628 (+5.5 %) | 12,172 (+10.5 %) | 12,840 (+16.5 %) | 13,149 (+19.3 %) |
+| UdpIp | 4,654 | 4,740 (+1.8 %) | 4,810 (+3.4 %) | 4,810-4,813 (+3.4 %) | 4,813 (+3.4 %) |
+| Lift | 12,365 | 14,486 (+17.2 %) | 14,867 (+20.2 %) | 14,800 (+19.7 %) | 14,881 (+20.3 %) |
+| image (words) | 15,745 | 15,597 | 16,138 | 16,710 (+7 % on simple) | 18,291 (+17 %) |
+| general sites | -- | -- | 200 | 273 | 391 |
+
+- **Kfl** gains most: +10.5 % over simple at 48 bytes. That is more than
+  stage 1's estimate for small callees, because the general inliner also
+  takes larger ones.
+- **UdpIp** gains 1.5 % over simple. Its hot callees are refused:
+  - for size (`chkSum`, `build`, `getPacket`);
+  - for an exception handler (`setStatus` is synchronized);
+  - for the null check (`UdpIpNet.loop`, `UdpIpUdpHandler.loop`, virtual,
+    calling statics before touching `this`).
+
+  A null check that is correct on JOP would take the last group; jcopter's
+  is not.
+- **Lift** at 48 bytes is 0.5 % below 32 and 64, repeated, not
+  investigated. A layout or method-cache effect is likeliest.
+
 ## Code that reads the running method's state must not move (2026-12-24)
 
 **The fault.** `Native.rdIntMem(Const.RAM_CP)` returns the constant pool of

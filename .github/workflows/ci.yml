@@ -844,6 +844,13 @@ jobs:
         if: matrix.sim == 'JopJvmTestsBramSim'
         run: INLINE= make -C java jopsim-doall
 
+      # THE GENERAL INLINER (item 179, step 4) is off by default, so nothing
+      # else in CI links with it: DoAll -- GeneralInlineTest included -- linked
+      # with INLINE=general and run in JopSim.
+      - name: DoAll with the general inliner (JopSim)
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: INLINE=general make -C java jopsim-doall
+
       # The apps that measure calls (CallCost, jbe.micro) link with none of
       # their own calls inlined -- inlined, they would report a call as nearly
       # free. The script proves its own comparison is not vacuous.

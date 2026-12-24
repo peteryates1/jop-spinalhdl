@@ -23,6 +23,7 @@ package com.jopdesign.build;
 import com.jopdesign.common.AppInfo;
 import com.jopdesign.common.AppSetup;
 import com.jopdesign.jcopter.inline.InlineConfig;
+import com.jopdesign.jcopter.inline.GeneralInliner;
 import com.jopdesign.jcopter.inline.SimpleInliner;
 
 /**
@@ -66,6 +67,9 @@ public class PreLinker {
             return;
         }
         new SimpleInliner(config).optimize();
+        if (config.isGeneral()) {
+            new GeneralInliner(config).optimize();
+        }
     }
 
     public static void main(String[] args) {

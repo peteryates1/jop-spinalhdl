@@ -42,8 +42,13 @@ public class InlineConfig {
 
     public enum JVMInline { NONE, SAFE, ALL }
 
-    /** -Djop.inline=simple turns the inliner on; anything else leaves it off. */
+    /**
+     * -Djop.inline=simple turns the inliner on; =general adds the general
+     * inliner after it (step 4); anything else leaves both off.
+     */
     public static final String PROP_ENABLE = "jop.inline";
+    /** The largest callee, in bytes, the general inliner copies (default 48). */
+    public static final String PROP_MAXSIZE = "jop.inline.maxsize";
     /** Comma-separated classes, packages and methods never inlined, nor inlined into. */
     public static final String PROP_EXCLUDE = "jop.inline.exclude";
     /** Bytes a caller may grow by per inlined site (default 0, jcopter's rule). */
@@ -64,6 +69,8 @@ public class InlineConfig {
     private final JVMInline inlineJVMCalls;
     private final boolean inlineLibraries;
     private final int growthSlack;
+    private boolean general;
+    private int generalMaxSize = 48;
 
     public InlineConfig(boolean enabled, String exclude, boolean allowChangeAccess,
                         boolean skipNullpointerChecks, JVMInline inlineJVMCalls, boolean inlineLibraries,
@@ -83,11 +90,26 @@ public class InlineConfig {
      * allowed some, but those invoke sites are bytecodes, not invokes, here.
      */
     public static InlineConfig fromSystemProperties() {
-        boolean on = "simple".equals(System.getProperty(PROP_ENABLE, ""));
+        String mode = System.getProperty(PROP_ENABLE, "");
+        boolean general = "general".equals(mode);
+        boolean on = general || "simple".equals(mode);
         String extra = System.getProperty(PROP_EXCLUDE, "").trim();
         String exclude = extra.isEmpty() ? DEFAULT_EXCLUDE : DEFAULT_EXCLUDE + "," + extra;
         int slack = Integer.parseInt(System.getProperty(PROP_SLACK, "0").trim());
-        return new InlineConfig(on, exclude, true, false, JVMInline.NONE, false, slack);
+        InlineConfig c = new InlineConfig(on, exclude, true, false, JVMInline.NONE, false, slack);
+        c.general = general;
+        c.generalMaxSize = Integer.parseInt(System.getProperty(PROP_MAXSIZE, "48").trim());
+        return c;
+    }
+
+    /** port: the general inliner (GeneralInliner, item 179 step 4) runs after SimpleInliner. */
+    public boolean isGeneral() {
+        return general;
+    }
+
+    /** The largest callee, in bytes, the general inliner copies. */
+    public int generalMaxSize() {
+        return generalMaxSize;
     }
 
     public boolean isEnabled() {

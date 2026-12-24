@@ -852,26 +852,27 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Current state (2026-12-24): the link-time inliner is ON by default (owner's
-decision); step 4, the general inliner, next (owner's choice).**
+**Current state (2026-12-24): the simple inliner is ON by default (owner's
+decision); step 4's general inliner is built and passes every check, OFF by
+default -- its default is the owner's decision next.**
+- **Step 4, `INLINE=general`:** jcopter's `InlineOptimizer` transformation
+  with a static selection; callees up to `INLINE_MAXSIZE` bytes (48).
+  - **On the EP4CGX150:** over simple, Kfl +10.5 %, UdpIp +1.5 %, Lift +2 %
+    (over no inlining: +16.5 / +3.4 / +19.7 %), image +7 %.
+  - **Checks:** DoAll 70 of 70 on the board. Every CI job passes with it on,
+    and a CI step runs DoAll with it.
+  - **GeneralInlineTest:** proved red by five planted defects.
 - **Default on:** `INLINE ?= simple` in `java/config.mk`; `INLINE=` links
   without it. `CallCost` and `jbe.micro` are excluded (`NO_INLINE`), held so
   by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
   exposed is fixed (`MethodCode`); CI now relinks DoAll under another hash
   mode (`check-linker-ab.sh HASH_ONLY=1`).
-- **Two more faults fixed, each with a test:**
-  - an exception range that ended at an inlined call stopped at its first
-    instruction, so a throw later in the inlined code escaped the handler
-    (InlineTest `npeCaughtAtRangeEnd`, red then green, on the board too);
-  - BCEL 6 leaves a removed line entry on its instruction, which crashed
-    PreLinker on DoApp. The A/B table now has the walk-through's three
-    missing apps.
-- **And two in jcopter's null checks:** an inlined method on a null receiver
-  ran on where it should have thrown. Fixed and tested
-  (InlineTest `relayNullThrows`, `setterNullThrowsFirst`).
-- **And one in both inliners:** code reading the running method's constant
-  pool or stack registers (hardware-object factories) was moved into
-  another class. Refused now (InlineTest `Probe.cp()`).
+- **Five faults found and fixed on 2026-12-24, each with a test (journal):**
+  - a try range ending at an inlined call;
+  - BCEL 6's orphaned line entries;
+  - two in jcopter's null checks;
+  - code reading the running method's constant pool or stack registers
+    (hardware-object factories) moved into another class.
 - **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
   UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
   smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and
@@ -882,17 +883,9 @@ decision); step 4, the general inliner, next (owner's choice).**
 - **Slack.** 16 bytes is where it runs out of candidates; 24-48 change
   nothing. What stays out is callees with branches or more than one call:
   `Msg.loop`, `Triac.loop`, `BenchLift.loop`, UdpIp's `loop`s (step 4).
-- **Stage 2:** with `INLINE=simple`, every CI image job passes on the RTL,
-  after three JOP-specific fixes to the port:
-  - an unknown line number, which BCEL 6 refuses;
-  - a super call moved to another class;
-  - a private method made public.
-
-  `InlineTest` (proved red) and a CI step running DoAll with the inliner on
-  guard it.
-- **Stage 1:** jcopter's `SimpleInliner` ported into PreLinker, off by
-  default; with it off, all 31 A/B inputs are identical. An upstream bug
-  (the dropped `cs.push`) is fixed.
+- **Stages 1-2:** jcopter's `SimpleInliner` ported into PreLinker (A/B
+  identical with it off), then made correct on JOP: three JOP-specific fixes,
+  `InlineTest`.
 
 Plan below the measurements.
 
@@ -932,11 +925,13 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    methods, static and instance fields).
 3. Measure Kfl, UdpIp and Lift in JopSim and on a board, then decide the
    default.
-4. **Chosen 2026-12-24 (owner):** a general inliner for callees with locals,
-   branches and several calls (Kfl got half its potential from 1-3, UdpIp an
-   eighth). The design is in the journal's step 4 plan: jcopter's
+4. **Chosen 2026-12-24 (owner), done the same day, off by default:** a
+   general inliner for callees with locals, branches and several calls (Kfl
+   got half its potential from 1-3, UdpIp an eighth). It is jcopter's
    `InlineOptimizer` code transformation, with a static selection in place of
-   its WCET-driven one; off until it has passed the same three stages.
+   its WCET-driven one, and it has passed the same three stages. UdpIp's
+   remaining hot callees need a null check that is correct on JOP, or a
+   larger size limit.
 
 **[Full journal →](status/item-179.md)**
 
