@@ -17,7 +17,8 @@ import java.io.IOException;
  * client completes its handshake and waits for the first to finish.
  *
  * Address: DHCP, sending the unit's name as hostname (Const.ETH_HOSTNAME);
- * no static fallback -- with no lease in DHCP_WAIT_MS it prints
+ * no static fallback -- with no link it waits for one ("Waiting for the
+ * link"), and with a link and no lease in DHCP_WAIT_MS it prints
  * "DHCP: no lease" and stops.
  *
  * A client that sends nothing for TCP_IDLE_MS is dropped, and a connection
@@ -284,20 +285,24 @@ public class HttpServer {
 
 		// --- Init networking ---
 		// DHCP only. Must be set before NetLoop.init(), which starts discovery.
+		// The stack prints "Link UP 1000M" or "Link DOWN" and from then on
+		// watches the link (status item 217): without one, wait for it; with
+		// one, a lease within DHCP_WAIT_MS.
 		NetConfig.useDhcp = true;
 		JVMHelp.wr("Net init...\n");
-		boolean linkUp = NetLoop.init();
-		if (!linkUp) {
-			halt("Link DOWN");
+		if (!NetLoop.init()) {
+			JVMHelp.wr("Waiting for the link\n");
 		}
-		JVMHelp.wr("Link UP ");
-		wrInt(EthDriver.getLinkSpeed());
-		JVMHelp.wr("M\n");
+		boolean linked = NetLoop.linkUp;
 		int t0 = NumFunctions.now();
 		while (NetConfig.dhcpActive || NetConfig.ip == 0) {
 			toggleWd();
 			NetLoop.poll();
-			if (NumFunctions.now() - t0 > DHCP_WAIT_MS) {
+			if (NetLoop.linkUp != linked) {
+				linked = NetLoop.linkUp;
+				t0 = NumFunctions.now();
+			}
+			if (linked && NumFunctions.now() - t0 > DHCP_WAIT_MS) {
 				halt("DHCP: no lease");
 			}
 		}

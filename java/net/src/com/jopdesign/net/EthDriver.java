@@ -384,8 +384,10 @@ public class EthDriver {
 
 	/**
 	 * One PHY register over MDIO, from the PHY the scan found (-1 before
-	 * init). For diagnostics: EthRxDiag reads the link and the PHY's own
-	 * receive-error counter in every status line (status item 170).
+	 * init, or with none found; -1 too for a read that failed). NetLoop's
+	 * watch reads the link here (status item 217); EthRxDiag reads the link
+	 * and the PHY's own receive-error counter in every status line (status
+	 * item 170).
 	 */
 	public static int phyRead(int reg) {
 		if (phyAddr < 0) return -1;

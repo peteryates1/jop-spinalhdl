@@ -15,7 +15,9 @@ import scala.collection.mutable
  * java/net's com.jopdesign.net, compiled for the host on a shim of the three
  * JOP runtime classes it uses: Native (rd and wr, handed to whatever Io the
  * test installs -- a MAC, a clock), Const (I/O addresses and the unit's
- * identity) and JVMHelp (the console, kept in a StringBuilder).
+ * identity) and JVMHelp (the console, kept in a StringBuilder). An
+ * application that uses only these and the stack -- NetTest -- can be
+ * compiled with it (`apps`).
  */
 object JavaNetStack {
   val IoEth = 0x50
@@ -51,6 +53,7 @@ object JavaNetStack {
          |  public static final int IO_US_CNT = $IoUsCnt;
          |  public static final int ETH_PHY_ADDR = 1;
          |  public static final boolean ETH_GIGABIT = $gigabit;
+         |  public static final boolean ETH_UDP_ECHO = false;
          |  public static final int ETH_MAC_HI = $MacHi;
          |  public static final int ETH_MAC_LO = $MacLo;
          |  public static final String ETH_HOSTNAME = "";
@@ -66,13 +69,14 @@ object JavaNetStack {
         |}
         |""".stripMargin)
 
-  /** The compiled classes, once per test JVM for each kind of MAC. */
-  private val compiled = mutable.Map[Boolean, Path]()
-  def classes(gigabit: Boolean = true): Path = synchronized {
-    compiled.getOrElseUpdate(gigabit, compile(gigabit))
+  /** The compiled classes, once per test JVM for each kind of MAC and set of
+   *  applications (source files, from the repository root). */
+  private val compiled = mutable.Map[(Boolean, Seq[String]), Path]()
+  def classes(gigabit: Boolean = true, apps: Seq[String] = Nil): Path = synchronized {
+    compiled.getOrElseUpdate((gigabit, apps), compile(gigabit, apps))
   }
 
-  private def compile(gigabit: Boolean): Path = {
+  private def compile(gigabit: Boolean, apps: Seq[String]): Path = {
     val src = Paths.get("java/net/src/com/jopdesign/net")
     val work = Files.createTempDirectory("javanet")
     val shimDir = Files.createDirectories(work.resolve("shim/com/jopdesign/sys"))
@@ -92,14 +96,14 @@ object JavaNetStack {
     require(javac != null, "no system Java compiler -- these tests need a JDK")
     val err = new java.io.ByteArrayOutputStream
     val rc = javac.run(null, null, err,
-      (Seq("--release", "8", "-nowarn", "-d", out.toString) ++ stackFiles ++ shimFiles): _*)
+      (Seq("--release", "8", "-nowarn", "-d", out.toString) ++ stackFiles ++ apps ++ shimFiles): _*)
     require(rc == 0, s"javac failed:\n$err")
     out
   }
 
   /** A fresh load of the stack: its statics are its own. */
-  def load(gigabit: Boolean = true): Loaded =
-    new Loaded(new URLClassLoader(Array(classes(gigabit).toUri.toURL), getClass.getClassLoader))
+  def load(gigabit: Boolean = true, apps: Seq[String] = Nil): Loaded =
+    new Loaded(new URLClassLoader(Array(classes(gigabit, apps).toUri.toURL), getClass.getClassLoader))
 
   class Loaded(val loader: ClassLoader) {
     def cls(name: String): Class[_] =

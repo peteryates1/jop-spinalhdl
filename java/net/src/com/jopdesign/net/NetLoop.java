@@ -4,14 +4,24 @@
 
 package com.jopdesign.net;
 
+import com.jopdesign.sys.Const;
 import com.jopdesign.sys.JVMHelp;
+import com.jopdesign.sys.Native;
 
 /**
  * Main network processing loop.
  *
  * Must be called periodically from the application main loop.
- * Handles: receiving frames, dispatching to protocol handlers,
+ * Handles: the link, receiving frames, dispatching to protocol handlers,
  * polling TCP connections for sends/retransmits, ARP ticks.
+ *
+ * The link is watched from init() on (status item 217). init() reports what
+ * EthDriver.init found, "Link UP 1000M" or "Link DOWN", and poll() asks the
+ * PHY every LINK_POLL_US and reports each change the same way. With
+ * NetConfig.useDhcp, a link that comes up starts DHCP and one that goes down
+ * stops it: the lease goes with the link, NetConfig.ip is 0 until a new one.
+ * The link can come up at any time, so an application waits for it as for
+ * a lease, by polling; linkUp says where the stack is.
  *
  * Usage:
  *   NetLoop.init();
@@ -22,6 +32,18 @@ import com.jopdesign.sys.JVMHelp;
  *   }
  */
 public class NetLoop {
+
+	/**
+	 * The link as the stack last saw it: set by init(), kept by poll()
+	 * (status item 217). For applications to read.
+	 */
+	public static boolean linkUp = false;
+
+	/** How often poll() asks the PHY about the link: a BMSR read is 50-100 us of MDIO. */
+	static final int LINK_POLL_US = 500000;
+
+	/** When poll() next asks, by IO_US_CNT. */
+	private static int linkDue = 0;
 
 	/** Hex chars for debug output. */
 	private static char[] hex = {'0','1','2','3','4','5','6','7',
@@ -48,7 +70,8 @@ public class NetLoop {
 
 	/**
 	 * Initialize the networking stack.
-	 * Must be called before poll(). Returns true if PHY link is up.
+	 * Must be called before poll(). Returns true if PHY link is up; a link
+	 * that comes up later is picked up by poll().
 	 */
 	public static boolean init() {
 		// Initialize packet pool
@@ -62,15 +85,16 @@ public class NetLoop {
 		UDPConnection.init();
 		TCPConnection.init();
 
-		// Initialize PHY and MAC
-		boolean linkUp = EthDriver.init();
+		// Initialize PHY and MAC: up to 10 s for the link (EthDriver.init)
+		boolean up = EthDriver.init();
+		linkUp = up;
+		linkDue = Native.rd(Const.IO_US_CNT) + LINK_POLL_US;
 
-		// Start DHCP discovery if enabled
-		if (NetConfig.useDhcp && linkUp) {
-			DHCP.start();
-		}
+		// Report it; with DHCP, discover -- or, with no link, wait for one
+		// with no address (DHCP.stop), not the static default
+		linkChanged(up);
 
-		return linkUp;
+		return up;
 	}
 
 	/**
@@ -78,6 +102,13 @@ public class NetLoop {
 	 * Call this frequently from the main application loop.
 	 */
 	public static void poll() {
+		// --- The link (status item 217): a clock read here, and every
+		// LINK_POLL_US a look at the PHY, out of line ---
+		if (Const.HAS_ETHERNET) {
+			int now = Native.rd(Const.IO_US_CNT);
+			if (now - linkDue >= 0) watchLink(now);
+		}
+
 		// --- Receive ---
 		if (rxPkt != null && EthDriver.receive(rxPkt)) {
 			// Check if frame is for us
@@ -107,6 +138,58 @@ public class NetLoop {
 
 		// --- ARP tick ---
 		Arp.tick();
+	}
+
+	/**
+	 * poll()'s look at the link, every LINK_POLL_US (status item 217). BMSR's
+	 * link bit (register 1, bit 2) latches low, IEEE 802.3 22.2.4.2.13: after
+	 * the link has been down at any time since the last read, it reads 0
+	 * once, even if the link is back. So BMSR is read once while the link is
+	 * up, and a drop since the last look shows; twice while it is down, and
+	 * the second read gives the link as it is. A read that fails is no link:
+	 * -1, the controller's timeout, as in EthDriver.init, and 0xFFFF, a PHY
+	 * no longer answering (the MDIO line pulled high). So is no PHY.
+	 */
+	private static void watchLink(int now) {
+		linkDue = now + LINK_POLL_US;
+		int bmsr = EthDriver.phyRead(1);
+		if (!linkUp) bmsr = EthDriver.phyRead(1);
+		boolean up = bmsr != -1 && bmsr != 0xFFFF && (bmsr & (1 << 2)) != 0;
+		if (up != linkUp) {
+			linkUp = up;
+			linkChanged(up);
+		}
+	}
+
+	/**
+	 * Report the link, "Link UP 1000M" or "Link DOWN", and act on it: with
+	 * DHCP, a link starts discovery and no link stops it.
+	 */
+	private static void linkChanged(boolean up) {
+		if (up) {
+			JVMHelp.wr("Link UP ");
+			wrDec(EthDriver.getLinkSpeed());
+			JVMHelp.wr("M\n");
+		} else {
+			JVMHelp.wr("Link DOWN\n");
+		}
+		if (NetConfig.useDhcp) {
+			if (up) DHCP.start();
+			else DHCP.stop();
+		}
+	}
+
+	/** Print a number in decimal: the link speed, -1 if unknown. */
+	private static void wrDec(int v) {
+		if (v < 0) {
+			JVMHelp.wr('-');
+			v = -v;
+		}
+		int d = 1;
+		while (v / d >= 10) d *= 10;
+		for (; d > 0; d /= 10) {
+			JVMHelp.wr((char) ('0' + (v / d) % 10));
+		}
 	}
 
 	/**

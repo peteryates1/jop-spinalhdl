@@ -16,9 +16,17 @@ import com.jopdesign.net.*;
  *
  * Address: DHCP, sending the unit's name as its hostname (Const.ETH_HOSTNAME,
  * from its board instance -- status item 174), so a unit on a LAN whose DHCP
- * server registers names (Pi-hole here) is reached by name. There is no
- * static fallback: with no lease within DHCP_WAIT_MS it prints
- * "DHCP: no lease" and stops. The console prints the leased address.
+ * server registers names (Pi-hole here) is reached by name. The console
+ * prints the leased address, and how long after the stack's "Link UP" it
+ * came: "IP=192.168.0.230 (14 ms after Link UP)".
+ *
+ * The link: the stack reports it, "Link UP 1000M" or "Link DOWN", and
+ * watches it (status item 217). With no link at init NetTest prints
+ * "Waiting for the link" and waits for one, however long; a switch port can
+ * stay down for a minute or two after a failed gigabit attempt. There is no
+ * static fallback: with a link and no lease within DHCP_WAIT_MS it prints
+ * "DHCP: no lease" and stops. When the link goes down and comes back, the
+ * stack takes a new lease, and NetTest prints it as before.
  *
  * Test from host:
  *   ping jop-xc7a100t-1.lan                  (or the IP= the console printed)
@@ -34,9 +42,13 @@ public class NetTest {
 
 	static int wd = 0;
 
-	/** How long to wait for a lease before giving up. The client
+	/** How long to wait for a lease, with a link, before giving up. The client
 	 * restarts discovery after 4 retries 4 s apart, so this allows one restart. */
 	static final int DHCP_WAIT_MS = 30000;
+
+	/** The link as last seen, and when it was seen to change (ms). */
+	static boolean linked;
+	static int linkAt;
 
 	/** A client that sends nothing for this long is dropped (status item 171):
 	 * a peer that vanished without FIN or RST would otherwise hold its pool
@@ -91,6 +103,21 @@ public class NetTest {
 		Native.wr(wd, Const.IO_WD);
 	}
 
+	/** The stack's link changed: note when (called only then -- a call costs). */
+	static void linkChanged() {
+		linked = NetLoop.linkUp;
+		linkAt = NumFunctions.now();
+	}
+
+	/** "IP=192.168.0.230 (14 ms after Link UP)" */
+	static void wrAddress() {
+		JVMHelp.wr("IP=");
+		wrIp(NetConfig.ip);
+		JVMHelp.wr(" (");
+		wrInt(NumFunctions.now() - linkAt);
+		JVMHelp.wr(" ms after Link UP)\n");
+	}
+
 	static void delay(int n) {
 		for (int i = 0; i < n; i++) {
 			// busy wait
@@ -140,7 +167,7 @@ public class NetTest {
 	}
 
 	public static void main(String[] args) {
-		JVMHelp.wr("NetTest v3\n");
+		JVMHelp.wr("NetTest v4\n");
 
 		// This unit's MAC: its board instance's, via Const (status item 174)
 		JVMHelp.wr("MAC=");
@@ -156,30 +183,28 @@ public class NetTest {
 		// discovery (and zeroes NetConfig.ip).
 		NetConfig.useDhcp = true;
 
-		// Initialize networking stack
+		// Initialize networking stack. It prints "Link UP 1000M" or "Link
+		// DOWN", and from then on watches the link (status item 217).
 		JVMHelp.wr("Init...\n");
-		boolean linkUp = NetLoop.init();
-		if (!linkUp) {
-			JVMHelp.wr("Link DOWN\n");
-			for (;;) { toggleWd(); delay(500000); }
+		if (!NetLoop.init()) {
+			JVMHelp.wr("Waiting for the link\n");
 		}
-		JVMHelp.wr("Link UP ");
-		wrInt(EthDriver.getLinkSpeed());
-		JVMHelp.wr("M\n");
+		linked = NetLoop.linkUp;
+		linkAt = NumFunctions.now();
 
-		// Wait for a lease, polling the stack; without one, report it and stop.
-		int t0 = NumFunctions.now();
+		// Wait for a lease, polling the stack. Without a link, as long as it
+		// takes; with one and no lease within DHCP_WAIT_MS, report it and stop.
 		while (NetConfig.dhcpActive || NetConfig.ip == 0) {
 			toggleWd();
 			NetLoop.poll();
-			if (NumFunctions.now() - t0 > DHCP_WAIT_MS) {
+			if (NetLoop.linkUp != linked) linkChanged();
+			if (linked && NumFunctions.now() - linkAt > DHCP_WAIT_MS) {
 				JVMHelp.wr("DHCP: no lease\n");
 				for (;;) { toggleWd(); delay(500000); }
 			}
 		}
-		JVMHelp.wr("IP=");
-		wrIp(NetConfig.ip);
-		JVMHelp.wr('\n');
+		wrAddress();
+		int shownIp = NetConfig.ip;
 
 		// Open UDP echo server on port 7
 		UDPConnection udpEcho = UDPConnection.open(7);
@@ -227,6 +252,13 @@ public class NetTest {
 
 			// Poll network
 			NetLoop.poll();
+
+			// A new lease, after the link went down and came back
+			if (NetLoop.linkUp != linked) linkChanged();
+			if (NetConfig.ip != shownIp && !NetConfig.dhcpActive) {
+				shownIp = NetConfig.ip;
+				if (shownIp != 0) wrAddress();
+			}
 
 			// --- UDP echo ---
 			if (udpEcho != null && udpEcho.hasData()) {

@@ -136,16 +136,17 @@ public class DhcpTest {
 		// Enable DHCP — must set before NetLoop.init()
 		NetConfig.useDhcp = true;
 
-		// Initialize networking stack (starts DHCP discovery)
+		// Initialize networking stack. It prints "Link UP 1000M" or "Link
+		// DOWN", starts DHCP discovery with a link, and from then on watches
+		// the link (status item 217): without one, wait for it.
 		JVMHelp.wr("Init...\n");
-		boolean linkUp = NetLoop.init();
-		if (!linkUp) {
-			JVMHelp.wr("Link DOWN\n");
-			for (;;) { toggleWd(); delay(500000); }
+		if (!NetLoop.init()) {
+			JVMHelp.wr("Waiting for the link\n");
+			while (!NetLoop.linkUp) {
+				toggleWd();
+				NetLoop.poll();
+			}
 		}
-		JVMHelp.wr("Link UP ");
-		wrInt(EthDriver.getLinkSpeed());
-		JVMHelp.wr("M\n");
 
 		// Wait for DHCP to complete (with timeout)
 		JVMHelp.wr("DHCP wait...\n");

@@ -74,7 +74,8 @@ public class DHCP {
 	static int msgType = 0;        // Last received message type
 
 	/**
-	 * Start DHCP discovery. Called from NetLoop.init() when useDhcp is true.
+	 * Start DHCP discovery. With useDhcp, NetLoop calls it whenever the link
+	 * comes up: in init(), or later from poll()'s watch (status item 217).
 	 */
 	public static void start() {
 		state = STATE_INIT;
@@ -97,6 +98,19 @@ public class DHCP {
 		JVMHelp.wr("DHCP: start\n");
 		sendDiscover();
 		state = STATE_SELECTING;
+	}
+
+	/**
+	 * Stop: there is no link (status item 217). Nothing is sent until start(),
+	 * and the lease goes -- NetConfig.ip is 0, no address, until a lease is
+	 * taken again from DISCOVER when the link comes up. poll() does nothing
+	 * in STATE_INIT.
+	 */
+	public static void stop() {
+		state = STATE_INIT;
+		NetConfig.ip = 0;
+		NetConfig.dhcpActive = false;
+		NetConfig.dhcpOfferedIp = 0;
 	}
 
 	/**
