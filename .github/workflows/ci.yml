@@ -759,6 +759,16 @@ jobs:
         if: matrix.sim == 'JopJvmTestsBramSim'
         run: .github/scripts/check-clinit-order.sh
 
+      # PRELINKER'S OUTPUT DOES NOT DEPEND ON HASHING EITHER (status item 179).
+      # The inliner's line numbers did -- a handle with two line entries gave
+      # whichever a HashSet yielded first -- and the step above links only
+      # JOPizer, so it could not see it. DoAll, the most inlined image, linked
+      # twice by the working tree's PreLinker and JOPizer, the second time with
+      # every identity hash 1; every file they write is compared.
+      - name: The whole link repeats under another identity hashing (DoAll)
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: HASH_ONLY=1 ONLY='\|JvmTests\|DoAll$' .github/scripts/check-linker-ab.sh
+
       # Hash the sim's inputs on EVERY run, passing or failing. Chasing the
       # item 30 intermittent failure, the only evidence that the failing run's
       # DoAll.jop matched the passing run's was `ls -l` size — and equal size is
@@ -824,14 +834,22 @@ jobs:
         # so JopDcuCacheSim stopping nine tests short passed (item 177).
         run: .github/scripts/check-doall-log.sh sim.log "${{ matrix.name }}"
 
-      # THE LINK-TIME INLINER (status item 179) is off by default, so nothing
-      # else in CI links with it, and it would break unseen. DoAll -- its
-      # InlineTest included -- linked with it on and run in JopSim, which prints
-      # its own PASS or FAIL and exits 1 on a FAIL. After the RTL run above,
-      # because it relinks DoAll.jop; once, on the baseline entry.
-      - name: DoAll with the link-time inliner on (JopSim)
+      # THE LINK-TIME INLINER (status item 179) is on by default since
+      # 2026-12-24, so every other image in CI is linked with it. INLINE= is
+      # still a supported build, and nothing else links with it off: DoAll --
+      # its InlineTest included -- linked that way and run in JopSim, which
+      # prints its own PASS or FAIL and exits 1 on a FAIL. After the RTL run
+      # above, because it relinks DoAll.jop; once, on the baseline entry.
+      - name: DoAll with the link-time inliner off (JopSim)
         if: matrix.sim == 'JopJvmTestsBramSim'
-        run: INLINE=simple make -C java jopsim-doall
+        run: INLINE= make -C java jopsim-doall
+
+      # The apps that measure calls (CallCost, jbe.micro) link with none of
+      # their own calls inlined -- inlined, they would report a call as nearly
+      # free. The script proves its own comparison is not vacuous.
+      - name: Measurement apps link with none of their calls inlined
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: .github/scripts/check-inline-exclusions.sh
 
       # A HARDWARE STACK OVERFLOW, caught three times, then a stack access past
       # the spill region faulting after them (status item 185: spOvReg latched,

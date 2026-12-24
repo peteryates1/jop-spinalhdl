@@ -242,11 +242,23 @@ public class MethodCode {
         while (prev != null) {
             InstructionTargeter[] targeter = prev.getTargeters();
             if (targeter != null) {
+                // port: a handle can carry two line entries. Deleting
+                // instructions moves their entry onto the next one, which has
+                // its own -- the inliner does this when it removes a call to an
+                // empty super constructor. getTargeters() comes from a HashSet,
+                // so taking the first one picked by identity hash, and an
+                // inlined constructor's line changed with the JVM's hashing
+                // (status item 179). Take the entry added LAST to the method's
+                // list: entries are read in pc order and a moved one comes from
+                // earlier code, so the last is the instruction's own line.
+                LineNumberGen found = null;
                 for (InstructionTargeter t : targeter) {
                     if (t instanceof LineNumberGen) {
-                        // found a linenumber attached to this
-                        return (LineNumberGen) t;
+                        found = found == null ? (LineNumberGen) t : laterLineEntry(found, (LineNumberGen) t);
                     }
+                }
+                if (found != null) {
+                    return found;
                 }
             }
             // no match found
@@ -257,6 +269,15 @@ public class MethodCode {
             }
         }
         return null;
+    }
+
+    /** Of two line entries on one handle, the one later in the method's list. */
+    private LineNumberGen laterLineEntry(LineNumberGen a, LineNumberGen b) {
+        for (LineNumberGen l : methodGen.getLineNumbers()) {
+            if (l == a) return b;
+            if (l == b) return a;
+        }
+        throw new AppInfoError("Line number entry not in the method's list: " + methodInfo);
     }
 
     /**

@@ -152,12 +152,27 @@ JOPIZER_JAR := $(COMMON_TOOLS_OUT)/jopizer.jar
 # invoked, discovered on hardware rather than at link time.
 LINKER_PROPS := $(abspath $(GEN_SRC)/jop-linker.properties)
 
-# LINK-TIME INLINING (status item 179): OFF unless INLINE=simple, which turns
-# on PreLinker's port of jcopter's SimpleInliner. INLINE_SLACK is the bytes a
-# caller may grow by per inlined site; with jcopter's 0 nothing hot is inlined.
-INLINE       ?=
-INLINE_SLACK ?= 16
-LINKER_FLAG  := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK))
+# LINK-TIME INLINING (status item 179): ON by default since 2026-12-24 --
+# PreLinker's port of jcopter's SimpleInliner. On the EP4CGX150, Kfl +5.5 %,
+# UdpIp +1.8 %, Lift +17.2 %. INLINE= turns it off.
+#   INLINE_SLACK    bytes a caller may grow by per inlined site. With jcopter's
+#                   0 nothing hot is inlined; past 16 nothing more is.
+#   NO_INLINE       set by an app's Makefile BEFORE including this file: its
+#                   classes or packages that measure calls, so are neither
+#                   inlined into nor inlined from (Small: test.CallCost;
+#                   JbeBench: jbe.micro). Space-separated.
+#   INLINE_EXCLUDE  the same, for a one-off build from the command line; it
+#                   adds to NO_INLINE rather than replacing it.
+# .github/scripts/check-inline-exclusions.sh holds the measuring classes to
+# an uninlined link.
+INLINE         ?= simple
+INLINE_SLACK   ?= 16
+INLINE_EXCLUDE ?=
+inline_comma   := ,
+inline_empty   :=
+inline_space   := $(inline_empty) $(inline_empty)
+inline_exclude := $(subst $(inline_space),$(inline_comma),$(strip $(NO_INLINE) $(INLINE_EXCLUDE)))
+LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude)))
 JOPSIM_JAR  := $(TOOLS_OUT)/jopsim.jar
 JOPA_JAR    := $(COMMON_TOOLS_OUT)/jopa.jar
 

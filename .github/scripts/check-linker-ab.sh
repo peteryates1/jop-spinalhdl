@@ -10,6 +10,11 @@
 #   .link.txt alone, so the side files are compared and not just the image.
 #   Also checked: the reference link of DoAll and HelloWorld is byte-identical
 #   to the images `make -C java/apps/...` builds, so this links as the build does.
+# PROVED RED 2026-12-24 for HASH_ONLY=1 (status item 179): with the inliner
+#   on by default and 35d027c0's MethodCode.getLineNumberEntry (the first of a
+#   HashSet's line entries), ONLY=DoAll reported DoAll NONDETERMINISTIC under
+#   -XX:hashCode=2 -- the line tables of Float, Integer, Short and BigDecimal,
+#   and DoAll.jop.txt; all 31 inputs did without ONLY. Green with the fix.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
@@ -39,6 +44,11 @@
 # Usage: check-linker-ab.sh [<rev>]
 #   Outputs land in build/linker-ab/; an input's are kept only if it differs,
 #   or always with KEEP=1. Takes about seven minutes.
+#   ONLY=<extended regex> links only the inputs whose table line matches.
+#   HASH_ONLY=1 builds no reference linker and checks only that the working
+#   tree's linker repeats itself under -XX:hashCode=2. CI runs it on DoAll
+#   (status item 179): the inliner's line numbers depended on hashing, and
+#   check-clinit-order, which links only JOPizer, could not see it.
 #   A <rev> before item 213's stage 4 cannot be a reference: the inputs are
 #   compiled at -target 8 now, and that linker refused class-file version 52,
 #   so every input fails at its reference link.
@@ -90,6 +100,12 @@ ep4cgx150DbFull|Small|NetTest|EXTRA_SRC=../../net/src
 ep4cgx150DbFull|Small|DhcpTest|EXTRA_SRC=../../net/src
 ep4cgx150DbFull|Small|HttpServer|EXTRA_SRC=../../net/src ../../fat32/src'
 
+if [ -n "${ONLY:-}" ]; then
+  inputs=$(command grep -E -- "$ONLY" <<<"$inputs") ||
+    { echo "check-linker-ab: ONLY='$ONLY' matches no input"; exit 2; }
+fi
+hash_only=${HASH_ONLY:-0}
+
 OUT=$root/build/linker-ab
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -115,9 +131,6 @@ gen=$(mkvar java '$(abspath $(GEN_SRC))' JOP_PRESET=ep4cgx150Serial)
 [ -f "$gen/com/jopdesign/sys/Const.java" ] || die "no Const.java in $gen"
 
 # 2. The two linkers, built the same way, against the same Const.java.
-mkdir -p "$S/ref-src"
-git archive "$sha" java/tools java/lib java/runtime | tar -x -C "$S/ref-src" ||
-  die "cannot extract java/ at $short"
 build_jar() {  # build_jar <tree> <out dir> -> prints the classpath to run it with
   local t=$1 o=$2 lib
   mk -C "$t/java/tools" jopizer COMMON_TOOLS_OUT="$o" JOPIZER_JAR="$o/jopizer.jar" \
@@ -126,7 +139,12 @@ build_jar() {  # build_jar <tree> <out dir> -> prints the classpath to run it wi
   [ -n "$lib" ] || return 1
   echo "$o/jopizer.jar:$lib"
 }
-ref_cp=$(build_jar "$S/ref-src" "$S/ref-jar") || die "cannot build the linker at $short"
+if [ "$hash_only" != 1 ]; then
+  mkdir -p "$S/ref-src"
+  git archive "$sha" java/tools java/lib java/runtime | tar -x -C "$S/ref-src" ||
+    die "cannot extract java/ at $short"
+  ref_cp=$(build_jar "$S/ref-src" "$S/ref-jar") || die "cannot build the linker at $short"
+fi
 cand_cp=$(build_jar "$root" "$S/cand-jar") || die "cannot build the working tree's linker"
 
 # 3. Each input: compile, then link with each linker in $W.
@@ -173,7 +191,9 @@ while IFS='|' read -r cfg dir app extra; do
 
   r=$OUT/$tag
   ok=1
-  link "$ref_cp" "$r/ref" || { echo "  FAIL $label: the $short linker failed (log in $r/ref)"; ok=0; }
+  if [ "$hash_only" != 1 ]; then
+    link "$ref_cp" "$r/ref" || { echo "  FAIL $label: the $short linker failed (log in $r/ref)"; ok=0; }
+  fi
   link "$cand_cp" "$r/cand" || { echo "  FAIL $label: the working tree's linker failed (log in $r/cand)"; ok=0; }
   link "$cand_cp" "$r/hash" -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 ||
     { echo "  FAIL $label: the working tree's linker failed under -XX:hashCode=2"; ok=0; }
@@ -187,14 +207,15 @@ while IFS='|' read -r cfg dir app extra; do
     report "$r/hash.diff" "$r"
     ok=0 nondet=1
   fi
-  if [ "$ok" -eq 1 ] && ! same "$r/ref" "$r/cand" "$r/ab.diff"; then
+  if [ "$ok" -eq 1 ] && [ "$hash_only" != 1 ] && ! same "$r/ref" "$r/cand" "$r/ab.diff"; then
     echo "  DIFF $label: $(wc -l <"$r/ab.diff") of $k files differ from $short's:"
     report "$r/ab.diff" "$r"
     ok=0
   fi
   if [ "$ok" -eq 1 ]; then
     files=$((files + k))
-    echo "  ok   $label: $k files identical"
+    if [ "$hash_only" = 1 ]; then echo "  ok   $label: $k files repeat under -XX:hashCode=2"
+    else echo "  ok   $label: $k files identical"; fi
     [ "${KEEP:-0}" = 1 ] || rm -rf "$r"
   else
     fail=1
@@ -214,4 +235,8 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 rmdir "$OUT" 2>/dev/null
+if [ "$hash_only" = 1 ]; then
+  echo "check-linker-ab: OK -- $n inputs, $files files, each repeatable under -XX:hashCode=2 with the working tree's linker"
+  exit 0
+fi
 echo "check-linker-ab: OK -- $n inputs, $files files, identical from $short's linker and $what; each repeatable under -XX:hashCode=2"

@@ -852,8 +852,13 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Current state (2026-12-24): remedy chosen (owner) -- the link-time inliner
-first; stages 1-3 done; the default (off now) is the owner's decision next.**
+**Current state (2026-12-24): the link-time inliner is ON by default (owner's
+decision); step 4, the general inliner, next (owner's choice).**
+- **Default on:** `INLINE ?= simple` in `java/config.mk`; `INLINE=` links
+  without it. `CallCost` and `jbe.micro` are excluded (`NO_INLINE`), held so
+  by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
+  exposed is fixed (`MethodCode`); CI now relinks DoAll under another hash
+  mode (`check-linker-ab.sh HASH_ONLY=1`).
 - **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
   UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
   smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and
@@ -864,8 +869,6 @@ first; stages 1-3 done; the default (off now) is the owner's decision next.**
 - **Slack.** 16 bytes is where it runs out of candidates; 24-48 change
   nothing. What stays out is callees with branches or more than one call:
   `Msg.loop`, `Triac.loop`, `BenchLift.loop`, UdpIp's `loop`s (step 4).
-- **Before a default of on:** `CallCost` and `jbe.micro`'s Invoke*
-  benchmarks need excluding, or they measure no call.
 - **Stage 2:** with `INLINE=simple`, every CI image job passes on the RTL,
   after three JOP-specific fixes to the port:
   - an unknown line number, which BCEL 6 refuses;

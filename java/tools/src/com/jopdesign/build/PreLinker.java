@@ -53,8 +53,9 @@ public class PreLinker {
     /**
      * INLINING AT LINK TIME (status item 179): the original JOP's jcopter
      * SimpleInliner, which replaces a call to a getter, wrapper or stub by the
-     * callee's few instructions where that makes the caller no larger. OFF
-     * unless -Djop.inline=simple.
+     * callee's few instructions where the caller grows by at most
+     * -Djop.inline.slack bytes. OFF unless -Djop.inline=simple, which
+     * java/config.mk passes by default (INLINE, since 2026-12-24).
      * <p>
      * It runs last. After InsertSynchronized, a synchronized method carries an
      * exception handler, which the inliner refuses. After InjectSwap, whose

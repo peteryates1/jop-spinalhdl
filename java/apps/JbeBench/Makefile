@@ -23,6 +23,12 @@ LIB_DIR := $(ROOT)/lib
 # build/<config>/java/. Included AFTER TARGET_DIR is set -- config.mk builds
 # paths from it.
 PROJECT_ROOT := $(ROOT)/..
+
+# The micro benchmarks (DoMicro) time single bytecodes, invokes among them
+# (status item 179); inlined, an invoke would measure its callee's body.
+# Before config.mk, which reads it.
+NO_INLINE := jbe.micro
+
 include $(ROOT)/config.mk
 
 APP_PKG := jbe

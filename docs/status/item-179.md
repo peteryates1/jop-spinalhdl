@@ -5,6 +5,71 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The inliner on by default (2026-12-24)
+
+**Owner's decision (2026-12-24):** on by default, then step 4, the general
+inliner.
+
+**The switch.** `java/config.mk` now has `INLINE ?= simple`, slack 16;
+`INLINE=` turns the inliner off.
+- **Exclusions.** An app's Makefile names the classes that measure calls in
+  `NO_INLINE`, before it includes config.mk: Small sets `test.CallCost`,
+  JbeBench `jbe.micro`. config.mk passes them as `-Djop.inline.exclude`, with
+  any `INLINE_EXCLUDE` from the command line added. Excluded classes are
+  neither inlined into nor inlined from. Without the exclusion all 15
+  `jbe.micro` classes would change, not only the Invoke* ones.
+- **CI.** The step that ran DoAll with the inliner on now runs it off
+  (`INLINE=`). That is now the build nothing else links.
+
+**Guard: `check-inline-exclusions.sh`** (CI, the baseline DoAll entry). For
+each app it links three ways: with the defaults, with `INLINE=`, and with
+`NO_INLINE=`. It requires three things:
+- the default link inlines elsewhere (184 sites for CallCost, 194 for
+  DoMicro);
+- the measuring classes are byte-identical to the uninlined link;
+- they differ without the exclusion, so the comparison is not vacuous.
+
+Proved red three ways: against 35d027c0 (the inliner still off by default),
+with Small's `NO_INLINE` emptied, and with config.mk no longer passing the
+exclusion.
+
+**A nondeterminism, found by the A/B check.** `check-linker-ab.sh` had never
+linked with the inliner on: stage 2 ran it with the inliner off. With it on,
+28 of its 31 inputs were NONDETERMINISTIC under `-XX:hashCode=2`. Only
+line-number entries differed, in a few `java.lang` classes and the `.jop.txt`
+listings. No `.jop` differed.
+- **Cause.** Removing a call to an empty super constructor (`aload_0;
+  invokespecial Object.<init>`) moves its line entry onto the next
+  instruction, which has its own. `MethodCode.getLineNumberEntry` took the
+  first `LineNumberGen` among the handle's targeters, and BCEL keeps those in
+  a `HashSet`. So when that constructor was itself inlined (`new
+  HelloWorld()` into `main`), its first instruction got line 15 or 16
+  depending on identity hashes.
+- **Fix.** Of several entries on one handle, take the one added last to the
+  method's ordered list. Entries are read in pc order, and a moved one comes
+  from earlier code. Marked `port:`.
+- **Result.** All 31 inputs repeat under `-XX:hashCode=2`. Against
+  35d027c0's linker, 105 files differ in 30 inputs, every one only in line
+  numbers: the line tables of 75 class files and the `LineNumber(` lines of
+  30 listings. No `.jop` differs, so every image already run (the CI jobs, the
+  board) is the one the fixed linker writes.
+
+**Guard: a CI step.** `check-clinit-order.sh` links DoAll under three hash
+modes, but with JOPizer only; the inliner runs in PreLinker, so it was out of
+reach. `check-linker-ab.sh` gains `ONLY=` and `HASH_ONLY=1`. CI runs it with
+`HASH_ONLY=1` on DoAll (21 s): PreLinker and JOPizer twice, and every file
+they write compared. Proved red on 35d027c0's `MethodCode`.
+
+**Verified with the new default** (no `INLINE` in the environment), every
+`ci.yml` job run locally:
+- `check-build-guards`;
+- `simulation-tests` (12 + 1,109);
+- the card-table jobs, the six JopSim/RTL differentials among them;
+- the four `jvm-suite-sims` entries, with the three new or changed steps;
+- the README walk-through.
+
+The board runs of stage 3 used the same images.
+
 ## The inliner, stage 3: measured on the board (2026-12-24)
 
 **On the EP4CGX150.** `ep4cgx150DbFull` (SDR, 80 MHz, one core), rebuilt at

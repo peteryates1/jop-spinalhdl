@@ -13,6 +13,11 @@ LIB_DIR := $(ROOT)/lib
 # build/<config>/java/. Included AFTER TARGET_DIR is set -- config.mk builds
 # paths from it.
 PROJECT_ROOT := $(ROOT)/..
+
+# CallCost measures what a call costs (status item 179); with its calls
+# inlined it would measure their bodies. Before config.mk, which reads it.
+NO_INLINE := test.CallCost
+
 include $(ROOT)/config.mk
 
 APP_PKG := test
