@@ -53,6 +53,7 @@ import org.apache.bcel.generic.INVOKEINTERFACE;
 import org.apache.bcel.generic.INVOKESPECIAL;
 import org.apache.bcel.generic.INVOKEVIRTUAL;
 import org.apache.bcel.generic.Instruction;
+import org.apache.bcel.generic.INVOKESTATIC;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.InvokeInstruction;
@@ -252,6 +253,27 @@ public class InlineHelper {
 
         // check if we need to modify something and if so if this is possible/allowed.
         return checkCode(invokeSite.getInvoker(), invokee);
+    }
+
+    /** Native methods whose result or effect depends on the method running them. */
+    private static final java.util.Set<String> METHOD_STATE_NATIVES = new java.util.HashSet<String>(
+            java.util.Arrays.asList("rdIntMem", "wrIntMem", "getSP", "setSP", "getVP", "setVP",
+                                    "int2extMem", "ext2intMem"));
+
+    private static boolean readsMethodState(MethodInfo invokee) {
+        if (!invokee.hasCode()) return false;
+        ConstantPoolGen cpg = invokee.getConstantPoolGen();
+        for (InstructionHandle ih : invokee.getCode().getInstructionList(true, false).getInstructionHandles()) {
+            Instruction i = ih.getInstruction();
+            if (i instanceof INVOKESTATIC) {
+                INVOKESTATIC inv = (INVOKESTATIC) i;
+                if ("com.jopdesign.sys.Native".equals(inv.getReferenceType(cpg).toString())
+                        && METHOD_STATE_NATIVES.contains(inv.getMethodName(cpg))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -573,6 +595,18 @@ public class InlineHelper {
 
         // check if the invokee is a native method
         if (AppInfo.getSingleton().isNative(invokee.getClassInfo().getClassName())) {
+            return false;
+        }
+
+        // port: never move code that reads or writes the state of the method
+        // running it (status item 179). Native.rdIntMem(Const.RAM_CP) is the
+        // constant pool of the class whose code is executing: hardware-object
+        // factories (SysDevice.getInstance, IOFactory) find their own statics
+        // through it, and inlined into HelloWorld.main the general inliner had
+        // SysDevice build its handle in HelloWorld's statics (an uncaught
+        // exception at boot). The stack RAM, SP and VP are the frame's.
+        // InlineTest's Probe.cp() was inlined by SimpleInliner too.
+        if (readsMethodState(invokee)) {
             return false;
         }
 

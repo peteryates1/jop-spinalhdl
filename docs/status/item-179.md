@@ -5,6 +5,35 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## Code that reads the running method's state must not move (2026-12-24)
+
+**The fault.** `Native.rdIntMem(Const.RAM_CP)` returns the constant pool of
+the class whose code is executing. Hardware-object factories find their own
+statics through it: `SysDevice.getInstance`, `IOFactory`. The stack RAM, SP
+and VP (`rdIntMem`, `wrIntMem`, `getSP`/`setSP`, `getVP`/`setVP`,
+`int2extMem`, `ext2intMem`) likewise belong to the running frame. Neither
+inliner knew it.
+- **Found by the general inliner:** `SysDevice.getInstance` was inlined into
+  `HelloWorld.main`, and SysDevice built its handle in HelloWorld's statics.
+  The result was an uncaught exception at boot: README step 4,
+  `JopCoreBramSim`, and JopSim alike.
+- **SimpleInliner too:** InlineTest's new `Probe.cp()` returns
+  `Native.rdIntMem(Const.RAM_CP)` from another class, and must differ from
+  the caller's own. It failed in the default build and passed with the
+  inliner off.
+
+**The fix.** `InlineHelper` refuses any callee that calls one of those
+natives (`readsMethodState`), for both inliners.
+
+**Exposure.** Of 34 A/B inputs, 33 are identical to 200193fa's linker; DoAll
+differs only in InlineTest, the new case. No image main builds had such code
+moved: the default build met it only in the test. The general inliner hit it
+in HelloWorld.
+
+**Checks, on main plus the fix alone, in a clone:**
+- every `ci.yml` job run locally;
+- DoAll 69 of 69 twice on the EP4CGX150, timing met.
+
 ## Two null-receiver faults, in jcopter's null checks (2026-12-24)
 
 Both were on main, in the default build, from 2026-12-24 (e1e112d1 turned

@@ -4,6 +4,9 @@
 
 package jvm;
 
+import com.jopdesign.sys.Const;
+import com.jopdesign.sys.Native;
+
 /**
  * What link-time inlining must keep (status item 179).
  *
@@ -21,6 +24,8 @@ package jvm;
  *     would not (a method that never touches this, which it must refuse) --
  *     also when the method's one call is on an argument, not on this, and
  *     when it calls something with a side effect before it touches this;</li>
+ * <li>code that reads the constant pool register (or the stack registers) is
+ *     never moved into another class's method;</li>
  * <li>a virtual call with two implementations is not devirtualised;</li>
  * <li>an exception thrown by inlined code reaches the caller's handler, also
  *     when the call was the last instruction its try range covered and the
@@ -81,6 +86,14 @@ public class InlineTest extends TestCase {
 		void setVia(Box b) { x = bumpCalls(b.x); }
 	}
 
+	// Reads the constant pool register: the CP of the class whose code is
+	// running. Hardware-object factories locate their own statics this way
+	// (SysDevice.getInstance). Inlined into another class, it would read
+	// that class's -- so it must never be inlined.
+	static class Probe {
+		static int cp() { return Native.rdIntMem(Const.RAM_CP); }
+	}
+
 	static class Base { int v() { return 1; } }
 	static class Derived extends Base { int v() { return 2; } }
 
@@ -104,6 +117,7 @@ public class InlineTest extends TestCase {
 		ok = ok && npeCaughtAtRangeEnd();
 		ok = ok && relayNullThrows(null, new Holder(1));
 		ok = ok && setterNullThrowsFirst(null);
+		ok = ok && Probe.cp() != Native.rdIntMem(Const.RAM_CP);
 		k = 7;
 		return ok;
 	}

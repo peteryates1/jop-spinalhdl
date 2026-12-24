@@ -869,6 +869,9 @@ decision); step 4, the general inliner, next (owner's choice).**
 - **And two in jcopter's null checks:** an inlined method on a null receiver
   ran on where it should have thrown. Fixed and tested
   (InlineTest `relayNullThrows`, `setterNullThrowsFirst`).
+- **And one in both inliners:** code reading the running method's constant
+  pool or stack registers (hardware-object factories) was moved into
+  another class. Refused now (InlineTest `Probe.cp()`).
 - **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
   UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
   smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and
