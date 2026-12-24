@@ -5,6 +5,50 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## Two null-receiver faults, in jcopter's null checks (2026-12-24)
+
+Both were on main, in the default build, from 2026-12-24 (e1e112d1 turned
+the inliner on). Both are from upstream jcopter, and both are fixed with a
+test. They change behaviour only when an instance method is called on a null
+reference: a program that should get a NullPointerException ran on instead.
+
+**1. SimpleInliner took any instance call for the null check.** If an
+inlined method dereferences `this`, a null receiver throws there, as the call
+would have. jcopter set that flag for any non-static call in the body,
+whatever its receiver, and for a `this` access anywhere in the body, after a
+call or a store too.
+- **InlineTest `relayNullThrows`:** `int viaArg(Holder h) { return h.five(); }`
+  never touches `this`. Inlined, a null `Relay` ran `h.five()` and threw
+  nothing.
+- **InlineTest `setterNullThrowsFirst`:** `void setVia(Box b) { x =
+  bumpCalls(b.x); }`. javac loads `this` first, then calls `bumpCalls`, then
+  stores. Inlined, `bumpCalls` ran for a null `Setter` before the store
+  threw.
+- **Red on main's linker** (InlineTest failed, DoAll 68 of 69); green with
+  the inliner off.
+- **The fix:** a `this` dereference counts only before anything with a side
+  effect or another exception (a call, a store, a static store, integer
+  division, a cast), and a call counts only if its receiver is `this`.
+
+**2. The helper's own check read the wrong stack slot.**
+`InlineHelper.needsNullpointerCheck(..., true)` scans the start of the
+callee, and the general inliner will use it.
+- **The bug:** it took the receiver of a field access or call as
+  `top(consumed)`, but `top()` counts from 0. So it read the slot under the
+  receiver, and refused every `this.x` getter.
+- **Unsound too:** with `this` under an argument (`this.x = f(b.x)`), it took
+  b's dereference for `this`'s.
+- **The fix:** `top(consumed - 1)`, the deepest slot consumed.
+
+**Checks, on main plus the fix alone, in a clone:**
+- **A/B:** 33 of 34 inputs identical and repeatable. DoAll differs in three
+  classes: InlineTest's new cases, and one site each in `jvm.obj.Basic`
+  and `jvm.obj.Static`, now left as a call. `Basic.invokeOther(A val) {
+  val.setOtherVals(); }` is the `viaArg` shape exactly. It was harmless
+  there, because `this` is the test object.
+- **CI:** every `ci.yml` job run locally.
+- **Board:** DoAll 69 of 69 twice on the EP4CGX150, timing met.
+
 ## Two more inliner faults, found before step 4 (2026-12-24)
 
 Both are in the default build since e1e112d1, which was not pushed; both

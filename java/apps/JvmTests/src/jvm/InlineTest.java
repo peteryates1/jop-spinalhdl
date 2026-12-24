@@ -18,7 +18,9 @@ package jvm;
  *     access);</li>
  * <li>a null receiver still throws NullPointerException, both when the
  *     inlined code would throw it itself (a getfield on this) and when it
- *     would not (a method that never touches this, which it must refuse);</li>
+ *     would not (a method that never touches this, which it must refuse) --
+ *     also when the method's one call is on an argument, not on this, and
+ *     when it calls something with a side effect before it touches this;</li>
  * <li>a virtual call with two implementations is not devirtualised;</li>
  * <li>an exception thrown by inlined code reaches the caller's handler, also
  *     when the call was the last instruction its try range covered and the
@@ -56,6 +58,29 @@ public class InlineTest extends TestCase {
 	// SECOND instruction in place of the call.
 	static void touch(Box b) { b.x = 1; }
 
+	// Never touches this; its one call is on its ARGUMENT. Inlined, a null
+	// Relay must still throw -- the call on h does not, as h is not null.
+	static class Relay {
+		int viaArg(Holder h) { return h.five(); }
+	}
+
+	static int sinkI;
+
+	static int calls;
+
+	static int bumpCalls(int v) {
+		calls++;
+		return v;
+	}
+
+	// The first object it dereferences is b, with this UNDER it on the stack;
+	// then a call with a side effect, then the store to this. A null Setter
+	// must throw before the call runs.
+	static class Setter {
+		int x;
+		void setVia(Box b) { x = bumpCalls(b.x); }
+	}
+
 	static class Base { int v() { return 1; } }
 	static class Derived extends Base { int v() { return 2; } }
 
@@ -77,6 +102,8 @@ public class InlineTest extends TestCase {
 		ok = ok && b.v() == 2 && new Base().v() == 1;
 		ok = ok && divByZeroCaught();
 		ok = ok && npeCaughtAtRangeEnd();
+		ok = ok && relayNullThrows(null, new Holder(1));
+		ok = ok && setterNullThrowsFirst(null);
 		k = 7;
 		return ok;
 	}
@@ -104,6 +131,25 @@ public class InlineTest extends TestCase {
 			div(1, 0);
 			return false;
 		} catch (ArithmeticException e) {
+			return true;
+		}
+	}
+
+	static boolean setterNullThrowsFirst(Setter s) {
+		calls = 0;
+		try {
+			s.setVia(new Box());
+			return false;
+		} catch (NullPointerException e) {
+			return calls == 0;
+		}
+	}
+
+	static boolean relayNullThrows(Relay r, Holder h) {
+		try {
+			sinkI = r.viaArg(h);
+			return false;
+		} catch (NullPointerException e) {
 			return true;
 		}
 	}

@@ -322,8 +322,14 @@ public class InlineHelper {
                        instr instanceof INVOKEINTERFACE ||
                        instr instanceof INVOKESPECIAL)
             {
+                // port: the receiver is the DEEPEST slot consumed, top(down - 1):
+                // top() counts from 0. jcopter's top(down) read the slot under
+                // it (status item 179), which refused every this.x getter and,
+                // with this under an argument -- this.x = f(b.x) -- took b's
+                // dereference for this's and let f run on a null this
+                // (GeneralInlineTest.setViaNullThrowsFirst).
                 int down = instr.consumeStack(invokee.getConstantPoolGen());
-                ValueInfo value = analysis.getValueTable().top(down);
+                ValueInfo value = analysis.getValueTable().top(down - 1);
                 // check if we use the 'this' reference, in this case the inlined code will throw an NP exception
                 // the same way as the inlined invoke
                 if (value.isThisReference()) {

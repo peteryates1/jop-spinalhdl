@@ -866,6 +866,9 @@ decision); step 4, the general inliner, next (owner's choice).**
   - BCEL 6 leaves a removed line entry on its instruction, which crashed
     PreLinker on DoApp. The A/B table now has the walk-through's three
     missing apps.
+- **And two in jcopter's null checks:** an inlined method on a null receiver
+  ran on where it should have thrown. Fixed and tested
+  (InlineTest `relayNullThrows`, `setterNullThrowsFirst`).
 - **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
   UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
   smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and

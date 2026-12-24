@@ -41,6 +41,11 @@ import org.apache.bcel.generic.DUP;
 import org.apache.bcel.generic.DUP2;
 import org.apache.bcel.generic.FieldInstruction;
 import org.apache.bcel.generic.GETFIELD;
+import org.apache.bcel.generic.IDIV;
+import org.apache.bcel.generic.IREM;
+import org.apache.bcel.generic.LDIV;
+import org.apache.bcel.generic.LREM;
+import org.apache.bcel.generic.PUTSTATIC;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionConst;
 import org.apache.bcel.generic.InstructionHandle;
@@ -350,6 +355,15 @@ public class SimpleInliner extends AbstractOptimizer {
         // if we do not need an NP check, we can also inline code which does not throw an exception in the same way
         boolean needsNPCheck = helper.needsNullpointerCheck(cs, invokee, false);
         boolean hasNPCheck = false;
+        // port: the inlined code throws for a null receiver "the same way" only
+        // if it dereferences THIS before anything with a side effect or another
+        // exception (status item 179). jcopter counted any instance call as the
+        // check, whatever its receiver (InlineTest.relayNullThrows: a null
+        // Relay's viaArg(h) ran h.five() and threw nothing), and a this-access
+        // anywhere in the body, after a call or store too
+        // (GeneralInlineTest.setViaNullThrowsFirst: bumpCalls ran before the
+        // store to the null this).
+        boolean effectBefore = false;
 
         // we allow up to 5 instructions and one return before assuming that the resulting code will be too large
         for (int i = 0; i < 6; i++) {
@@ -364,23 +378,40 @@ public class SimpleInliner extends AbstractOptimizer {
                 InvokeSite is = invokee.getCode().getInvokeSite(ih);
                 inlineData.setInvokeSite(is);
 
-                hasNPCheck |= !is.isInvokeStatic();
+                if (!is.isInvokeStatic() && !effectBefore) {
+                    int down = instruction.consumeStack(invokee.getConstantPoolGen());
+                    hasNPCheck |= values.getValueTable().top(down - 1).isThisReference();
+                }
+                effectBefore = true;
             }
             else if (instruction instanceof FieldInstruction) {
-                if (instruction instanceof GETFIELD) {
+                if (instruction instanceof GETFIELD && !effectBefore) {
                     hasNPCheck |= values.getValueTable().top().isThisReference();
                 }
                 if (instruction instanceof PUTFIELD) {
                     int down = values.getValueTable().top().isContinued() ? 2 : 1;
-                    hasNPCheck |= values.getValueTable().top(down).isThisReference();
+                    if (!effectBefore) {
+                        hasNPCheck |= values.getValueTable().top(down).isThisReference();
+                    }
+                    effectBefore = true;
                 }
+                if (instruction instanceof PUTSTATIC) {
+                    effectBefore = true;
+                }
+            }
+            else if (instruction instanceof IDIV || instruction instanceof IREM ||
+                     instruction instanceof LDIV || instruction instanceof LREM ||
+                     instruction instanceof CHECKCAST)
+            {
+                // copied too, but they can throw something other than a
+                // NullPointerException first
+                effectBefore = true;
             }
             else if (instruction instanceof ArithmeticInstruction ||
                      instruction instanceof ConversionInstruction ||
                      instruction instanceof StackInstruction ||
                      instruction instanceof LDC || instruction instanceof LDC2_W ||
                      instruction instanceof ARRAYLENGTH ||
-                     instruction instanceof CHECKCAST ||
                      instruction instanceof NOP)
             {
                 // nothing to do, just copy them
