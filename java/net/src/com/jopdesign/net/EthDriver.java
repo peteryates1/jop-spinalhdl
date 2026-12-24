@@ -40,9 +40,46 @@ public class EthDriver {
 		Native.wr(wd, Const.IO_WD);
 	}
 
-	private static void delay(int n) {
-		for (int i = 0; i < n; i++) {
-			// busy wait
+	// The PHY bring-up's waits, in microseconds of TIME (status item 214).
+	// They were loop passes, so their length moved with the clock (40 to
+	// 100 MHz across the boards) and with the code the linker emits. On the
+	// Wukong a post-reset wait a fifth longer -- item 179's general inliner
+	// -- left the link at 100M in most runs.
+
+	/** The PHY reset, held: 20 ms brought up the RTL8211EG, 88E1111 and B50612D. */
+	private static final int RESET_HOLD_US = 20000;
+	/**
+	 * From the reset's release to the PHY scan and the autonegotiation
+	 * restart. Long enough for the PHY to answer MDIO, and early in the PHY's
+	 * own first negotiation, begun at the release. Measured on the Wukong
+	 * (RTL8211EG and its switch): a restart 2.6 s after the release left the
+	 * link at 100M in 3 runs of 3; 0.15 to 2.5 s, and 2.7 s or later, gave
+	 * 1000M.
+	 */
+	private static final int PHY_SETTLE_US = 200000;
+	/** How long to wait for the link after the restart. */
+	private static final int LINK_TIMEOUT_US = 10000000;
+	/** After the link is up, before the MAC is flushed and released. */
+	private static final int LINK_SETTLE_US = 700000;
+	/** The MAC's flush, held, and the wait after its release. */
+	private static final int FLUSH_US = 350000;
+	private static final int RELEASE_US = 700000;
+
+	/**
+	 * Wait `us` microseconds by the microsecond counter, toggling the
+	 * watchdog (the heartbeat LED) every 50 ms -- at the end too, so a
+	 * loop of 50 ms waits keeps it going.
+	 */
+	private static void waitUs(int us) {
+		int t0 = Native.rd(Const.IO_US_CNT);
+		int wdAt = t0;
+		for (;;) {
+			int now = Native.rd(Const.IO_US_CNT);
+			if (now - wdAt >= 50000) {
+				toggleWd();
+				wdAt = now;
+			}
+			if (now - t0 >= us) return;
 		}
 	}
 
@@ -81,9 +118,9 @@ public class EthDriver {
 		if (!Const.HAS_ETHERNET) return false;
 		// PHY hardware reset via MDIO reset pin
 		Native.wr(Const.MDIO_PHY_RESET_ASSERT, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
-		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
+		waitUs(RESET_HOLD_US);
 		Native.wr(0, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
-		for (int i = 0; i < 30; i++) { delay(500000); toggleWd(); }
+		waitUs(PHY_SETTLE_US);
 
 		// Find the PHY. A board that names its PHY's address
 		// (Const.ETH_PHY_ADDR) gets that one: the Colorlight i9+ has two,
@@ -104,32 +141,35 @@ public class EthDriver {
 			return false;
 		}
 
-		// Autonegotiate. 1000BASE-T only where the MAC can carry it (GMII,
-		// Const.ETH_GIGABIT): a MII or RGMII-100 MAC on a gigabit link would
-		// move nothing, so it must not be advertised there.
+		// Autonegotiate, offering only what the MAC carries: its data path is
+		// fixed when the bitstream is built, so a link at any other speed is
+		// up and moves nothing. A gigabit-only MAC (GMII, RGMII-1000;
+		// Const.ETH_GIGABIT) gets 1000BASE-T FD and no 10/100 (status item
+		// 214); a 10/100 MAC (MII, RGMII-100) gets 10/100 and no 1000BASE-T.
 		mdioWrite(phyAddr, 9, Const.ETH_GIGABIT ? 0x0200 : 0x0000);  // 1000BASE-T FD, or none
-		mdioWrite(phyAddr, 4, 0x01E1);    // Advertise 10/100M all modes
+		mdioWrite(phyAddr, 4, Const.ETH_GIGABIT ? 0x0001 : 0x01E1);  // 802.3, and 10/100 all modes or none
 		mdioWrite(phyAddr, 0, 0x1200);    // Auto-negotiate restart
 
 		// Wait for link up + autoneg complete
-		int status = 0;
-		for (int i = 0; i < 200; i++) {
-			delay(500000);
-			if ((i & 0xF) == 0) toggleWd();
+		int t0 = Native.rd(Const.IO_US_CNT);
+		int status = -1;
+		for (;;) {
 			status = mdioRead(phyAddr, 1);
-			if (status == -1) continue;
-			if ((status & (1 << 2)) != 0 && (status & (1 << 5)) != 0) break;
+			if (status != -1 && (status & (1 << 2)) != 0 && (status & (1 << 5)) != 0) break;
+			if (Native.rd(Const.IO_US_CNT) - t0 >= LINK_TIMEOUT_US) break;
+			waitUs(50000);
 		}
-		boolean linkUp = (status & (1 << 2)) != 0;
+		// A failed read (-1) has every bit set: it is not a link.
+		boolean linkUp = status != -1 && (status & (1 << 2)) != 0;
 
 		// Post-link stabilization delay
-		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
+		waitUs(LINK_SETTLE_US);
 
 		// Flush and release MAC
 		Native.wr(Const.ETH_CTRL_TX_FLUSH | Const.ETH_CTRL_RX_FLUSH, Const.IO_ETH + Const.ETH_REG_STATUS);
-		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
+		waitUs(FLUSH_US);
 		Native.wr(0, Const.IO_ETH + Const.ETH_REG_STATUS);
-		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
+		waitUs(RELEASE_US);
 
 		// Drain any stale RX data
 		for (int i = 0; i < 2048; i++) {

@@ -29,7 +29,9 @@ object JavaNetStack {
   private def deviceRegisters: String = jop.io.DeviceRegisters.all.flatMap(_.javaConstants)
     .map { case (n, v) => s"  public static final int $n = $v;" }.mkString("\n")
 
-  private val shim = Map(
+  /** `gigabit` is Const.ETH_GIGABIT: a MAC that runs only at 1000 Mb/s (GMII,
+   *  RGMII-1000) when true, only at 10/100 (MII, RGMII-100) when false. */
+  private def shim(gigabit: Boolean) = Map(
     "Native" ->
       """package com.jopdesign.sys;
         |public class Native {
@@ -48,7 +50,7 @@ object JavaNetStack {
          |  public static final int IO_WD = $IoWd;
          |  public static final int IO_US_CNT = $IoUsCnt;
          |  public static final int ETH_PHY_ADDR = 1;
-         |  public static final boolean ETH_GIGABIT = true;
+         |  public static final boolean ETH_GIGABIT = $gigabit;
          |  public static final int ETH_MAC_HI = $MacHi;
          |  public static final int ETH_MAC_LO = $MacLo;
          |  public static final String ETH_HOSTNAME = "";
@@ -64,12 +66,17 @@ object JavaNetStack {
         |}
         |""".stripMargin)
 
-  /** The compiled classes, once per test JVM. */
-  lazy val classes: Path = {
+  /** The compiled classes, once per test JVM for each kind of MAC. */
+  private val compiled = mutable.Map[Boolean, Path]()
+  def classes(gigabit: Boolean = true): Path = synchronized {
+    compiled.getOrElseUpdate(gigabit, compile(gigabit))
+  }
+
+  private def compile(gigabit: Boolean): Path = {
     val src = Paths.get("java/net/src/com/jopdesign/net")
     val work = Files.createTempDirectory("javanet")
     val shimDir = Files.createDirectories(work.resolve("shim/com/jopdesign/sys"))
-    val shimFiles = shim.map { case (n, text) =>
+    val shimFiles = shim(gigabit).map { case (n, text) =>
       val f = shimDir.resolve(s"$n.java")
       Files.write(f, text.getBytes("UTF-8"))
       f.toString
@@ -91,7 +98,8 @@ object JavaNetStack {
   }
 
   /** A fresh load of the stack: its statics are its own. */
-  def load(): Loaded = new Loaded(new URLClassLoader(Array(classes.toUri.toURL), getClass.getClassLoader))
+  def load(gigabit: Boolean = true): Loaded =
+    new Loaded(new URLClassLoader(Array(classes(gigabit).toUri.toURL), getClass.getClassLoader))
 
   class Loaded(val loader: ClassLoader) {
     def cls(name: String): Class[_] =

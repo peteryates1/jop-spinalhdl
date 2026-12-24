@@ -62,9 +62,15 @@ the images:
     carries nothing.
 
 **What this means for the general inliner's default:** every DoAll passed on
-every primary board, and every NetTest failure traces to item 214. Until
-item 214 is fixed, a general-inliner image cannot bring up the Wukong's
-network reliably.
+every primary board, and every NetTest failure traces to item 214.
+
+**Item 214 fixed, the same day.** The driver now times its waits and
+restarts autonegotiation 200 ms after the PHY reset. The Wukong's window,
+measured, is about 2.5-2.65 s after it. With the fixed driver, the Wukong's
+NetTest linked at 1000M with a lease in every run with the general inliner,
+and with simple and with no inlining as well. The A-E115FB and the i9+'s
+gigabit preset did the same with both inliners
+([item 214](../current-status.md#item-214)).
 
 ## Step 4: the general inliner, off by default (2026-12-24)
 

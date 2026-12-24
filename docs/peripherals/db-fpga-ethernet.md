@@ -139,7 +139,9 @@ FPGA makes the 125 MHz transmit clock and drives it to the PHY on `e_gtxc`;
 `e_txc` is unused. The PHY returns a source-synchronous 125 MHz on `e_rxc`, and
 the receive data is captured in I/O-element registers clocked by it. The
 driver advertises 1000BASE-T FD (MDIO registers 0, 4, 9) because
-`Const.ETH_GIGABIT`, which the generator derives from `gmii`, is true.
+`Const.ETH_GIGABIT`, which the generator derives from `gmii`, is true. Since
+status item 214 it advertises no 10/100: a GMII build carries nothing on a
+100M link.
 
 **MII** (no `gmii`; `phyDataWidth` 4): 4 data bits each way, both clocks from
 the PHY at 25 MHz, and no `e_gtxc` port — when an MII design still declared

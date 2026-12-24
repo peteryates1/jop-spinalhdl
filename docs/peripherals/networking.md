@@ -133,7 +133,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | `java/apps/Small/src/test/NetTest.java` | UDP+TCP echo on port 7, ICMP ping, diagnostics; turns on the hardware UDP echo (port 7007) where the MAC has one |
 | `java/apps/Small/src/test/NetBench.java` | Cycles per byte of the stack's per-byte primitives and the bulk paths that replaced them |
 | `fpga/scripts/udp_echo_flood.c` | Host tool: floods a UDP echo with numbered, patterned datagrams, checks every echo, reports rates and losses |
-| `spinalhdl/src/test/scala/jop/net/` | Host tests of the stack: `JavaNetStack` compiles `com.jopdesign.net` with javac on a shim of `Native`, `Const` and `JVMHelp`; `TcpHostTest` drives its TCP through a fake MAC; `NetStackTest` holds the bulk paths to the per-byte ones; `EthDriverTest` the register writes |
+| `spinalhdl/src/test/scala/jop/net/` | Host tests of the stack: `JavaNetStack` compiles `com.jopdesign.net` with javac on a shim of `Native`, `Const` and `JVMHelp`; `TcpHostTest` drives its TCP through a fake MAC; `NetStackTest` holds the bulk paths to the per-byte ones; `EthDriverTest` the register writes; `EthDriverPhyTest` the PHY bring-up against a fake PHY on a simulated microsecond clock (status item 214) |
 | `java/apps/Small/src/test/DhcpTest.java` | DHCP+DNS test, then UDP+TCP echo on port 7 |
 | `java/apps/Small/src/test/HttpServer.java` | HTTP/1.0 file server on port 80, serves files from FAT32 SD card |
 
@@ -626,8 +626,9 @@ of its own, a network processor or DMA to memory: a later step.
   125 MHz for TX and IDELAYCTRL's 200 MHz, all from one 1000 MHz VCO.
   IDELAYCTRL is reset for 32 reference cycles after the PLL locks.
 - **Driver:** `Const.ETH_GIGABIT` is true, so EthDriver advertises
-  1000BASE-T. It still advertises 10 and 100 as well: a partner without
-  gigabit would link at 100, which this build cannot carry.
+  1000BASE-T and, since status item 214, nothing else. A partner without
+  gigabit gives no link, where it used to give a 100M link that this build
+  cannot carry.
 
 ```bash
 make -C fpga/colorlight-db-i9plus CFG=colorlightDbI9PlusEth1000 build
