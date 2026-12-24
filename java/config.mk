@@ -152,11 +152,19 @@ JOPIZER_JAR := $(COMMON_TOOLS_OUT)/jopizer.jar
 # invoked, discovered on hardware rather than at link time.
 LINKER_PROPS := $(abspath $(GEN_SRC)/jop-linker.properties)
 
-# LINK-TIME INLINING (status item 179): ON by default since 2026-12-24 --
-# PreLinker's port of jcopter's SimpleInliner. On the EP4CGX150, Kfl +5.5 %,
-# UdpIp +1.8 %, Lift +17.2 %. INLINE= turns it off.
-#   INLINE_SLACK    bytes a caller may grow by per inlined site. With jcopter's
-#                   0 nothing hot is inlined; past 16 nothing more is.
+# LINK-TIME INLINING (status item 179): ON by default since 2026-12-24.
+# INLINE=general, the default (owner's decision, 2026-12-24): PreLinker's port
+# of jcopter's SimpleInliner, then its InlineOptimizer transformation, which
+# also takes callees with branches, locals and several calls. On the EP4CGX150,
+# over no inlining: Kfl +16.5 %, UdpIp +3.4 %, Lift +19.7 %, for an image 7 %
+# larger than the simple inliner's. INLINE=simple runs the first alone (Kfl
+# +5.5 %, UdpIp +1.8 %, Lift +17.2 %); INLINE= turns both off.
+#   INLINE_SLACK    bytes a caller may grow by per site the simple inliner
+#                   takes. With jcopter's 0 nothing hot is inlined; past 16
+#                   nothing more is.
+#   INLINE_MAXSIZE  the largest callee the general inliner copies, in bytes.
+#                   48: Kfl +10.4 % over the simple inliner for a 7 % larger
+#                   image; 32 gives +4.7 % for 3.5 %, 64 gives +13 % for 17 %.
 #   NO_INLINE       set by an app's Makefile BEFORE including this file: its
 #                   classes or packages that measure calls, so are neither
 #                   inlined into nor inlined from (Small: test.CallCost;
@@ -165,16 +173,13 @@ LINKER_PROPS := $(abspath $(GEN_SRC)/jop-linker.properties)
 #                   adds to NO_INLINE rather than replacing it.
 # .github/scripts/check-inline-exclusions.sh holds the measuring classes to
 # an uninlined link.
-INLINE         ?= simple
+INLINE         ?= general
 INLINE_SLACK   ?= 16
 INLINE_EXCLUDE ?=
 inline_comma   := ,
 inline_empty   :=
 inline_space   := $(inline_empty) $(inline_empty)
 inline_exclude := $(subst $(inline_space),$(inline_comma),$(strip $(NO_INLINE) $(INLINE_EXCLUDE)))
-# INLINE=general (item 179, step 4, OFF by default) adds the general inliner
-# after the simple one: callees with branches, locals and several calls, up to
-# INLINE_MAXSIZE bytes.
 INLINE_MAXSIZE ?= 48
 LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude))$(if $(filter general,$(INLINE)), -Djop.inline.maxsize=$(INLINE_MAXSIZE)))
 JOPSIM_JAR  := $(TOOLS_OUT)/jopsim.jar

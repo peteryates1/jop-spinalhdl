@@ -214,9 +214,11 @@ board; it even shares that directory's IP. Directory count is not board count.
 - **A change seems to have no effect** — you may be looking at another
   configuration's directory. `make console-info` prints the paths in force.
 - **An image differs from one linked before 2026-12-24** — the link-time
-  inliner is on by default since then (`java/config.mk`, item 179). `INLINE=`
-  links without it, for a like-for-like comparison or to rule it out. An app
-  that times calls names its measuring classes in `NO_INLINE`.
+  inliners are on by default since then (`java/config.mk`, item 179):
+  `INLINE=general`, the simple inliner and then the general one.
+  `INLINE=simple` links with the simple one alone. `INLINE=` links with
+  neither, for a like-for-like comparison or to rule them out. An app that
+  times calls names its measuring classes in `NO_INLINE`.
 - **Fit or timing moved a lot and you cannot say why** — do not reason about
   it. Rebuild the previous version on identical RTL and diff the fit summaries.
   That is how a 43 % area drop was shown to be real RTL improvement rather than

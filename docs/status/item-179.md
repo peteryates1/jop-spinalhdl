@@ -5,6 +5,49 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The general inliner on by default (2026-12-24)
+
+**The owner's decision, 2026-12-24:** the general inliner becomes the
+default at 48 bytes, after an SMP check. That followed DoAll on every primary
+board and the item 214 fix.
+
+**The SMP check.** The build is `wukongDdr3Smp 8`: the bitstream item 41
+closed on (2026-12-20), and the RTL has not changed since. SmpGcTest and
+DoAll were linked with `INLINE=general`; SmpGcTest had 201 simple and 140
+general sites.
+- **SmpGcTest:** `SMPGC OK` twice. `cores 8, publishers 7`; every round
+  `lost 0 haltLeak 0`; `minors 10 verified 192 errors 0`; `STACKROOT ... OK
+  (other core's stack IS scanned)`; `JVM exit!`. That is item 41's verdict.
+- **DoAll:** 70 of 70, twice, on core 0. Timing met.
+
+**The switch.** `java/config.mk` now has `INLINE ?= general` and
+`INLINE_MAXSIZE ?= 48`. `INLINE=simple` links with the simple inliner alone,
+`INLINE=` with neither. CI's step that ran DoAll with `INLINE=general` now
+runs it with `INLINE=simple`, the one mode nothing else covers.
+
+**The exclusions hold for both inliners.** The general inliner refuses
+through `InlineHelper.canInline`, whose `checkPreliminaries` consults the
+exclusion list for the invoker and for the invokee. Before the switch,
+`check-inline-exclusions.sh` with `INLINE=general` found CallCost and
+`jbe.micro` linked as with the inliners off, and changed without the
+exclusion.
+
+**Checks after the switch:**
+- **Determinism:** `check-linker-ab.sh` with `HASH_ONLY=1`. All 34 inputs
+  (2,620 files) repeat under `-XX:hashCode=2`.
+- **Every `ci.yml` job that links or runs an image, run locally**, all
+  passing:
+  - the guards, the unit suites and the microcode build;
+  - the three card-table entries, the six JopSim/RTL differentials among
+    them;
+  - the four jvm-suite-sims entries. The baseline's steps include DoAll
+    with the simple inliner alone and with none, and the exclusions check.
+  - the README walk-through.
+
+  Two jobs were not run locally. The formal jobs check RTL. The
+  check-recent-commits job is CI's scheduling gate, which needs GitHub's
+  environment.
+
 ## The general inliner on the other primary boards (2026-12-24)
 
 **The owner's decision, 2026-12-24:** `INLINE=general` stays opt-in. First

@@ -855,16 +855,17 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Current state (2026-12-24): the simple inliner is ON by default (owner's
-decision); step 4's general inliner is built and passes every check, OFF by
-default -- its default is the owner's decision; [item 214](#item-214), the
-driver fault it exposed, is fixed.**
+**Current state (2026-12-24): both inliners are ON by default
+(`INLINE=general`, the owner's decision) -- the simple one, then step 4's
+general one, at 48 bytes. `INLINE=simple` links with the simple one alone,
+`INLINE=` with neither.** Inlining is the third remedy of three; the other
+two (below) are RTL work, not begun.
 - **Step 4, `INLINE=general`:** jcopter's `InlineOptimizer` transformation
   with a static selection; callees up to `INLINE_MAXSIZE` bytes (48).
   - **On the EP4CGX150:** over simple, Kfl +10.5 %, UdpIp +1.5 %, Lift +2 %
     (over no inlining: +16.5 / +3.4 / +19.7 %), image +7 %.
-  - **Checks:** DoAll 70 of 70 on the board. Every CI job passes with it on,
-    and a CI step runs DoAll with it.
+  - **Checks:** every CI job passes with it on. CI now runs DoAll with the
+    simple inliner alone as well.
   - **GeneralInlineTest:** proved red by five planted defects.
   - **On every primary board** (owner: other boards before deciding): DoAll
     70 of 70 twice on all six presets. NetTest got a lease everywhere except
@@ -872,9 +873,12 @@ driver fault it exposed, is fixed.**
     carry. The inliner had only lengthened a driver wait by about a fifth.
     The driver is fixed ([item 214](#item-214)): with the general inliner,
     the Wukong now links at 1000M with a lease in every run.
-- **Default on:** `INLINE ?= simple` in `java/config.mk`; `INLINE=` links
-  without it. `CallCost` and `jbe.micro` are excluded (`NO_INLINE`), held so
-  by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
+  - **On an SMP build** (`wukongDdr3Smp 8`): SmpGcTest `SMPGC OK` twice, all 8
+    cores, every round `lost 0 haltLeak 0`, `verified 192 errors 0`; DoAll 70
+    of 70 twice.
+- **Default on:** `INLINE ?= general` in `java/config.mk` since 2026-12-24
+  (simple from earlier the same day). `CallCost` and `jbe.micro` are excluded
+  from both inliners (`NO_INLINE`), held so by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
   exposed is fixed (`MethodCode`); CI now relinks DoAll under another hash
   mode (`check-linker-ab.sh HASH_ONLY=1`).
 - **Five faults found and fixed on 2026-12-24, each with a test (journal):**
@@ -890,9 +894,6 @@ driver fault it exposed, is fixed.**
 - **JopSim under-counts calls about 4x** (`JopInstr` charges an invoke 30
   cycles). Stage 1's JopSim figures (-2.3 / -1.0 / -5.1 %) understate the
   gain about three times; use the board's.
-- **Slack.** 16 bytes is where it runs out of candidates; 24-48 change
-  nothing. What stays out is callees with branches or more than one call:
-  `Msg.loop`, `Triac.loop`, `BenchLift.loop`, UdpIp's `loop`s (step 4).
 - **Stages 1-2:** jcopter's `SimpleInliner` ported into PreLinker (A/B
   identical with it off), then made correct on JOP: three JOP-specific fixes,
   `InlineTest`.
@@ -935,7 +936,8 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    methods, static and instance fields).
 3. Measure Kfl, UdpIp and Lift in JopSim and on a board, then decide the
    default.
-4. **Chosen 2026-12-24 (owner), done the same day, off by default:** a
+4. **Chosen 2026-12-24 (owner), done the same day, and the default from the
+   same evening after every primary board and an 8-core SMP build:** a
    general inliner for callees with locals, branches and several calls (Kfl
    got half its potential from 1-3, UdpIp an eighth). It is jcopter's
    `InlineOptimizer` code transformation, with a static selection in place of
