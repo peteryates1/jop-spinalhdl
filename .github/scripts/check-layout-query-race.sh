@@ -11,12 +11,12 @@
 #   run alone. With one preset asked twice, `between` and `failed` failed the
 #   same way. build_layout_dir's answers were already its own and passed; a
 #   failed call named no log, and the shared build/.buildlayout-dir.log held
-#   B's run alone. Then red on the fix with each of five scratch edits: a
-#   file per PRESET (the three one-preset races fail, the two-preset ones
-#   pass), no cleanup in config.mk ("left behind", 6), its error naming the
-#   shared log (2), JOP_CFG_DIR set in Make so that no query ran ("never
-#   reached sbt", 6), and no cleanup in build_layout_dir (6). Green on the
-#   fix: 12 of 12 races in each of 20 runs, 1.7 s a run.
+#   B's run alone. Then red on the fix with each of five scratch edits,
+#   failed checks in brackets: a file per PRESET (3: the one-preset races;
+#   the two-preset ones pass), no cleanup in config.mk (6, "left behind"),
+#   its error naming the shared log (4), JOP_CFG_DIR set in Make so that no
+#   query ran (6, "never reached sbt"), and no cleanup in build_layout_dir
+#   (6). Green on the fix: 12 of 12 races in each of 20 runs, 1.7 s a run.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
@@ -31,9 +31,10 @@
 # with one answer file and one log per TREE. On 2026-12-24 a Wukong and an
 # A-E115FB app build ran at once: the A-E115FB's query removed the file
 # between the Wukong's sbt and its cat, the Wukong build stopped ("wrote no
-# directory for preset"), and the log it named held the A-E115FB's run. A
-# little later and it would have read the A-E115FB's directory and compiled
-# against that preset's Const.java. build_layout_dir's answer was its own
+# directory for preset"), and the log it named held the A-E115FB's run. Had
+# the A-E115FB's sbt written its answer before that cat, the Wukong build
+# would have read the A-E115FB's directory and compiled against that preset's
+# Const.java. build_layout_dir's answer was its own
 # (mktemp, item 204), but every call truncated one shared log.
 #
 # THE RACE IS MADE CERTAIN, not likely. sbt is a stub, first on PATH, that
