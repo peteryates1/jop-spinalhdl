@@ -111,7 +111,8 @@ cold-check:
 # constraints that never regenerated, a refit for a program the bitstream does
 # not contain and a step `make -j` ran too early (check-bitstream-prereqs), a
 # baud nobody chose, a board nobody meant (run_bench), and a stray code fence that inverted 2,300 lines of a document
-# without changing its source.
+# without changing its source. check-layout-query-race races two build-directory
+# queries, which shared one answer file until item 215.
 .PHONY: check-build
 check-build:
 	@.github/scripts/check-generated-deps.sh
@@ -135,6 +136,7 @@ check-build:
 	@.github/scripts/check-probe-selection.sh
 	@.github/scripts/check-setup-layer.sh
 	@.github/scripts/check-app-clean.sh
+	@.github/scripts/check-layout-query-race.sh
 	@.github/scripts/check-console-session.sh
 	@.github/scripts/check-test-packages.sh
 	@.github/scripts/check-target-javac.sh

@@ -5,9 +5,10 @@
 # build_layout_dir <preset> [args...]
 #
 # Prints the build/ directory NAME of a preset invocation -- `cyc5000Smp 2` ->
-# `cyc5000Smp-2` -- as BuildLayout computes it, or nothing on failure. The
-# board Makefiles call it while make PARSES, for a multi-word CFG (quartus.mk,
-# vivado.mk, the Wukong's SDRAM_CFG).
+# `cyc5000Smp-2` -- as BuildLayout computes it. On a failure it prints
+# nothing, names its log on stderr and exits 1. The board Makefiles call it
+# while make PARSES, for a multi-word CFG (quartus.mk, vivado.mk, the Wukong's
+# SDRAM_CFG).
 #
 # THE MICROCODE TABLES FIRST. build.sbt compiles build/microcode/*/ as
 # sources, so in a fresh clone sbt compiles nothing until `asm all` has run --
@@ -22,26 +23,39 @@
 # THE ANSWER IS READ FROM A FILE (`--out`), not scraped from sbt's log: the
 # `[info] build/...` prefix is sbt re-logging a forked run's stdout, and its
 # presence depends on the log level (see BuildLayoutMain and java/config.mk).
-# sbt's and the assembler's output go to build/.buildlayout-dir.log.
+#
+# ONE DIRECTORY PER CALL (status item 215): build/.buildlayout.XXXXXX/ holds
+# this call's answer (`dir`) and its log (`log`: the assembler's output and
+# sbt's). The answer was this call's own already, but every call truncated one
+# shared build/.buildlayout-dir.log, so of two board builds asking at once, a
+# failed one pointed at a log holding the other's run. The directory is
+# removed once the answer is read. On a failure it is kept and its log's path
+# goes to stderr, which make shows above its own error. java/config.mk asks
+# the same way; .github/scripts/check-layout-query-race.sh races two calls of
+# each.
 set -uo pipefail
 
 [ $# -ge 1 ] || { echo "usage: build_layout_dir <preset> [args...]" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 1
 mkdir -p build
-log=build/.buildlayout-dir.log
-: > "$log"
+q=$(mktemp -d build/.buildlayout.XXXXXX) || exit 1
+fail() {
+  echo "build_layout_dir: BuildLayoutMain produced no directory for \"$*\" -- see $root/$q/log" >&2
+  exit 1
+}
 
 for t in build/microcode/simulation/JumpTableData.scala \
          build/microcode/serial/SerialJumpTableData.scala \
          build/microcode/flash/FlashJumpTableData.scala; do
   if [ ! -f "$t" ]; then
-    env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make -C asm all >> "$log" 2>&1 || exit 1
+    env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make -C asm all >> "$q/log" 2>&1 || fail "$@"
     break
   fi
 done
 
-out=$(mktemp build/.buildlayout-dir.XXXXXX) || exit 1
-trap 'rm -f "$out"' EXIT
-sbt "runMain jop.generate.BuildLayoutMain $* --out $out" >> "$log" 2>&1 || exit 1
-sed -n 's|^build/||p' "$out" | tail -n 1
+sbt "runMain jop.generate.BuildLayoutMain $* --out $q/dir" >> "$q/log" 2>&1 || fail "$@"
+name=$(sed -n 's|^build/||p' "$q/dir" 2>/dev/null | tail -n 1)
+[ -n "$name" ] || fail "$@"
+rm -rf "$q"
+echo "$name"

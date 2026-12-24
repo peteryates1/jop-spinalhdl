@@ -41,6 +41,17 @@ it out — `sbt "runMain jop.generate.BuildLayoutMain <preset> <args>"`. The
 Makefiles do exactly this; a second copy of the naming rule in Make is how you
 get a path silently pointing at a stale directory.
 
+Each query (`java/config.mk` for a Java build, `fpga/scripts/build_layout_dir`
+for a board flow's multi-word `CFG`) writes its answer and its log into a
+directory of its own, `build/.buildlayout.XXXXXX/`, removed once the answer is
+read. Two builds that ask at once, for one preset or two, cannot read each
+other's answer. A query that fails keeps its directory, and the error names
+the log in it. Until 2026-12-24 a Java build's query used one
+`build/.buildlayout.dir` per tree: of two app builds started together, one
+read an empty answer and stopped, and could as easily have read the other's
+directory ([item 215](current-status.md#item-215)).
+`JOP_CFG_DIR=build/<config>` skips the query.
+
 ## The shared flow
 
 | file | what it gives a board |

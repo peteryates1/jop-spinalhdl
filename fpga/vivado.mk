@@ -61,7 +61,7 @@ else
   # clone: sbt cannot compile without them (status item 204).
   CFG_NAME := $(shell $(PROJECT_ROOT)/fpga/scripts/build_layout_dir $(CFG))
   ifeq ($(CFG_NAME),)
-    $(error BuildLayoutMain produced no directory for CFG="$(CFG)" -- see $(PROJECT_ROOT)/build/.buildlayout-dir.log)
+    $(error BuildLayoutMain produced no directory for CFG="$(CFG)" -- build_layout_dir named its log above)
   endif
 endif
 

@@ -45,8 +45,7 @@ RUNTIME_SRCS := $(TARGET_DIR)/src/jop $(TARGET_DIR)/src/jvm $(TARGET_DIR)/src/jd
 # directory rather than an error.
 #
 # Exported by java/Makefile so sub-makes reuse it and pay the sbt start once.
-# sbt logs a forked process's stdout at INFO, so the `[info] ` prefix is
-# stripped here; `sbt -error` would suppress the answer along with the noise.
+#
 # READ THE ANSWER FROM A FILE, NOT FROM SBT'S LOG.
 #
 # This used to scrape stdout for `^[info] build/...`. That prefix is not this
@@ -57,19 +56,37 @@ RUNTIME_SRCS := $(TARGET_DIR)/src/jop $(TARGET_DIR)/src/jvm $(TARGET_DIR)/src/jd
 # preset", pointing the reader at the preset rather than at the parse. Five CI
 # jobs failed that way on 2026-09-04.
 #
-# The stale answer is removed FIRST, so a failed run cannot be read as a
-# success from the previous one, and sbt's output is kept rather than sent to
-# /dev/null -- the old `2>/dev/null` made a real error and an empty parse
-# indistinguishable, which is why the message named the wrong cause.
+# ONE ANSWER FILE AND ONE LOG PER QUERY (status item 215). Each query gets a
+# directory of its own from mktemp, build/.buildlayout.XXXXXX/: sbt writes the
+# answer to `dir` there and its output to `log`. Until 2026-12-24 there was
+# one build/.buildlayout.dir and one .buildlayout.log per TREE, removed,
+# written and read back in three steps, of which only the middle one is sbt --
+# so a lock around sbt did not order them. Two app builds for different
+# presets ran at once: the A-E115FB's query removed the file between the
+# Wukong's sbt and its `cat`, the Wukong build stopped with "wrote no
+# directory", and the log it named held the A-E115FB's run. Had the
+# A-E115FB's sbt finished before that `cat`, the Wukong build would have read
+# the A-E115FB's directory and compiled against its Const.java. A per-preset
+# file would not have done: two builds of ONE preset race the same way.
+#
+# The directory is removed once its answer is read. A failed query keeps it,
+# and the error names its log. A fresh directory cannot hold an earlier run's
+# answer, so a failure is never read as a success, and sbt's output is kept
+# rather than sent to /dev/null -- the old `2>/dev/null` made a real error and
+# an empty parse indistinguishable, which is why the message named the wrong
+# cause. fpga/scripts/build_layout_dir asks the same way for the board flows;
+# .github/scripts/check-layout-query-race.sh races two queries of each.
 ifeq ($(origin JOP_CFG_DIR), undefined)
-  JOP_LAYOUT_DIR_FILE := $(PROJECT_ROOT)/build/.buildlayout.dir
-  JOP_LAYOUT_LOG      := $(PROJECT_ROOT)/build/.buildlayout.log
-  JOP_CFG_DIR := $(shell cd $(PROJECT_ROOT) && mkdir -p build && rm -f build/.buildlayout.dir && \
-                   sbt "runMain jop.generate.BuildLayoutMain $(JOP_PRESET) --out build/.buildlayout.dir" \
-                     > build/.buildlayout.log 2>&1; \
-                   cat build/.buildlayout.dir 2>/dev/null)
+  JOP_LAYOUT_QUERY := $(shell cd $(PROJECT_ROOT) && mkdir -p build && mktemp -d build/.buildlayout.XXXXXX)
+  ifeq ($(JOP_LAYOUT_QUERY),)
+    $(error could not make a directory for the BuildLayoutMain query in $(abspath $(PROJECT_ROOT))/build)
+  endif
+  JOP_CFG_DIR := $(shell cd $(PROJECT_ROOT) && \
+                   sbt "runMain jop.generate.BuildLayoutMain $(JOP_PRESET) --out $(JOP_LAYOUT_QUERY)/dir" \
+                     > $(JOP_LAYOUT_QUERY)/log 2>&1; \
+                   [ -s $(JOP_LAYOUT_QUERY)/dir ] && cat $(JOP_LAYOUT_QUERY)/dir && rm -rf $(JOP_LAYOUT_QUERY))
   ifeq ($(JOP_CFG_DIR),)
-    $(error jop.generate.BuildLayoutMain wrote no directory for preset "$(JOP_PRESET)" -- see $(JOP_LAYOUT_LOG))
+    $(error jop.generate.BuildLayoutMain wrote no directory for preset "$(JOP_PRESET)" -- see $(abspath $(PROJECT_ROOT)/$(JOP_LAYOUT_QUERY)/log))
   endif
 endif
 
