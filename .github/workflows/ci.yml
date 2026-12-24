@@ -824,6 +824,15 @@ jobs:
         # so JopDcuCacheSim stopping nine tests short passed (item 177).
         run: .github/scripts/check-doall-log.sh sim.log "${{ matrix.name }}"
 
+      # THE LINK-TIME INLINER (status item 179) is off by default, so nothing
+      # else in CI links with it, and it would break unseen. DoAll -- its
+      # InlineTest included -- linked with it on and run in JopSim, which prints
+      # its own PASS or FAIL and exits 1 on a FAIL. After the RTL run above,
+      # because it relinks DoAll.jop; once, on the baseline entry.
+      - name: DoAll with the link-time inliner on (JopSim)
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: INLINE=simple make -C java jopsim-doall
+
       # A HARDWARE STACK OVERFLOW, caught three times, then a stack access past
       # the spill region faulting after them (status item 185: spOvReg latched,
       # so only the first overflow of a run ever raised, and the recovery moved

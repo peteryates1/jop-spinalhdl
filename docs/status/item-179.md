@@ -5,6 +5,81 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The inliner, stage 2: correctness with it on (done 2026-12-24)
+
+**The switch.** `INLINE=simple` (`java/config.mk`, default off) adds
+`-Djop.inline=simple -Djop.inline.slack=$(INLINE_SLACK)` (default 16) to
+`LINKER_FLAG`, so every app build, and CI's, can inline.
+
+**A new JVM test, `jvm.InlineTest`**, DoAll's 69th. Every check passes with
+the inliner off. Built with it on, each callee is one it inlines or one it
+must refuse:
+- Inlined (confirmed in PreLinker's output for `test()`): static getters and
+  setters, a constant argument, arguments in order and reversed, a long, a
+  wrapper whose own call is inlined in turn, two constructors, and a getter
+  of a private field read from another class.
+- Kept: a virtual call with two implementations, and a method that never
+  touches `this`, whose null receiver must still throw.
+
+Proved red: with the inliner's null check planted out, "InlineTest failed!"
+(DoAll 66 of 69).
+
+**What DoAll found, with the inliner on (JopSim).** There were three faults,
+all specific to JOP; jcopter was written for a standard JVM. Each fix is
+marked `port:`:
+
+1. **Unknown line numbers.** The inliner gives a callee's first inlined
+   instruction that callee's line, and -1 when it has none. BCEL 5.2 wrote it
+   as 65535. BCEL 6 refuses it, so PreLinker stopped: "lineNumber [Value out
+   of range (0 - 65,535) for type u2: -1]". `MethodCode.setLineNumber` now
+   records nothing for an unknown line.
+2. **A super call moved to another class.** DoAll stopped at `Invokesuper`
+   (33 of 69, uncaught). `D.exec1` and `C.exec1` (`return 100 +
+   super.exec1()`) were inlined into `InvokeSuper.test()`, whose class extends
+   `TestCase`.
+   - JOPizer makes an `invokespecial` JOP's `invokesuper` only when the named
+     class is a superclass of the code's class. There it stayed a plain
+     `invokespecial` of `B.exec1`.
+   - JOP resolves that only for a method the named class declares, and B
+     merely inherits `exec1`. A JVM would resolve it, which is why jcopter
+     allowed the move.
+   - Now a callee's super call (an `invokespecial` of a non-private,
+     non-constructor method) never moves to another class.
+3. **A private instance method made public.** CollectionTest crashed JopSim,
+   "readMem: wrong address: 135858146", and BigMathTest threw. `HashMap.entrySet()`
+   (`invokespecial entrySet0; areturn`) was inlined into other classes, so
+   jcopter made the private `entrySet0()` public. JOPizer links a call to a
+   static, private or constructor method as a direct pointer to its method
+   struct, and any other as a vtable index (`JopClassInfo`). JOP runs
+   `invokespecial` through the direct pointer, so every `invokespecial
+   entrySet0` jumped through a vtable index. Now a private instance method is
+   never widened. Static methods, constructors and fields still may be: they
+   link the same way whatever their access.
+
+Found the way round: crash, `-Dtrace=1 -link` to name the method, then
+PreLinker's own `-d` log of what it inlined. (`javap -cp ... java.util.X`
+shows the JDK's class, not JOP's: disassemble JOP's by file path.)
+
+**Checks, all passing:**
+- DoAll 69 of 69 in JopSim with the inliner on, 1,880 sites inlined.
+- The A/B check with it off: 31 inputs and 2,389 files identical to 54ae0db4.
+- Every `ci.yml` job that runs an image, built with `INLINE=simple`. Every
+  build inlined, 185 to 1,880 sites per image.
+  - The six JopSim/RTL differentials.
+  - DoAll 69 of 69 on the RTL: baseline, microcode fallbacks, all compute
+    units.
+  - DeepAll 4 of 4, SpOvAll, SpOvWrap, SpOvTwice, SmpGcTest on two cores, and
+    DeepAll at 2048 words.
+  - The card-table, GC and component sims, and the README walk-through.
+- `simulation-tests`, run from `ci.yml`: 12 + 1,109 tests. `make check-build`.
+
+**The guard: a CI step.** `jvm-suite-sims`' baseline entry now also runs
+`INLINE=simple make -C java jopsim-doall`. The inliner is off by default, so
+nothing else in CI links with it, and it would break unseen.
+
+Next, stage 3: measure Kfl, UdpIp and Lift in JopSim and on a board, then
+decide the default.
+
 ## The inliner, stage 1: jcopter's SimpleInliner ported, off by default (2026-12-23)
 
 **Owner's choice (2026-12-23):** the link-time inliner first, then platform

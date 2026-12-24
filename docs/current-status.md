@@ -852,8 +852,15 @@ profile do not always mean what they sound like.
 
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
-**Current state (2026-12-23): remedy chosen (owner) -- the link-time inliner
-first; stage 1 done, stage 2 (correctness with it on) next.**
+**Current state (2026-12-24): remedy chosen (owner) -- the link-time inliner
+first; stages 1-2 done, stage 3 (measure, then decide the default) next.**
+- **Stage 2:** with `INLINE=simple`, every CI image job passes on the RTL (DoAll
+  69 of 69), after three JOP-specific fixes to the port:
+  - an unknown line number, which BCEL 6 refuses;
+  - a super call moved to another class, which JOP resolves differently;
+  - a private method made public, which breaks JOP's direct calls.
+- **Tests:** the new `InlineTest` was proved red. A CI step runs DoAll with
+  the inliner on.
 - **Stage 1:** jcopter's `SimpleInliner` is ported into PreLinker, off by
   default (`-Djop.inline=simple`). With it off, all 31 A/B inputs are
   identical.

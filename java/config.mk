@@ -151,7 +151,13 @@ JOPIZER_JAR := $(COMMON_TOOLS_OUT)/jopizer.jar
 # with another machine's limits produces an image whose methods cannot be
 # invoked, discovered on hardware rather than at link time.
 LINKER_PROPS := $(abspath $(GEN_SRC)/jop-linker.properties)
-LINKER_FLAG  := -Djop.linker.config=$(LINKER_PROPS)
+
+# LINK-TIME INLINING (status item 179): OFF unless INLINE=simple, which turns
+# on PreLinker's port of jcopter's SimpleInliner. INLINE_SLACK is the bytes a
+# caller may grow by per inlined site; with jcopter's 0 nothing hot is inlined.
+INLINE       ?=
+INLINE_SLACK ?= 16
+LINKER_FLAG  := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK))
 JOPSIM_JAR  := $(TOOLS_OUT)/jopsim.jar
 JOPA_JAR    := $(COMMON_TOOLS_OUT)/jopa.jar
 

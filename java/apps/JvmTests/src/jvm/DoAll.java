@@ -107,6 +107,9 @@ public class DoAll {
 				// Bytecode injection tests
 				new SwapTest(),
 
+				// Link-time inlining (item 179): passes with it off and on
+				new InlineTest(),
+
 				// Regression tests
 				new CachePersistence(),
 

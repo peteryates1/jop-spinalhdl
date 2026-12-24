@@ -725,6 +725,18 @@ public class InlineHelper {
             return checkNeedsPublic(invoker, invokee, classInfo, method);
         }
 
+        // port: on JOP a super call must stay in the class it was written in.
+        // JOPizer makes an invokespecial JOP's invokesuper only when the named
+        // class is a superclass of the class holding the code; anywhere else it
+        // stays a plain invokespecial, which JOP resolves only for a method the
+        // named class declares itself. jcopter allowed the move from an
+        // unrelated class (a JVM resolves it), and DoAll's InvokeSuper died: D.exec1
+        // and C.exec1 inlined into InvokeSuper.test left "invokespecial B.exec1",
+        // which B only inherits (item 179, 2026-12-23).
+        if (!method.isPrivate() && !invoker.getClassInfo().equals(invokee.getClassInfo())) {
+            return CheckResult.SKIP;
+        }
+
         // We simply assume that the class hierarchy does not change and no new methods override the invoked methods..
         if (invoker.getClassInfo().isExtensionOf(classInfo) &&
             !method.equals(invoker.getSuperMethod(true, true)))
@@ -767,6 +779,20 @@ public class InlineHelper {
         // fields are not virtually resolved 
         if ( memberInfo instanceof MethodInfo ) {
             MethodInfo method = (MethodInfo) memberInfo;
+
+            // port: on JOP a private instance method must stay private. JOPizer
+            // links a call to a static, private or <init> method as a direct
+            // pointer to its method struct, and any other as a vtable index
+            // (JopClassInfo); JOP runs invokespecial through the direct pointer.
+            // Made public, every invokespecial of it -- its own class's and the
+            // inlined copy's -- jumps through a vtable index. DoAll's
+            // CollectionTest died so: HashMap.entrySet() inlined elsewhere made
+            // the private entrySet0() public ("readMem: wrong address", item 179,
+            // 2026-12-23). Static methods, constructors and fields keep their
+            // linking whatever their access, so widening them stays allowed.
+            if (method.isPrivate() && !method.isStatic() && !"<init>".equals(method.getShortName())) {
+                return CheckResult.SKIP;
+            }
 
             // check if full class hierarchy is known, else the method may be overwritten if set to public by an unkonwn class.
             // port: closed application, as above.

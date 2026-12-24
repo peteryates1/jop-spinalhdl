@@ -299,6 +299,14 @@ public class MethodCode {
      * @param line the line number to set
      */
     public void setLineNumber(InstructionHandle ih, ClassInfo classInfo, int line) {
+        // An unknown line (-1, as getLineNumber returns it) records nothing.
+        // BCEL 5.2 wrote it as line 65535; BCEL 6 refuses it when the class is
+        // written ("Value out of range (0 - 65,535) for type u2: -1"). The
+        // inliner (item 179) passes the line of a callee's first inlined
+        // instruction, which may have none.
+        if (line < 0) {
+            return;
+        }
         LineNumberGen lg = getLineNumberEntry(ih, false);
 
         if (classInfo == null || classInfo.equals(methodInfo.getClassInfo())) {
