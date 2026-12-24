@@ -5,6 +5,67 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The general inliner on the other primary boards (2026-12-24)
+
+**The owner's decision, 2026-12-24:** `INLINE=general` stays opt-in. First
+run DoAll and the network apps with it on the other primary boards, then
+decide.
+
+The other boards' bitstreams were rebuilt at 766f6682, because the RTL
+changed on 2026-12-20 (item 41). The EP4CGX150's is the one built at
+130b2bcf; the RTL has not changed since. Each met timing (hw_verify's
+gate). Apps were linked with `INLINE=general`: DoAll had 1,888 simple and
+1,505 general sites, NetTest 267 and 608.
+
+| Board | Preset | DoAll | NetTest (DHCP lease) |
+|---|---|---|---|
+| EP4CGX150 | `ep4cgx150DbFull` | 70 of 70, twice | 192.168.0.228, MII 100M |
+| Wukong, DDR3 | `wukongFull` | 70 of 70, twice | 100M and no lease in 5 of 7 runs: [item 214](../current-status.md#item-214) |
+| Wukong, SDR | `wukongSdram` | 70 of 70, twice | (no Ethernet) |
+| A-E115FB | `ae115fbDdr2Eth` | 70 of 70, twice | 192.168.0.231, GMII 1000M |
+| Colorlight i9+ | `colorlightDbI9PlusEth` | 70 of 70, twice | 192.168.0.227, RGMII 100M |
+| Colorlight i5 | `colorlightDbI5Eth` | 70 of 70, twice | 192.168.0.232, RGMII 100M |
+
+The i5's JTAG probe first failed every transfer (`usb bulk write failed
+-9`, a stalled endpoint). `usb_serial_map --reset colorlight-db-i5-0`
+cleared it, as it did for the XC7A100T's probe on 2026-10-31.
+
+**The Wukong's 100M link is a driver fault that the inliner's timing
+exposed, not an inliner fault.** All runs used one bitstream and alternated
+the images:
+
+| NetTest image | 100M, no lease | 1000M, lease |
+|---|---|---|
+| general | 5 of 7 | 2 of 7 |
+| simple (the default) | 0 of 5 | 5 of 5 |
+| off | 0 of 7 | 7 of 7 |
+
+- **What the inliner changed in `EthDriver.init`:** it copied only
+  `delay()` and `toggleWd()`, faithfully. The MDIO calls, which set what the
+  PHY advertises, were refused for size and run unchanged.
+- **Why the waits got longer:** the copied delay loop keeps its counter in
+  slot 4. `iload`/`istore` of a slot above 3 costs 2 cycles, where
+  `iload_N`/`istore_N` costs 1, so a pass costs 17 cycles where it cost 14
+  (`jvm.asm`). Every wait in `init()` is about a fifth longer.
+- **Timing alone reproduces it,** four interleaved runs each:
+
+  | image | post-reset wait | 100M, no lease |
+  |---|---|---|
+  | **inliner off** | 36 passes of `delay(500000)` in place of 30 | **3 of 4** |
+  | general | 25 in place of 30 | 0 of 4 |
+  | general, `EthDriver` excluded (`INLINE_EXCLUDE`) | 30 | 0 of 4 |
+
+- **The driver,** item 214, has two parts:
+  - its waits are counted loop passes, so the time from the PHY reset to the
+    autonegotiation restart moves with the code and the clock;
+  - it offers 10/100 to MACs that run only at 1000M, and on those a 100M link
+    carries nothing.
+
+**What this means for the general inliner's default:** every DoAll passed on
+every primary board, and every NetTest failure traces to item 214. Until
+item 214 is fixed, a general-inliner image cannot bring up the Wukong's
+network reliably.
+
 ## Step 4: the general inliner, off by default (2026-12-24)
 
 **What it is.** `GeneralInliner` (`java/tools/src/com/jopdesign/jcopter/inline/`)

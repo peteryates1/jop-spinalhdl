@@ -54,25 +54,26 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#214](#item-214)** — The Ethernet driver's PHY bring-up depends on how fast its own code runs: a post-reset wait a fifth longer leaves the Wukong's link at 100M, which its GMII MAC cannot carry, and every gigabit-only MAC is offered 10/100. Found 2026-12-24 when item 179's general inliner made that wait longer; an inliner-off image with the longer wait fails too
+2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -131,6 +132,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
+- **[214](#item-214)** — The Ethernet driver's PHY bring-up depends on how fast its own code runs; a gigabit-only MAC is offered 10/100
 
 ### Closed
 
@@ -854,7 +856,7 @@ profile do not always mean what they sound like.
 
 **Current state (2026-12-24): the simple inliner is ON by default (owner's
 decision); step 4's general inliner is built and passes every check, OFF by
-default -- its default is the owner's decision next.**
+default -- its default is the owner's decision, after [item 214](#item-214).**
 - **Step 4, `INLINE=general`:** jcopter's `InlineOptimizer` transformation
   with a static selection; callees up to `INLINE_MAXSIZE` bytes (48).
   - **On the EP4CGX150:** over simple, Kfl +10.5 %, UdpIp +1.5 %, Lift +2 %
@@ -862,6 +864,11 @@ default -- its default is the owner's decision next.**
   - **Checks:** DoAll 70 of 70 on the board. Every CI job passes with it on,
     and a CI step runs DoAll with it.
   - **GeneralInlineTest:** proved red by five planted defects.
+  - **On every primary board** (owner: other boards before deciding): DoAll
+    70 of 70 twice on all six presets. NetTest gets a lease everywhere except
+    the Wukong. There, 5 of 7 runs link at 100M, which its GMII MAC cannot
+    carry. The inliner only lengthened a driver wait by about a fifth: an
+    inliner-off image with that wait fails as well ([item 214](#item-214)).
 - **Default on:** `INLINE ?= simple` in `java/config.mk`; `INLINE=` links
   without it. `CallCost` and `jbe.micro` are excluded (`NO_INLINE`), held so
   by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
@@ -934,6 +941,57 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    larger size limit.
 
 **[Full journal →](status/item-179.md)**
+
+<a id="item-214"></a>
+
+### Item 214 — The Ethernet driver's PHY bring-up depends on how fast its own code runs; a gigabit-only MAC is offered 10/100
+
+**Raised 2026-12-24** by [item 179](#item-179)'s board campaign. The Wukong
+preset `wukongFull` (GMII, RTL8211EG, 100 MHz) ran NetTest linked with item
+179's general inliner. It came up at 100M with no DHCP lease in 5 of 7 runs.
+On the same bitstream, the default build (simple inliner) linked at 1000M in
+5 of 5 runs, and the inliner-off build in 7 of 7.
+
+**Timing, not the inliner** ([journal](status/item-179.md)). The general
+inliner copied `delay()` into `EthDriver.init`. The copy's loop costs 17
+cycles a pass, where the call's cost 14, so every wait there grew by about a
+fifth. Varying only the post-reset wait reproduces the fault in both
+directions (four interleaved runs each):
+
+| image | post-reset wait, in passes of `delay(500000)` | 100M, no lease |
+|---|---|---|
+| inliner off | 36 in place of 30 | 3 of 4 |
+| general | 25 in place of 30 | 0 of 4 |
+| general, `EthDriver` not inlined | 30 | 0 of 4 |
+
+**Two faults in `EthDriver.init`:**
+1. **Its waits are counted loop passes.** `delay(n)` is an empty loop, so a
+   wait's length moves with the clock and with the code the linker emits.
+   Each board runs the same counts, at clocks from 40 to 100 MHz. On the
+   Wukong, restarting autonegotiation about 2.1 s after the PHY reset gives
+   1000M, and about 2.5 s gives 100M most of the time. Both times are
+   computed from the microcode's cycle counts. Which end of the link chooses
+   100M is not established.
+2. **A gigabit-only MAC is offered 10/100.** The MAC's PHY data width is fixed
+   when the bitstream is built (`Eth.scala`: 4 bits for MII, 8 for GMII), and
+   `Rgmii1000` runs only at 1000 Mb/s. So a GMII or RGMII-1000 preset carries
+   nothing on a 100M link. The driver
+   still advertises 10/100 to every one of them (`ANAR = 0x01E1`). The failure
+   is silent: NetTest reports `Link UP 100M`, then no lease. The reverse case
+   is handled: a 100M MAC is not offered 1000.
+
+**Proposed fix, for the owner to confirm:**
+- **Timing:** time the waits with the microsecond counter (`IO_US_CNT`, as
+  `NumFunctions.now()` does), not loop passes.
+- **The window:** sweep the post-reset wait on the Wukong to find where 100M
+  starts, and restart autonegotiation well clear of it.
+- **Gigabit-only MACs:** advertise 1000BASE-T only. Or, when the link comes
+  up at a speed the MAC cannot carry, restart autonegotiation and report it.
+
+**Red:** the general image on the Wukong, 100M in 5 of 7 runs; or the
+inliner-off image with the 36-pass wait, 3 of 4. **Green:** 1000M and a
+lease on the Wukong and the A-E115FB with the inliner off, simple and
+general, and the 100M boards unchanged.
 
 <a id="item-56"></a>
 
