@@ -20,7 +20,9 @@ package jvm;
  *     inlined code would throw it itself (a getfield on this) and when it
  *     would not (a method that never touches this, which it must refuse);</li>
  * <li>a virtual call with two implementations is not devirtualised;</li>
- * <li>an exception thrown by inlined code reaches the caller's handler.</li>
+ * <li>an exception thrown by inlined code reaches the caller's handler, also
+ *     when the call was the last instruction its try range covered and the
+ *     throwing instruction is not the first one inlined.</li>
  * </ul>
  */
 public class InlineTest extends TestCase {
@@ -48,6 +50,12 @@ public class InlineTest extends TestCase {
 		int five() { return 5; }
 	}
 
+	static class Box { int x; }
+
+	// Inlined as `iconst_1; putfield`: the putfield, which throws, is the
+	// SECOND instruction in place of the call.
+	static void touch(Box b) { b.x = 1; }
+
 	static class Base { int v() { return 1; } }
 	static class Derived extends Base { int v() { return 2; } }
 
@@ -68,6 +76,7 @@ public class InlineTest extends TestCase {
 		Base b = new Derived();
 		ok = ok && b.v() == 2 && new Base().v() == 1;
 		ok = ok && divByZeroCaught();
+		ok = ok && npeCaughtAtRangeEnd();
 		k = 7;
 		return ok;
 	}
@@ -97,5 +106,21 @@ public class InlineTest extends TestCase {
 		} catch (ArithmeticException e) {
 			return true;
 		}
+	}
+
+	/**
+	 * A void call as the try block's last statement is the LAST instruction
+	 * its range covers (the jump past the handler is outside it). Inlined,
+	 * the range must reach the end of what replaced the call, not stop at its
+	 * first instruction.
+	 */
+	static boolean npeCaughtAtRangeEnd() {
+		int r = 0;
+		try {
+			touch(null);
+		} catch (NullPointerException e) {
+			r = 1;
+		}
+		return r == 1;
 	}
 }

@@ -859,6 +859,13 @@ decision); step 4, the general inliner, next (owner's choice).**
   by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner
   exposed is fixed (`MethodCode`); CI now relinks DoAll under another hash
   mode (`check-linker-ab.sh HASH_ONLY=1`).
+- **Two more faults fixed, each with a test:**
+  - an exception range that ended at an inlined call stopped at its first
+    instruction, so a throw later in the inlined code escaped the handler
+    (InlineTest `npeCaughtAtRangeEnd`, red then green, on the board too);
+  - BCEL 6 leaves a removed line entry on its instruction, which crashed
+    PreLinker on DoApp. The A/B table now has the walk-through's three
+    missing apps.
 - **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
   UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
   smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and
@@ -919,8 +926,11 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    methods, static and instance fields).
 3. Measure Kfl, UdpIp and Lift in JopSim and on a board, then decide the
    default.
-4. Only if 1-3 fall well short of the measured potential: a general inliner
-   for callees with locals and branches, a separate decision.
+4. **Chosen 2026-12-24 (owner):** a general inliner for callees with locals,
+   branches and several calls (Kfl got half its potential from 1-3, UdpIp an
+   eighth). The design is in the journal's step 4 plan: jcopter's
+   `InlineOptimizer` code transformation, with a static selection in place of
+   its WCET-driven one; off until it has passed the same three stages.
 
 **[Full journal →](status/item-179.md)**
 

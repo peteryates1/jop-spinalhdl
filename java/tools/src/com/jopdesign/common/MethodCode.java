@@ -203,13 +203,32 @@ public class MethodCode {
      * @param l the entry to remove.
      */
     public void removeLineNumber(LineNumberGen l) {
+        detachLineNumber(l);
         methodGen.removeLineNumber(l);
+    }
+
+    /**
+     * port: take a removed entry off its instruction too (status item 179).
+     * BCEL 6's MethodGen.removeLineNumber and removeLineNumbers only drop
+     * entries from the method's list, so a removed entry stayed a targeter of
+     * its instruction. It is never written, but retarget() then moved it on
+     * with the code, and getLineNumberEntry could return it -- by HashSet
+     * order -- in place of the instruction's real entry.
+     */
+    private static void detachLineNumber(LineNumberGen l) {
+        InstructionHandle ih = l.getInstruction();
+        if (ih != null) {
+            ih.removeTargeter(l);
+        }
     }
 
     /**
      * Remove all line numbers.
      */
     public void removeLineNumbers() {
+        for (LineNumberGen l : methodGen.getLineNumbers()) {
+            detachLineNumber(l);
+        }
         methodGen.removeLineNumbers();
         // TODO should we do something about the CFG?
         for (InstructionHandle ih : methodGen.getInstructionList().getInstructionHandles()) {
@@ -242,19 +261,27 @@ public class MethodCode {
         while (prev != null) {
             InstructionTargeter[] targeter = prev.getTargeters();
             if (targeter != null) {
-                // port: a handle can carry two line entries. Deleting
-                // instructions moves their entry onto the next one, which has
-                // its own -- the inliner does this when it removes a call to an
-                // empty super constructor. getTargeters() comes from a HashSet,
-                // so taking the first one picked by identity hash, and an
-                // inlined constructor's line changed with the JVM's hashing
-                // (status item 179). Take the entry added LAST to the method's
-                // list: entries are read in pc order and a moved one comes from
-                // earlier code, so the last is the instruction's own line.
+                // port: only an entry in the method's list counts (status
+                // item 179). getTargeters() comes from a HashSet, and a handle
+                // could carry an entry BCEL 6 had removed from the list but
+                // not from the handle (see detachLineNumber): taking the first
+                // line targeter picked between it and the real one by identity
+                // hash, so an inlined constructor's line changed with the
+                // JVM's hashing. Of several listed entries, the one added
+                // last: entries are read in pc order and one moved here by
+                // deleted code comes from earlier, so the last is the
+                // instruction's own.
+                LineNumberGen[] listed = null;
                 LineNumberGen found = null;
+                int foundIndex = -1;
                 for (InstructionTargeter t : targeter) {
                     if (t instanceof LineNumberGen) {
-                        found = found == null ? (LineNumberGen) t : laterLineEntry(found, (LineNumberGen) t);
+                        if (listed == null) listed = methodGen.getLineNumbers();
+                        int i = indexOf(listed, t);
+                        if (i > foundIndex) {
+                            found = (LineNumberGen) t;
+                            foundIndex = i;
+                        }
                     }
                 }
                 if (found != null) {
@@ -271,13 +298,11 @@ public class MethodCode {
         return null;
     }
 
-    /** Of two line entries on one handle, the one later in the method's list. */
-    private LineNumberGen laterLineEntry(LineNumberGen a, LineNumberGen b) {
-        for (LineNumberGen l : methodGen.getLineNumbers()) {
-            if (l == a) return b;
-            if (l == b) return a;
+    private static int indexOf(LineNumberGen[] list, InstructionTargeter t) {
+        for (int i = 0; i < list.length; i++) {
+            if (list[i] == t) return i;
         }
-        throw new AppInfoError("Line number entry not in the method's list: " + methodInfo);
+        return -1;
     }
 
     /**
@@ -476,6 +501,47 @@ public class MethodCode {
         methodGen.removeExceptionHandler(c);
     }
 
+    /**
+     * port: the exception ranges whose LAST covered instruction is ih (status
+     * item 179). Code that replaces ih must stay inside them: pass the list to
+     * {@link #endRangesAt} once it is in place.
+     * <p>
+     * A range is inclusive of its end handle. The handles that replace ih are
+     * the reused ih and new ones inserted after it, so a range that ended at ih
+     * kept covering only the first of them. An inlined void call as a try
+     * block's last statement then left the instruction that throws outside the
+     * handler: InlineTest's npeCaughtAtRangeEnd, an uncaught
+     * NullPointerException.
+     */
+    public List<CodeExceptionGen> getRangesEndingAt(InstructionHandle ih) {
+        List<CodeExceptionGen> ranges = new ArrayList<CodeExceptionGen>();
+        for (CodeExceptionGen r : getExceptionHandlers()) {
+            if (r.getEndPC() == ih) {
+                ranges.add(r);
+            }
+        }
+        return ranges;
+    }
+
+    /**
+     * End each range at last, the last instruction of what replaced the one
+     * they ended at (or the instruction before it, if nothing did). A range
+     * left covering nothing -- its start now after last -- is removed.
+     */
+    public void endRangesAt(List<CodeExceptionGen> ranges, InstructionHandle last) {
+        if (ranges.isEmpty()) {
+            return;
+        }
+        getInstructionList().setPositions();
+        for (CodeExceptionGen r : ranges) {
+            if (last == null || r.getStartPC().getPosition() > last.getPosition()) {
+                removeExceptionHandler(r);
+            } else {
+                r.setEndPC(last);
+            }
+        }
+    }
+
     public void removeExceptionHandlers() {
         methodGen.removeExceptionHandlers();
     }
@@ -640,6 +706,10 @@ public class MethodCode {
                 // check if the target already has a line number attached to it..
                 if (getLineNumberEntry(newHandle, false) != null) {
                     removeLineNumber((LineNumberGen) targeter);
+                    // port: and leave it removed. Moving it on as well (as
+                    // jcopter did) attached it to newHandle again, outside the
+                    // method's list (status item 179; see detachLineNumber).
+                    continue;
                 }
             }
             targeter.updateTarget(oldHandle, newHandle);

@@ -5,6 +5,106 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## Two more inliner faults, found before step 4 (2026-12-24)
+
+Both are in the default build since e1e112d1, which was not pushed; both
+are fixed, and each now has a test.
+
+**1. An exception range ending at an inlined call stopped at its first
+instruction.**
+- **The fault.** A range is inclusive of its end handle. `MethodCode.replace`
+  reuses the call's handle for the first inlined instruction and inserts
+  the rest after it. So a range that ended at the call kept covering only
+  that first instruction. A void call as a try block's last statement is
+  exactly that case: javac puts the jump past the handler outside the
+  range.
+- **Found by thinking about it, then tested first.** jcopter's general
+  inliner has the same hazard: it retargets everything to the first new
+  instruction. A new InlineTest case, `npeCaughtAtRangeEnd`, calls
+  `touch(null)`, `static void touch(Box b) { b.x = 1; }`. SimpleInliner
+  replaces the call with `iconst_1; putfield`, and the exception table read
+  `from 2 to 4`, leaving out the putfield at 4. Red: DoAll 59 of 69, an
+  uncaught NullPointerException.
+- **The fix.** `MethodCode.getRangesEndingAt` is taken before the call is
+  replaced, and `endRangesAt` ends those ranges at the last instruction
+  that replaced it, removing a range left empty. Now `from 2 to 7`; DoAll 69
+  of 69 in JopSim, and twice on the EP4CGX150 (1,882 sites inlined).
+- **Exposure.** Against e1e112d1's linker, of 31 inputs only DoAll
+  changed, in that one range. No image CI builds had an inlined call ending
+  a try range with more than one instruction in its place.
+
+**2. A removed line entry stayed on its instruction (BCEL 6).**
+- **The fault.** The README walk-through failed at step 3: PreLinker threw
+  "Line number entry not in the method's list" linking JbeBench's DoApp.
+  The tie-break added in e1e112d1 assumed every line entry on a handle was
+  in the method's list. It was not:
+  - BCEL 6.14's `MethodGen.removeLineNumber` and `removeLineNumbers` only
+    drop entries from the list. The removed entry stays a targeter of its
+    instruction (disassembled: a `List.remove`, nothing else).
+  - `MethodCode.retarget` removed a duplicate entry, then moved it on with
+    the code anyway.
+  - Such an orphan is never written, but `getLineNumberEntry` could return
+    it, by HashSet order. That is the likelier cause of the hashing
+    dependence e1e112d1 addressed.
+- **The fix.** A removed entry is detached from its instruction too
+  (`detachLineNumber`); `retarget` leaves a removed entry removed; and
+  `getLineNumberEntry` counts only entries in the method's list, the last
+  added of several.
+- **Why the A/B check missed it.** Its table lacked three apps the
+  walk-through links, DoApp among them. Added: GcStressTest,
+  NCoreHelloWorld and JbeBench's default (DoApp). Against e1e112d1 the
+  check now fails at DoApp ("the e1e112d1 linker failed").
+- **Result.** All 34 inputs repeat under `-XX:hashCode=2`. Against
+  e1e112d1 every difference is in line tables (138 class files, 32
+  listings), apart from DoAll's exception range above; no other `.jop`
+  differs.
+
+## Step 4 plan: a general inliner (2026-12-24)
+
+**Owner's choice (2026-12-24):** step 4 next. SimpleInliner took all of Lift's
+estimated potential, about half of Kfl's and an eighth of UdpIp's (stage 3).
+The hot callees it leaves branch or call more than once.
+
+**What to port.** jcopter's `InlineOptimizer` (`/srv/git/jop.original`) does
+the general transformation, and that part is self-contained:
+- it stores the arguments in fresh locals past the caller's;
+- it copies the callee with its locals renumbered;
+- it turns each return into a jump to the end, clearing any stack left over
+  (`StacksizeAnalysis`, 104 lines);
+- it retargets the copied branches.
+
+Its selection is a greedy optimizer driven by jcopter's WCET, method-cache and
+execution-frequency analyses (`greedy/`, `analysis/`, about 2,000 lines), and
+there is no WCET analysis here. So the selection is new and static:
+- a callee no larger than a size limit;
+- not recursive, no exception handlers (jcopter cannot copy them), and every
+  `InlineHelper` refusal already in force;
+- the caller staying within the linker's limits from `jop-linker.properties`:
+  `method.max.size`, and `method.max.locals` (31). `JOPModel.getMaxLocals()`
+  returns a placeholder 32, marked TODO.
+
+It runs after SimpleInliner, as `INLINE=general`, and is off until it passes
+the same three stages: the A/B check with it off; every CI image job with it
+on, plus new JVM tests; then the board.
+
+**A JOP-specific trap in jcopter's version: its null check.** For a virtual
+callee it emits `dup; ifnonnull; athrow`, relying on `athrow` of null raising
+a NullPointerException. On JOP it does not. `f_athrow` matches each handler by
+`f_instanceof`, which is 0 for null, so only a catch-all (`finally`) handler
+catches it; a `catch (NullPointerException e)` does not. The first version
+refuses every site that needs a null check, as SimpleInliner does.
+- **Also a JVM non-conformance of its own:** `throw null` must raise
+  NullPointerException. Not yet filed.
+
+**What to test beyond stage 2's InlineTest:**
+- callees with branches, several returns, a loop, `long`/`double` locals, and
+  calls of their own;
+- an exception thrown from inlined code, caught by the caller's handler and
+  passing out of it;
+- deep and overflowing stacks (DeepAll, SpOv*).
+
+A caller that grows holds more of the method cache, so the board decides.
+
 ## The inliner on by default (2026-12-24)
 
 **Owner's decision (2026-12-24):** on by default, then step 4, the general

@@ -15,6 +15,11 @@
 #   HashSet's line entries), ONLY=DoAll reported DoAll NONDETERMINISTIC under
 #   -XX:hashCode=2 -- the line tables of Float, Integer, Short and BigDecimal,
 #   and DoAll.jop.txt; all 31 inputs did without ONLY. Green with the fix.
+# PROVED RED 2026-12-24 for the three rows added then (GcStressTest,
+#   NCoreHelloWorld, JbeBench's DoApp): against e1e112d1, "FAIL ep4cgx150Serial
+#   JbeBench: the e1e112d1 linker failed" -- PreLinker threw on DoApp ("Line
+#   number entry not in the method's list"), which the 31 rows before them
+#   never linked.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 # ---------------------------------------------------------------------------
@@ -34,7 +39,10 @@
 # THE INPUTS are the apps CI links, in the configurations CI links them in,
 # and the ones the docs build outside CI: the network and FAT32 libraries,
 # Smallest, two benchmarks (the table below; keep it in step with ci.yml and
-# the docs). Each is compiled once by its
+# the docs). `make -C java test-apps`, the README walk-through's step 3, is
+# among them: GcStressTest, NCoreHelloWorld and JbeBench's DoApp were
+# missing until 2026-12-24, when the inliner crashed PreLinker on DoApp
+# alone (status item 179). Each is compiled once by its
 # own Makefile's `classes` target, copied, and linked by each linker from the
 # same absolute paths and working directory, so nothing differs by where it
 # was written. Compared: PreLinker's whole output directory, and the .jop with
@@ -95,6 +103,9 @@ ep4cgx150Serial|Small|LockTableFull
 ep4cgx150Serial|Small|ZeroBench
 ep4cgx150Serial|Small|GcPauseTest
 ep4cgx150Serial|Smallest|
+ep4cgx150Serial|Small|GcStressTest
+ep4cgx150Serial|Small|NCoreHelloWorld
+ep4cgx150Serial|JbeBench|
 colorlightDbI9PlusSdram|JbeBench|LoopKfl
 ep4cgx150DbFull|Small|NetTest|EXTRA_SRC=../../net/src
 ep4cgx150DbFull|Small|DhcpTest|EXTRA_SRC=../../net/src

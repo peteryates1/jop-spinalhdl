@@ -34,6 +34,7 @@ import com.jopdesign.jcopter.optimizer.AbstractOptimizer;
 import org.apache.bcel.generic.ARRAYLENGTH;
 import org.apache.bcel.generic.ArithmeticInstruction;
 import org.apache.bcel.generic.CHECKCAST;
+import org.apache.bcel.generic.CodeExceptionGen;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.ConversionInstruction;
 import org.apache.bcel.generic.DUP;
@@ -637,6 +638,11 @@ public class SimpleInliner extends AbstractOptimizer {
 
         InstructionHandle invoke = invokeSite.getInstructionHandle();
 
+        // port: the exception ranges that end at the call must end at the last
+        // instruction that replaces it (MethodCode.getRangesEndingAt). Taken
+        // before the prologue, whose insertion retargets the call's targeters.
+        List<CodeExceptionGen> endingAtInvoke = invokerCode.getRangesEndingAt(invoke);
+
         // Perform inlining: update the prologue
         if (inlineData.getOldPrologueLength() > 0) {
             InstructionHandle start = invoke;
@@ -684,6 +690,8 @@ public class SimpleInliner extends AbstractOptimizer {
 
         // insert epilogue
         invokerCode.getInstructionList().insert(end, inlineData.getEpilogue());
+
+        invokerCode.endRangesAt(endingAtInvoke, end.getPrev());
 
         // If we inlined another invokesite, find the new invokesite and return it
         if (inlineData.getInvokeSite() != null) {
