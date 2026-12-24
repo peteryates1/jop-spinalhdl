@@ -859,6 +859,15 @@ jobs:
         if: matrix.sim == 'JopJvmTestsBramSim'
         run: .github/scripts/check-inline-exclusions.sh
 
+      # THE GENERAL INLINER'S NULL CHECK (status item 179). NullCheckInlineTest
+      # passes with the inliners off too -- its calls are then invokes, which
+      # the microcode checks -- so it proves the check only while the inliner
+      # really replaces those calls by it. The script holds DoAll's linked
+      # probes to that: each calls JVMHelp.nullPoint and makes no instance call.
+      - name: The general inliner takes the callees that need a null check
+        if: matrix.sim == 'JopJvmTestsBramSim'
+        run: .github/scripts/check-inline-nullcheck.sh
+
       # A HARDWARE STACK OVERFLOW, caught three times, then a stack access past
       # the spill region faulting after them (status item 185: spOvReg latched,
       # so only the first overflow of a run ever raised, and the recovery moved
