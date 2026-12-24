@@ -5,6 +5,69 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## The inliner, stage 3: measured on the board (2026-12-24)
+
+**On the EP4CGX150.** `ep4cgx150DbFull` (SDR, 80 MHz, one core), rebuilt at
+130b2bcf in a clone. Timing met: worst slack +0.063 ns (hold, `e_rxc`, fast
+-40C); the CPU clock's worst setup slack +0.607 ns; no unconstrained clocks.
+`jbe.DoApp` through `run_bench`, run in the order off, on, off, on, at slack
+16:
+
+| | off | slack 16 | gain | cycles per iteration |
+|---|---|---|---|---|
+| Kfl (1/s) | 11,018, 11,018 | 11,628, 11,628 | **+5.5 %** | -5.2 % |
+| UdpIp (1/s) | 4,654, 4,654 | 4,740, 4,740 | **+1.8 %** | -1.8 % |
+| Lift (1/s) | 12,365, 12,355 | 14,486, 14,486 | **+17.2 %** | -14.7 % |
+| image (words) | 15,745 | 15,597 (272 sites inlined) | -148 | |
+
+**DoAll on the board.** 69 of 69 through `hw_verify.py`, timing met: twice
+with the inliner on (1,880 sites) and once with it off. These were
+InlineTest's first hardware runs. `cmp` confirmed the image that ran was the
+one built with or without the inliner.
+
+**JopSim counts a call at about a quarter of its board cost.**
+- **Per call removed, the board saves 156-167 cycles:** Kfl 167, UdpIp 156,
+  Lift 158, with the call counts from JopSim's `-Dcallstat`. That matches
+  the costs measured on SDR (static 118.7, virtual 153.5); most removed calls
+  are virtual getters.
+- **JopSim's count saves 42 in each benchmark.** Its cycle figure is bytecode
+  counts times `JopInstr`'s fixed costs, inherited from the original JOP.
+  There `invokevirtual` and `invokestatic` cost 30, while the microcode now
+  takes ~94 cycles for a static call and return on BRAM.
+- **So stage 1's JopSim percentages understate the gain about three times.**
+  The board's numbers above replace them. JopSim's cycles are still fine for
+  same-JopSim comparisons ("did anything change"), not for how much a call
+  costs.
+
+**Slack.** A JopSim sweep at slack 0, 8, 16, 24, 32 and 48:
+- `colorlightDbI9PlusSdram` and `ep4cgx150DbFull` give identical cycles.
+- 16, 24, 32 and 48 give the same sites, cycles and images; Kfl and Lift
+  are already there at 8.
+- Off and slack 0-16 match stage 1, so stage 2's refusals cost nothing here.
+
+Slack 16 (`INLINE_SLACK`'s default) is where SimpleInliner runs out of
+candidates.
+
+**What it leaves.** Calls per LoopX run (JopSim): Kfl 229,767 to 206,949;
+UdpIp 390,698 to 370,640; Lift 120,647 to 60,600. Each hot small callee left
+branches or makes more than one call, and each is called 10,000-20,000 times
+per run:
+- `Msg.loop` (4 words), `Triac.loop` (7) and `JopSys.wr` (9);
+- `BenchLift.loop` (6);
+- `UdpIpLoopback.loop` (5) and `UdpIpNet.loop` (6).
+
+Against the plan's estimate (monomorphic callees of 8 words or less: ~10 % of
+Kfl's cycles, ~15 % of UdpIp's and Lift's), Lift gets all of it, Kfl about
+half and UdpIp about an eighth. The rest is the general inliner of step 4.
+
+**Measurement apps.** With the inliner on, they would measure an inlined
+body instead of a call:
+- `test.CallCost` (Small; empty callees `s0`, `s2`, `v0`, `p0`, `i0`);
+- JBE's `jbe.micro` Invoke* benchmarks.
+
+So a default of on needs both excluded (`jop.inline.exclude`). Nothing in CI
+runs them.
+
 ## The inliner, stage 2: correctness with it on (done 2026-12-24)
 
 **The switch.** `INLINE=simple` (`java/config.mk`, default off) adds
@@ -139,6 +202,10 @@ cycles for the whole run; each runs to `JVM exit!`:
 | LoopLift | 50,188,506 | -246 | **-5.1 %** | -5.1 % |
 | sites inlined (Kfl, UdpIp, Lift) | -- | 182, 186, 161 | 226, 224, 204 | 227, 226, 204 |
 | image words (Kfl, UdpIp, Lift) | 13916, 13886, 13274 | -101, -124, -79 | -96, -115, -71 | -95, -111, -71 |
+
+*(Stage 3: these are JopSim's estimated cycles, which count a call at about a
+quarter of its board cost. On the board the same images gain about three
+times as much: Kfl -5.2 %, UdpIp -1.8 %, Lift -14.7 % cycles.)*
 
 - **At slack 0 it inlines nothing hot.** Nearly every hot small callee makes
   the caller a few bytes larger: `jbe.kfl.Native.rd` +1, `masterPoll` +2,

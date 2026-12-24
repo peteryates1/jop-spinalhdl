@@ -853,23 +853,30 @@ profile do not always mean what they sound like.
 ### Item 179 — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 
 **Current state (2026-12-24): remedy chosen (owner) -- the link-time inliner
-first; stages 1-2 done, stage 3 (measure, then decide the default) next.**
-- **Stage 2:** with `INLINE=simple`, every CI image job passes on the RTL (DoAll
-  69 of 69), after three JOP-specific fixes to the port:
+first; stages 1-3 done; the default (off now) is the owner's decision next.**
+- **Stage 3, on the EP4CGX150** (SDR, 80 MHz, DoApp, slack 16): Kfl +5.5 %,
+  UdpIp +1.8 %, Lift +17.2 %, each repeated exactly; the image is 148 words
+  smaller. DoAll passes 69 of 69 on the board with the inliner on (twice) and
+  off.
+- **JopSim under-counts calls about 4x** (`JopInstr` charges an invoke 30
+  cycles). Stage 1's JopSim figures (-2.3 / -1.0 / -5.1 %) understate the
+  gain about three times; use the board's.
+- **Slack.** 16 bytes is where it runs out of candidates; 24-48 change
+  nothing. What stays out is callees with branches or more than one call:
+  `Msg.loop`, `Triac.loop`, `BenchLift.loop`, UdpIp's `loop`s (step 4).
+- **Before a default of on:** `CallCost` and `jbe.micro`'s Invoke*
+  benchmarks need excluding, or they measure no call.
+- **Stage 2:** with `INLINE=simple`, every CI image job passes on the RTL,
+  after three JOP-specific fixes to the port:
   - an unknown line number, which BCEL 6 refuses;
-  - a super call moved to another class, which JOP resolves differently;
-  - a private method made public, which breaks JOP's direct calls.
-- **Tests:** the new `InlineTest` was proved red. A CI step runs DoAll with
-  the inliner on.
-- **Stage 1:** jcopter's `SimpleInliner` is ported into PreLinker, off by
-  default (`-Djop.inline=simple`). With it off, all 31 A/B inputs are
-  identical.
-- **Slack.** With jcopter's rule of no caller growth it inlines nothing hot.
-  With 8-16 bytes of slack per site, JopSim shows LoopKfl -2.3 %, LoopUdpIp
-  -1.0 % and LoopLift -5.1 %, with smaller images.
-- **A fix.** The slack exposed an upstream bug, the dropped `cs.push`, now
-  fixed.
-- **The gap.** What stays out is mostly callees with branches.
+  - a super call moved to another class;
+  - a private method made public.
+
+  `InlineTest` (proved red) and a CI step running DoAll with the inliner on
+  guard it.
+- **Stage 1:** jcopter's `SimpleInliner` ported into PreLinker, off by
+  default; with it off, all 31 A/B inputs are identical. An upstream bug
+  (the dropped `cs.push`) is fixed.
 
 Plan below the measurements.
 
