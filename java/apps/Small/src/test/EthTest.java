@@ -18,6 +18,11 @@ import com.jopdesign.sys.*;
  *   Dump B: skip 1 word first, then read (word 0 = buffer addr 1)
  * If zeros follow read index → both show zeros at W1,W3,W5...
  * If zeros follow buffer address → B shows zeros at W0,W2,W4...
+ *
+ * Its waits are timed by the microsecond counter, as EthDriver's are
+ * (status item 214): counted loop passes moved with the clock and the
+ * linker, and on the Wukong a post-reset wait a fifth longer left the link
+ * at 100M.
  */
 public class EthTest {
 
@@ -63,9 +68,17 @@ public class EthTest {
 		Native.wr(wd, Const.IO_WD);
 	}
 
-	static void delay(int n) {
-		for (int i = 0; i < n; i++) {
-			// busy wait
+	/** Wait `us` microseconds by the microsecond counter, toggling the watchdog every 50 ms. */
+	static void waitUs(int us) {
+		int t0 = Native.rd(Const.IO_US_CNT);
+		int wdAt = t0;
+		for (;;) {
+			int now = Native.rd(Const.IO_US_CNT);
+			if (now - wdAt >= 50000) {
+				toggleWd();
+				wdAt = now;
+			}
+			if (now - t0 >= us) return;
 		}
 	}
 
@@ -158,14 +171,20 @@ public class EthTest {
 		return count;
 	}
 
-	static boolean waitRx(int timeout) {
-		for (int t = 0; t < timeout; t++) {
-			delay(5000);
-			if ((t & 0x1FFF) == 0) toggleWd();
+	/** Wait up to `timeoutUs` microseconds for a received frame. */
+	static boolean waitRx(int timeoutUs) {
+		int t0 = Native.rd(Const.IO_US_CNT);
+		int wdAt = t0;
+		for (;;) {
 			int st = Native.rd(Const.IO_ETH + Const.ETH_REG_STATUS);
 			if ((st & Const.ETH_STATUS_RX_VALID) != 0) return true;
+			int now = Native.rd(Const.IO_US_CNT);
+			if (now - wdAt >= 50000) {
+				toggleWd();
+				wdAt = now;
+			}
+			if (now - t0 >= timeoutUs) return false;
 		}
-		return false;
 	}
 
 	public static void main(String[] args) {
@@ -174,9 +193,9 @@ public class EthTest {
 
 		// --- 1. PHY reset cycle ---
 		Native.wr(Const.MDIO_PHY_RESET_ASSERT, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
-		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
+		waitUs(20000);
 		Native.wr(0, Const.IO_MDIO + Const.MDIO_REG_PHY_RESET);
-		for (int i = 0; i < 30; i++) { delay(500000); toggleWd(); }
+		waitUs(200000);    // restart autonegotiation early: see EthDriver.PHY_SETTLE_US
 
 		// --- 2. Scan MDIO bus for PHY ---
 		int phyAddr = -1;
@@ -198,7 +217,7 @@ public class EthTest {
 		}
 		if (phyAddr == -1) {
 			JVMHelp.wr("No PHY!\n");
-			for (;;) { toggleWd(); delay(500000); }
+			for (;;) waitUs(1000000);
 		}
 
 		// --- 3. Enable 1 Gbps (GMII) ---
@@ -206,17 +225,19 @@ public class EthTest {
 		mdioWrite(phyAddr, 4, 0x01E1);    // Advertise 10/100M all modes
 		mdioWrite(phyAddr, 0, 0x1200);    // Auto-negotiate restart
 
-		int status = 0;
-		for (int i = 0; i < 200; i++) {
-			delay(500000);
-			if ((i & 0xF) == 0) toggleWd();
+		int t0 = Native.rd(Const.IO_US_CNT);
+		int status = -1;
+		for (;;) {
 			status = mdioRead(phyAddr, 1);
-			if (status == -1) continue;
-			if ((status & (1 << 2)) != 0 && (status & (1 << 5)) != 0) break;
+			if (status != -1 && (status & (1 << 2)) != 0 && (status & (1 << 5)) != 0) break;
+			if (Native.rd(Const.IO_US_CNT) - t0 >= 10000000) break;
+			waitUs(50000);
 		}
-		JVMHelp.wr((status & (1 << 2)) != 0 ? "UP\n" : "DOWN\n");
-		if ((status & (1 << 2)) == 0) {
-			for (;;) { toggleWd(); delay(500000); }
+		// A failed read (-1) has every bit set: it is not a link.
+		boolean up = status != -1 && (status & (1 << 2)) != 0;
+		JVMHelp.wr(up ? "UP\n" : "DOWN\n");
+		if (!up) {
+			for (;;) waitUs(1000000);
 		}
 		// Read PHY-Specific Status Register (0x11) for resolved speed
 		int phySsr = mdioRead(phyAddr, 0x11);
@@ -226,13 +247,13 @@ public class EthTest {
 		JVMHelp.wr(speed == 2 ? " 1G" : speed == 1 ? " 100M" : speed == 0 ? " 10M" : " ??");
 		JVMHelp.wr((phySsr & (1 << 13)) != 0 ? " FD" : " HD");
 		JVMHelp.wr('\n');
-		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
+		waitUs(700000);
 
 		// --- 4. Flush + unflushed ---
 		Native.wr(Const.ETH_CTRL_TX_FLUSH | Const.ETH_CTRL_RX_FLUSH, Const.IO_ETH + Const.ETH_REG_STATUS);
-		for (int i = 0; i < 5; i++) { delay(500000); toggleWd(); }
+		waitUs(350000);
 		Native.wr(0, Const.IO_ETH + Const.ETH_REG_STATUS);
-		for (int i = 0; i < 10; i++) { delay(500000); toggleWd(); }
+		waitUs(700000);
 		int drained = drainAll();
 		Native.rd(Const.IO_ETH + Const.ETH_REG_RX_STATS);  // clear stats
 
@@ -241,7 +262,7 @@ public class EthTest {
 		// =====================================================
 		JVMHelp.wr("=== TEST A: skip=0 ===\n");
 		sendArp(0, 1);
-		if (waitRx(30000)) {
+		if (waitRx(2000000)) {
 			rawDump(20, 0);
 		} else {
 			JVMHelp.wr("no rx\n");
@@ -253,7 +274,7 @@ public class EthTest {
 		// =====================================================
 		JVMHelp.wr("=== TEST B: skip=1 ===\n");
 		sendArp(0, 1);
-		if (waitRx(30000)) {
+		if (waitRx(2000000)) {
 			rawDump(20, 1);
 		} else {
 			JVMHelp.wr("no rx\n");
@@ -265,7 +286,7 @@ public class EthTest {
 		// =====================================================
 		JVMHelp.wr("=== TEST C: skip=2 ===\n");
 		sendArp(0, 1);
-		if (waitRx(30000)) {
+		if (waitRx(2000000)) {
 			rawDump(20, 2);
 		} else {
 			JVMHelp.wr("no rx\n");
@@ -277,7 +298,7 @@ public class EthTest {
 		// =====================================================
 		JVMHelp.wr("=== TEST D: burst ===\n");
 		sendArp(0, 1);
-		if (waitRx(30000)) {
+		if (waitRx(2000000)) {
 			// Read 20 words WITHOUT checking status between reads
 			for (int i = 0; i < 20; i++) {
 				int word = Native.rd(Const.IO_ETH + Const.ETH_REG_RX_DATA);
@@ -306,6 +327,6 @@ public class EthTest {
 		// err/drop stats summary already printed above
 
 		JVMHelp.wr("Done\n");
-		for (;;) { toggleWd(); delay(500000); }
+		for (;;) waitUs(1000000);
 	}
 }

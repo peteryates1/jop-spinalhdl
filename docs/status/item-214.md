@@ -174,3 +174,15 @@ comes up later goes unused. Watching the link is not part of this item.
 100,000 times. They end as soon as the PHY answers. The bound is about
 20 ms at 100 MHz, longer at the slower clocks, against about 30 us for a
 transaction.
+
+## EthTest, the same day
+
+`java/apps/Small/src/test/EthTest.java`, a GMII diagnostic from an earlier
+corruption hunt, carried its own copy of the bring-up with the same counted
+waits. It got timed waits too (the owner's decision): `EthDriver`'s values,
+the `-1` link check, and `waitRx` as a 2 s timed wait in place of 30,000
+passes (2.1 s at 100 MHz). It still offers 10/100 as well as 1000BASE-T and
+prints the speed it got, which suits a diagnostic.
+
+**On the A-E115FB,** in one run: `PHY=16 0141 0CC2` (the 88E1111), `UP`,
+`1G FD`, tests A-D, `err=0 drop=0`, `Done`.
