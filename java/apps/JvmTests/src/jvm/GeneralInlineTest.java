@@ -27,12 +27,11 @@ package jvm;
  *     the caller's handler -- also when the call was the last instruction its
  *     try range covered;</li>
  * <li>an instance method on a null receiver still throws
- *     NullPointerException: one that reads a field of this first (inlined),
- *     and one that does not (which must be refused, since on JOP `athrow` of
- *     null is not a NullPointerException) -- also one whose first
- *     dereference is of an argument, with this under it on the stack, and a
- *     side effect before this is touched: it must throw before the side
- *     effect.</li>
+ *     NullPointerException: one that reads a field of this first (inlined
+ *     without a check), and one that does not (inlined with JOP's null
+ *     check, NullCheckInlineTest) -- also one whose first dereference is of
+ *     an argument, with this under it on the stack, and a side effect before
+ *     this is touched: it must throw before the side effect.</li>
  * </ul>
  */
 public class GeneralInlineTest extends TestCase {
@@ -160,7 +159,7 @@ public class GeneralInlineTest extends TestCase {
 			if (x >= 3) x = 0;
 			else x++;
 		}
-		// Never touches this: must be refused (a null check would be needed).
+		// Never touches this: inlined with a null check (NullCheckInlineTest).
 		int twice(int v) {
 			if (v > 0) return v * 2;
 			return 0;

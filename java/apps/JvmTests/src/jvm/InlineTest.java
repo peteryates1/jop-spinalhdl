@@ -21,9 +21,11 @@ import com.jopdesign.sys.Native;
  *     access);</li>
  * <li>a null receiver still throws NullPointerException, both when the
  *     inlined code would throw it itself (a getfield on this) and when it
- *     would not (a method that never touches this, which it must refuse) --
- *     also when the method's one call is on an argument, not on this, and
- *     when it calls something with a side effect before it touches this;</li>
+ *     would not (a method that never touches this, which it must refuse;
+ *     the general inliner takes such a method with JOP's null check,
+ *     NullCheckInlineTest) -- also when the method's one call is on an
+ *     argument, not on this, and when it calls something with a side effect
+ *     before it touches this;</li>
  * <li>code that reads the constant pool register (or the stack registers) is
  *     never moved into another class's method;</li>
  * <li>a virtual call with two implementations is not devirtualised;</li>
