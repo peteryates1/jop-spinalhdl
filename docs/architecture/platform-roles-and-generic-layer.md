@@ -196,16 +196,28 @@ recorded for the generators. That replaces `verilogPins`, and it can be the
 ## Board data: reuse litex-boards
 
 litex-boards (BSD-2-Clause, 261 board files) covers almost every board here.
-Cross-checked 2026-12-22 against our `hardware` layer (commit `a32bc4da`), parsed
-without executing it:
+Cross-checked by hand on 2026-12-22 against our `hardware` layer (litex-boards
+commit `a32bc4da`), parsed without executing it. Since 2026-12-24 the check is
+a test that CI runs, `hw.LitexBoardsTest` (status item 216). Its fixture holds
+LiteX's pins for our boards, extracted from that commit by
+`hardware/scripts/litex_boards_pins.py`; rerun the script to move to a newer
+commit. The test compares 817 pins and 9 clock frequencies on 11 boards:
 
-| Board | Result |
-|---|---|
-| QMTECH EP4CGX150 core, XC7A100T core | both headers identical, 54 of 54 pins each |
-| Wukong | ours is LiteX's revision 3; 53 shared pins agree; we also describe its SDR SDRAM |
-| Colorlight i5 and i9+ | 78 and 77 pins agree |
-| Alchitry Au V2, MAX1000 | 12 and 49 pins agree |
-| DB_FPGA V4/V5 | positions agree; orderings below |
+| Board | Pins compared | Result |
+|---|---|---|
+| QMTECH EP4CGX150 core | both headers (108) and 48 on the board | agree, except the SDRAM clock |
+| QMTECH XC7A100T core | both headers (108) and 4 on the board | agree |
+| DB_FPGA V4, V5 | 85 and 70 header pins | agree, except LiteX's errors below; the LEDs and digit selects are numbered differently |
+| Wukong | 57: the hand check's 53 and J11's first 4 | agree; ours is LiteX's revision 3, and we also describe its SDR SDRAM |
+| Colorlight i5 | 81 on the module, 2 on the ext board | positions agree; SDRAM data lines numbered differently |
+| Colorlight i9+ | 80 on the module, 106 SODIMM pins | agree |
+| Alchitry Au V2, MAX1000 | 12 and 49 | agree |
+| A-E115FB | 7 | agree; the clock on A11 differs |
+
+Each board's clocks are compared for frequency too. The two PHYs on a
+Colorlight module share MDC, MDIO and reset, so those three balls count once
+for each PHY: the hand check's 78 and 77 are the distinct balls. Every pin of
+ours is compared or listed with the reason it is not, and so is every board.
 
 - **LiteX is wrong in two places:** DB_FPGA VGA colour bits reversed (the
   schematic's resistor weights put R[4] on J3_IO57); the V5 PHY reset (J3_IO26
@@ -214,6 +226,13 @@ without executing it:
   as the vendor's schematic and 2018 documents do. The vendor's 2019 documents
   say 100 MHz, still calling the board V2; ours is printed `CLK100M_PIN_A11`
   and A11 measures 99,998,604 Hz.
+- **The test found two more:** LiteX numbers the i5's 32 SDRAM data lines
+  differently (the DQM pins are tied low, so the order cannot change what is
+  read back; compared as a set); and it drives the EP4CGX150's SDRAM clock from
+  J23, ours from E22. QMTECH's core-board reference drives E22 and names J23
+  `sdram_clk_sample`; not checked against the schematic.
+- **Each difference is stated exactly** in the test, with its reason: a change
+  on either side fails it, including the difference going away.
 - **Ours were wrong too:** the DB_FPGA docs' header pin numbers were two low
   (fixed 2026-12-22), and the V4 buttons and 7-segment digit selects were
   assigned to the wrong nets in the docs.
@@ -384,8 +403,9 @@ each item links back here. Steps are detailed in their item when they start.
 - **Done when:** Atari 800 builds a board from the generic layer's data and
   generators, and JOP's own builds use the same binding in place of
   `DeviceType.verilogPins`.
-- **Carries:** the litex-boards cross-check as a test; untestable boards stay
-  out (PR #1); the V5 `TXD1`/`RXD1` swap; the A-E115FB's SMA and SD pins.
+- **Carries:** the litex-boards cross-check as a test (done 2026-12-24,
+  `hw.LitexBoardsTest`); untestable boards stay out (PR #1); the V5
+  `TXD1`/`RXD1` swap; the A-E115FB's SMA and SD pins.
 
 ### Step 3 -- devices and configuration as data
 
