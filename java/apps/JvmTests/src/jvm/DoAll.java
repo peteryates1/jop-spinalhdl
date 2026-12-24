@@ -110,6 +110,7 @@ public class DoAll {
 				// Link-time inlining (item 179): passes with it off and on
 				new InlineTest(),
 				new GeneralInlineTest(),
+				new NullCheckInlineTest(),
 
 				// Regression tests
 				new CachePersistence(),
