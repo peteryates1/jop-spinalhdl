@@ -48,8 +48,8 @@ BOARDS = [
         io=["_io", "Platform.core_resources"],
         connectors=["_connectors"],
         drop={
-            "pin serial:0": "the core board alone, with a USB-serial adapter on header "
-                            "pins J3:7/8; no board wires one there",
+            "pin serial:0": "LiteX's console for the bare core board, an adapter on header "
+                            "pins J3:7/8, used only without a daughterboard",
         }),
     dict(
         board="qmtech_artix7_fgg676",
@@ -61,8 +61,8 @@ BOARDS = [
         connectors=["_connectors"],
         drop={
             "pin prog_b:0": "the FPGA's PROGRAM_B; ours describes no configuration pins",
-            "pin gpio_serial:0": "the core board alone, with a USB-serial adapter on "
-                                 "header pins J2:7/8; no board wires one there",
+            "pin gpio_serial:0": "LiteX's console for the bare core board, an adapter on "
+                                 "header pins J2:7/8",
             "pin spiflash4x:0": NO_FLASH,
             "pin ddram:0": MIG,
         }),
@@ -350,8 +350,8 @@ def covers(drop_key, kind_key):
 
 
 def board_facts(src, tree):
-    """The kept facts as (kind, key, value) rows, plus a note per kind of entry
-    left out by rule rather than by name."""
+    """The kept facts as (kind, key, value) rows, and how many connector
+    entries were left out by rule rather than by name."""
     facts = []
     for spec in src["io"]:
         for t in find_list(tree, spec).elts:
@@ -388,11 +388,15 @@ def board_facts(src, tree):
 
 def head_commit(checkout):
     git = os.path.join(checkout, ".git")
+    if not os.path.isdir(git):
+        fail(f"{git} is not a directory: use a plain clone, not a worktree")
     head = open(os.path.join(git, "HEAD")).read().strip()
     if not head.startswith("ref: "):
         commit = head
     else:
         ref = head[5:]
+        if not re.fullmatch(r"refs/[A-Za-z0-9._/-]+", ref) or ".." in ref:
+            fail(f"unexpected HEAD in {git}: {head!r}")
         loose = os.path.join(git, ref)
         if os.path.isfile(loose):
             commit = open(loose).read().strip()
