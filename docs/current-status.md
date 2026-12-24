@@ -383,10 +383,19 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
 `ConstraintDriftTest` checks some against hand-verified files.
 
 **The plan, in order:**
-1. **Guards for what the snapshots miss.**
-   - The standalone designs through `StandaloneBuild`: `SdramExerciserTop`,
-     `SdSpiExerciserTop`, `FlashProgrammerTop` and the others.
-   - Each preset's top-level port list, the binding's other half.
+1. **Guards for what the snapshots miss. Done 2026-12-24.**
+   - **`TopPortPinTest`**, the binding's other half. For each of the 55
+     presets it elaborates the top as `JopTopVerilog` does and compares its
+     port bits with every pin the build reads: the generated constraints, a
+     sourced tracked QSF (the A-E115FB's DDR2 pins), and the MIG's
+     `mig.prj`. It runs in about 16 s and was proved red both ways.
+   - **One excuse: `ep4ce6Sdram`.** `GenericEP4CE6` is a placeholder board
+     whose pins are unverified and whose SDRAM is unmapped. That is an
+     untestable board: whether it stays is the owner's decision.
+   - **`StandaloneConstraintSnapshotTest`** freezes the seven standalone
+     builds that render through the generators (the exercisers, the flash
+     programmer, the UART test), found from their build objects. It was
+     proved red.
 2. **Board data right before it moves.**
    - The litex-boards cross-check as a test (in progress).
    - The DB_FPGA V5's UART1: `TXD1` sits on the RP2040's own transmit
