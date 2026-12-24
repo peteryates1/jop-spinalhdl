@@ -377,7 +377,7 @@ each item links back here. Steps are detailed in their item when they start.
 - **Done 2026-12-23**, all five conditions met; item 213 is closed. The A/B
   check (`check-linker-ab.sh`) stays for later linker refactors.
 
-### Step 2 -- boards as their own concern
+### Step 2 -- boards as their own concern ([item 216](../current-status.md#item-216))
 
 - **Goal:** board binding (`request()`) and the constraint generators out of
   `jop.*`; a board is data and adding one touches only board files.
