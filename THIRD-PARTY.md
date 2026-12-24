@@ -36,10 +36,19 @@ contradicts them.
 | `java/runtime/src/jop/com/jopdesign/sys/{SoftFloat32,SoftFloat64,BitUtils}.java` | David Clausen (soft float) | GPL-2.0-or-later |
 | the fdlibm routines inside `SoftFloat64.java` | Sun Microsystems fdlibm (1993) | fdlibm's notice: free use, copy, modification and distribution, the notice preserved |
 | `java/tools/src/com/jopdesign/common/graphutils/DirectedCycleDetector.java` | JGraphT-derived | LGPL-2.1-or-later |
+| `hardware/src/test/resources/hw/litex-boards-pins.tsv` | pin facts from [litex-boards](https://github.com/litex-hub/litex-boards) | BSD-2-Clause |
 
 The OpenJDK and GNU Classpath classes are linked into every JOP application
 image with the JOP runtime, as upstream JOP has always done; the Classpath
 exception is what permits linking them with independently licensed modules.
+
+The litex-boards file is data, not code: the pins of the boards this
+repository has, for `hw.LitexBoardsTest`, which compares our board layer with
+them (status item 216). CI has no litex-boards checkout, so
+`hardware/scripts/litex_boards_pins.py` (GPL-3.0-or-later) extracts the facts
+into the file. Its header records the litex-boards commit, the notices of the
+files the facts come from and litex-boards' licence text, as that licence's
+condition 1 requires.
 
 ## Bundled libraries (`java/lib/`)
 
