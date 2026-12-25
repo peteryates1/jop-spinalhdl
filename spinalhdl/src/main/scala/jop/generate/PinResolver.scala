@@ -15,7 +15,7 @@ case class PinAssignment(fpgaPin: String, verilogPort: String)
  * Shared pin resolution for constraint generators (QSF, XDC).
  *
  * Resolution chain:
- *   JopPorts (requested types) or DeviceType.verilogPins: port -> deviceSignal
+ *   JopPorts.of (the requests JopTop makes its ports from): port -> deviceSignal
  *   BoardDevice.mapping: deviceSignal -> connectorRef
  *   SystemAssembly.resolvePin: connectorRef -> fpgaPin
  */
@@ -146,28 +146,18 @@ object PinResolver {
     clock ++ sdramClk ++ leds ++ sdram ++ devices ++ reset ++ parked
   }
 
-  /** Resolve device pins. Each DeviceInstance with a devicePart is resolved
-   *  through the assembly.
-   *
-   *  A requested type -- the UART so far (status item 216, step 3) -- binds
-   *  the ports JopTop makes (JopPorts, `Request.bind`), and a signal the
-   *  board cannot give it is refused. The rest still name their ports in
-   *  DeviceType.verilogPins, where a signal the board lacks is dropped. */
+  /** Resolve device pins. Each device with a devicePart binds the ports
+   *  JopTop makes for it (JopPorts.of, `Request.bind`; status item 216,
+   *  step 3), and a signal the board cannot give it is refused. A device type
+   *  without top-level pins (a Custom type, which a board's own package
+   *  wires) has none. */
   def devicePins(assembly: SystemAssembly,
                  devices: Map[String, DeviceInstance]): Seq[PinAssignment] =
     devices.values.toSeq.flatMap { inst =>
-      inst.devicePart.toSeq.flatMap { part =>
-        JopPorts.of(inst) match {
-          case Some(requests) =>
-            hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
-              .map(b => PinAssignment(b.ball, b.port))
-          case None =>
-            val boardPins = assembly.pinMapping(part)
-            for {
-              (verilogPort, deviceSignal) <- inst.deviceType.verilogPins(inst.params).toSeq
-              fpgaPin <- boardPins.get(deviceSignal)
-            } yield PinAssignment(fpgaPin, verilogPort)
-        }
-      }
+      for {
+        part <- inst.devicePart.toSeq
+        requests <- JopPorts.of(inst, assembly.fpgaFamily.manufacturer).toSeq
+        b <- hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
+      } yield PinAssignment(b.ball, b.port)
     }
 }

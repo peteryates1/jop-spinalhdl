@@ -5,6 +5,7 @@
 
 package jop.config
 
+import hw.Manufacturer
 import hw.binding.{PortDir, PortRequest}
 import spinal.lib.memory.sdram.SdramLayout
 
@@ -15,8 +16,9 @@ import spinal.lib.memory.sdram.SdramLayout
  *
  * JopTop makes its ports from these requests (`hw.binding.Request.make`), and
  * PinResolver binds the same requests to balls (`Request.bind`). So a port
- * and its pin cannot be named apart, which DeviceType.verilogPins allowed.
- * Device types not yet requested this way still name their ports there.
+ * and its pin cannot be named apart, which the tables these replaced --
+ * DeviceType.verilogPins, DeviceTopWiring.topPins, PinResolver.sdramPinMap
+ * -- allowed.
  */
 object JopPorts {
 
@@ -98,11 +100,56 @@ object JopPorts {
       (if (gmii) Seq(out1("e_gtxc", "GTX_CLK")) else Seq(in1("e_txc", "TX_CLK")))
   }
 
-  /** The requests for a device, if its type is requested this way; None for
-    * the types that still name their ports in DeviceType.verilogPins. */
-  def of(device: DeviceInstance): Option[Seq[PortRequest]] = device.deviceType match {
-    case DeviceType.Uart     => Some(uart(device.params))
-    case DeviceType.Ethernet => Some(ethernet(device.params))
-    case _                   => None
+  private def flag(params: Map[String, Any], k: String) = params.getOrElse(k, false).asInstanceOf[Boolean]
+  private def out1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.Out)
+  private def in1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.In)
+  private def bus(port: String, dir: PortDir, prefix: String, n: Int) =
+    PortRequest.bus(port, dir, (0 until n).map(i => s"$prefix$i"))
+
+  /** An SD card in SPI mode: CLK, MOSI on CMD, MISO on DAT0, CS on DAT3, and
+    * the card detect unless `noCardDetect` (a board that does not route the
+    * socket's detect switch to the FPGA has no sd_spi_cd port). */
+  def sdSpi(params: Map[String, Any]): Seq[PortRequest] =
+    Seq(out1("sd_spi_clk", "CLK"), out1("sd_spi_mosi", "CMD"), in1("sd_spi_miso", "DAT0"),
+      out1("sd_spi_cs", "DAT3")) ++
+      (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_spi_cd", "CD")))
+
+  /** An SD card on its native 4-bit bus: CLK, then CMD and DAT0-DAT3 as
+    * tri-states, and the card detect unless `noCardDetect`. With
+    * `tristateIndexed`, the tri-states bind as `sd_cmd[0]`: the design's
+    * InOutWrapper makes each an `inout [0:0]` (the SD exerciser). */
+  def sdNative(params: Map[String, Any]): Seq[PortRequest] = {
+    val indexed = flag(params, "tristateIndexed")
+    def io(port: String, signal: String) = PortRequest(port, PortDir.InOut, Seq(signal), bus = false, indexed = indexed)
+    Seq(out1("sd_clk", "CLK"), io("sd_cmd", "CMD")) ++ (0 to 3).map(i => io(s"sd_dat_$i", s"DAT$i")) ++
+      (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_cd", "CD")))
+  }
+
+  /** A VGA output, text or DMA: HS, VS and 5-6-5 RGB. */
+  val vga: Seq[PortRequest] =
+    Seq(out1("vga_hs", "HS"), out1("vga_vs", "VS"),
+      bus("vga_r", PortDir.Out, "R", 5), bus("vga_g", PortDir.Out, "G", 6), bus("vga_b", PortDir.Out, "B", 5))
+
+  /** The configuration flash. On Altera, the EPCS's DCLK, nCS, ASDO and
+    * DATA0. On Xilinx, only MISO is a user pin (STARTUPE2 drives the clock),
+    * and no Xilinx board declares its flash yet, so binding one is refused
+    * until a board does. No other family has one. */
+  def cfgFlash(manufacturer: Manufacturer): Seq[PortRequest] = manufacturer match {
+    case Manufacturer.Altera =>
+      Seq(out1("cf_dclk", "DCLK"), out1("cf_ncs", "NCS"), out1("cf_asdo", "ASDO"), in1("cf_data0", "DATA0"))
+    case Manufacturer.Xilinx => Seq(in1("cf_miso", "MISO"))
+    case _ => Nil
+  }
+
+  /** A device's requests, by its type; None for a type without top-level
+    * pins (a Custom type, which a board's own package wires). */
+  def of(device: DeviceInstance, manufacturer: Manufacturer): Option[Seq[PortRequest]] = device.deviceType match {
+    case DeviceType.Uart                       => Some(uart(device.params))
+    case DeviceType.Ethernet                   => Some(ethernet(device.params))
+    case DeviceType.SdSpi                      => Some(sdSpi(device.params))
+    case DeviceType.SdNative                   => Some(sdNative(device.params))
+    case DeviceType.VgaDma | DeviceType.VgaText => Some(vga)
+    case DeviceType.CfgFlash                   => Some(cfgFlash(manufacturer))
+    case _                                     => None
   }
 }

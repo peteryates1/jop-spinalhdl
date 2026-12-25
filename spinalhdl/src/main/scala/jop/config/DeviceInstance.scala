@@ -21,7 +21,8 @@ sealed trait DeviceType {
   def interruptCount: Int
   def hasDma: Boolean = false
   def registerNames: Seq[(Int, String)] = Seq.empty
-  def verilogPins(params: Map[String, Any]): Map[String, String] = Map.empty
+  // Its top-level ports are requested: JopPorts.of names them, JopTop makes
+  // them and PinResolver binds them (status item 216, step 3).
   def create(cfg: JopCoreConfig, params: Map[String, Any], ctx: DeviceContext): Component with HasBusIo
   override def toString: String = key
 }
@@ -96,14 +97,8 @@ object DeviceType {
       * from V4, but V5 moved the console onto the pin V4 used for CD. Leaving
       * the entry in put sd_spi_cd and ser_txd on the same FPGA pin. Dropping
       * only the CONSTRAINT would leave the port declared and unconstrained,
-      * i.e. floating, so `topPins` drops the port too. Same shape as `txOnly`. */
-    override def verilogPins(p: Map[String, Any]) = {
-      val base = Map(
-        "sd_spi_clk" -> "CLK", "sd_spi_mosi" -> "CMD",
-        "sd_spi_miso" -> "DAT0", "sd_spi_cs" -> "DAT3")
-      if (p.getOrElse("noCardDetect", false).asInstanceOf[Boolean]) base
-      else base + ("sd_spi_cd" -> "CD")
-    }
+      * i.e. floating, so the request (JopPorts.sdSpi) drops the port too.
+      * Same shape as `txOnly`. */
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.SdSpi(clkDivInit = p.getOrElse("clkDivInit", 199).asInstanceOf[Int])
   }
@@ -116,17 +111,8 @@ object DeviceType {
       * `InOutWrapper`: it turns each `TriState(Bool)` into `inout wire [0:0]`,
       * so the port Quartus wants is `sd_cmd[0]`, not `sd_cmd`. That is a
       * property of how the DESIGN declares its ports, not of the SD card, which
-      * is why it is an instance parameter and not baked in here. */
-    override def verilogPins(p: Map[String, Any]) = {
-      val ix = if (p.getOrElse("tristateIndexed", false).asInstanceOf[Boolean]) "[0]" else ""
-      val base = Map(
-        "sd_clk" -> "CLK", s"sd_cmd$ix" -> "CMD",
-        s"sd_dat_0$ix" -> "DAT0", s"sd_dat_1$ix" -> "DAT1",
-        s"sd_dat_2$ix" -> "DAT2", s"sd_dat_3$ix" -> "DAT3")
-      // See the SdSpi note: `noCardDetect` for a board with no detect line.
-      if (p.getOrElse("noCardDetect", false).asInstanceOf[Boolean]) base
-      else base + ("sd_cd" -> "CD")
-    }
+      * is why it is an instance parameter and not baked in here. See the SdSpi
+      * note for `noCardDetect`. The ports: JopPorts.sdNative. */
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.SdNative(clkDivInit = p.getOrElse("clkDivInit", 99).asInstanceOf[Int])
   }
@@ -136,7 +122,6 @@ object DeviceType {
     val addrBits = 2
     val interruptCount = 1
     override val hasDma = true
-    override def verilogPins(p: Map[String, Any]) = vgaVerilogPins
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       VgaBmbDma(
         bmbParam = cfg.memConfig.bmbParameter,
@@ -148,7 +133,6 @@ object DeviceType {
     val key = "vgatext"
     val addrBits = 4
     val interruptCount = 1
-    override def verilogPins(p: Map[String, Any]) = vgaVerilogPins
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.VgaText(vgaCd = ctx.vgaCd.get)
   }
@@ -158,9 +142,6 @@ object DeviceType {
     val addrBits = 1
     val interruptCount = 0
     override val registerNames = Seq((0, "STATUS"), (1, "DATA"))
-    override def verilogPins(p: Map[String, Any]) = Map(
-      "cf_dclk" -> "DCLK", "cf_ncs" -> "NCS",
-      "cf_asdo" -> "ASDO", "cf_data0" -> "DATA0")
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       ConfigFlash(clkDivInit = p.getOrElse("clkDivInit", 3).asInstanceOf[Int])
   }
@@ -181,17 +162,6 @@ object DeviceType {
   val all: Seq[DeviceType] = Seq(Uart, Ethernet, SdNative, SdSpi, VgaDma, VgaText, CfgFlash)
 
   def byKey(key: String): Option[DeviceType] = all.find(_.key == key)
-
-  // --- Shared pin maps (used by the VGA case objects) ---
-
-  private val vgaVerilogPins = Map(
-    "vga_hs" -> "HS", "vga_vs" -> "VS",
-    "vga_r[0]" -> "R0", "vga_r[1]" -> "R1", "vga_r[2]" -> "R2",
-    "vga_r[3]" -> "R3", "vga_r[4]" -> "R4",
-    "vga_g[0]" -> "G0", "vga_g[1]" -> "G1", "vga_g[2]" -> "G2",
-    "vga_g[3]" -> "G3", "vga_g[4]" -> "G4", "vga_g[5]" -> "G5",
-    "vga_b[0]" -> "B0", "vga_b[1]" -> "B1", "vga_b[2]" -> "B2",
-    "vga_b[3]" -> "B3", "vga_b[4]" -> "B4")
 }
 
 /**

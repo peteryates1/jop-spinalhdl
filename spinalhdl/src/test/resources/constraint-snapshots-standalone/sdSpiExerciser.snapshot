@@ -54,11 +54,11 @@ set_location_assignment PIN_B14 -to clk_in
 set_location_assignment PIN_A25 -to led[0]
 set_location_assignment PIN_A24 -to led[1]
 set_location_assignment PIN_AD20 -to ser_txd
-set_location_assignment PIN_A23 -to sd_spi_miso
-set_location_assignment PIN_A22 -to sd_spi_mosi
 set_location_assignment PIN_B21 -to sd_spi_clk
-set_location_assignment PIN_B22 -to sd_spi_cd
+set_location_assignment PIN_A22 -to sd_spi_mosi
+set_location_assignment PIN_A23 -to sd_spi_miso
 set_location_assignment PIN_C19 -to sd_spi_cs
+set_location_assignment PIN_B22 -to sd_spi_cd
 
 project_close
 ==== sd_spi_exerciser.sdc ====

@@ -17,7 +17,7 @@ import jop.memory.SdramDeviceInfo
 import jop.ddr3.MigBlackBox
 import jop.system.pll.{Pll, PllResult}
 import jop.system.memory.MemoryControllerFactory
-import jop.io.{DeviceTopWirings, TopWiringContext, DeviceClockDomains, TopPinType}
+import jop.io.{DeviceTopWirings, TopWiringContext, DeviceClockDomains}
 import hw.binding.{PortRequest, Request}
 
 /**
@@ -190,8 +190,10 @@ case class JopTop(
 
   noIoPrefix()
 
-  // Auto-generated device IO ports from DeviceTopWiring.topPins.
-  // Adding a new device type only requires a DeviceTopWiring implementation — no JopTop changes.
+  // Device IO ports: each wired device's requests (JopPorts.of), made in
+  // request order -- the ports the constraints bind (PinResolver.devicePins;
+  // status item 216, step 3). Adding a device type needs its DeviceTopWiring
+  // and its requests -- no JopTop changes.
   // Public for simulation access (e.g. dut.ioPinMap("vga_hs")).
   val ioPinMap: Map[String, Data] = {
     val manufacturer = config.fpgaFamily.manufacturer
@@ -203,28 +205,11 @@ case class JopTop(
       sys.effectiveDevices.toSeq
     }
     for ((_, inst) <- allDevices) {
-      DeviceTopWirings.forInstance(inst).foreach { wiring =>
-        JopPorts.of(inst) match {
-          // A requested device (status item 216, step 3): the ports the
-          // constraints bind (PinResolver.devicePins), made in request order.
-          case Some(requests) =>
-            for ((name, signal) <- Request.make(requests.filterNot(r => ports.contains(r.port))).ordered)
-              ports(name) = signal
-          case None =>
-            for (pin <- wiring.topPins(inst, manufacturer)) {
-              if (!ports.contains(pin.name)) {
-                val signal: Data = pin.pinType match {
-                  case TopPinType.Out(1) => out(Bool())
-                  case TopPinType.Out(w) => out(Bits(w bits))
-                  case TopPinType.In(1)  => in(Bool())
-                  case TopPinType.In(w)  => in(Bits(w bits))
-                  case TopPinType.TriStateBool => master(TriState(Bool()))
-                }
-                signal.setName(pin.name)
-                ports(pin.name) = signal
-              }
-            }
-        }
+      DeviceTopWirings.forInstance(inst).foreach { _ =>
+        val requests = JopPorts.of(inst, manufacturer).getOrElse(throw new IllegalArgumentException(
+          s"${inst.deviceType.key}: a device JopTop wires must request its ports (JopPorts.of)"))
+        for ((name, signal) <- Request.make(requests.filterNot(r => ports.contains(r.port))).ordered)
+          ports(name) = signal
       }
     }
     ports.toMap
