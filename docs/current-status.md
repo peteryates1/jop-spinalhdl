@@ -56,25 +56,24 @@ nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#216](#item-216)** — Platform plan step 2: boards as their own concern. Board binding (`request()`) and the constraint generators move out of `jop.*`, so a board is data and adding one touches only board files; done when the Atari 800 builds a board from the generic layer and JOP's builds use the same binding in place of `DeviceType.verilogPins` ([plan](architecture/platform-roles-and-generic-layer.md#the-plan))
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#215](#item-215)** — Two Java app builds for different presets in one tree race on one file: `java/config.mk` gets each build's directory from sbt through `build/.buildlayout.dir`, outside the sbt lock. Seen 2026-12-24: one build read an empty answer and stopped; reading the other preset's directory is possible in principle. `JOP_CFG_DIR` avoids it
-4. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-5. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-6. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-7. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-8. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-9. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-10. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-11. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-12. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-13. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-14. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-15. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-16. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-17. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-18. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-19. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-20. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-21. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -133,7 +132,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
-- **[215](#item-215)** — Concurrent Java app builds in one tree race on `build/.buildlayout.dir`, `java/config.mk`'s answer file for the build directory
 - **[216](#item-216)** — Platform plan step 2: boards as their own concern -- board binding and the constraint generators out of `jop.*`
 
 ### Closed
@@ -315,6 +313,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-212"></a>**[212](status/item-212.md)** — ~~the linker gives every compile-time constant a word in each image; Const alone costs 239 words, never read~~ — CLOSED 2026-12-19: BuildVT gives a ConstantValue static no word (a read of one would now fail the link); 385-499 words saved per image; it exposed hardware-object handles written into ANOTHER class's statics (HardwareObject had none), seven drivers sharing one, and every handle 2 of its 8 words -- each driver now owns a whole handle in its own statics; differentials, DoAll on JopSim, RTL and the board, NetTest with ping and TCP echo on the board. Guard: `check-image-constants.sh`, `DeviceRegisterMapTest`
 - <a id="item-213"></a>**[213](status/item-213.md)** — ~~the toolchain needs a separate JDK 8 to compile JOP code at `-target 1.6`, because the linker (BCEL 5.2) reads only Java 6 class files~~ — CLOSED 2026-12-23: JOPizer and PreLinker on BCEL 6.14.1, all 31 images byte-identical across the port (A/B check); no deprecated calls, `-Werror` keeps it so; the runtime and apps compile with the host's javac at `-source 8 -target 8` with an empty boot class path (JDK 8's rt.jar had supplied three annotation types), the linker reads version 52 and refuses invokedynamic by name; images change only by javac 9+'s bytecode (DoAll -23 words), CI's JDK 17 and JDK 21 build the same image; every CI job that runs an image, DoAll 68/68 on the EP4CGX150 (timing met), and a cold clone with only JDK 21 pass; JDK 8 gone from CI and the setup. Guard: `check-target-javac.sh`, the tools' `-Xlint:deprecation -Werror`, `check-linker-ab.sh` (by hand)
 - <a id="item-214"></a>**[214](status/item-214.md)** — ~~the Ethernet driver's PHY bring-up depends on how fast its own code runs; a gigabit-only MAC is offered 10/100~~ — CLOSED 2026-12-24: every wait in `EthDriver.init` timed by the microsecond counter; autonegotiation restarted 200 ms after the PHY reset (the Wukong's window, measured, is about 2.5-2.65 s; restarts from 0.15 to 2.5 s were clean); a gigabit-only MAC offered 1000BASE-T only; a failed MDIO read no longer taken as a link. NetTest at 1000M with a lease on the Wukong 9/9 (inliner off, simple, general), the A-E115FB and the i9+ gigabit preset 4/4 each, at 100M on the i9+, the i5 and the EP4CGX150. Guard: `EthDriverPhyTest` (CI simulation-tests)
+- <a id="item-215"></a>**[215](status/item-215.md)** — ~~concurrent Java app builds in one tree race on `build/.buildlayout.dir`, `java/config.mk`'s answer file for the build directory~~ — CLOSED 2026-12-24: each build-directory query, `java/config.mk`'s and `fpga/scripts/build_layout_dir`'s, has its own directory from mktemp, `build/.buildlayout.XXXXXX/`, holding its answer and its log; it is removed once read and kept on a failure, whose error names that log. A file per preset would still race two builds of one preset. A fresh clone builds the Java tree and an app; app builds for wukongFull and ae115fbDdr2Eth started together passed 5 rounds, each in its own tree; check-build-guards, simulation-tests and cold-check (13 flows) pass. Guard: `check-layout-query-race.sh` (`make check-build`)
 
 ### Records
 
@@ -1014,34 +1013,6 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    larger size limit.
 
 **[Full journal →](status/item-179.md)**
-
-<a id="item-215"></a>
-
-### Item 215 — Concurrent Java app builds in one tree race on `build/.buildlayout.dir`, `java/config.mk`'s answer file for the build directory
-
-**Raised 2026-12-24** while verifying [item 214](#item-214). Every Java app
-build gets its build directory from `jop.generate.BuildLayoutMain`.
-`java/config.mk` runs it as `rm -f build/.buildlayout.dir`, then sbt writes
-the answer there, then `cat` reads it back. The file is one per tree, not
-one per preset. Two builds for different presets ran at once: a Wukong
-NetTest and an A-E115FB NetTest. The A-E115FB's query rewrote the file
-between the Wukong's `rm` and its `cat`. The Wukong build stopped with
-`BuildLayoutMain wrote no directory for preset "wukongFull"`, and
-`build/.buildlayout.log` held the A-E115FB's run.
-
-- **What can go wrong:** an empty answer, a safe stop, is what happened. A
-  build can also read the other preset's directory, if the other query
-  writes between its sbt and its `cat`. It would then compile against that
-  preset's `Const.java` and write into that preset's tree.
-- **The sbt lock does not cover it.** The flock wrapper (2026-11-10)
-  serialises sbt calls, and the `rm` and the `cat` sit outside it.
-- **Workaround:** pass `JOP_CFG_DIR=build/<preset>` (relative to the root);
-  `config.mk` then skips the query. Item 214's later concurrent builds did
-  that.
-- **A fix:** one answer file per query (per preset, or a `mktemp` name),
-  with the log alongside. It changes the build system, so it needs a cold
-  clone's build and a guard proved red: two queries for different presets
-  at once must each read their own directory.
 
 <a id="item-56"></a>
 
