@@ -240,7 +240,7 @@ object UartPartOverride {
     // The balls `p` gives UART `d`, if every signal `d` takes resolves.
     def balls(p: String, d: DeviceInstance): Option[Set[String]] = {
       val mapping = c.assembly.pinMapping(p)
-      val signals = d.deviceType.verilogPins(d.params).values.toSet
+      val signals = JopPorts.uart(d.params).map(_.signal).toSet
       if (signals.nonEmpty && signals.forall(mapping.contains)) Some(signals.map(mapping)) else None
     }
     val moved = c.systems.filter(targeted).flatMap(uarts)
@@ -248,7 +248,7 @@ object UartPartOverride {
     for (d <- moved) require(balls(part, d).isDefined, {
       val usable = c.assembly.allDevices.map(_.part).distinct.filter(p => balls(p, d).isDefined)
       s"uart=$arg: '$part' is no UART on assembly ${c.assembly.name} -- its " +
-        s"${d.deviceType.verilogPins(d.params).values.toSeq.sorted.mkString(" and ")} must reach FPGA balls; " +
+        s"${JopPorts.uart(d.params).map(_.signal).sorted.mkString(" and ")} must reach FPGA balls; " +
         s"parts that do: ${usable.mkString(", ")}"
     })
 

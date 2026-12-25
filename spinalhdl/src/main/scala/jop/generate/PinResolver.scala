@@ -15,7 +15,7 @@ case class PinAssignment(fpgaPin: String, verilogPort: String)
  * Shared pin resolution for constraint generators (QSF, XDC).
  *
  * Resolution chain:
- *   DeviceType.verilogPins: verilogPort -> deviceSignal
+ *   JopPorts (requested types) or DeviceType.verilogPins: port -> deviceSignal
  *   BoardDevice.mapping: deviceSignal -> connectorRef
  *   SystemAssembly.resolvePin: connectorRef -> fpgaPin
  */
@@ -177,16 +177,28 @@ object PinResolver {
     clock ++ sdramClk ++ leds ++ sdram ++ devices ++ reset ++ parked
   }
 
-  /** Resolve device pins from DeviceType.verilogPins.
-   *  Each DeviceInstance with a devicePart is resolved through the assembly. */
+  /** Resolve device pins. Each DeviceInstance with a devicePart is resolved
+   *  through the assembly.
+   *
+   *  A requested type -- the UART so far (status item 216, step 3) -- binds
+   *  the ports JopTop makes (JopPorts, `Request.bind`), and a signal the
+   *  board cannot give it is refused. The rest still name their ports in
+   *  DeviceType.verilogPins, where a signal the board lacks is dropped. */
   def devicePins(assembly: SystemAssembly,
                  devices: Map[String, DeviceInstance]): Seq[PinAssignment] =
     devices.values.toSeq.flatMap { inst =>
-      for {
-        part <- inst.devicePart.toSeq
-        boardPins = assembly.pinMapping(part)
-        (verilogPort, deviceSignal) <- inst.deviceType.verilogPins(inst.params)
-        fpgaPin <- boardPins.get(deviceSignal)
-      } yield PinAssignment(fpgaPin, verilogPort)
+      inst.devicePart.toSeq.flatMap { part =>
+        JopPorts.of(inst) match {
+          case Some(requests) =>
+            hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
+              .map(b => PinAssignment(b.ball, b.port))
+          case None =>
+            val boardPins = assembly.pinMapping(part)
+            for {
+              (verilogPort, deviceSignal) <- inst.deviceType.verilogPins(inst.params).toSeq
+              fpgaPin <- boardPins.get(deviceSignal)
+            } yield PinAssignment(fpgaPin, verilogPort)
+        }
+      }
     }
 }

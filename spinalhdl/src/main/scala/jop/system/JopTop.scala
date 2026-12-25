@@ -18,6 +18,7 @@ import jop.ddr3.MigBlackBox
 import jop.system.pll.{Pll, PllResult}
 import jop.system.memory.MemoryControllerFactory
 import jop.io.{DeviceTopWirings, TopWiringContext, DeviceClockDomains, TopPinType}
+import hw.binding.{PortRequest, Request}
 
 /**
  * Unified JOP FPGA Top-Level — replaces all 7 board-specific top files.
@@ -106,17 +107,32 @@ case class JopTop(
   // I/O Bundle (conditional ports based on board and memory type)
   // ========================================================================
 
+  /** System `s`'s UART ports (JopPorts.uart). JopTop always receives -- the
+    * serial boot and the console read ser_rxd -- so a UART that only
+    * transmits is refused, not built without its receive port. */
+  private def uartRequests(s: Int): Seq[PortRequest] = {
+    val params = config.systems(s).devices.values.find(_.deviceType == DeviceType.Uart)
+      .map(_.params).getOrElse(Map.empty[String, Any])
+    require(!JopPorts.txOnly(params), s"${config.systems(s).name}: JopTop's UART receives -- the serial " +
+      "boot and the console read ser_rxd -- so it cannot be txOnly, which is for the exercisers' tops")
+    JopPorts.uart(params, s)
+  }
+
   val io = new Bundle {
     // Clock input (Altera: explicit port; Xilinx: uses default clock domain; Sim: none)
     val clk_in = (!simulation && manufacturer.explicitClockPort) generate (in Bool())
 
-    // UART (primary — system 0)
-    val ser_txd = out Bool()
-    val ser_rxd = in Bool()
+    // UART (primary — system 0): the ports JopPorts.uart asks of the board,
+    // made here so the module keeps its port order. The constraints bind the
+    // same requests (PinResolver.devicePins; status item 216, step 3).
+    private val uart0 = Request.make(uartRequests(0))
+    val ser_txd = uart0("TXD")
+    val ser_rxd = uart0("RXD")
 
     // UART (secondary — system 1, multi-system only)
-    val ser_txd_1 = isMultiSystem generate (out Bool())
-    val ser_rxd_1 = isMultiSystem generate (in Bool())
+    private val uart1 = isMultiSystem generate Request.make(uartRequests(1))
+    val ser_txd_1 = isMultiSystem generate uart1("TXD")
+    val ser_rxd_1 = isMultiSystem generate uart1("RXD")
 
     /** Active-low reset button. Present only on boards that map a SWITCH
       * "reset" pin -- see hasResetButton. */

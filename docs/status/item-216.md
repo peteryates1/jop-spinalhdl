@@ -131,6 +131,34 @@ review before step 2.
     different.
   - Each change in step 3 must compare identical, on all 56 presets.
 
+**Step 3, the UART, done 2026-12-25.**
+- **The generic half, `hw.binding.Request`:**
+  - `PortRequest(signal, port, dir)` is one port a design asks of a board
+    device.
+  - `Request.bind(assembly, part, requests, kind)` binds each request to
+    its ball. It refuses a part the assembly lacks, a signal the part does
+    not wire, and a pin that reaches no ball.
+  - `Request.make(requests)` makes the ports, in request order and named
+    as requested.
+  - Binding needs no elaboration, so the generators still run without one.
+- **JOP's naming policy, `jop.config.JopPorts`:**
+  - `JopPorts.uart` gives TXD out and, unless the UART only transmits, RXD
+    in. System 0's ports are `ser_txd` and `ser_rxd`; system n's carry `_n`.
+  - JopTop makes its UART ports from it, at the point it used to declare
+    them, so the module keeps its port order. A txOnly UART is refused
+    there: JopTop's serial boot and console read `ser_rxd`.
+  - `PinResolver.devicePins` binds the same requests.
+  - `UartPartOverride` checks the same signals.
+  - The UART's `DeviceType.verilogPins` table is gone; the other device
+    types still name their ports there.
+- **The test, `UartRequestTest`.** A UART placed on a part that is no
+  UART, or on a part the assembly lacks, is refused by name. Both were red:
+  `devicePins` dropped every signal it could not find, so such a UART built
+  with unplaced ports. A third test, green before and after, holds that a
+  transmit-only UART asks for TXD alone.
+- **Identical:** the port snapshots (56 presets), the normalised RTL (56
+  presets, against the base capture) and the constraint snapshots (54 + 7).
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with
