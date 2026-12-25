@@ -4,7 +4,15 @@
 
 package java.lang;
 
-public class RuntimeException extends Throwable {
+/**
+ * The root of the unchecked exceptions: an Exception, as the Java language has
+ * it (JLS 11.1.1), so `catch (Exception e)` catches it. It extended Throwable
+ * directly from the JDK class-library port (309f4518) until 2026-12-25, and
+ * such a handler missed every NullPointerException, ArithmeticException and
+ * other runtime exception (status item 218; ExceptionHierarchyTest). The
+ * original JOP's library had it right.
+ */
+public class RuntimeException extends Exception {
 
 	public RuntimeException() {
 	}

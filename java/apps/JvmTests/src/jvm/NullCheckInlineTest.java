@@ -349,9 +349,10 @@ public class NullCheckInlineTest extends TestCase {
 	}
 
 	/**
-	 * Caught as each of its supertypes: 1 + 2 + 4. (Not as an Exception: in
-	 * JOP's class library RuntimeException extends Throwable, so a
-	 * `catch (Exception e)` misses the microcode's NullPointerException too.)
+	 * Caught as each of its supertypes: 1 + 2 + 4 + 8. (As an Exception since
+	 * 2026-12-25: JOP's RuntimeException extended Throwable until then, and a
+	 * `catch (Exception e)` missed the microcode's NullPointerException too;
+	 * status item 218.)
 	 */
 	static int catchKinds(Net n) {
 		int r = 0;
@@ -370,6 +371,12 @@ public class NullCheckInlineTest extends TestCase {
 				n.loop();
 			} catch (Throwable t) {
 				if (t instanceof NullPointerException) r |= 4;
+			}
+			try {
+				n.loop();
+			} catch (Exception e) {
+				Throwable t = e;
+				if (t instanceof NullPointerException) r |= 8;
 			}
 		} finally {
 			return r;
@@ -464,7 +471,7 @@ public class NullCheckInlineTest extends TestCase {
 		ok &= check(" K", argFirst(null, null, 0) == OK && argFirst(null, net, 1) == OK
 				&& argFirst(c, net, 2) == NO_THROW);
 		ok &= check(" L", idleNull(null) == OK && idleNull(new Idle()) == NO_THROW);
-		ok &= check(" M", catchKinds(null) == 7);
+		ok &= check(" M", catchKinds(null) == 15);
 		ok &= check(" N", passingNull(false) == OK && passingNull(true) == OK);
 		Net[] nets = { new Net(), new Net(), null, new Net() };
 		ok &= check(" O", loopUntilNull(nets) == 202 && nets[1].polls == 1 && nets[3].polls == 0);

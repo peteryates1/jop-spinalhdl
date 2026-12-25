@@ -766,6 +766,14 @@ public class JVM {
 		// nothing here needs that -- the walk reads only this core's stack and
 		// the immutable method structures.
 		Native.wr(1, Const.IO_INT_HOLD);
+		// ATHROW OF NULL THROWS NullPointerException (JVMS 6.5; status item
+		// 219, ThrowNullTest). The walk below matches handlers with
+		// f_instanceof, which is 0 for null, so until 2026-12-25 only a
+		// catch-all handler caught `throw null`, and what it caught was null.
+		// JVMHelp.NPExc is the microcode's own NullPointerException; before
+		// JVMHelp.init it is null too, as it is for the microcode. A statement,
+		// not a method: JVM's methods are the bytecode dispatch table.
+		if (t == null) t = JVMHelp.NPExc;
 		int i, j;
 		// get frame pointer
 		int fp = Native.getSP()-4;

@@ -112,6 +112,10 @@ public class DoAll {
 				new GeneralInlineTest(),
 				new NullCheckInlineTest(),
 
+				// Exception semantics (items 218, 219)
+				new ExceptionHierarchyTest(),
+				new ThrowNullTest(),
+
 				// Regression tests
 				new CachePersistence(),
 
