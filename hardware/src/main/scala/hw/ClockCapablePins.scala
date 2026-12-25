@@ -82,11 +82,11 @@ object ClockCapablePins {
     // both DB versions (V4, V5) use them. Nothing on the module routes a J3
     // pin to a clock input.
     ("EP4CGX150", "DF27", "B10") ->
-      ("the DB_FPGA's RX_CLK (J3:35). At 1 Gb/s this ball picks up an extra edge when six or " +
+      ("the DB_FPGA's RX_CLK (J3:37). At 1 Gb/s this ball picks up an extra edge when six or " +
         "more RXD lines rise together (item 166), so the EP4CGX150 presets run MII at 100 Mb/s, " +
         "clean on the V4 and V5; ep4cgx150DbV5Eth keeps GMII to reproduce the fault"),
     ("EP4CGX150", "DF27", "B17") ->
-      ("the DB_FPGA's TX_CLK (J3:20), the PHY's 25 MHz transmit clock in MII -- the mode item " +
+      ("the DB_FPGA's TX_CLK (J3:22), the PHY's 25 MHz transmit clock in MII -- the mode item " +
         "166 moved these presets to; verified clean on the V4 and V5"),
     // The A-E115FB's bottom board brings the 88E1111's RX_CLK to an ordinary
     // row pin; it cannot feed a PLL either (Quartus error 176554).
