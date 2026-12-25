@@ -409,6 +409,72 @@ layer, through an sbt `ProjectRef` or `publishLocal`, its generated XDC
 compared with its hand-written one. It needs that project, and differential
 pairs (TMDS_33).
 
+## Step 5, the Atari 800's Wukong top on the generic layer: a plan for review (2026-12-25)
+
+**The goal.** The Atari 800 project's Wukong top
+(`/home/peter/workspaces/atari800-spinalhdl`, `retro.boards.Atari800WukongTop`)
+generates its XDC through `hw.binding`:
+- from the hardware project's Wukong board data;
+- with its own naming policy.
+
+A test in that project holds the result to its hand-written
+`boards/wukong-1080/vivado/constraints/wukong_atari.xdc`. Both projects use
+Scala 2.13.18 and SpinalHDL 1.12.2.
+
+**What the Atari top binds: 53 pins** (the step-3 design said 62; it is
+53):
+- the 50 MHz clock, `clk_in` on M21, timed at 20 ns;
+- the reset key, `rst_n` on H7;
+- HDMI: `tmds_clk_p/n` and `tmds_data_p/n[2:0]` on D4/C4, E1/D1, F2/E2,
+  G2/G1, all TMDS_33;
+- the Pico 2 W's SPI link on header J11: `fpga_spi_sck` A4, `fpga_spi_mosi`
+  A5, `fpga_spi_csn` F4, `fpga_spi_miso` H4;
+- the W9825 SDRAM under the Atari's names (`sdram_cke`, `sdram_addr[12:0]`,
+  `sdram_dq[15:0]` and so on), all LVCMOS33.
+
+**Already in `hw.Board.WukongXC7A100T`:** the clock, the reset switch
+(H7), the HDMI pairs, the J11 header (1-4 = H4, F4, A4, A5) and the W9825.
+
+**What the generic layer still needs (this repo):**
+1. `IoStandard.Tmds33`: Vivado's TMDS_33. Quartus and nextpnr have no such
+   name, so rendering it there is refused.
+2. A design's own I/O standard on a request (`PortRequest.ioStandard`), for
+   TMDS_33 on the HDMI outputs. The board's `portIoStandards` are keyed by
+   port name, which is one design's naming. A request's standard that
+   conflicts with the board's is refused.
+3. The rig on J11 as board data: the Pico 2 W's SPI1 link (SCK J11:3, MOSI
+   J11:4, CSn J11:2, MISO J11:1), in an assembly with the Wukong, as the J11
+   UART adapter is (`wukongWithJ11Uart`).
+4. `BITSTREAM.GENERAL.COMPRESS` becomes the design's choice: JOP's is TRUE,
+   and the Atari's file has none. `Xdc.render` writes it for every design
+   now.
+5. The hardware project consumable from another build: an `organization`
+   for `publishLocal`, or a `ProjectRef` to a sibling checkout.
+
+**The Atari side** (changes in that repo, with the owner's approval):
+6. Its naming policy: `clk_in`, `rst_n`, `tmds_*`, `fpga_spi_*`, and
+   lowercase `sdram_*`, as requests over the Wukong's devices.
+7. An XDC main: bind the requests, lay out the sections, call
+   `Xdc.render`.
+8. A test against `wukong_atari.xdc`. Its substance must match: the 53
+   (port, pin, IOSTANDARD) triples and the clock. Comments and order may
+   differ.
+9. Later, and optional: its top makes its ports from the requests, as
+   JOP's tops do.
+
+**Noticed on the way:** the Atari top's `io` comments give the SPI pins as
+G7, G8, G5 and D5. `wukong_atari.xdc`, which is what builds, says A4, A5,
+F4 and H4 (J11). The comments look stale.
+
+**Open for the owner:**
+- **The link:** `publishLocal` of the hardware project, which decouples the
+  builds and needs an organization and a version; or `ProjectRef` to a
+  sibling checkout, which tracks this repo's head.
+- **Where the J11 SPI rig lives:** in `hw.Board` beside the J11 UART rig,
+  or in the Atari project, as its own Board value.
+- **How far:** the Atari's constraints only (items 6-8), or its top's ports
+  too (item 9).
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from
