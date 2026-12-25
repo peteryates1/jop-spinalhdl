@@ -104,6 +104,9 @@ review before step 2.
     covered it.
   - `QsfGenerator.requireAltera` is now called by every Quartus entry point.
   - The test covers the project script as well: red, then green.
+  - So does `QsfGeneratorMain --pins-only`, which lost the check the same
+    way. Nothing invokes it, so its body became `QsfGenerator.pinsOnly`,
+    which the test reaches: red, then green.
 - **No generated file changed:** all 54 + 7 snapshots are byte-identical.
 
 ## The litex-boards cross-check is a test (2026-12-24)
