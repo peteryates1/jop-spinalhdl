@@ -159,6 +159,52 @@ review before step 2.
 - **Identical:** the port snapshots (56 presets), the normalised RTL (56
   presets, against the base capture) and the constraint snapshots (54 + 7).
 
+**Step 3, the reset, the LEDs, the SDRAM and the Ethernet, done
+2026-12-25.** The owner chose all four, each in its own commit, with one
+review at the end.
+- **The request grew:**
+  - `PortRequest(port, dir, signals, bus)`. A bus binds bit i as
+    `port[i]`, even one bit wide.
+  - `PortDir.InOut` is made as a tri-state, which the top's InOutWrapper
+    turns into an inout. For it, the hardware project now depends on
+    spinalhdl-lib; still SpinalHDL only.
+  - `Resource` is any signal -> pin map: a device, or the assembly's LEDs.
+  - `Request.adopt` names a library bundle's fields from requests, and
+    refuses a field whose direction, width or shape differs.
+  - A bit the board parks (`Board.parkedPins`) binds as Parked; any other
+    unwired bit is refused.
+- **The reset:** JopTop makes `reset_n` from `JopPorts.reset(resetInput)`.
+  The Xilinx `resetn` and the DDR2 top's `reset` are SpinalHDL's
+  clock-domain resets, so they are bound but not made.
+- **The LEDs:** the assembly's LED choice moved from `PinResolver.ledPins`
+  to `SystemAssembly.ledMapping`. JopTop makes its `led` bus from
+  `JopPorts.leds`.
+- **The SDRAM:** `Request.adopt(SdramInterface, JopPorts.sdram(layout))`
+  names the interface's fields, and `sdram_clk` is made from
+  `JopPorts.sdramClock`. `PinResolver.sdramPinMap`, `sdramPins` and
+  `sdramClockFpgaPin` are gone.
+- **The Ethernet:** `JopPorts.ethernet(params)` replaces
+  `EthernetTopWiring.topPins` and `DeviceType.Ethernet.verilogPins`.
+  JopTop's device-port loop makes a requested type's ports from its
+  requests.
+- **Tests:**
+  - `EthernetRequestTest`, red first: a GMII PHY with error pins on the
+    A-E115FB's 88E1111, which routes neither, is refused.
+  - GeneratedConstraintsTest's two-table test now holds each mode's
+    request list to its ports, written out.
+- **After each resource:**
+  - The port snapshots and the normalised RTL were identical on all 56
+    presets.
+  - Constraint snapshots changed only in line ORDER, where a hash-map table
+    had set it: 23 files for the SDRAM and 13 for the Ethernet. Each was
+    proved a permutation of the old file, every line kept.
+- **What is left of step 3:**
+  - The SD (SPI, native), VGA (DMA, text) and config-flash device types
+    still name their ports in `verilogPins` and `topPins`.
+  - The seven standalone exerciser tops declare their own ports.
+  - The board clock input is bound but not requested.
+  - `verilogPins` goes when those move.
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with
