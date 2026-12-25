@@ -403,9 +403,11 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      differences are stated exactly. Two are new: the i5's SDRAM data
      numbering, and the EP4CGX150's SDRAM clock on E22 here, J23 in LiteX
      (not checked against the schematic).
-   - The DB_FPGA V5's UART1: `TXD1` sits on the RP2040's own transmit
-     (GPIO4), named from the RP2040's side where UART0 is named from the
-     FPGA's. No preset uses it, and the doc says it does not work.
+   - **The DB_FPGA V5's UART1. Done 2026-12-24.** `TXD1` sat on the
+     RP2040's own transmit (GPIO4): it was named from the RP2040's side,
+     where UART0 is named from the FPGA's. It is swapped now, and
+     `DbV5UartNamingTest` holds both UARTs; it was red on the old data. No
+     preset uses UART1, so no snapshot changed.
    - The A-E115FB's SMA pins, and its SD card pins marked unverified (the
      vendor's 2019 package; the DAT0-3 order is not read off the sheet).
 3. **A generic binding.** A design asks the board for a resource (serial 0,

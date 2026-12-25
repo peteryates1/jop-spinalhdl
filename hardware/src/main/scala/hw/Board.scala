@@ -984,9 +984,15 @@ object Board {
       // Both halves were shifted together and the generated constraints for all
       // 15 presets came out BYTE-IDENTICAL, which is the only safe way to do it.
       // If you renumber again, prove that same property.
+      //
+      // UART1 the same way since 2026-12-24 (status item 216): it had kept the
+      // RP2040's directions, TXD1 on GPIO4, the RP2040's own transmit. No preset
+      // uses it, so nothing generated changed; DbV5UartNamingTest holds both.
+      //   RP2040 GPIO4 (TX) -> J2_IO42 = the FPGA's RXD1
+      //   RP2040 GPIO5 (RX) -> J2_IO41 = the FPGA's TXD1
       BoardDevice("RP2040", mapping = Map(
         "TXD" -> "J3:8", "RXD" -> "J3:7",
-        "TXD1" -> "J2:42", "RXD1" -> "J2:41")),
+        "TXD1" -> "J2:41", "RXD1" -> "J2:42")),
       // RTL8211EG Ethernet PHY — full GMII 8-bit on J3 (same as V4)
       BoardDevice("RTL8211EG", mapping = Map(
         "MDC" -> "J3:16", "MDIO" -> "J3:15",

@@ -369,13 +369,14 @@ object LitexBoardsTest {
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
 
     Case(Board.QmtechFpgaDbV5, "qmtech_rp2040_daughterboard",
-      // LiteX names the RP2040's GPIOs, ours its two UARTs: UART0 is GPIO0
-      // (the RP2040's TX, so the FPGA's RXD) and GPIO1, UART1 GPIO4 and 5. Ours
-      // names UART1 from the RP2040's side (TXD1 is GPIO4, the RP2040's TX):
-      // the V5 TXD1/RXD1 swap that step 2 of the platform plan carries. LiteX
-      // gives no direction, so these pair by GPIO.
+      // LiteX names the RP2040's GPIOs, ours its two UARTs, both from the
+      // FPGA's side: UART0 is GPIO0 (the RP2040's TX, so the FPGA's RXD) and
+      // GPIO1, UART1 GPIO4 (the RP2040's TX, the FPGA's RXD1) and GPIO5. UART1
+      // had kept the RP2040's directions until 2026-12-24, the V5 TXD1/RXD1
+      // swap (DbV5UartNamingTest). LiteX gives no direction, so these pair by
+      // GPIO.
       Seq(pin("RP2040.RXD", "rp2040:0:gpio0"), pin("RP2040.TXD", "rp2040:0:gpio1"),
-        pin("RP2040.TXD1", "rp2040:0:gpio4"), pin("RP2040.RXD1", "rp2040:0:gpio5")) ++
+        pin("RP2040.RXD1", "rp2040:0:gpio4"), pin("RP2040.TXD1", "rp2040:0:gpio5")) ++
         gmii("RTL8211EG", txClk = true, colCrs = false) ++ vga ++ sd(cd = false) ++
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
 
