@@ -443,8 +443,7 @@ object LitexBoardsTest {
     "cyc5000" -> "not in litex-boards, which has the CYC1000 (trenz_cyc1000), another board",
     "colorlight-atari800-base-v1.0" -> "the Atari 800 project's own base board",
     "alchitry-io-v2" -> "not in litex-boards",
-    "j11-uart-adapter" -> "a rig adapter on the Wukong's J11, not a product",
-    "generic-ep4ce6" -> "placeholder pins for fit checks, not a board we have")
+    "j11-uart-adapter" -> "a rig adapter on the Wukong's J11, not a product")
 
   // ------------------------------------------------------------ known differences
 

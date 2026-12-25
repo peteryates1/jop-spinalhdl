@@ -449,9 +449,7 @@ object ConstraintDriftTest {
         "sdram_CSn" -> i9SdramUnverified, "sdram_DQM" -> i9SdramUnverified))
 
   /** Presets with a snapshot but no independent oracle: preset -> why. */
-  val snapshotOnly: Map[String, String] = Map(
-    "ep4ce6Sdram" -> ("a generic EP4CE6 board nobody here has built: its one hand-written project " +
-      "(fpga/generic-ep4ce6/jop_ep4ce6.qsf, deleted in 040e9cf8) assigned no pins at all"))
+  val snapshotOnly: Map[String, String] = Map.empty  // ep4ce6Sdram, the last, was removed 2026-12-24 (item 216)
 
   /** The assemblies that have run JOP -- the primary five (Colorlight i5 on
     * either carrier, i9+, EP4CGX150, Wukong DDR3 and SDR, A-E115FB DDR2) and the

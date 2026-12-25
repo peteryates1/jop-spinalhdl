@@ -1152,24 +1152,11 @@ object Board {
         "led3" -> "PIN_A10", "led4" -> "PIN_B10", "led5" -> "PIN_C9",
         "led6" -> "PIN_C10", "led7" -> "PIN_D8"))))
 
-  /**
-   * Generic EP4CE6 board (Cyclone IV E EP4CE6E22C8 + W9864G6JT SDR SDRAM).
-   *
-   * 50 MHz on-board oscillator. Minimal config.
-   * Pin assignments are placeholders for fit-check — not verified against schematic.
-   */
-  def GenericEP4CE6 = Board(
-    name = "generic-ep4ce6",
-    fpga = Some(FpgaDevice.EP4CE6E22),   // EP4CE6E22C8, the default (slowest) grade
-    // ep4ce6Sdram defines its PLL and Cyclone IV E builds it
-    // (status item 173). The board named a file that was never committed.
-    clocks = Seq(BoardClock("CLK50M", 50 MHz, "PIN_23")),
-    devices = Seq(
-      BoardDevice("W9864G6JT", role = Some("sdr")),
-      BoardDevice("CP2102N", mapping = Map(
-        "TXD" -> "PIN_114", "RXD" -> "PIN_115")),
-      BoardDevice("LED", mapping = Map(
-        "led0" -> "PIN_87", "led1" -> "PIN_86"))))
+  // GenericEP4CE6 (an EP4CE6E22C8 + W9864G6JT board) was removed 2026-12-24
+  // (status item 216, owner's decision): a placeholder for fit checks whose
+  // pins were never checked against a schematic and whose SDRAM had no pin
+  // mapping. Boards nobody can test stay out of this repository. The part,
+  // FpgaDevice.EP4CE6E22, stays.
 }
 
 // ==========================================================================
@@ -1357,9 +1344,6 @@ object SystemAssembly {
 
   /** Arrow MAX1000 standalone */
   def max1000 = SystemAssembly("max1000", Seq(Board.MAX1000))
-
-  /** Generic EP4CE6 standalone */
-  def genericEp4ce6 = SystemAssembly("generic-ep4ce6", Seq(Board.GenericEP4CE6))
 
   /** Colorlight i5 module on Colorlight's i5/i9 ext board. LEDs: the module's
     * D2 (the ext board has none of its own). */

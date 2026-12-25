@@ -1659,18 +1659,6 @@ object JopConfig {
       plls = Seq(sdram80Pll("CLK12M", "max1000_pll")),
       devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("FT2232H"))))))
 
-  /** Generic EP4CE6 — SDR SDRAM, no caches (6K LEs too small for O$/A$) */
-  def ep4ce6Sdram = JopConfig(
-    assembly = SystemAssembly.genericEp4ce6,
-    systems = Seq(JopSystem(
-      name = "main",
-      memory = "sdr",
-      bootMode = BootMode.Serial,
-      clkFreq = 80 MHz,
-      plls = Seq(sdram80Pll("CLK50M", "ep4ce6_pll")),
-      coreConfig = JopCoreConfig(memConfig = noCacheMemConfig),
-      devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N"))))))
-
 
   // ========================================================================
   // Wukong single-system presets

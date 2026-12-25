@@ -13,7 +13,9 @@ import jop.generate.{DesignPlls, QuartusProject, TimingConstraints}
 /**
  * Altera designs define their PLLs, and the ALTPLL builder makes them (status
  * item 173, step 7): the MAX1000 and the generic EP4CE6 first -- the boards
- * whose PLL files were a pass-through stub and a file never committed.
+ * whose PLL files were a pass-through stub and a file never committed. The
+ * EP4CE6 board and its preset were removed 2026-12-24 (status item 216); the
+ * MAX1000 keeps the case.
  */
 class AlteraDesignPllTest extends AnyFunSuite {
 
@@ -24,21 +26,22 @@ class AlteraDesignPllTest extends AnyFunSuite {
   private val sdram80 = Seq(PllOutput(PllRole.System, 80), PllOutput(PllRole.Sdram, 80, phasePs = -3000))
 
   private val small = Seq(
-    ("max1000Sdram", JopConfig.max1000Sdram, PllDefinition("CLK12M", sdram80, "max1000_pll", "pll")),
-    ("ep4ce6Sdram", JopConfig.ep4ce6Sdram, PllDefinition("CLK50M", sdram80, "ep4ce6_pll", "pll")))
+    ("max1000Sdram", JopConfig.max1000Sdram, PllDefinition("CLK12M", sdram80, "max1000_pll", "pll")))
 
-  test("the MAX1000's and the EP4CE6's PLLs belong to their designs, not their boards") {
+  test("the MAX1000's PLL belongs to its design, not its board") {
     for ((name, cfg, want) <- small) {
       assert(cfg.system.plls == Seq(want), s"$name defines ${cfg.system.plls}")
       assert(cfg.plls == Seq(want), name)
     }
   }
 
-  test("the EP4CE6 is a Cyclone IV E part, and its project and its PLL say so") {
-    // Filed under Cyclone IV GX until 2026-11-02: its project named a family
-    // the device is not in, and its PLL would have too.
+  test("the EP4CE6 is a Cyclone IV E part, and a Cyclone IV E design's project says so") {
+    // The EP4CE6 was filed under Cyclone IV GX until 2026-11-02: its project
+    // named a family the device is not in. Its preset is gone (status item
+    // 216); the A-E115FB's EP4CE115 is the Cyclone IV E design now.
     assert(FpgaDevice.EP4CE6E22.family == FpgaFamily.CycloneIVE)
-    val tcl = QuartusProject.generate(JopConfig.ep4ce6Sdram, "test_rev", "ep4ce6Sdram", Seq("ep4ce6Sdram"))
+    assert(JopConfig.ae115fbDdr2.fpgaFamily == FpgaFamily.CycloneIVE)
+    val tcl = QuartusProject.generate(JopConfig.ae115fbDdr2, "test_rev", "ae115fbDdr2", Seq("ae115fbDdr2"))
     assert(tcl.contains("FAMILY \"Cyclone IV E\""), tcl.linesIterator.filter(_.contains("FAMILY")).mkString)
   }
 

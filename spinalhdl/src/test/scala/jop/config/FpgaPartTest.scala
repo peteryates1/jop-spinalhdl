@@ -83,8 +83,7 @@ class FpgaPartTest extends AnyFunSuite {
       Board.AE115FB         -> "EP4CE115F23I7",
       Board.WukongXC7A100T  -> "XC7A100T-2FGG676C",
       Board.QmtechXC7A100T  -> "XC7A100T-2FGG676C",
-      Board.MAX1000         -> "10M08SAU169C8G",
-      Board.GenericEP4CE6   -> "EP4CE6E22C8")
+      Board.MAX1000         -> "10M08SAU169C8G")
     for ((board, code) <- expected)
       assert(board.fpga.map(_.name).contains(code), s"${board.name}: ${board.fpga.map(_.name)}")
   }

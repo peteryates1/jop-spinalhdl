@@ -126,7 +126,7 @@ class UnitsFileTest extends AnyFunSuite {
   test("every assembly name is unique, so a unit's assembly is unambiguous") {
     val names = SystemAssembly.all.map(_.name)
     assert(names.distinct.size == names.size, names.diff(names.distinct))
-    for (n <- Seq("colorlight-db-i5", "qmtech-ep4cgx150-db-v4", "generic-ep4ce6"))
+    for (n <- Seq("colorlight-db-i5", "qmtech-ep4cgx150-db-v4", "max1000"))
       assert(names.contains(n), s"$n is not among $names")
   }
 

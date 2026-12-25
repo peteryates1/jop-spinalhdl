@@ -3,6 +3,10 @@
 Date: 2026-03-11
 Tools: Quartus Prime 25.1std Lite Edition, Vivado 2025.2
 
+> The generic EP4CE6 rows record a fit study. Its placeholder board and the
+> `ep4ce6Sdram` preset were removed on 2026-12-24 (status item 216): boards
+> nobody can test stay out of this repository.
+
 ## Cross-Platform Summary
 
 All builds: serial boot, UART only, no HW math (imul=Microcode, idiv/irem/float=Java).

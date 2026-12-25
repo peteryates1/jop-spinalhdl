@@ -24,7 +24,6 @@ object TestPresets {
     "simulation"               -> JopConfig.simulation,
     "minimum"                  -> JopConfig.minimum,
     "max1000Sdram"             -> JopConfig.max1000Sdram,
-    "ep4ce6Sdram"              -> JopConfig.ep4ce6Sdram,
     "wukongSdram"              -> JopConfig.wukongSdram,
     "wukongDdr3"               -> JopConfig.wukongDdr3,
     "wukongBram"               -> JopConfig.wukongBram,

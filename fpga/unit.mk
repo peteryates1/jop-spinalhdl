@@ -20,7 +20,7 @@
 # SYSTEM=<name> picks one system's console in a multi-system build (the Wukong
 # dual builds: SYSTEM=ddr3 or SYSTEM=sdr); without it, the first system's.
 #
-# A design no unit covers (the MAX1000, the generic EP4CE6) gets no probe and
+# A design no unit covers gets no probe and
 # no console: assert-device skips, program and download refuse.
 # ---------------------------------------------------------------------------
 ifndef JOP_UNIT_MK

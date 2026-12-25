@@ -45,7 +45,8 @@ import spinal.lib.io.InOutWrapper
  *    2 replaces: all 55, "no pin: ser_txd" and "pins naming no top port:
  *    ser_txdX";
  *  - the EP4CE6 excuse pointed at a pattern no port matches: the excuse check
- *    and the preset's own test fail.
+ *    and the preset's own test fail. (The excuse went with the preset,
+ *    removed 2026-12-24.)
  * Dropping a board's LED pin does NOT fail it: the `led` port's width follows
  * the board's LED map, so port and pin stay in step (the snapshot catches that
  * change).
@@ -54,11 +55,9 @@ class TopPortPinTest extends AnyFunSuite {
 
   /** Port bits a preset's build deliberately leaves unpinned: preset ->
     * (pattern over port bits, why). Every entry needs its reason. */
-  val unpinnedByDesign: Map[String, (String, String)] = Map(
-    "ep4ce6Sdram" -> ("sdram_.*",
-      "GenericEP4CE6 (hw.Board) is a placeholder board for fit checks: its pins are not verified " +
-        "against a schematic and its SDRAM part has no pin mapping. An untestable board; status " +
-        "item 216 decides whether it stays."))
+  val unpinnedByDesign: Map[String, (String, String)] = Map.empty
+  // The one excuse, ep4ce6Sdram (GenericEP4CE6, a placeholder board whose SDRAM
+  // had no pin mapping), went with that board on 2026-12-24 (status item 216).
 
   /** The board directory whose tracked `vivado/ip/mig.prj` the MIG IP is
     * built from, by FPGA board: the directory each board's Makefile runs

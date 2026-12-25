@@ -196,7 +196,6 @@ object JopTopVerilog {
       JopConfig.wukongDualIndependentSmp(n, sdrClkMhz = mhz)
     case "minimum"          => JopConfig.minimum
     case "max1000Sdram"     => JopConfig.max1000Sdram
-    case "ep4ce6Sdram"      => JopConfig.ep4ce6Sdram
     case "colorlightI5Bram" => JopConfig.colorlightI5Bram
     case "colorlightI5Sdram" => JopConfig.colorlightI5Sdram
     // colorlightDbI9PlusSdram [MHz] -- default 50, the hardware-verified clock
@@ -218,7 +217,7 @@ object JopTopVerilog {
         "colorlightI5Bram, colorlightI5Sdram, colorlightDbI9PlusSdram, colorlightDbI9PlusEth, " +
         "colorlightDbI9PlusEth1000, " +
         "colorlightDbI5Sdram, colorlightDbI5Eth, " +
-        "minimum, max1000Sdram, ep4ce6Sdram")
+        "minimum, max1000Sdram")
   }
 
   /** Build a human-readable configuration summary for a resolved JopConfig. */

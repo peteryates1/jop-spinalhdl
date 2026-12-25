@@ -74,16 +74,17 @@ sbt "runMain jop.system.JopTopVerilog <preset> [args]"
 | `colorlightDbI9PlusSdram`, `colorlightDbI9PlusEth` | Colorlight i9+ (XC7A50T) on its base board | SDR SDRAM | `JopSdramI9PlusTop` |
 | `minimum` | QMTECH EP4CGX150 | SDR SDRAM | `JopSdramTop` |
 | `max1000Sdram` | Arrow MAX1000 | SDR SDRAM | `JopMax1000SdramTop` |
-| `ep4ce6Sdram` | Generic EP4CE6 | SDR SDRAM | `JopEp4ce6SdramTop` |
 
 This is a selection: the `match` in `JopTopVerilog.scala` is the complete list
 (about fifty presets). The entity name is derived, not chosen —
 `JopConfig.entityName` builds `Jop[Smp]<memory><board>Top` — so presets for one
 board share it.
 
-The `max1000Sdram` and `ep4ce6Sdram` presets use `smallFpgaMemConfig` which disables
+The `max1000Sdram` preset uses `smallFpgaMemConfig`, which disables
 object and array caches (`useOcache = false`, `useAcache = false`) to save ~1,900 LEs.
-They also auto-select `MemoryStyle.AlteraLpm` for BRAM inference via LPM megafunctions.
+It also auto-selects `MemoryStyle.AlteraLpm` for BRAM inference via LPM megafunctions.
+(`ep4ce6Sdram`, a generic EP4CE6 fit study, used it too until 2026-12-24, when it was
+removed with its placeholder board: status item 216.)
 
 Entity names are backward-compatible with existing Quartus/Vivado projects.
 

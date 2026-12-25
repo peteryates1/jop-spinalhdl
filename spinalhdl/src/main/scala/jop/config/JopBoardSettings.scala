@@ -60,7 +60,6 @@ object JopBoardSettings {
     val entries = Seq(
       Board.CYC5000          -> JopBoardSettings(entityTag = "Cyc5000"),
       Board.MAX1000          -> JopBoardSettings(entityTag = "Max1000Sdram"),
-      Board.GenericEP4CE6    -> JopBoardSettings(entityTag = "Ep4ce6Sdram"),
       Board.ColorlightI5     -> JopBoardSettings(entitySuffix = "I5"),
       Board.ColorlightI9Plus -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
       Board.AE115FB          -> JopBoardSettings(entitySuffix = "Ae115fb"),

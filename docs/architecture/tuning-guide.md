@@ -148,8 +148,9 @@ Note the MAX1000 is not primarily a geometry question. **It used to fit** —
 historically, before compute units existed — so the target is a *cropped-back*
 core, not a smaller cache. The **8,784 LE** figure often quoted for one core is
 a fully-featured core (all CUs, object and array caches) on the EP4CGX150; it is
-not a floor. `ep4ce6Sdram` already targets a 6,272 LE part with the note
-"6K LEs too small for O$/A$", which is the shape a MAX1000 build would take.
+not a floor. `ep4ce6Sdram` targeted a 6,272 LE part with the note
+"6K LEs too small for O$/A$", which is the shape a MAX1000 build would take
+(that preset and its placeholder board were removed 2026-12-24, status item 216).
 
 So on this part, decide the FEATURE set first (CUs, O$/A$) and the geometry
 second — the cache is a small term next to a compute unit. `fpga/max1000/` has

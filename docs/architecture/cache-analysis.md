@@ -121,7 +121,8 @@ Two bugs in the original VHDL `acache.vhd` were fixed in the SpinalHDL port:
 ### Disabling O$ and A$ for Small FPGAs
 
 Both caches can be disabled via `JopMemoryConfig(useOcache = false, useAcache = false)`.
-The `max1000Sdram` and `ep4ce6Sdram` presets use this `smallFpgaMemConfig`.
+The `max1000Sdram` preset uses this `smallFpgaMemConfig` (and `ep4ce6Sdram` did, until
+it was removed on 2026-12-24 with its placeholder board).
 
 **Resource savings:** ~1,900 LEs (O$ ~850 + A$ ~1,050 including tags, FIFO, and
 BmbMemoryController state logic).

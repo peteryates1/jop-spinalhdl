@@ -38,8 +38,6 @@ class GenerationalGcPresetTest extends AnyFunSuite {
       "the sizing floor the utilization tables quote: every JopCoreConfig default, which has no card table",
     "max1000Sdram" ->
       "overflows the 10M08 by a third (10,791 of 8,064 LEs) WITHOUT one; a card table waits for a fit (item 84)",
-    "ep4ce6Sdram" ->
-      "a retired fit study for a 6,272-LE part, no board of ours; it records the March fit, no GC runs on it",
     "colorlightI5Bram" ->
       "the i5's stage-1 BRAM bring-up, EBR-bound (71 %, item 21); its doc declares classic the intended state")
 

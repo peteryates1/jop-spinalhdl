@@ -388,9 +388,10 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      port bits with every pin the build reads: the generated constraints, a
      sourced tracked QSF (the A-E115FB's DDR2 pins), and the MIG's
      `mig.prj`. It runs in about 16 s and was proved red both ways.
-   - **One excuse: `ep4ce6Sdram`.** `GenericEP4CE6` is a placeholder board
-     whose pins are unverified and whose SDRAM is unmapped. That is an
-     untestable board: whether it stays is the owner's decision.
+   - **Its one excuse went with its board.** `GenericEP4CE6`, a placeholder
+     whose pins were unverified and whose SDRAM was unmapped, and its
+     `ep4ce6Sdram` preset were removed 2026-12-24 (the owner's decision:
+     untestable boards stay out). The part, `FpgaDevice.EP4CE6E22`, stays.
    - **`StandaloneConstraintSnapshotTest`** freezes the seven standalone
      builds that render through the generators (the exercisers, the flash
      programmer, the UART test), found from their build objects. It was
@@ -422,7 +423,7 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
    joysticks).
 
 **Carries:** untestable boards stay out of this repository (PR #1);
-the owner chose on 2026-12-24 to remove `GenericEP4CE6` and `ep4ce6Sdram`. What
+`GenericEP4CE6` and `ep4ce6Sdram` went on 2026-12-24. What
 plugs into a header is an assembly fact: our Wukong declares JOP's two Pico
 UARTs on J11, where the Atari runs an SPI link.
 
