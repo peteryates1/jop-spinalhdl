@@ -42,6 +42,10 @@ import spinal.core._
  *  - the EP4CE6 excuse pointed at a pattern no port matches: the excuse check
  *    and the preset's own test fail. (The excuse went with the preset,
  *    removed 2026-12-24.)
+ * The seven standalone designs' tops are checked too (2026-12-25), each as
+ * its build makes it (StandaloneDesign.elaborate): all agreed with their pins
+ * when the check was added. PROVED RED by renaming the UART test top's
+ * ser_txd: "top ports with no pin: ser_txd_x".
  * Dropping a board's LED pin does NOT fail it: the `led` port's width follows
  * the board's LED map, so port and pin stay in step (the snapshot catches that
  * change).
@@ -88,18 +92,6 @@ class TopPortPinTest extends AnyFunSuite {
   /** Every name the preset's build gives a pin. */
   def pinnedNames(name: String, config: JopConfig): Set[String] = {
     val files = ConstraintSnapshots.render(name)
-    val generated = files.flatMap { case (_, body) =>
-      xdcPin.findAllMatchIn(body).flatMap(_.group(1).split("\\s+")).toSeq ++ qsfNames(body) ++
-        lpfPin.findAllMatchIn(body).map(_.group(1)).toSeq
-    }
-    // A sourced file resolves from the Quartus project directory, build/<cfg>/quartus.
-    val quartusDir = Paths.get("build", name, "quartus")
-    val fromSourced = files.flatMap { case (_, body) =>
-      sourced.findAllMatchIn(body).map(m => quartusDir.resolve(m.group(1)).normalize()).toSeq
-    }.flatMap { p =>
-      assert(Files.exists(p), s"$name: the project sources $p, which does not exist")
-      qsfNames(read(p))
-    }
     val fromMig =
       if (config.resolvedSystems.head.memory != "ddr3") Seq.empty
       else {
@@ -113,7 +105,25 @@ class TopPortPinTest extends AnyFunSuite {
         migPin.findAllMatchIn(read(Paths.get(dir, "vivado/ip/mig.prj"))).map(_.group(1))
           .filter(_.startsWith("ddr3_")).toSeq
       }
-    (generated ++ fromSourced ++ fromMig).toSet
+    pinnedIn(name, files) ++ fromMig
+  }
+
+  /** Every name `files` give a pin: the generated constraints, and a tracked
+    * file the project `source`s, which resolves from the Quartus project
+    * directory, build/<cfg>/quartus. */
+  def pinnedIn(cfgName: String, files: Seq[(String, String)]): Set[String] = {
+    val generated = files.flatMap { case (_, body) =>
+      xdcPin.findAllMatchIn(body).flatMap(_.group(1).split("\\s+")).toSeq ++ qsfNames(body) ++
+        lpfPin.findAllMatchIn(body).map(_.group(1)).toSeq
+    }
+    val quartusDir = Paths.get("build", cfgName, "quartus")
+    val fromSourced = files.flatMap { case (_, body) =>
+      sourced.findAllMatchIn(body).map(m => quartusDir.resolve(m.group(1)).normalize()).toSeq
+    }.flatMap { p =>
+      assert(Files.exists(p), s"$cfgName: the project sources $p, which does not exist")
+      qsfNames(read(p))
+    }
+    (generated ++ fromSourced).toSet
   }
 
   /** The preset's top, elaborated as JopTopVerilog.generate does. */
@@ -131,6 +141,28 @@ class TopPortPinTest extends AnyFunSuite {
       }
       val excused = unpinnedByDesign.get(name).map(_._1.r)
       val unpinned = (ports -- pinned).filterNot(p => excused.exists(_.pattern.matcher(p).matches)).toSeq.sorted
+      val stray = (pinned -- ports).toSeq.sorted
+      assert(unpinned.isEmpty && stray.isEmpty,
+        s"\n  top ports with no pin: ${unpinned.mkString(" ")}\n  pins naming no top port: ${stray.mkString(" ")}")
+    }
+  }
+
+  // The standalone designs (the exercisers and the UART test), whose tops are
+  // not JopTop: each top as its build makes it (StandaloneDesign.elaborate),
+  // against the pins its build's project gives.
+  for (b <- StandaloneConstraintSnapshots.builds) {
+    test(s"standalone ${b.cfgName}: every top-level port bit has a pin, and every pin names a port bit") {
+      val design = StandaloneConstraintSnapshots.design(b) match {
+        case d: jop.system.StandaloneDesign => d
+        case _ => fail(s"${b.design} builds a Quartus project but is no StandaloneDesign, so its top is unreachable")
+      }
+      val dir = jop.generate.BuildLayout.default.standaloneDir(s"TopPortPinTest-standalone-${b.cfgName}")
+      val ports = portBits(design.elaborate(dir.toString).toplevel)
+      val pinned = pinnedIn(b.cfgName, StandaloneConstraintSnapshots.render(b)).map { n =>
+        val base = n.stripSuffix("[0]")
+        if (n.endsWith("[0]") && ports.contains(base)) base else n
+      }
+      val unpinned = (ports -- pinned).toSeq.sorted
       val stray = (pinned -- ports).toSeq.sorted
       assert(unpinned.isEmpty && stray.isEmpty,
         s"\n  top ports with no pin: ${unpinned.mkString(" ")}\n  pins naming no top port: ${stray.mkString(" ")}")
