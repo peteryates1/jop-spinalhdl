@@ -412,7 +412,7 @@ Wukong top builds from the same layer
   `hw.LitexBoardsTest`); untestable boards stay out (PR #1); the V5
   `TXD1`/`RXD1` swap; the A-E115FB's SMA and SD pins.
 
-### Step 3 -- devices and configuration as data
+### Step 3 -- devices and configuration as data ([item 220](../current-status.md#item-220))
 
 - **Goal:** an open device registry, a system configuration as a data file,
   Fiber at the system level, RegIf register maps with a JOP I/O-bus adapter and
