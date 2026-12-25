@@ -436,7 +436,9 @@ object LitexBoardsTest {
         Seq(pin("SWITCH.reset", "cpu_reset_n:0")) ++ (0 to 3).map(n => pin(s"LED.led$n", s"user_led_n:$n")),
       notInLitex = Map(
         "CH340." -> "LiteX's serial is a GPIO pair for an adapter, not the on-board CH340",
-        "88E1111." -> "LiteX does not describe the bottom board's Ethernet PHY"))
+        "88E1111." -> "LiteX does not describe the bottom board's Ethernet PHY",
+        "SD_CARD." -> "LiteX does not describe the bottom board's SD card",
+        "SMA." -> "LiteX does not describe the SMA connectors"))
   )
 
   /** Boards of ours that litex-boards does not describe. */

@@ -309,7 +309,8 @@ Notes:
   GND at these positions. These pins are grounded through 22R when bottom
   board is attached — do not use as FPGA outputs with bottom board connected.
 - Pins 73-78: bottom board EP4CE40 pins B16/A16/B18/A18/B17/A17 are in the
-  PE connector region (SD card, keys, IR, buzzer) — SD card likely here.
+  PE connector region (SD card, keys, IR, buzzer). The SD card is not here:
+  it is on A6, A7, C8, D7, B7, B6 and C6 (the SD table below).
 
 #### Power-Side UP Header (60 pins)
 
@@ -342,8 +343,9 @@ User-accessible. Pin 1 at power end (VCC5V). Subset of DOWN connector.
 A19/B19 (GND'd by bottom board), C10/E7, F9/F10, A6/B6.
 
 Signal assignments unknown — need to meter the physical board.
-Pins 3-14 (A20 through B17) likely include SD card and key connections
-based on bottom board PE connector topology.
+Pins 3-14 (A20 through B17) were taken for SD card and key connections;
+the vendor's pin table puts the SD card on A6-D7 instead (the SD table
+below).
 
 ### Bottom Board Peripheral Pin Summary
 
@@ -380,7 +382,10 @@ based on bottom board PE connector topology.
 **Keys** — on core board, active low, accent key caps:
 - KEY[0]: N21, KEY[1]: T1, KEY[2]: N22 (not on connectors)
 
-**SD Card** — on power-side connector.
+**SD Card** — on power-side connector. The vendor's 2019 pin table (`E115
+Board  bottom PIN IO 底板管脚.xls`: SD0-SD3, SCMD, SCLK, SD_IN) gives the same
+balls, DAT0-DAT3 in the same order, read from the workbook's cells on
+2026-12-25. `hw.Board` declares it (`SD_CARD`); it has not run on the board.
 
 | Pin | SIGNAL | EP4CE115 |
 |-----|--------|----------|
@@ -393,6 +398,15 @@ based on bottom board PE connector topology.
 | 3 | CMD | B7 |
 | 2 | D3 | D7 |
 | 1 | D2 | C8 |
+
+**SMA connectors** — from the same vendor table; not run on the board.
+
+| SMA | Use | EP4CE115 |
+|-----|-----|----------|
+| SMA1 | clock in | G22 |
+| SMA2 | clock in | G21 |
+| SMA3 | PLL out | E5 |
+| SMA4 | PLL out | E6 |
 
 ### Recommended UART Pins (Pico Serial Bridge)
 

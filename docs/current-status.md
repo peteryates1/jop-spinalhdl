@@ -413,8 +413,11 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      where UART0 is named from the FPGA's. It is swapped now, and
      `DbV5UartNamingTest` holds both UARTs; it was red on the old data. No
      preset uses UART1, so no snapshot changed.
-   - The A-E115FB's SMA pins, and its SD card pins marked unverified (the
-     vendor's 2019 package; the DAT0-3 order is not read off the sheet).
+   - **The A-E115FB's SD card and SMA pins. Done 2026-12-25.** They come
+     from the vendor's 2019 pin table, read from the workbook's cells. For
+     the SD card the table agrees ball for ball with the board doc's
+     socket-pin table, DAT0-3 order included. `Ae115fbVendorPinsTest` holds
+     them; it was red first. Neither has run on the board.
 3. **A generic binding.** A design asks the board for a resource (serial 0,
    the SDRAM, Ethernet) and gets top-level ports. Their pins, I/O standards,
    pulls and differential pairs are recorded for the generators. Start with

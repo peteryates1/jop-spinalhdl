@@ -691,7 +691,20 @@ object Board {
         "TXD4" -> "PIN_R4", "TXD5" -> "PIN_T5", "TXD6" -> "PIN_T4", "TXD7" -> "PIN_T3",
         "RX_CLK" -> "PIN_P5", "RX_DV" -> "PIN_N6",
         "RXD0" -> "PIN_N5", "RXD1" -> "PIN_M5", "RXD2" -> "PIN_U2", "RXD3" -> "PIN_U1",
-        "RXD4" -> "PIN_R2", "RXD5" -> "PIN_R1", "RXD6" -> "PIN_R5", "RXD7" -> "PIN_D6"))
+        "RXD4" -> "PIN_R2", "RXD5" -> "PIN_R1", "RXD6" -> "PIN_R5", "RXD7" -> "PIN_D6")),
+      // Bottom-board SD card and the four SMA connectors, from the vendor's
+      // 2019 pin table (E115 Board bottom PIN IO; read from the workbook's
+      // cells 2026-12-25, status item 216). For the SD card it agrees, ball
+      // for ball, with the board document's SD table, the socket's pins. CD
+      // (the table's SD_IN) is low with a card in, which lights D6. SMA1 and
+      // SMA2 are clock inputs, SMA3 and SMA4 PLL outputs. Neither has run on
+      // the board, and no design uses them (Ae115fbVendorPinsTest).
+      BoardDevice("SD_CARD", mapping = Map(
+        "DAT0" -> "PIN_A6", "DAT1" -> "PIN_A7", "DAT2" -> "PIN_C8", "DAT3" -> "PIN_D7",
+        "CMD" -> "PIN_B7", "CLK" -> "PIN_B6", "CD" -> "PIN_C6")),
+      BoardDevice("SMA", mapping = Map(
+        "SMA1_CLK_IN" -> "PIN_G22", "SMA2_CLK_IN" -> "PIN_G21",
+        "SMA3_PLL_OUT" -> "PIN_E5", "SMA4_PLL_OUT" -> "PIN_E6"))
     ))
 
   def WukongXC7A100T = Board(
