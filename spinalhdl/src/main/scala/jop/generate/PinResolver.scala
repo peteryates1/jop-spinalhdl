@@ -124,6 +124,39 @@ object PinResolver {
     }
   }
 
+  /** The design's pins as records: every port bit a generator pins, with its
+    * ball, its kind and the I/O standard the board states for it (status
+    * item 216, the binding, step 1). The same set every generator assembles
+    * from the functions above -- the board clock on the design's clock port,
+    * the SDRAM clock and signals with SDR, the LEDs the design drives, each
+    * device's pins and the reset -- and PinBindingTest holds it equal to the
+    * pins each one writes, for every preset and standalone design. */
+  def bindings(design: BoardDesign): Seq[hw.binding.PinBinding] = {
+    import hw.binding.{PinBinding, PinKind}
+    val assembly = design.assembly
+    def bind(a: PinAssignment, kind: PinKind) =
+      PinBinding(a.verilogPort, a.fpgaPin, kind, explicitIoStandard(design, a.verilogPort))
+    val clock = Seq(bind(PinAssignment(clockFpgaPin(design), design.clockPort), PinKind.Clock))
+    val sdramClk =
+      if (design.usesSdr) sdramClockFpgaPin(assembly).map(p => bind(PinAssignment(p, "sdram_clk"), PinKind.SdramClock)).toSeq
+      else Seq.empty
+    val leds = ledPins(assembly).take(design.ledCount).map(bind(_, PinKind.Led))
+    val sdram = if (design.usesSdr) sdramPins(assembly).map(bind(_, PinKind.Sdram)) else Seq.empty
+    val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device))
+    val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset)).toSeq
+    // Ports the design has but the board does not wire (Board.parkedPins),
+    // gated as XdcGenerator and LpfGenerator gate them: an sdram_* port
+    // exists only when the design uses SDR.
+    val parked = assembly.boards.flatMap(_.parkedPins).filterNot {
+      case (port, _) => port.startsWith("sdram_") && !design.usesSdr
+    }.map { case (port, ref) =>
+      val ball = assembly.resolvePin(ref).getOrElse(
+        sys.error(s"parked pin $port -> $ref does not resolve on ${assembly.name}"))
+      bind(PinAssignment(ball, port), PinKind.Parked)
+    }
+    clock ++ sdramClk ++ leds ++ sdram ++ devices ++ reset ++ parked
+  }
+
   /** Resolve device pins from DeviceType.verilogPins.
    *  Each DeviceInstance with a devicePart is resolved through the assembly. */
   def devicePins(assembly: SystemAssembly,

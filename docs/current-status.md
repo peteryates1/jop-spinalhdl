@@ -419,7 +419,9 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
 3. **A generic binding.** A design asks the board for a resource (serial 0,
    the SDRAM, Ethernet) and gets top-level ports. Their pins, I/O standards,
    pulls and differential pairs are recorded for the generators. Start with
-   what JOP uses.
+   what JOP uses. **The design is in the journal; its step 1 was done
+   2026-12-25:** `hw.binding.PinBinding` and `PinResolver.bindings`, held
+   equal to every generated pin by `PinBindingTest`.
 4. **The generators move** out of `jop.*` and take the binding's records,
    not `DeviceType`. Every snapshot stays byte-identical.
 5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay

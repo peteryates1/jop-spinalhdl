@@ -46,12 +46,28 @@ lives in the `hardware` project, which imports nothing of `jop.*`.
    compared with its hand-written one (62 pins). It also needs per-signal
    differential standards (TMDS_33) and devices we do not model.
 
-**Open for the owner:**
-- **Where the generic layer lives:** the `hardware` project (package
-  `hw.binding`) or a new sbt project. The plan's later split wants it
-  separable either way.
-- **Whether step 1 can start:** it changes no generated output, and the
-  test makes the records the single source.
+**The owner's decisions (2026-12-25):** the generic layer lives in the
+`hardware` project, as `hw.binding`; step 1 may start, with a stop for
+review before step 2.
+
+**Step 1, done 2026-12-25.**
+- **`hw.binding.PinBinding(port, ball, kind, ioStandard)`**, with
+  `PinKind`: Clock, Reset, Led, SdramClock, Sdram, Device and Parked. The
+  last is `Board.parkedPins`: ports a design has but the board does not
+  wire, which XdcGenerator and LpfGenerator give free balls.
+- **`PinResolver.bindings(design)`** gives the set every generator
+  assembles from PinResolver's functions, as records.
+- **`PinBindingTest`.** For all 54 presets with constraints and the 7
+  standalone designs, the port -> ball pairs in the rendered files equal
+  the bindings exactly, and each port is bound once.
+  - Red as an empty stub: 61 of 62 failed.
+  - Red with one LED bound too many: 19 presets failed, "bound but not
+    pinned: led[2]".
+  - The first full version missed the parked pins, and the six Colorlight
+    presets failed until `bindings` took them.
+- **No generated file changed:** every snapshot is byte-identical. The
+  unit suites (28 hardware tests and 1,255 others) and the build guards
+  pass.
 
 ## The litex-boards cross-check is a test (2026-12-24)
 
