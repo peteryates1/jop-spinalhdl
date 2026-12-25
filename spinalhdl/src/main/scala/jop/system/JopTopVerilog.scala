@@ -36,7 +36,8 @@ object JopTopVerilog {
     * reached the Verilog and nothing else -- the generated design drove one set
     * of pins while the constraints named another. That is exactly how a UART
     * ends up wired to a header nobody connected. */
-  def resolvePreset(name: String, args: Array[String] = Array.empty): JopConfig = {
+  def resolvePreset(name: String, args: Array[String] = Array.empty,
+                    presets: PresetFiles = PresetFiles.default): JopConfig = {
     // The build's own switches, which the overrides below apply. Until
     // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
     // profile), and these had to be stripped first or `wukongDualIndependent
@@ -61,7 +62,9 @@ object JopTopVerilog {
             s"switches: ${PresetSwitches.valued.map(_ + "=").mkString(", ")}, cmpsync, and the build's own)"
       })
     }
-    val base = PresetSwitches(resolveBase(name), args.toSeq)
+    // A preset that is a data file (presets/<name>.toml; status item 220,
+    // step 3.2.3) is read as it is written; the rest are still Scala.
+    val base = PresetSwitches(presets.read(name).getOrElse(resolveBase(name, presets)), args.toSeq)
     val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
     val withUart = args.find(_.toLowerCase.startsWith("uart="))
       .map(a => UartPartOverride(withPerf, a.substring(5)))
@@ -86,7 +89,7 @@ object JopTopVerilog {
       .getOrElse(withBaud)
   }
 
-  private def resolveBase(name: String): JopConfig = name match {
+  private def resolveBase(name: String, presets: PresetFiles): JopConfig = name match {
     case "wukongAuMatch"       => JopConfig.wukongAuMatch
     case "ep4cgx150Serial"     => JopConfig.ep4cgx150Serial
     case "ep4cgx150Bram"       => JopConfig.ep4cgx150Bram
@@ -112,8 +115,9 @@ object JopTopVerilog {
     case "cyc5000Serial"    => JopConfig.cyc5000Serial
     case "cyc5000Smp" => JopConfig.cyc5000Smp(2)
     case "auSerial"         => JopConfig.auSerial
-    // wukongSdram at 100 MHz; mhz= retunes it
-    case "wukongSdram"      => JopConfig.wukongSdram
+    // wukongSdram is a data file, presets/wukongSdram.toml (status item 220,
+    // step 3.2.3); JopConfig.wukongSdram stays the base its SMP and SDR
+    // variants are built from, and PresetFilesTest holds the two equal.
     case "wukongSdrAllCu"   => JopConfig.wukongSdrAllCu
     case "wukongDdr3"       => JopConfig.wukongDdr3
     case "wukongDdr3AllCu"  => JopConfig.wukongDdr3AllCu
@@ -171,11 +175,12 @@ object JopTopVerilog {
     case "colorlightDbI5Sdram" => JopConfig.colorlightDbI5Sdram
     case "colorlightDbI5Eth" => JopConfig.colorlightDbI5Eth
     case other =>
-      throw new RuntimeException(s"Unknown preset: '$other'. Available: " +
+      throw new RuntimeException(s"Unknown preset: '$other'. Data files (${presets.dir}): " +
+        s"${presets.names.mkString(", ")}. In Scala: " +
         "ep4cgx150Serial, ep4cgx150Bram, ep4cgx150BramGc, ep4cgx150BramSerial, " +
         "ep4cgx150HwMath, ep4cgx150HwFloat, ep4cgx150Smp, ep4cgx150McFallback, " +
         "ep4cgx150DbFull, ep4cgx150DbVgaDma, " +
-        "cyc5000Serial, auSerial, wukongSdram, wukongDdr3, wukongBram, " +
+        "cyc5000Serial, auSerial, wukongDdr3, wukongBram, " +
         "wukongFull, wukongSdrFull, wukongFullSmp, wukongSmp, " +
         "wukongDualIndependent, wukongDualSmp, " +
         "xc7a100tDbSerial, xc7a100tDbFull, xc7a100tDbSmp, ae115fbDdr2, ae115fbDdr2Eth, " +

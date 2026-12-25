@@ -54,8 +54,13 @@ object ConstraintSnapshots {
 
   private val resolverSource = Paths.get("spinalhdl/src/main/scala/jop/system/JopTopVerilog.scala")
 
+  /** Every preset: those still defined in Scala, in source order, then the
+    * data files (presets/<name>.toml; status item 220, step 3.2.3). */
+  lazy val presetNames: Seq[String] =
+    scalaPresetNames ++ PresetFiles.default.names.filterNot(scalaPresetNames.contains)
+
   /** Every preset name `JopTopVerilog.resolveBase` accepts, in source order. */
-  lazy val presetNames: Seq[String] = {
+  lazy val scalaPresetNames: Seq[String] = {
     require(Files.exists(resolverSource),
       s"$resolverSource not found (the test expects to run from the repo root)")
     val src = new String(Files.readAllBytes(resolverSource), StandardCharsets.UTF_8)

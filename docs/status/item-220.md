@@ -555,3 +555,51 @@ a test says so.
   - a field dropped from a description: "JopMemoryConfig: described ...".
 
 The `jop.config` suites passed: 670 tests.
+
+### Step 3.2.3: wukongSdram as a data file -- the "done when" (2026-12-25)
+
+**What it is.**
+- `presets/wukongSdram.toml` is the writer's output for
+  `JopConfig.wukongSdram`, 30 lines under an SPDX header and a description.
+- `PresetFiles` reads `presets/<name>.toml`. It works relative to the working
+  directory, as `setup/` is read, and refuses a file that does not read,
+  naming it.
+- `resolvePreset` takes a preset from its file before the Scala presets, and
+  the switches vary either alike. wukongSdram's case left `resolveBase`, so
+  the file is its one definition there.
+- `JopConfig.wukongSdram` stays: it is the base that `wukongSdrSmp` and its
+  kin are built from, and it is the test's oracle.
+- The snapshot suites cover file presets: `ConstraintSnapshots.presetNames`
+  is the Scala cases, then the files.
+
+**Build dependencies.** A preset file is an input wherever the Scala sources
+are.
+- `Const.java` depends on the files, `ConfigToml`, `PresetFiles` and
+  `PresetSwitches` (`java/Makefile`).
+- Every generate stamp depends on them (`fpga/scala.mk`'s `PRESET_SRC`, in
+  `SCALA_SRC`), and so does every unit descriptor (`fpga/unit.mk`).
+- `check-generated-deps.sh` holds all three. It was red on the first file:
+  "Const.java does not depend on presets/wukongSdram.toml". Then, with each
+  fix dropped in turn, the 14 generate stamps and the 14 descriptors
+  ("misses 1 of 1 preset files").
+
+**Tests (`PresetFilesTest`, 5).**
+- The file gives the configuration its Scala definition gives, equal and
+  printing the same.
+- The resolver reads a file as written: a temporary presets directory whose
+  copy says `cpuCnt = 3`. The switches vary it (`cores=2`).
+- No preset is both a file and a Scala case. Every file preset is one the
+  snapshot suites cover. A broken file is refused, naming it.
+- The suite failed to compile before `PresetFiles`.
+
+**The "done when": an existing preset written as a data file gives the same
+design.** With wukongSdram read from its file:
+- the normalised RTL of all 63 tops and the generated sources of 63 designs
+  were identical, and the 130 snapshot tests passed;
+- `make cold-check` was clean, 13 flows in 3m43s. Among them was
+  `wukong-sdr`, built from a clone whose one definition of `wukongSdram` is
+  the file.
+- CI's unit job passed with 42 + 1,379 tests, and the build guards passed.
+
+**Step 3's first "done when" is met:** an existing preset, written as a data
+file, gives the same design.

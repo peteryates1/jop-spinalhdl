@@ -21,7 +21,13 @@ ifndef JOP_SCALA_MK
 JOP_SCALA_MK := 1
 
 SCALA_SRC_DIRS := $(wildcard $(PROJECT_ROOT)/*/src/main/scala)
-SCALA_SRC      := $(shell find $(SCALA_SRC_DIRS) -name '*.scala')
+# The presets that are data files (status item 220, step 3.2.3): a preset is
+# presets/<name>.toml as the resolver reads it, so it is an input of every
+# elaboration exactly as JopConfig.scala was. They ride in SCALA_SRC, which
+# every flow's generate stamp and the unit descriptor already take; a
+# wildcard, as no preset need be a file.
+PRESET_SRC     := $(wildcard $(PROJECT_ROOT)/presets/*.toml)
+SCALA_SRC      := $(shell find $(SCALA_SRC_DIRS) -name '*.scala') $(PRESET_SRC)
 
 # AND THE GENERATED ONES. build.sbt compiles the microcode tables as sources
 # (its build/microcode/* roots), so every root-project sbt run needs them, and

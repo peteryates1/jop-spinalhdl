@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongSdram: the QMTECH Wukong (XC7A100T) on its W9825 SDR SDRAM -- one
+# core at 100 MHz, serial boot, the console on the board's CH340N.
+#
+# A preset as data (status item 220, step 3.2.3): the build reads it as
+# written, and the switches vary it (`wukongSdram mhz=80`, `cores=2`, ...).
+# Each field is named as in its configuration class (JopConfig, JopSystem,
+# JopCoreConfig, JopMemoryConfig, PllDefinition); one that is left out has its
+# class's default. While JopConfig.wukongSdram is still the base its Scala
+# variants are built from, PresetFilesTest holds the two equal.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 100 },
+  { role = "Sdram", mhz = 100, phasePs = -3000 },
+]
+module = "sdr_clk"
+instance = "pll"

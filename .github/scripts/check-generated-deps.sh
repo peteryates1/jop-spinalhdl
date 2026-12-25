@@ -13,6 +13,14 @@
 # searching spinalhdl/ alone (the stamps only), and on a board Makefile that
 # stops with an error, at its first line or its last; green on an untracked
 # third project, which scala.mk finds.
+# EXTENDED 2026-12-25 (status item 220, step 3.2.3): a preset that is a data
+# file (presets/<name>.toml) is an input wherever the Scala sources are --
+# Const.java, with ConfigToml, PresetFiles and PresetSwitches, and every rule
+# that elaborates, the unit descriptor's too. PROVED RED on the first preset
+# file, presets/wukongSdram.toml: "Const.java does not depend on
+# presets/wukongSdram.toml" with java/Makefile unchanged; then, with
+# fpga/scala.mk's PRESET_SRC dropped, the 14 generate stamps ("misses 1 of 1
+# preset files") and, with unit.mk's dropped, the 14 unit descriptors.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 #
@@ -449,6 +457,19 @@ if [ -n "$const_rule" ]; then
     exit 1
   fi
   echo "  Const.java depends on the board instances that give a unit its MAC"
+  # A PRESET THAT IS A DATA FILE (status item 220, step 3.2.3) decides
+  # Const.java as JopConfig.scala did: presets/<name>.toml, and what reads it
+  # (ConfigToml, PresetFiles) and varies it (PresetSwitches).
+  for f in $(git ls-files --cached --others --exclude-standard -- 'presets/*.toml') \
+           jop/config/ConfigToml.scala jop/config/PresetFiles.scala jop/config/PresetSwitches.scala; do
+    if ! grep -qF "$f" <<<"$const_rule"; then
+      echo "  FAIL Const.java does not depend on $f"
+      echo "       a preset as data, or what reads it: without it a changed preset leaves"
+      echo "       Const.java and every image built on it stale"
+      exit 1
+    fi
+  done
+  echo "  Const.java depends on the presets that are data files, and on what reads them"
   # A NAMED UNIT GETS ITS OWN JAVA TREE (status item 174, step 4): its image
   # carries its MAC, so two units of one preset must not share one. With
   # JOP_INSTANCE set, Const.java must be written under java/<instance>/ and
@@ -561,6 +582,12 @@ expected = set(subprocess.run(
     ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
      '*/src/main/scala/*.scala'], capture_output=True, text=True, check=True).stdout.split())
 hw = {p for p in expected if p.startswith('hardware/src/main/scala/')}
+# PRESETS AS DATA (status item 220, step 3.2.3): presets/<name>.toml is a
+# preset as the resolver reads it, so every rule that elaborates from Scala --
+# the unit descriptor's too, which resolves the preset -- depends on each.
+presets = set(subprocess.run(
+    ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
+     'presets/*.toml'], capture_output=True, text=True, check=True).stdout.split())
 if not hw:
     print('FAIL no hardware-layer sources under hardware/src/main/scala: this check asserts nothing')
 rule = re.compile(r'^([^\s#][^:=]*?):(?:\s|$)(.*)$')
@@ -583,7 +610,7 @@ for b in sorted(os.listdir('fpga')):
         err = (run.stderr.strip().splitlines() or ['no message'])[-1]
         print(f'FAIL fpga/{b}: make could not read its rules ({err})')
     db = run.stdout
-    deps, gens, targets = {}, {}, set()
+    deps, gens, tomls, targets = {}, {}, {}, set()
     for line in db.splitlines():
         m = rule.match(line)
         if not m:
@@ -597,6 +624,8 @@ for b in sorted(os.listdir('fpga')):
         if srcs:
             deps.setdefault(m.group(1).strip(), set()).update(srcs)
             gens.setdefault(m.group(1).strip(), set()).update(scala & ucode)
+            tomls.setdefault(m.group(1).strip(), set()).update(
+                rel(t) for t in m.group(2).split() if t.endswith('.toml'))
     if not deps and flow.search(open(mk).read()):
         print(f'FAIL fpga/{b}: no rule depends on a Scala source -- its rules could not be read')
     for tgt, srcs in sorted(deps.items()):
@@ -605,6 +634,9 @@ for b in sorted(os.listdir('fpga')):
         miss = sorted(want - srcs)
         if miss:
             print(f'FAIL fpga/{b}: {tgt} misses {len(miss)} of {len(want)} Scala sources, e.g. {miss[0]}')
+        pmiss = sorted(presets - tomls[tgt])
+        if pmiss:
+            print(f'FAIL fpga/{b}: {tgt} misses {len(pmiss)} of {len(presets)} preset files, e.g. {pmiss[0]}')
         if not tgt.endswith('desc'):  # the hardware layer compiles without microcode
             if ucode - gens[tgt]:
                 print(f'FAIL fpga/{b}: {tgt} does not depend on the microcode tables sbt compiles, '
