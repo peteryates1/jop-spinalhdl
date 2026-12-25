@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightDbI9PlusEth -- from JopConfig.colorlightDbI9PlusEth:
+# `colorlightDbI9PlusSdram` with Ethernet: the module's B50612D U9 (MDIO
+# address 1), which on this base board is RJ1. RGMII at 100 Mb/s through
+# jop.io.Rgmii100. The MAC runs in its 4-bit (MII) mode, so the PHY must not
+# advertise gigabit; `ETH_GIGABIT = false` tells EthDriver.
+#
+# 50 MHz only. Rgmii100 clocks TX from the PLL's Ethernet output at 50 MHz
+# (Rgmii100.TxClockMhz); at a 50 MHz system clock the two share the VCO
+# exactly. Another system frequency would need its own check that they
+# still do -- clk_wiz's definition makes it (XilinxClkWiz).
+#
+# H2, the PHYs' shared reset, is NOT driven (`noPhyReset`): driving it was
+# never shown safe on this module (fpga/bringup/colorlight-db-i9plus-eth,
+# README), and the PHYs leave reset on their own.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-db-i9plus"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "50 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "STAMP_CDC0"
+baudRate = 1000000
+
+[systems.devices.eth]
+type = "ethernet"
+part = "B50612D_U9"
+rgmii = true
+phyAddr = 1
+noPhyReset = true
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 50 },
+  { role = "Sdram", mhz = 50, phasePs = -3000 },
+  { role = "Eth", mhz = 50 },
+]
+module = "sdr_clk"
+instance = "pll"

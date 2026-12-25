@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# max1000Sdram -- from JopConfig.max1000Sdram:
+# Arrow MAX1000 — SDR SDRAM with O$/A$ caches (fits at 85%)
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "max1000"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.devices.uart]
+type = "uart"
+part = "FT2232H"
+
+[[systems.plls]]
+reference = "CLK12M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+]
+module = "max1000_pll"
+instance = "pll"

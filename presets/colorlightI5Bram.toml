@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightI5Bram -- from JopConfig.colorlightI5Bram:
+# Colorlight i5 v7.0 — serial download into BRAM. Stage 1 bring-up.
+#
+# 64 KB main memory, not the 128 KB the EP4CGX150 BRAM preset uses: the
+# LFE5U-25F has 1008 Kbit of EBR in total and 128 KB of it would be 1024 Kbit
+# before a single cache or the microcode store.
+#
+# 40 MHz rather than the 80-100 MHz of the mature boards. This is a first
+# bring-up on a toolchain (yosys/nextpnr) the project has never targeted, so
+# the clock is deliberately slack — but 40 is also what the design actually
+# holds honestly. It routes anywhere between 47.6 and 50.6 MHz depending only
+# on the nextpnr placer seed; 50 MHz does pass, on seed 2, by 0.56 MHz. That
+# is inside the seed noise, not headroom, and any later edit re-rolls it.
+# The critical path is the JBC RAM output -> bytecode byte select ->
+# branchOffset -> fetch.pcMux, 5.8 ns of which is DP16KD clock-to-out — the
+# same fetch/branch path that limits JOP on every other board.
+#
+# No card table, so the generational collector disables itself at boot via the
+# `genActive` guard and reports "GC: classic" -- CLASSIC BY DESIGN, and it
+# stays so. The i5's generational build is `colorlightI5Sdram` (8 KB card
+# table); this BRAM stage runs a 64 KB heap with little for a nursery to win,
+# on 71 % of the part's EBR (item 21), where a card table would spend the
+# board's tightest resource. Exempt in GenerationalGcPresetTest (item 3,
+# owner's decision 2026-12-13).
+#
+# Matches colorlightI5Sdram. Keeping the two i5 cores identical apart
+# from the memory system is the whole value of having a BRAM stage: it
+# only predicts anything about the SDRAM build if the core is the same.
+# 1 Mbaud, verified on hardware. 40 MHz divides exactly here
+# (UartCtrl divides by baud x 5 samples, so 40e6/(1e6*5) = 8 with no
+# remainder), which is why this rate and not a rounder-looking one —
+# there is no baud error to trade off, only the DAPLink CDC firmware's
+# own limit. Cuts the 46 KB HelloWorld download from 4.1 s to ~0.5 s.
+# 2 Mbaud also divides exactly (divider 4) if the DAPLink will take it.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-i5"
+
+[[systems]]
+name = "bram-serial"
+memory = "bram"
+bootMode = "Serial"
+clkFreq = "40 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", fcmpl = "mc", fcmpg = "mc" }
+
+[systems.coreConfig.memConfig]
+mainMemSize = 65536
+
+[systems.devices.uart]
+type = "uart"
+part = "DAPLINK"
+baudRate = 1000000
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 40 },
+  { role = "Sdram", mhz = 40, phaseDeg = 315 },
+  { role = "Eth", mhz = 50 },
+]
+module = "pll_jop_i5"
+instance = "i5Pll"

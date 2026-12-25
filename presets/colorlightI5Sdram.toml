@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightI5Sdram -- from JopConfig.colorlightI5Sdram:
+# Colorlight i5 v7.0 — SDRAM. Stage 2.
+#
+# 8 MB of EM638325BK-6H, which is **32 bits wide** — the only such part in
+# this project. That is why it uses `BmbSdramCtrlWide` (one SDRAM access per
+# JOP word) rather than `BmbSdramCtrl32`, which splits each word into two
+# 16-bit halves. `MemoryControllerFactory.createSdr` picks between them on
+# `layout.dataWidth`, so nothing here has to say which.
+#
+# Card table enabled, unlike the BRAM preset. It is not optional once there
+# is a real heap: `GC.USE_GENERATIONAL` defaults true, and without the
+# hardware card-marking barrier the remembered set is permanently empty, so
+# the minor collector cannot see tenured->nursery references and collects
+# live young objects. The CYC5000 demonstrated exactly that failure
+# (`corrupt 23 / MAJOR FAIL`) while DoAll still passed 66/66. 8 KB of budget
+# on an 8 MB heap gives a card shift comparable to the other SDR boards.
+#
+# Still 40 MHz. The BRAM build closed at 46 MHz and this one is strictly
+# larger, so raising the clock is a separate exercise from getting SDRAM
+# working — do them one at a time.
+#
+# idiv/irem: same as every other hardware preset here.
+#
+# fcmpl/fcmpg: this board has no FCU, so the alternative is the Java
+# trap through SoftFloat32 at ~600 cycles; fcmpl_sw/fcmpg_sw do it in
+# ~30 for 97 ROM words, out of ~1940 free. Being the only board that
+# selects them, it is also where they get exercised on real hardware —
+# a build using the default Java path never executes them at all.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-i5"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "40 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", fcmpl = "mc", fcmpg = "mc" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "DAPLINK"
+baudRate = 1000000
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 40 },
+  { role = "Sdram", mhz = 40, phaseDeg = 315 },
+  { role = "Eth", mhz = 50 },
+]
+module = "pll_jop_i5"
+instance = "i5Pll"

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightDbI5Eth -- from JopConfig.colorlightDbI5Eth:
+# `colorlightDbI5Sdram` with Ethernet: the module's B50612D U28 (MDIO address
+# 1), which is RJ1 on this base board -- measured by the RGMII bring-up
+# (fpga/bringup/colorlight-db-i5-eth, 2026-10-27). RGMII at 100 Mb/s through
+# jop.io.Rgmii100 on ECP5 output cells, TX on the PLL's 50 MHz Eth output
+# (colorlightI5Pll). The MAC runs in its 4-bit mode, so the PHY must
+# not advertise gigabit; `ETH_GIGABIT = false` tells EthDriver. P4, the
+# PHYs' shared reset, is NOT driven (`noPhyReset`), as H2 is not on the i9+.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-db-i5"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "40 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", fcmpl = "mc", fcmpg = "mc" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "STAMP_CDC0"
+baudRate = 1000000
+
+[systems.devices.eth]
+type = "ethernet"
+part = "B50612D_U28"
+rgmii = true
+phyAddr = 1
+noPhyReset = true
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 40 },
+  { role = "Sdram", mhz = 40, phaseDeg = 315 },
+  { role = "Eth", mhz = 50 },
+]
+module = "pll_jop_i5"
+instance = "i5Pll"

@@ -112,9 +112,6 @@ object JopTopVerilog {
     case "ep4cgx150BramSmp" => JopConfig.ep4cgx150BramSmp(4, 60)
     case "ep4cgx150NoCache" => JopConfig.ep4cgx150NoCache
     case "ep4cgx150Smp" => JopConfig.ep4cgx150Smp(2, 80)
-    case "cyc5000Serial"    => JopConfig.cyc5000Serial
-    case "cyc5000Smp" => JopConfig.cyc5000Smp(2)
-    case "auSerial"         => JopConfig.auSerial
     // wukongSdram is a data file, presets/wukongSdram.toml (status item 220,
     // step 3.2.3); JopConfig.wukongSdram stays the base its SMP and SDR
     // variants are built from, and PresetFilesTest holds the two equal.
@@ -165,15 +162,6 @@ object JopTopVerilog {
     case "wukongDualIndependent" => JopConfig.wukongDualIndependentSmp(sdrClkMhz = 100, mig = MigProfile.Ddr3_400)
     case "wukongDualSmp"    => JopConfig.wukongDualIndependentSmp(2, sdrClkMhz = 100)
     case "minimum"          => JopConfig.minimum
-    case "max1000Sdram"     => JopConfig.max1000Sdram
-    case "colorlightI5Bram" => JopConfig.colorlightI5Bram
-    case "colorlightI5Sdram" => JopConfig.colorlightI5Sdram
-    // colorlightDbI9PlusSdram at 50 MHz, the hardware-verified clock
-    case "colorlightDbI9PlusSdram" => JopConfig.colorlightDbI9PlusSdram(50)
-    case "colorlightDbI9PlusEth" => JopConfig.colorlightDbI9PlusEth
-    case "colorlightDbI9PlusEth1000" => JopConfig.colorlightDbI9PlusEth1000
-    case "colorlightDbI5Sdram" => JopConfig.colorlightDbI5Sdram
-    case "colorlightDbI5Eth" => JopConfig.colorlightDbI5Eth
     case other =>
       throw new RuntimeException(s"Unknown preset: '$other'. Data files (${presets.dir}): " +
         s"${presets.names.mkString(", ")}. In Scala: " +

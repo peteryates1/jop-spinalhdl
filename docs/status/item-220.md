@@ -603,3 +603,53 @@ design.** With wukongSdram read from its file:
 
 **Step 3's first "done when" is met:** an existing preset, written as a data
 file, gives the same design.
+
+### Step 3.2.4: every preset a data file -- the plan (2026-12-25)
+
+**The owner's choice: a file leaves out what resolution derives.** Many Scala
+presets are built from another's `base.system`, which is the resolved
+system. They carry three things that resolution fills in anyway:
+- sync RAM;
+- the memory style, with its microcode path;
+- sometimes the method cache's step for the core count.
+
+A file says only what the preset means, and is held equal to its Scala
+definition *as built*. A stepped method cache written into a file would also
+be wrong under `cores=`: resolution would no longer step it for the new
+count.
+
+**How:**
+- A converter (`PresetConversion`, test scope) writes each preset. For each
+  core configuration it tries every field at its default, and keeps the
+  default where the built configuration is unchanged, equal and printing
+  the same. So it removes exactly what resolution re-derives, and nothing a
+  preset chose.
+- Batches: the small boards; then EP4CGX150, A-E115FB and XC7A100T; then
+  Wukong and Colorlight. For each batch:
+  - its files are written, and each is held equal to its Scala definition
+    as built (`PresetFilesTest`);
+  - its cases leave `resolveBase`;
+  - the A/B runs on every top: RTL, generated sources, snapshots.
+- Last, the Scala definitions go, with the converter and the equality test.
+  Their direct users move to the resolver and its switches: tests, sims and
+  the utilization sweeps. `PresetSwitchesTest`'s comparison with the Scala
+  functions retires, its record kept.
+
+### Step 3.2.4, batch 1: the small boards (2026-12-25)
+
+Eleven presets are data files now: MAX1000, CYC5000 (2), Alchitry Au, and
+Colorlight (7).
+- `PresetConversion` wrote each, leaving out what resolution derives.
+- Each file's header carries what JopConfig.scala said about its
+  definition: the doc comment or `//` block above it, and the `//` comments
+  in its body. Comments from the preset's case in `resolveBase` come too.
+- Their cases left `resolveBase`.
+- `PresetFilesTest` holds each file to its Scala definition *as built*.
+  Raw equality failed first, rightly: `cyc5000Smp`'s definition carries
+  what its resolved base filled in. A new test requires every preset file
+  to be in that list.
+- `PresetSwitchesTest` now checks the new files under switches against
+  the Scala functions, at every grid point (`cyc5000Smp cores=1..3`,
+  `colorlightDbI9PlusSdram mhz=50..75`).
+- Held identical: the normalised RTL of all 63 tops, the generated sources
+  of 63 designs, and the 130 snapshot tests.

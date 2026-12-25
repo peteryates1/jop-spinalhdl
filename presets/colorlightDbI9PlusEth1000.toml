@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightDbI9PlusEth1000 -- from JopConfig.colorlightDbI9PlusEth1000:
+# `colorlightDbI9PlusSdram` with Ethernet at 1000 Mb/s: the same B50612D U9
+# (MDIO address 1, RJ1 on this base board) over RGMII at 1000 through
+# jop.io.Rgmii1000, the MAC in its 8-bit mode. It shows that the module and
+# the base board carry 1000 Mb/s; JOP itself uses `colorlightDbI9PlusEth`,
+# the 100 Mb/s one (decided 2026-11-10): at 50 MHz its TCP echo runs at
+# 63 kB/s at either speed.
+#
+# The B50612Ds run RGMII-ID, delaying TXC and RXC themselves (PhyRegs,
+# 2026-11-10), so TXC leaves aligned with its data and RXC arrives centred.
+# `rxDelayTaps` delays the RX data (IDELAYE2, 78 ps a tap) so that RXC is
+# still centred at the IDDRs after its own way through its BUFR. 9 is the
+# centre of what Vivado passes against the PHY's 1.2 ns either side: a
+# sweep of the routed design (fpga/scripts/rx_window.tcl, 2026-11-10) met
+# setup and hold from 4 to 14 taps, 9 with +0.438 ns setup and +0.400 hold.
+# Through a BUFG no count met both; through a BUFIO, 9 to 16
+# (jop.io.Rgmii1000 says why).
+#
+# The PLL adds the 125 MHz TX clock and IDELAYCTRL's 200 MHz reference to
+# the system clock and its SDRAM copy; 50, 125 and 200 MHz all divide a
+# 1000 MHz VCO. `ETH_GIGABIT` tells EthDriver to advertise 1000BASE-T.
+#
+# The MAC carries the hardware UDP echo (jop.io.UdpEcho): JOP cannot touch
+# a gigabit link's worth of frames, so the echo sends them back itself and
+# the link can be run at line rate. NetTest turns it on.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-db-i9plus"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "50 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "STAMP_CDC0"
+baudRate = 1000000
+
+[systems.devices.eth]
+type = "ethernet"
+part = "B50612D_U9"
+udpEcho = true
+phyAddr = 1
+gigabit = true
+noPhyReset = true
+rgmii = true
+rxDelayTaps = 9
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 50 },
+  { role = "Sdram", mhz = 50, phasePs = -3000 },
+  { role = "Eth", mhz = 125 },
+  { role = "IdelayRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "sdr_clk"
+instance = "pll"

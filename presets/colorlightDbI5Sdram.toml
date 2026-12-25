@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# colorlightDbI5Sdram -- from JopConfig.colorlightDbI5Sdram:
+# Colorlight i5 (ECP5) on the fpga-db-colorlight-i5 base board -- its SECOND
+# unit, with its own stamp (SystemAssembly.colorlightDbI5).
+# `colorlightI5Sdram` with the base board in place of the ext board: the same
+# 40 MHz, SDRAM and compute units; the console is the stamp's CDC0 at 1 Mbaud
+# (as on the i9+ board), not the DAPLink. Flow: fpga/colorlight-db-i5.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "colorlight-db-i5"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "40 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", fcmpl = "mc", fcmpg = "mc" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "STAMP_CDC0"
+baudRate = 1000000
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "System", mhz = 40 },
+  { role = "Sdram", mhz = 40, phaseDeg = 315 },
+  { role = "Eth", mhz = 50 },
+]
+module = "pll_jop_i5"
+instance = "i5Pll"
