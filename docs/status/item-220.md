@@ -230,3 +230,66 @@ new tests of 20. The guard now checks every test root.
 - It was red again with that name removed.
 
 The unit job then ran all 20 new tests: 1,356 in all, against 1,336 before.
+
+---
+
+## Step 3.2: a preset as a TOML file -- the design (2026-12-25, for the owner's review)
+
+**What a preset is today.** There are 56 names in
+`JopTopVerilog.resolveBase`. Each is a Scala value or function in `JopConfig`
+(2,569 lines) and holds:
+- an assembly, named from `SystemAssembly.all`;
+- one system, or two with an interconnect and monitors (the two `wukongDual`
+  presets);
+- per system: memory, boot mode, clock, core count, PLLs (written by helpers
+  such as `xilinxSdrPll`), devices, and the core configuration
+  (`JopCoreConfig` and `JopMemoryConfig`, about 50 fields between them).
+
+Many presets are another changed by `copy`. Seventeen take positional
+arguments: a core count, MHz, a MIG profile, an MSHR count, a memory size,
+or `cmpsync`. The Makefiles pass them (`CFG="ep4cgx150Smp $(CORES)
+$(MHZ)"`), and the build tree is named by them (`build/wukongSmp-4/`).
+Switches then apply to any preset: `perf`, `uart=`, `mcache=`, `l2sets=`,
+`bc=`, `methodmax=`, `baud=`, `stack=`.
+
+**The proposal:**
+1. **One file per preset,** `<name>.toml`. It names the assembly, and has a
+   table per system with its core configuration, its PLLs and its devices.
+   Each device gives its type's key, its board part and its parameters
+   (typed by step 3.1).
+2. **Read by the classes' own shape.** A generic reader maps a TOML table
+   onto a configuration case class through its constructor:
+   - each field by name; an absent one takes the class's default;
+   - an unknown key, or a value of the wrong type, is refused by name;
+   - named values (boot mode, memory style, MIG profile, assembly, jump
+     table) by name, clocks in MHz, devices through the registry.
+
+   A field added to a class needs no reader change.
+3. **Written by the code, not transcribed.** A writer emits a configuration
+   as TOML, giving only the fields that differ from the defaults.
+   - Each file is generated once from its Scala definition.
+   - A test holds the file equal to that definition (`load(file) ==
+     definition`) until the definition goes. Equal configurations make the
+     same design by construction.
+   - Step 3.1's A/B capture confirms it on the RTL, the constraints and
+     `Const.java`.
+4. **One preset first,** `wukongSdram`: that is the "done when". Then the
+   rest, family by family; a family's Scala definitions go once its files
+   pass. Last, `resolveBase` becomes a file lookup and `JopConfig`'s presets
+   are gone.
+
+**Open for the owner:**
+- **Flat or inheriting files.**
+  - Flat: each file is the whole preset. A newcomer reads one file, and a
+    change shared by several presets is made in each.
+  - Inheriting: `extends = "<preset>"` plus what differs, as `copy` does
+    today. The files are smaller, but a preset is read across a chain.
+- **Positional arguments.**
+  - A file declares its arguments, with defaults, as names with a generic
+    meaning (`cores` for the core count, `mhz` for the clock and its PLLs,
+    `mig`, ...), and the positional form maps onto them. The Makefiles, CI
+    and the build tree are unchanged.
+  - Or every preset takes named switches (`cores=4`), and the Makefiles
+    change.
+- **Where the files live:** `presets/` at the root, beside `setup/`; or
+  `spinalhdl/src/main/resources/presets/`, on the classpath.
