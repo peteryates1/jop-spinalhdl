@@ -18,7 +18,7 @@ class DeviceRegistryTest extends AnyFunSuite {
 
   test("the built-in types, by key") {
     assert(DeviceRegistry.builtin.keys ==
-      Seq("uart", "ethernet", "sdnative", "sdspi", "vgadma", "vgatext", "cfgflash"))
+      Seq("uart", "ethernet", "sdnative", "sdspi", "vgadma", "vgatext", "cfgflash", "gpio"))
     assert(DeviceRegistry.builtin("ethernet") == DeviceType.Ethernet)
   }
 

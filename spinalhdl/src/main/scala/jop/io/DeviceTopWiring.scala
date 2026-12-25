@@ -400,6 +400,28 @@ object SdNativeTopWiring extends DeviceTopWiring {
   }
 }
 
+object GpioTopWiring extends DeviceTopWiring {
+
+  def wireDevice(
+    instanceName: String,
+    cluster: JopCluster,
+    ioPins: Map[String, Data],
+    clockDomains: DeviceClockDomains,
+    ctx: TopWiringContext
+  ): Unit = {
+    if (!cluster.devicePins.contains(instanceName)) return
+
+    val level = cluster.devicePin[Bits](instanceName, "pinsOut")
+    val drive = cluster.devicePin[Bits](instanceName, "pinsOe")
+    val pads = (0 until widthOf(level)).map(i => ioPins(s"gpio_$i").asInstanceOf[TriState[Bool]])
+    for ((pad, i) <- pads.zipWithIndex) {
+      pad.write       := level(i)
+      pad.writeEnable := drive(i)
+    }
+    cluster.devicePin[Bits](instanceName, "pinsIn") := pads.map(_.read).asBits
+  }
+}
+
 object SdSpiTopWiring extends DeviceTopWiring {
 
   def wireDevice(

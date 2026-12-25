@@ -828,3 +828,53 @@ device's window, and moves the pointer so that RegIf records the right one.
 | the word address taken as bytes | 8 |
 | RegIf's own overlap check alone | 2 |
 | no window check | 1 |
+
+### 3.3.2 — the GPIO (2026-12-25)
+
+`jop.io.Gpio(width)`, 1 to 32 pins, is JOP's first RegIf device. `RegIfDevice`
+gives such a device HasBusIo from its bus and its register block.
+
+| Word | Register | Access | |
+|---|---|---|---|
+| 0 | `OUT` | RW | the level each driven pin has |
+| 1 | `DIR` | RW | 1 drives the pin; 0 after reset |
+| 2 | `IN` | RO | the pins themselves, two cycles late |
+| 3 | `CHANGED` | W1C | set when a pin changes, either way |
+| 4 | `INT_ENABLE` | RW | which pins interrupt |
+
+- **`IN` is the pad,** so a driven pin proves its own path.
+- **The interrupt is a pulse per change.** Sys keeps a request's flag set
+  while the request is high, so a level would run the handler a second time.
+  A pulse only on the rise of the OR would lose a second pin's change while
+  the first is unread.
+- **A change in the cycle of its own clear is kept.**
+
+**In a design:** `DeviceType.Gpio`, key `gpio`, one parameter, `width`. Its
+ports are `gpio_0..`, each a tri-state of its own, on the board device's
+`IO0..`. The preset `ep4cgx150Gpio` is `ep4cgx150Serial` with 11 pins on the
+DB_FPGA V4's seven-segment display:
+- the display is the board's own load, so nothing plugged into a header can
+  fight a pin the GPIO drives;
+- the pins agree with two independent sources, QMTECH's reference `.qsf` and
+  LiteX's board file;
+- its constraints differ from `ep4cgx150Serial`'s by the 11 pins, and
+  nothing else.
+
+`make -C fpga/qmtech-ep4cgx150-sdram gpio` builds it.
+
+**Proved red** (GpioTest, 9 tests). The first run caught four of six breaks.
+Two survived, and their tests were made stronger:
+- "`IN` reads the output register" passed, because the bench's pads always
+  followed the drive. A driven pin is now also shorted to ground.
+- "a clear beats a change in its own cycle" passed, because the test counted
+  only interrupts. It now slides the change past the clear a cycle at a time
+  and checks `CHANGED`: kept at a lead of 0 to 3, cleared from 4.
+
+| Break | Tests failed |
+|---|---|
+| the interrupt a level | 4 |
+| the interrupt on the OR's rise | 2 |
+| enabling a pin that has already changed does nothing | 1 |
+| `IN` from the output register | 1 (0 before) |
+| a clear beats a change in its cycle | 1 (0 before) |
+| one pin's input lost | 1 |

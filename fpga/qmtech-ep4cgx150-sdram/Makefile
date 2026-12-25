@@ -38,7 +38,7 @@ REV          ?= jop_sdram
 include ../quartus.mk
 
 .PHONY: all full program assert-device \
-        mc-fallback mc-fallback-program generate-mc-fallback \
+        mc-fallback mc-fallback-program generate-mc-fallback gpio gpio-program \
         smp smp-program smp-verify program-smp \
         dbfpga dbfpga-vgadma dbfpga-program generate-dbfpga generate-dbfpga-vgadma \
         sd-native sd-spi program-sd-native program-sd-spi \
@@ -74,6 +74,14 @@ mc-fallback:
 
 mc-fallback-program:
 	$(MAKE) program CFG=ep4cgx150McFallback REV=$(REV)
+
+# The serial design with a GPIO on the DB_FPGA V4's seven-segment display: the
+# first RegIf device, which GpioTest exercises (item 220, step 3.3).
+gpio:
+	$(MAKE) generate build CFG=ep4cgx150Gpio REV=$(REV)
+
+gpio-program:
+	$(MAKE) program CFG=ep4cgx150Gpio REV=$(REV)
 
 #   make smp                 2 cores (the default)
 #   make smp CORES=4

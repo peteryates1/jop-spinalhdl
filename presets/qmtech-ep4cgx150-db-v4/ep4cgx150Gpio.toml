@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150Gpio -- ep4cgx150Serial with a GPIO on the DB_FPGA V4's
+# seven-segment display: IO0-IO7 are segments A-G and DP, IO8-IO10 the digit
+# selects. The GPIO is JOP's first RegIf device (status item 220, step 3.3).
+# The display is the board's own load, so nothing plugged in can fight a pin
+# the GPIO drives, and GpioTest reads each driven pin back through its pad.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[systems.devices.gpio]
+type = "gpio"
+part = "SEVEN_SEG_GPIO"
+width = 11
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

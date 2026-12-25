@@ -907,6 +907,13 @@ object Board {
         "C" -> "J2:28", "D" -> "J2:32",
         "E" -> "J2:34", "F" -> "J2:29",
         "G" -> "J2:25", "DP" -> "J2:30")),
+      // The same eleven pins as a GPIO's: IO0-IO7 are segments A-G and DP,
+      // IO8-IO10 the digit selects. The display is the board's own load, so
+      // nothing plugged in can fight a pin the GPIO drives.
+      BoardDevice("SEVEN_SEG_GPIO", mapping = Map(
+        "IO0" -> "J2:31", "IO1" -> "J2:26", "IO2" -> "J2:28", "IO3" -> "J2:32",
+        "IO4" -> "J2:34", "IO5" -> "J2:29", "IO6" -> "J2:25", "IO7" -> "J2:30",
+        "IO8" -> "J2:35", "IO9" -> "J2:27", "IO10" -> "J2:33")),
       // LEDs (active low) — on J2 (J2_IO36-IO40)
       BoardDevice("LED", mapping = Map(
         "led2" -> "J2:40", "led3" -> "J2:39",

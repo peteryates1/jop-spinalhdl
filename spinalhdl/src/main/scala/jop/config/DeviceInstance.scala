@@ -262,6 +262,20 @@ object DeviceType {
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       ConfigFlash(clkDivInit = int(p, "clkDivInit"))
   }
+
+  /** General-purpose pins, described with RegIf (status item 220, step 3.3).
+    * It asks its board device for IO0 .. IO<width-1>. */
+  case object Gpio extends DeviceType {
+    val key = "gpio"
+    val addrBits: Int = jop.io.Gpio.ADDR_BITS
+    val interruptCount = 1
+    override val parameters = Seq(
+      Number("width", Between(1, 32), Some(8), "the number of pins"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.gpio(p)
+    override def topWiring: Option[DeviceTopWiring] = Some(GpioTopWiring)
+    def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
+      jop.io.Gpio(width = int(p, "width"))
+  }
 }
 
 /**

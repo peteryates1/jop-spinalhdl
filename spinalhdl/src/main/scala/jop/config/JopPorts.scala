@@ -150,6 +150,11 @@ object JopPorts {
     Seq(out1("vga_hs", "HS"), out1("vga_vs", "VS"),
       bus("vga_r", PortDir.Out, "R", 5), bus("vga_g", PortDir.Out, "G", 6), bus("vga_b", PortDir.Out, "B", 5))
 
+  /** The GPIO's pins, `gpio_<i>` on the board device's IO<i>. Each is a
+    * tri-state of its own, since each has its own direction. */
+  def gpio(params: Map[String, Any]): Seq[PortRequest] =
+    (0 until DeviceType.Gpio.int(params, "width")).map(i => PortRequest.bool(s"IO$i", s"gpio_$i", PortDir.InOut))
+
   /** The configuration flash. On Altera, the EPCS's DCLK, nCS, ASDO and
     * DATA0. On Xilinx, only MISO is a user pin (STARTUPE2 drives the clock),
     * and no Xilinx board declares its flash yet, so binding one is refused

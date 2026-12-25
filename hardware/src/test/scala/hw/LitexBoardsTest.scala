@@ -364,6 +364,9 @@ object LitexBoardsTest {
         // (commit 4d9d5859): LiteX counts from DIG_1, ours from DIG_3.
         Seq(pin("SEVEN_SEG.SEL0", "seven_seg_ctl:2"), pin("SEVEN_SEG.SEL1", "seven_seg_ctl:1"),
           pin("SEVEN_SEG.SEL2", "seven_seg_ctl:0")) ++
+        // The same pins as a GPIO's: segments, decimal point, digit selects.
+        (0 to 7).map(i => pin(s"SEVEN_SEG_GPIO.IO$i", s"seven_seg:0[$i]")) ++
+        (0 to 2).map(i => pin(s"SEVEN_SEG_GPIO.IO${8 + i}", s"seven_seg_ctl:${2 - i}")) ++
         // Ours numbers the LEDs LED2-LED6, as the V4 document does; LiteX from 0.
         (2 to 6).map(n => pin(s"LED.led$n", s"user_led:${n - 2}")) ++
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),

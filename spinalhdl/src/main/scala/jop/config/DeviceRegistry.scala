@@ -38,5 +38,5 @@ object DeviceRegistry {
   import DeviceType._
 
   /** JOP's own device types. */
-  val builtin: DeviceRegistry = DeviceRegistry(Seq(Uart, Ethernet, SdNative, SdSpi, VgaDma, VgaText, CfgFlash))
+  val builtin: DeviceRegistry = DeviceRegistry(Seq(Uart, Ethernet, SdNative, SdSpi, VgaDma, VgaText, CfgFlash, Gpio))
 }

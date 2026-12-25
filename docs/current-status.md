@@ -422,7 +422,10 @@ RISC-V repository at its turn.
     a read in the strobe's cycle, and refuses a RAM, a halt, a shared address
     and a register outside the device's window. RegIf 1.12.2's own check
     misses a shared address.
-  - **Next:** 3.3.2, the GPIO.
+  - **3.3.2 done (2026-12-25): the GPIO,** `jop.io.Gpio`, and the preset
+    `ep4cgx150Gpio`, which puts one on the DB_FPGA V4's seven-segment
+    display. Each pin has its own direction and reads back through its pad.
+  - **Next:** 3.3.3, the Java and SVD generators.
 
 **[Full journal →](status/item-220.md)**
 
