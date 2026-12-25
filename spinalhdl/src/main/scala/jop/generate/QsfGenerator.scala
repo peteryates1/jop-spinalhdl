@@ -7,7 +7,7 @@ package jop.generate
 
 import jop.config._
 import hw._
-import hw.binding.PinBinding
+import hw.binding.{PinBinding, Qsf}
 
 /**
  * Quartus .qsf Pin Assignment Generator
@@ -40,49 +40,18 @@ object QsfGenerator {
     PinResolver.bindings(config).map(b => PinAssignment(b.ball, b.port))
   }
 
-  /** Quartus wants `PIN_A5`; board data does not always say so.
-    *
-    * Altera board entries are written both ways -- `PIN_B14` on the EP4CGX150,
-    * bare `A5` on the A-E115FB -- because the Xilinx and Lattice boards in the
-    * same table legitimately use bare names and the convention blurred. A bare
-    * name is not rejected by Quartus: `set_location_assignment A5` names a
-    * different KIND of location, so the pin silently goes unassigned and the
-    * fitter places the port wherever it likes. Normalised here, in the only
-    * generator that emits .qsf, so the data cannot get it wrong. */
-  private def pinName(p: String): String =
-    if (p.startsWith("PIN_")) p else s"PIN_$p"
+  /** Format pin assignments as Quartus TCL (hw.binding.Qsf.pinLines; status
+    * item 216, step 4.4): one location per record, `PIN_` normalised, and a
+    * record with a board's pull refused -- no Altera board asks for one and
+    * this renders none. */
+  def toQsf(pins: Seq[PinBinding]): String = Qsf.pinLines(pins)
 
-  /** Format pin assignments as Quartus TCL.
-    *
-    * Refuses a record with a pull: no Altera board asks for one and this
-    * renders none (hw.PortPull), so dropping it would leave floating the
-    * input a board asked to pull. */
-  def toQsf(pins: Seq[PinBinding]): String = {
-    pins.find(_.pull.isDefined).foreach { b =>
-      throw new IllegalArgumentException(
-        s"${b.port} asks for a ${b.pull.get} pull, and QsfGenerator renders no pull")
-    }
-    pins.map(b => s"set_location_assignment ${pinName(b.ball)} -to ${b.port}").mkString("\n")
-  }
-
-  /** Per-port I/O standards, for boards where one default is wrong.
-    *
-    * The A-E115FB is the case that needed it: its clock, reset and LEDs sit in
-    * banks shared with the 1.8 V DDR2 interface while the CH340 is 3.3 V, so a
-    * single board-wide default cannot describe it. Keyed by port name; a bare
-    * name covers a bus, so `led` applies to `led[0]`..`led[3]`. */
-  def toIoStandards(pins: Seq[PinBinding]): String = {
-    // Only the ports a board states a standard for: the rest take the
-    // device-wide one (globalAssignments, QuartusProject), which is the FPGA
-    // board's default. The record's standard is the lookup the XDC and LPF
-    // use too, including the fallback that gives a reset port the board's
-    // "reset" entry whatever the design calls it (PinResolver.explicitIoStandard).
-    pins.flatMap { b =>
-      b.ioStandard.map { std =>
-        s"""set_instance_assignment -name IO_STANDARD "${std.quartusName}" -to ${b.port}"""
-      }
-    }.mkString("\n")
-  }
+  /** Per-port I/O standards, for boards where one default is wrong
+    * (hw.binding.Qsf.ioStandardLines). The A-E115FB is the case that needed
+    * it: its clock, reset and LEDs sit in banks shared with the 1.8 V DDR2
+    * interface while the CH340 is 3.3 V, so a single board-wide default cannot
+    * describe it. The rest take the device-wide one (globalAssignments). */
+  def toIoStandards(pins: Seq[PinBinding]): String = Qsf.ioStandardLines(pins)
 
   /** GMII/MII receive inputs, captured in the I/O element.
     *
@@ -106,20 +75,11 @@ object QsfGenerator {
     inputRegisters(JopConstraints.qsfInputRegisters(config, pins))
 
   /** Each port's input flop in its I/O element: FAST_INPUT_REGISTER. */
-  def inputRegisters(ports: Seq[String]): String =
-    ports.map(p => s"set_instance_assignment -name FAST_INPUT_REGISTER ON -to $p").mkString("\n")
+  def inputRegisters(ports: Seq[String]): String = Qsf.inputRegisterLines(ports)
 
   /** Generate global assignments (FAMILY, DEVICE, TOP_LEVEL_ENTITY) */
-  def globalAssignments(config: BoardDesign): String = {
-    val fpga = config.fpga
-    val family = fpga.family.quartusFamilyName
-    Seq(
-      s"""set_global_assignment -name FAMILY "$family"""",
-      s"set_global_assignment -name DEVICE ${fpga.name}",
-      s"set_global_assignment -name TOP_LEVEL_ENTITY ${config.entityName}",
-      s"""set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "${deviceIoStandard(config).quartusName}""""
-    ).mkString("\n")
-  }
+  def globalAssignments(config: BoardDesign): String =
+    Qsf.globalAssignments(config.fpga, config.entityName, deviceIoStandard(config))
 
   /** Quartus's device-wide I/O standard: the FPGA board's default, which a
     * per-port standard overrides (status item 104). */

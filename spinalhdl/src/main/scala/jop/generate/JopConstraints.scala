@@ -7,7 +7,7 @@ package jop.generate
 
 import jop.config._
 import hw._
-import hw.binding.{PinBinding, PinKind, XdcBlock, XdcLine}
+import hw.binding.{PinBinding, XdcLine}
 import hw.binding.XdcLine._
 
 /**
@@ -20,9 +20,16 @@ import hw.binding.XdcLine._
  */
 object JopConstraints {
 
-  /** The Vivado blocks: the SDRAM's packing after its pins, then each Ethernet
-    * mode's timing after the peripherals'. */
-  def xdcBlocks(config: BoardDesign, pins: Seq[PinBinding]): Seq[XdcBlock] = {
+  /** The SDR SDRAM's I/O-block packing, after its pins. Inlined rather than
+    * `source`d: two lines that depend only on signal naming. It was a COMMENT
+    * once, so a generated file adopted as-is would silently have lost IOB
+    * packing. */
+  val sdramPacking: Seq[XdcLine] = Seq(Blank,
+    Comment("SDR SDRAM I/O block packing (deterministic timing)"),
+    IoRegister("sdram_DQ[*]"), IoRegister("sdram_DQM[*]"), Blank)
+
+  /** Each Ethernet mode's Vivado timing, after the peripherals' pins. */
+  def ethernetTiming(config: BoardDesign): Seq[XdcLine] = {
     // A PHY clock waiver used to be a preset flag; it follows from the pin now
     // (status item 208). A preset still carrying one is refused.
     config.devices.values.filter(_.deviceType == DeviceType.Ethernet).foreach { eth =>
@@ -30,15 +37,7 @@ object JopConstraints {
         require(!eth.params.contains(flag), s"${config.designName}: Ethernet parameter '$flag' is gone -- " +
           "the waiver now follows from the pin (status item 208); remove it from the preset")
     }
-    val sdram =
-      if (!pins.exists(b => b.kind == PinKind.Sdram || b.kind == PinKind.SdramClock)) Nil
-      // Inlined rather than `source`d: two lines that depend only on signal
-      // naming. It was a COMMENT once, so a generated file adopted as-is would
-      // silently have lost IOB packing.
-      else Seq(XdcBlock(PinKind.Sdram, Seq(Blank,
-        Comment("SDR SDRAM I/O block packing (deterministic timing)"),
-        IoRegister("sdram_DQ[*]"), IoRegister("sdram_DQM[*]"), Blank)))
-    sdram ++ ethernet(config).map(XdcBlock(PinKind.Device, _))
+    ethernet(config).flatten
   }
 
   private def param(d: DeviceInstance, key: String) = d.params.getOrElse(key, false) == true

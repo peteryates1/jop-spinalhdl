@@ -377,6 +377,38 @@ Differential pairs (the Atari top's TMDS) wait for step 5, which needs them.
 - Every constraint snapshot is byte-identical, PhyClockPinTest still passes,
   and no RTL changed.
 
+**4.4, done 2026-12-25: the renderers are generic.** The owner chose that
+each file's layout is JOP's: the sections, their comments, their order and
+the SDRAM's grouping.
+- **The generic renderers in `hw.binding`:**
+  - `Xdc.render(header, sections, assembly, fpga, design)`, which adds the
+    boards' pulls and the configuration settings;
+  - `Lpf.render(header, timing, sections, ...)`;
+  - `Qsf`: the pin lines with the `PIN_` normalisation and the pull
+    refusal, the per-port standards, the input registers and the global
+    assignments.
+
+  Each knows its tool's syntax and no design's port names.
+- **`Board.configVoltage`** is each Xilinx FPGA board's configuration bank,
+  3.3 V on all four (i9+, Alchitry Au V2, Wukong, XC7A100T core board).
+  CFGBVS follows from it: VCCO at 2.5 V or more, GND below. A board that
+  states none is refused.
+- **JOP's side:**
+  - `XdcGenerator.sections` and `LpfGenerator.sections` are JOP's layouts;
+    each `generate` renders them through the generic renderer.
+  - `QsfGenerator` delegates to `Qsf`, and `QuartusProject` stays JOP's.
+  - `JopConstraints` hands over its lines (`sdramPacking`,
+    `ethernetTiming`), and `XdcBlock` is gone.
+- **`hw.binding.RenderersTest`** holds each renderer with records no JOP
+  design makes. It was red with CFGBVS fixed to VCCO.
+- **Every constraint snapshot is byte-identical**, and the RTL is identical
+  on all 63 tops.
+
+**Step 4 is done.** Step 5 is the Atari 800's Wukong top on the generic
+layer, through an sbt `ProjectRef` or `publishLocal`, its generated XDC
+compared with its hand-written one. It needs that project, and differential
+pairs (TMDS_33).
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from

@@ -178,7 +178,12 @@ case class Board(
     * ports the generated constraints actually place. */
   portPulls: Map[String, PortPull] = Map.empty,
   /** Every clock this board offers the FPGA -- see `BoardClock`. */
-  clocks: Seq[BoardClock] = Seq.empty
+  clocks: Seq[BoardClock] = Seq.empty,
+  /** The voltage of the FPGA's configuration bank (bank 0), which Vivado
+    * needs as CFGBVS and CONFIG_VOLTAGE: VCCO for 2.5 or 3.3 V, GND below
+    * (status item 216, step 4.4). Stated by each Xilinx FPGA board; until
+    * then every generated XDC said 3.3, whatever the board. */
+  configVoltage: Option[BigDecimal] = None
 ) {
   require(clocks.map(_.name).distinct.size == clocks.size,
     s"Board '$name' names two clocks alike: ${clocks.map(_.name).mkString(", ")}")
@@ -452,6 +457,7 @@ object Board {
   def ColorlightI9Plus = Board(
     name = "colorlight-i9plus",
     fpga = Some(FpgaDevice.XC7A50T),
+    configVoltage = Some(BigDecimal("3.3")),
     // The designs on it define their PLL from CLK25M, and clk_wiz
     // builds it (JopConfig.xilinxSdrPll, status item 173).
     connectors = Map("SODIMM" -> ColorlightSodimm.SodimmI9Plus),
@@ -558,6 +564,7 @@ object Board {
     // -2: what its flows build and the two docs with build results say (ddr3-gc-hang.md,
     // artix7-core-estimates.md). There is no board doc, and the chip marking is unread.
     fpga = Some(FpgaDevice.XC7A35T.withGrade(2)),
+    configVoltage = Some(BigDecimal("3.3")),
     // Its designs define their PLL from CLK100M and clk_wiz builds
     // it (JopConfig.migPll, status item 173).
     ddr3HasCs = true,
@@ -711,6 +718,7 @@ object Board {
   def WukongXC7A100T = Board(
     name = "qmtech-wukong-xc7a100t",
     fpga = Some(FpgaDevice.XC7A100T.withGrade(2)),   // -2: docs/boards/qmtech-wukong-board.md
+    configVoltage = Some(BigDecimal("3.3")),
     // Each design defines its PLL from CLK50M -- the SDR, DDR3 and
     // BRAM ones, and both halves of the dual -- and clk_wiz builds it (status
     // item 173). Until 2026-11-02 three hand-made IPs with incompatible ports
@@ -803,6 +811,7 @@ object Board {
   def QmtechXC7A100T = Board(
     name = "qmtech-xc7a100t",
     fpga = Some(FpgaDevice.XC7A100T.withGrade(2)),   // -2: docs/boards/qmtech-xc7a100t-board.md
+    configVoltage = Some(BigDecimal("3.3")),
     // Its designs define their PLL from CLK50M and clk_wiz builds
     // it (JopConfig.migPll, status item 173).
     clocks = Seq(BoardClock("CLK50M", 50 MHz, "U22")),

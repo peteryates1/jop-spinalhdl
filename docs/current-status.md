@@ -426,6 +426,10 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      a request (`hw.binding.Request`, with JOP's naming in
      `jop.config.JopPorts`), except the vendor DRAM interfaces.
      `verilogPins`, `topPins` and `sdramPinMap` are gone.
+   - step 4: the timing model and the XDC, LPF and QSF renderers are in
+     `hw.binding`; JOP supplies its layouts and its timing as data.
+
+   Step 5, the Atari top on the generic layer, is next.
 4. **The generators move** out of `jop.*` and take the binding's records,
    not `DeviceType`. Every snapshot stays byte-identical.
 5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay

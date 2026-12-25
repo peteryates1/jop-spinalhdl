@@ -13,7 +13,7 @@ import hw.{ClockCapablePins, FpgaDevice}
  * 4.3). The design supplies them in order, so the file says what it meant,
  * and the renderer adds no words of its own.
  *
- * A block of them sits after one pin section of the XDC (`XdcBlock`): the
+ * A design places them in the sections of its XDC (`XdcSection`): JOP puts the
  * SDRAM's packing after the SDRAM's pins, an Ethernet PHY's timing after the
  * peripherals'.
  */
@@ -71,6 +71,3 @@ object XdcLine {
           s"set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets ${port}_IBUF]\n"
     }.mkString
 }
-
-/** Lines placed right after the XDC's pin section for records of `after`. */
-case class XdcBlock(after: PinKind, lines: Seq[XdcLine])
