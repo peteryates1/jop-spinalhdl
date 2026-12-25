@@ -10,18 +10,19 @@
 # Source: https://github.com/litex-hub/litex-boards
 # Commit: a32bc4da10e4eaf23ca2434d95d466533dfa0131
 #
-# Boards (file under litex_boards/: facts kept; left out, by name and by rule):
-#   qmtech_ep4cgx150 (platforms/qmtech_ep4cgx150.py): 157 kept; 1 left out by name
-#   qmtech_artix7_fgg676 (platforms/qmtech_artix7_fgg676.py): 113 kept; 4 left out by name
-#   qmtech_daughterboard (extensions/qmtech.py): 85 kept; 5 left out by name
-#   qmtech_rp2040_daughterboard (extensions/qmtech.py): 70 kept; 24 left out by name
-#   qmtech_wukong (platforms/qmtech_wukong.py): 58 kept; 12 left out by name
-#   colorlight_i5 (platforms/colorlight_i5.py): 84 kept; 15 left out by name
-#   colorlight_i9plus (platforms/colorlight_i9plus.py): 187 kept; 5 left out by name, 95 connector entries not FPGA pins
-#   alchitry_au_v2 (platforms/alchitry_au_v2.py): 13 kept; 4 left out by name
-#   trenz_max1000 (platforms/trenz_max1000.py): 50 kept; 4 left out by name
-#   sitlinv_a_e115fb (platforms/sitlinv_a_e115fb.py): 9 kept; 2 left out by name
-# The script names each left-out entry and why.
+# Boards (file under litex_boards/): facts kept; entries left out by name (each
+# a resource, subsignal, bit, connector, connector pin or clock) and by rule:
+#   qmtech_ep4cgx150 (platforms/qmtech_ep4cgx150.py): 157 facts kept; 1 entry left out by name
+#   qmtech_artix7_fgg676 (platforms/qmtech_artix7_fgg676.py): 113 facts kept; 4 entries left out by name
+#   qmtech_daughterboard (extensions/qmtech.py): 85 facts kept; 5 entries left out by name
+#   qmtech_rp2040_daughterboard (extensions/qmtech.py): 70 facts kept; 24 entries left out by name
+#   qmtech_wukong (platforms/qmtech_wukong.py): 58 facts kept; 12 entries left out by name
+#   colorlight_i5 (platforms/colorlight_i5.py): 84 facts kept; 15 entries left out by name
+#   colorlight_i9plus (platforms/colorlight_i9plus.py): 187 facts kept; 5 entries left out by name; 95 connector entries that are not FPGA pins
+#   alchitry_au_v2 (platforms/alchitry_au_v2.py): 13 facts kept; 4 entries left out by name
+#   trenz_max1000 (platforms/trenz_max1000.py): 50 facts kept; 4 entries left out by name
+#   sitlinv_a_e115fb (platforms/sitlinv_a_e115fb.py): 9 facts kept; 2 entries left out by name
+# The script names each entry left out by name, and why.
 #
 # Columns: board, kind, key, value. kind `pin`: an IO resource as LiteX names
 # it -- name:number, then :subsignal, then [bit] for a bus -- and its FPGA ball

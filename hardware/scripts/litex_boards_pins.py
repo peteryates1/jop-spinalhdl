@@ -461,13 +461,16 @@ def main():
         "# Source: https://github.com/litex-hub/litex-boards",
         f"# Commit: {commit}",
         "#",
-        "# Boards (file under litex_boards/: facts kept; left out, by name and by rule):",
+        "# Boards (file under litex_boards/): facts kept; entries left out by name (each",
+        "# a resource, subsignal, bit, connector, connector pin or clock) and by rule:",
     ]
     for src, kept, rule_dropped in notes:
-        rule = f", {rule_dropped} connector entries not FPGA pins" if rule_dropped else ""
-        lines.append(f"#   {src['board']} ({src['file']}): {kept} kept; {len(src['drop'])} left out by name{rule}")
+        n = len(src["drop"])
+        rule = f"; {rule_dropped} connector entries that are not FPGA pins" if rule_dropped else ""
+        lines.append(f"#   {src['board']} ({src['file']}): {kept} facts kept; "
+                     f"{n} {'entry' if n == 1 else 'entries'} left out by name{rule}")
     lines += [
-        "# The script names each left-out entry and why.",
+        "# The script names each entry left out by name, and why.",
         "#",
         "# Columns: board, kind, key, value. kind `pin`: an IO resource as LiteX names",
         "# it -- name:number, then :subsignal, then [bit] for a bus -- and its FPGA ball",
