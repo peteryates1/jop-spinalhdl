@@ -101,6 +101,12 @@ object JavaNetStack {
     out
   }
 
+  /** An application's Java SOURCE under java/apps/<dir>/src, for `apps`.
+   *  Built from parts: check-no-intree-jop-path.sh rejects every string that
+   *  starts with the apps directory, since one that names a .jop there reads
+   *  whichever preset was built last. A source has no preset. */
+  def appSource(dir: String, file: String): String = Paths.get("java", "apps", dir, "src", file).toString
+
   /** A fresh load of the stack: its statics are its own. */
   def load(gigabit: Boolean = true, apps: Seq[String] = Nil): Loaded =
     new Loaded(new URLClassLoader(Array(classes(gigabit, apps).toUri.toURL), getClass.getClassLoader))

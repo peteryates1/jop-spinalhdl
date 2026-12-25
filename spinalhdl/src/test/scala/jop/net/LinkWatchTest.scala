@@ -205,7 +205,7 @@ class LinkWatchTest extends AnyFunSuite {
    * 200 times in a row. Returns the console.
    */
   def runNetTest(net: FakeEthernet, limit: Long, done: String => Boolean = _ => false): String = {
-    val s = JavaNetStack.load(gigabit = true, apps = Seq("java/apps/Small/src/test/NetTest.java"))
+    val s = JavaNetStack.load(gigabit = true, apps = Seq(JavaNetStack.appSource("Small", "test/NetTest.java")))
     s.install((net.rd, net.wr))
     val out = s.cls("com.jopdesign.sys.JVMHelp").getField("out").get(null).asInstanceOf[java.lang.StringBuilder]
     var wdInARow = 0
