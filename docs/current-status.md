@@ -415,7 +415,14 @@ RISC-V repository at its turn.
   - **The preset files are grouped by assembly** (owner, 2026-12-25):
     `presets/<assembly>/<name>.toml`, names flat. A test holds each file to
     its own assembly's folder.
-  - **Next:** 3.3, RegIf on JOP's I/O bus.
+- **Step 3.3 underway: RegIf on JOP's I/O bus**, in four parts: the bus
+  adapter, a GPIO as the first RegIf device, the Java and SVD generators, and
+  the JopSim model, differential and board run.
+  - **3.3.1 done (2026-12-25): the adapter,** `JopIoBusInterface`. It answers
+    a read in the strobe's cycle, and refuses a RAM, a halt, a shared address
+    and a register outside the device's window. RegIf 1.12.2's own check
+    misses a shared address.
+  - **Next:** 3.3.2, the GPIO.
 
 **[Full journal →](status/item-220.md)**
 

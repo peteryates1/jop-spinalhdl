@@ -778,3 +778,53 @@ A preset's name stays flat:
 normalised RTL of all 63 tops and the generated sources of 63 designs. The
 `jop.config` suites passed (675 tests). CI's unit job (42 + 1,379) and the
 build guards passed. `make cold-check` was clean: 13 flows in 3m40s.
+
+## Step 3.3 — RegIf on JOP's I/O bus
+
+**The plan (2026-12-25)**, in four parts:
+1. **The bus adapter:** `JopIoBusInterface`, a RegIf `BusIf` for one device's
+   window on JOP's I/O bus.
+2. **The first RegIf device, a GPIO.** The design allowed a GPIO or a timer.
+   - A GPIO uses what a timer does not: pins, a parameter and a
+     read-modify-clear register.
+   - Each pin reads back through its own pad, so a board proves the pins
+     with nothing plugged in.
+   - Its output does not depend on time, so JopSim and the RTL can be
+     compared line for line.
+   - Step 3.6's RISC-V system needs one for its LEDs.
+3. **The generators:** the Java driver (a HardwareObject, beside
+   `Const.java`) and an SVD file, both from the RegIf description.
+4. **Running it:** the JopSim model, the JopSim-vs-RTL differential, and a
+   board.
+
+### 3.3.1 — the bus adapter (2026-12-25)
+
+`jop.io.JopIoBus` is HasBusIo's signals as one bundle, and
+`JopIoBusInterface(bus)` is RegIf on it.
+- **A read is answered in the strobe's own cycle.** RegIf's read data and its
+  error flag are wires here. The controller takes the answer once and never
+  asks again (item 68).
+- **Read data follows the address alone,** as JOP's other devices' do. The
+  strobe gates only the effects: a FIFO's pop, a read-clears field.
+- **Word w is RegIf's byte 4w.** There are no byte strobes: JOP writes whole
+  words.
+- **What the bus cannot carry is refused at elaboration:** a RAM (its data
+  come a cycle late) and a halt (there is no wait state).
+
+**A fault in RegIf** (spinal.lib 1.12.2): `createReg` records its running
+pointer, `attachAddr(regPtr)`, not the address it is given.
+- Two registers at one address pass its overlap check.
+- Two `createReg` calls at different addresses are refused as one.
+
+The adapter keeps its own claim on each word, refuses a register outside the
+device's window, and moves the pointer so that RegIf records the right one.
+
+**Proved red**, one break at a time in the adapter (13 tests):
+
+| Break | Tests failed |
+|---|---|
+| read data registered, as RegIf's APB adapter has it | 6 |
+| effects not gated by the strobe | 2 |
+| the word address taken as bytes | 8 |
+| RegIf's own overlap check alone | 2 |
+| no window check | 1 |
