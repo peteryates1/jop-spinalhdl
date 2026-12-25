@@ -583,7 +583,7 @@ minute or two ([item 214](../status/item-214.md)).
 
   | case | the link held down by | Wukong, 1000M | i9+, 100M |
   |---|---|---|---|
-  | normal: production NetTest | -- | 3 of 3: 11, 18, 19 ms | 3 of 3: 29, 31, 33 ms |
+  | normal: production NetTest | -- | 4 of 4: 11, 17, 18, 19 ms | 4 of 4: 29, 29, 31, 33 ms |
   | late: `init()` reports `Link DOWN`, NetTest waits | a stack copy whose `init()` powers the PHY down in place of its restart, and releases it as it returns | 3 of 3: 518-519 ms | 3 of 3: 538 ms |
   | drop and return | a NetTest copy, 10 s after `Ready`, for 15 s | 2 of 2: 514, 520 ms | 2 of 2: 534, 538 ms |
   | eight drops and returns in one boot | the same, 12 s each, with the PHY's own link bit read beside the watch | 8 of 8: 513-522 ms | 8 of 8: 532-539 ms |
