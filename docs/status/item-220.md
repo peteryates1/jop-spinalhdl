@@ -464,3 +464,94 @@ the directory of `cores=4 mhz=90`.
 - No caller changed name: every Makefile, script and CI step already
   passes switches in this order.
 - CI's unit job passed with 42 + 1,364 tests, and the build guards passed.
+
+### Step 3.2.2: the TOML reader and writer -- the plan (2026-12-25)
+
+`ConfigToml` turns a `JopConfig` into TOML and back, by the classes' own
+shape. It reads each case class's constructor through Scala reflection:
+- each field by name; an absent one takes the class's default, and the
+  writer leaves out a value equal to it;
+- an unknown key, or a value of the wrong type, is refused, naming its
+  path.
+
+Values that are not plain data are written by name:
+- the assembly (`SystemAssembly.named`) and the MIG profile;
+- the jump table (`simulation`, `serial`, `flash`);
+- the enumerations (`BootMode`, `ArbiterType`, `PllRole`, `MemoryStyle`,
+  `MonitorConfig`).
+
+Two kinds of value need care:
+- **Clocks** are written as `"80 MHz"`, or as exact hertz where the value
+  is not a whole number of megahertz.
+- **A device** is a table of its type's key, its board part, and its
+  parameters, typed by its `DeviceParam`s.
+
+**Two traps the round trip must not hide:**
+- **Map order.** A Scala `Map` of up to four entries iterates in insertion
+  order, and JOP's port, pin and I/O-address order follows the device map's.
+  So the writer keeps each map's order, and the reader inserts in the
+  file's order (tomlj's key set is unordered; the reader sorts by input
+  position, as `UnitsFile` does).
+- **Number representation.** `BigDecimal(100)` and `BigDecimal(100.0)` are
+  equal but print differently, and generators print PLL frequencies. So a
+  number is written as it prints, and read back to the same form.
+
+**Guard:** for every preset, `read(write(c)) == c` and the two print the
+same (`toString`). Printing the same checks map order and number
+representation, which `==` does not. Refusals are tested by name.
+
+### Step 3.2.2: done (2026-12-25)
+
+**`ConfigToml.write` and `ConfigToml.read`** turn a `JopConfig` into TOML
+and back.
+
+**Not by Scala reflection, as the plan had it.** scala-reflect fails on its
+first look at any type in package `spinal.core`, and `HertzNumber`, which
+two fields hold, lives there.
+- Opening that package object, it asserts ("assertion failed: Bool"): the
+  package object has a member that clashes with class `Bool`.
+- Only later calls succeed, on a half-built table: in the first test run,
+  the round trip failed and the next test passed.
+
+So each configuration class is described in `ConfigToml.specs`, a field's
+name and kind to a line:
+- `JopConfig`, `JopSystem`, `JopCoreConfig`, `JopMemoryConfig`,
+  `PllDefinition`, `PllOutput`, `InterconnectConfig`, `WatchdogConfig`;
+- defaults and construction come through plain Java reflection, which reads
+  no Scala signatures.
+
+A test holds each description to its class: the names
+`productElementNames` gives, and every constructor parameter's type with
+its type arguments. A field added, renamed or retyped fails it, naming the
+class. That is the trade against the plan: a new field needs its line, and
+a test says so.
+
+**The format.**
+- A system is a `[[systems]]` section.
+- Its core and memory configurations, and each device, are sections.
+- A PLL's outputs are one inline table a line.
+- Maps of scalars (`bytecodes`) are inline.
+- A clock is `"80 MHz"` where SpinalHDL's `80 MHz` makes exactly that value,
+  else exact hertz (`"91675834 Hz"`).
+- A number keeps its scale (`mhz = 100.0`, the MIG input, a Double).
+- `wukongSdram` is 30 lines.
+
+**Tests (`ConfigTomlTest`, 10).**
+- Every one of the 56 presets survives the round trip. The result is equal,
+  prints the same, and writes the same text back.
+- The writer gives only non-default fields. A device is its type, its board
+  part and its parameters. A clock that is not whole megahertz is written in
+  hertz.
+- Refused, each by its path: an unknown key at any depth, a wrong type, an
+  unknown enumeration name, assembly or device type, a bad device
+  parameter, a missing required field, a broken file.
+- Before `ConfigToml` existed, the suite failed to compile.
+- PROVED RED by four perturbations, each reverted. The first three are the
+  cases `==` misses, and only the printed comparison caught them:
+  - keys read alphabetically, not in file order: "ep4cgx150DbFull: equal,
+    but printed differently";
+  - decimals written without their scale: `wukongAuMatch`;
+  - every whole clock written as MHz: `wukongDdr3Smp`;
+  - a field dropped from a description: "JopMemoryConfig: described ...".
+
+The `jop.config` suites passed: 670 tests.

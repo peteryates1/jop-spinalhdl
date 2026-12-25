@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 done (open device types, typed parameters); 3.2.1 done (preset arguments are named switches); 3.2.2, the TOML reader and writer, is next.**
+1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 done (open device types, typed parameters); 3.2.1 done (named switches); 3.2.2 done (the TOML reader and writer); 3.2.3, `presets/wukongSdram.toml`, is next.**
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -397,7 +397,12 @@ RISC-V repository at its turn.
     The positional form is refused, with its translation. The Makefiles,
     scripts and docs moved, and build directories follow
     (`build/wukongSmp-cores4`).
-  - **Next:** 3.2.2, the TOML reader and writer.
+  - **3.2.2 done (2026-12-25):** `ConfigToml` writes and reads a
+    configuration. Every preset survives the round trip, equal and printing
+    the same, so map order and number forms survive. Each configuration
+    class is described field by field, held to its class by a test. Scala
+    reflection fails on `spinal.core`.
+  - **Next:** 3.2.3, `presets/wukongSdram.toml`: the "done when".
 
 **[Full journal →](status/item-220.md)**
 
