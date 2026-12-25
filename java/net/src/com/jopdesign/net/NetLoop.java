@@ -18,10 +18,11 @@ import com.jopdesign.sys.Native;
  * The link is watched from init() on (status item 217). init() reports what
  * EthDriver.init found, "Link UP 1000M" or "Link DOWN", and poll() asks the
  * PHY every LINK_POLL_US and reports each change the same way. With
- * NetConfig.useDhcp, a link that comes up starts DHCP and one that goes down
- * stops it: the lease goes with the link, NetConfig.ip is 0 until a new one.
- * The link can come up at any time, so an application waits for it as for
- * a lease, by polling; linkUp says where the stack is.
+ * NetConfig.useDhcp, a link that comes up starts DHCP -- a look later, once
+ * it carries frames -- and one that goes down stops it: the lease goes with
+ * the link, NetConfig.ip is 0 until a new one. The link can come up at any
+ * time, so an application waits for it as for a lease, by polling; linkUp
+ * says where the stack is.
  *
  * Usage:
  *   NetLoop.init();
@@ -44,6 +45,16 @@ public class NetLoop {
 
 	/** When poll() next asks, by IO_US_CNT. */
 	private static int linkDue = 0;
+
+	/**
+	 * The link was seen up at the last look, and DHCP waits for the next. A
+	 * link that has just come up carries nothing for a while: a DHCP exchange
+	 * begun up to 162 ms after the PHY's own link bit rose went unanswered on
+	 * the Wukong, and 29 ms after on the Colorlight i9+; from 309 and 94 ms
+	 * on, it was answered (2026-12-25). DISCOVER then waited out its 4 s
+	 * retransmission. One look puts it 0.5 to 1 s after the link came up.
+	 */
+	private static boolean linkSettling = false;
 
 	/** Hex chars for debug output. */
 	private static char[] hex = {'0','1','2','3','4','5','6','7',
@@ -90,9 +101,14 @@ public class NetLoop {
 		linkUp = up;
 		linkDue = Native.rd(Const.IO_US_CNT) + LINK_POLL_US;
 
-		// Report it; with DHCP, discover -- or, with no link, wait for one
-		// with no address (DHCP.stop), not the static default
-		linkChanged(up);
+		// Report it; with DHCP, discover at once -- EthDriver.init waits 1.75 s
+		// after the link comes up -- or, with no link, wait for one with no
+		// address (DHCP.stop), not the static default
+		reportLink(up);
+		if (NetConfig.useDhcp) {
+			if (up) DHCP.start();
+			else DHCP.stop();
+		}
 
 		return up;
 	}
@@ -149,6 +165,10 @@ public class NetLoop {
 	 * the second read gives the link as it is. A read that fails is no link:
 	 * -1, the controller's timeout, as in EthDriver.init, and 0xFFFF, a PHY
 	 * no longer answering (the MDIO line pulled high). So is no PHY.
+	 *
+	 * A change is reported. With DHCP, a link that goes down stops it, and
+	 * one that comes up starts it at the next look, if it is still up
+	 * (linkSettling).
 	 */
 	private static void watchLink(int now) {
 		linkDue = now + LINK_POLL_US;
@@ -157,25 +177,23 @@ public class NetLoop {
 		boolean up = bmsr != -1 && bmsr != 0xFFFF && (bmsr & (1 << 2)) != 0;
 		if (up != linkUp) {
 			linkUp = up;
-			linkChanged(up);
+			linkSettling = up;
+			reportLink(up);
+			if (!up && NetConfig.useDhcp) DHCP.stop();
+		} else if (linkSettling) {
+			linkSettling = false;
+			if (NetConfig.useDhcp) DHCP.start();
 		}
 	}
 
-	/**
-	 * Report the link, "Link UP 1000M" or "Link DOWN", and act on it: with
-	 * DHCP, a link starts discovery and no link stops it.
-	 */
-	private static void linkChanged(boolean up) {
+	/** Print the link: "Link UP 1000M" or "Link DOWN". */
+	private static void reportLink(boolean up) {
 		if (up) {
 			JVMHelp.wr("Link UP ");
 			wrDec(EthDriver.getLinkSpeed());
 			JVMHelp.wr("M\n");
 		} else {
 			JVMHelp.wr("Link DOWN\n");
-		}
-		if (NetConfig.useDhcp) {
-			if (up) DHCP.start();
-			else DHCP.stop();
 		}
 	}
 

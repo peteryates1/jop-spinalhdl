@@ -29,11 +29,14 @@ import jop.io.{MacRegs, MdioRegs}
  *
  * The MAC delivers what the server sends `serverUs` later. Frames sent while
  * the link is down are recorded and go nowhere; so does a reply whose link is
- * down when it arrives.
+ * down when it arrives. So do frames sent in the link's first `deadUs`: on the
+ * Wukong (RTL8211EG, 1000M), a DHCP exchange begun 88-162 ms after the PHY's
+ * own link bit rose got no answer, and one begun 309-384 ms after it did, with
+ * no receive error or drop in the MAC (2026-12-25, eight cycles).
  */
 class FakeEthernet(cableFrom: Long = 0L, cableOut: Seq[(Long, Long)] = Nil,
                    anUs: Long = 1500000L, readyUs: Long = 100000L,
-                   clockReadUs: Long = 50L, serverUs: Long = 1000L) {
+                   clockReadUs: Long = 50L, serverUs: Long = 1000L, deadUs: Long = 250000L) {
   import JavaNetStack._
   import FakeEthernet._
 
@@ -74,6 +77,9 @@ class FakeEthernet(cableFrom: Long = 0L, cableOut: Seq[(Long, Long)] = Nil,
   /** The link as it is at t: what the PHY knows, not what BMSR says. */
   def linkAt(t: Long): Boolean =
     anStart >= 0 && !inReset && cableAt(t) && speedOffered != 0 && t - math.max(anStart, cableSince(t)) >= anUs
+
+  /** The link at t carries frames: up, and for `deadUs` already. */
+  def carriesAt(t: Long): Boolean = linkAt(t) && t - math.max(anStart, cableSince(t)) >= anUs + deadUs
 
   /** When the link next comes up at or after t, with nothing written to the PHY meanwhile. */
   def linkUpFrom(t: Long): Long = {
@@ -168,9 +174,8 @@ class FakeEthernet(cableFrom: Long = 0L, cableOut: Seq[(Long, Long)] = Nil,
         if (txWords.size == (bytes + 3) / 4) {
           val f = Array.tabulate(bytes)(i => (txWords(i / 4) >>> (8 * (i % 4))).toByte)
           txBits = -1
-          val up = linkAt(now)
-          sent += Sent(now, f, up)
-          if (up) server.handle(f).foreach(r => rx.enqueue((now + serverUs, r)))
+          sent += Sent(now, f, linkAt(now))
+          if (carriesAt(now)) server.handle(f).foreach(r => rx.enqueue((now + serverUs, r)))
         }
       }
     }

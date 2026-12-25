@@ -21,7 +21,8 @@ import java.lang.reflect.InvocationTargetException
  * link follows a cable, the MAC, a DHCP server, and a microsecond clock that
  * moves only when the stack touches I/O. FakeEthernet's PHY starts
  * autonegotiating when init restarts it, about 0.22 s after power-on, and
- * links 1.5 s after that or after the cable's return.
+ * links 1.5 s after that or after the cable's return. Its link carries
+ * nothing for the first 0.25 s, as the Wukong's did.
  */
 class LinkWatchTest extends AnyFunSuite {
   import FakeEthernet._
@@ -33,15 +34,34 @@ class LinkWatchTest extends AnyFunSuite {
     s.install((net.rd, net.wr))
     s.setStatic("NetConfig", "useDhcp", java.lang.Boolean.valueOf(useDhcp))
     private val pollMethod = s.cls("NetLoop").getMethod("poll")
+    private val out = s.cls("com.jopdesign.sys.JVMHelp").getField("out").get(null).asInstanceOf[java.lang.StringBuilder]
+    private val ipField = s.cls("NetConfig").getField("ip")
     var polls = 0L
+    /** When the stack printed each "Link UP", and when each lease of LeaseIp landed. */
+    val linkUpAt = scala.collection.mutable.ArrayBuffer[Long]()
+    val leaseAt = scala.collection.mutable.ArrayBuffer[Long]()
+    private var seen = 0
+    private var lastIp = 0
 
-    def init(): Boolean = s.static("NetLoop", "init").asInstanceOf[java.lang.Boolean].booleanValue
+    private def observe(): Unit = {
+      if (out.length != seen) {
+        if (out.substring(seen).contains("Link UP")) linkUpAt += net.now
+        seen = out.length
+      }
+      val now = ip
+      if (now != lastIp) { lastIp = now; if (now == LeaseIp) leaseAt += net.now }
+    }
+    def init(): Boolean = {
+      val up = s.static("NetLoop", "init").asInstanceOf[java.lang.Boolean].booleanValue
+      observe()
+      up
+    }
     def poll(): Unit =
-      try { pollMethod.invoke(null); polls += 1 }
+      try { pollMethod.invoke(null); polls += 1; observe() }
       catch { case e: InvocationTargetException => throw e.getCause }
     def pollUntil(t: Long): Unit = while (net.now < t) poll()
-    def ip: Int = s.cls("NetConfig").getField("ip").get(null).asInstanceOf[Integer].intValue
-    def console: String = s.cls("com.jopdesign.sys.JVMHelp").getField("out").get(null).toString
+    def ip: Int = ipField.get(null).asInstanceOf[Integer].intValue
+    def console: String = out.toString
     /** What the stack said about the link, in order. */
     def linkLines: Seq[String] = console.linesIterator.filter(_.startsWith("Link")).toSeq
     def dhcpAfter(t: Long, msgType: Int): Option[Long] =
@@ -51,33 +71,38 @@ class LinkWatchTest extends AnyFunSuite {
 
   def ipString(ip: Int): String = Seq(24, 16, 8, 0).map(sh => (ip >>> sh) & 0xFF).mkString(".")
 
-  test("a link that comes up after init has given up is used: DHCP starts within a second of it, and a lease follows") {
-    // The cable goes in 20 s after power-on: init restarts autonegotiation at
-    // 0.22 s, waits 10 s for a link, and returns at about 12 s without one.
-    val st = new Stack(new FakeEthernet(cableFrom = 20 * S))
+  /** The cable plugged in after init has given up, at five phases of the
+   *  watch's looks: init restarts autonegotiation at 0.22 s, waits 10 s for
+   *  a link, and returns at about 12 s without one. Each stack polled for
+   *  20 s after the cable, with the time its link came up. */
+  def lateLinks(): Seq[(Stack, Long)] = for (k <- 0 until 5) yield {
+    val from = 20 * S + k * 100000L
+    val st = new Stack(new FakeEthernet(cableFrom = from))
     assert(!st.init(), "init found a link with the cable out")
-    st.pollUntil(40 * S)
-    val up = st.net.linkUpFrom(20 * S)
-    val discover = st.dhcpAfter(0, Discover)
-    assert(discover.nonEmpty, s"no DHCP after the link came up at ${up / 1000} ms\n" + st.transcript)
-    assert(discover.get >= up && discover.get - up <= 1 * S,
-      s"DISCOVER at ${discover.get / 1000} ms, the link up at ${up / 1000} ms\n" + st.transcript)
-    assert(st.ip == LeaseIp, s"address ${ipString(st.ip)} after the link came up\n" + st.transcript)
-    assert(st.linkLines == Seq("Link DOWN", "Link UP 1000M"), st.transcript)
+    st.pollUntil(from + 20 * S)
+    (st, st.net.linkUpFrom(from))
+  }
+
+  test("a link that comes up after init has given up is used: a lease within 1.5 s of it, at any phase of the watch") {
+    for ((st, up) <- lateLinks()) {
+      assert(st.leaseAt.nonEmpty, s"no lease after the link came up at ${up / 1000} ms\n" + st.transcript)
+      assert(st.leaseAt.head - up <= 1500000L,
+        s"the lease came ${(st.leaseAt.head - up) / 1000} ms after the link (up at ${up / 1000} ms)\n" + st.transcript)
+      assert(st.linkLines == Seq("Link DOWN", "Link UP 1000M"), st.transcript)
+    }
+  }
+
+  test("DHCP waits a look after the link comes up: nothing is sent into its first 0.4 s, which the Wukong's switch port dropped") {
+    val first = lateLinks().map { case (st, up) => st.dhcpAfter(up, Discover).map(_ - up).getOrElse(Long.MaxValue) }
+    assert(!first.contains(Long.MaxValue), s"no DISCOVER after the link came up, in ${first.count(_ == Long.MaxValue)} of five phases")
+    assert(first.min >= 400000L, s"the first DISCOVER after the link came up, for five phases: ${first.map(_ / 1000)} ms")
   }
 
   test("a link that comes up is seen within half a second: while it is down, BMSR is read past its latched-low bit") {
     // The first read after the link comes up returns 0 (latched since it was
     // down). Read once per look, the link is seen a look later: 0.5-1 s.
-    val delays = for (k <- 0 until 5) yield {
-      val from = 20 * S + k * 100000L
-      val st = new Stack(new FakeEthernet(cableFrom = from))
-      assert(!st.init())
-      st.pollUntil(from + 5 * S)
-      val up = st.net.linkUpFrom(from)
-      st.dhcpAfter(up, Discover).map(_ - up).getOrElse(Long.MaxValue)
-    }
-    assert(delays.max <= 520000L, s"DISCOVER after the link came up, for five phases: ${delays.map(_ / 1000)} ms")
+    val seen = lateLinks().map { case (st, up) => st.linkUpAt.find(_ >= up).map(_ - up).getOrElse(Long.MaxValue) }
+    assert(seen.max <= 520000L, s"Link UP printed after the link came up, for five phases: ${seen.map(_ / 1000)} ms")
   }
 
   test("with DHCP and no link at init there is no address: the static default does not stand in for a lease") {
@@ -95,9 +120,9 @@ class LinkWatchTest extends AnyFunSuite {
     val ipWhileDown = st.ip
     st.pollUntil(50 * S)
     val back = st.net.linkUpFrom(35 * S)
-    val discover = st.dhcpAfter(back, Discover)
-    assert(discover.nonEmpty && discover.get - back <= 1 * S,
-      s"no DISCOVER within 1 s of the link's return at ${back / 1000} ms\n" + st.transcript)
+    val lease = st.leaseAt.find(_ >= back)
+    assert(lease.nonEmpty && lease.get - back <= 1500000L,
+      s"no lease within 1.5 s of the link's return at ${back / 1000} ms\n" + st.transcript)
     assert(st.ip == LeaseIp, s"address ${ipString(st.ip)} after the link came back\n" + st.transcript)
     assert(st.linkLines == Seq("Link UP 1000M", "Link DOWN", "Link UP 1000M"), st.transcript)
     assert(ipWhileDown == 0, s"the cable had been out for 3 s and the address was still ${ipString(ipWhileDown)}")
@@ -115,8 +140,8 @@ class LinkWatchTest extends AnyFunSuite {
     val intoDeadLink = net.dhcpSent.filter { case (at, _, _) => at > 10 * S + S / 2 && at < 30 * S }
     assert(intoDeadLink.isEmpty, s"DHCP sent ${intoDeadLink.size} messages while the link was down\n" + st.transcript)
     val back = net.linkUpFrom(30 * S)
-    assert(st.dhcpAfter(back, Discover).exists(_ - back <= 1 * S),
-      s"no DISCOVER within 1 s of the link's return at ${back / 1000} ms\n" + st.transcript)
+    assert(st.dhcpAfter(back, Discover).exists(_ - back <= 1500000L),
+      s"no DISCOVER within 1.5 s of the link's return at ${back / 1000} ms\n" + st.transcript)
   }
 
   test("a drop the stack did not see -- the application was busy elsewhere -- is noticed: the PHY's link bit latches low") {

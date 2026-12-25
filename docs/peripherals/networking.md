@@ -22,6 +22,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Link layer (EthDriver) | Working | GMII and RGMII 1 Gb/s; MII and RGMII 100 Mb/s; MDIO PHY management |
+| Link watch (NetLoop) | Working | The PHY read every 500 ms after init; a link that comes up later, or drops and returns, is reported and (re)starts DHCP ([status item 217](#the-link-after-init)) |
 | ARP | Working | 8-entry cache, snooping, gratuitous ARP |
 | IPv4 | Working | No fragmentation (MTU 1500 sufficient) |
 | ICMP echo (ping) | Working | No loss; the EP4CGX150's 3-5 % at 1 Gb/s was its RX clock (status item 166) |
@@ -81,20 +82,20 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | File | Lines | Purpose |
 |------|-------|---------|
 | `NetConfig.java` | 80 | Static IP/MAC/gateway config, pool sizes, timeouts |
-| `EthDriver.java` | 288 | Link layer: PHY init (MDIO), frame send/receive, MAC address handling |
+| `EthDriver.java` | 396 | Link layer: PHY init (MDIO), frame send/receive, MAC address handling |
 | `Packet.java` | 135 | Frame buffer pool: `int[384]` with little-endian byte accessors |
 | `Arp.java` | 265 | ARP cache (8 entries), request/reply, snooping, gratuitous ARP |
 | `IP.java` | 182 | IPv4 send/receive, header checksum, protocol dispatch |
 | `ICMP.java` | 140 | Echo reply (ping), destination unreachable, diagnostic counters |
 | `UDP.java` | 190 | UDP send/receive/broadcast/direct with pseudo-header checksum |
 | `UDPConnection.java` | 167 | UDP connection pool (4 slots), single-datagram receive buffer |
-| `DHCP.java` | 350 | DHCP client: DISCOVER/OFFER/REQUEST/ACK, lease renewal |
+| `DHCP.java` | 553 | DHCP client: DISCOVER/OFFER/REQUEST/ACK, lease renewal; started and stopped with the link |
 | `DNS.java` | 260 | DNS resolver: blocking A record lookup, 4-entry cache |
 | `TCP.java` | 772 | TCP state machine (all 11 RFC 793 states), segment send/receive |
 | `TCPConnection.java` | 374 | TCP connection pool (4 slots), retransmit tracking, state management |
 | `TCPInputStream.java` | 105 | Circular byte buffer for TCP receive (4 KB) |
 | `TCPOutputStream.java` | 134 | Circular byte buffer for TCP send with 3-pointer retransmit (4 KB) |
-| `NetLoop.java` | 108 | Main poll loop: receive dispatch + round-robin TCP polling |
+| `NetLoop.java` | 206 | Main poll loop: the link watch, receive dispatch, round-robin TCP polling |
 | `NumFunctions.java` | 87 | TCP sequence arithmetic with 32-bit wraparound |
 
 ### java.net API (`java/net/src/java/net/`)
@@ -133,7 +134,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | `java/apps/Small/src/test/NetTest.java` | UDP+TCP echo on port 7, ICMP ping, diagnostics; turns on the hardware UDP echo (port 7007) where the MAC has one |
 | `java/apps/Small/src/test/NetBench.java` | Cycles per byte of the stack's per-byte primitives and the bulk paths that replaced them |
 | `fpga/scripts/udp_echo_flood.c` | Host tool: floods a UDP echo with numbered, patterned datagrams, checks every echo, reports rates and losses |
-| `spinalhdl/src/test/scala/jop/net/` | Host tests of the stack: `JavaNetStack` compiles `com.jopdesign.net` with javac on a shim of `Native`, `Const` and `JVMHelp`; `TcpHostTest` drives its TCP through a fake MAC; `NetStackTest` holds the bulk paths to the per-byte ones; `EthDriverTest` the register writes; `EthDriverPhyTest` the PHY bring-up against a fake PHY on a simulated microsecond clock (status item 214) |
+| `spinalhdl/src/test/scala/jop/net/` | Host tests of the stack: `JavaNetStack` compiles `com.jopdesign.net` with javac on a shim of `Native`, `Const` and `JVMHelp`; `TcpHostTest` drives its TCP through a fake MAC; `NetStackTest` holds the bulk paths to the per-byte ones; `EthDriverTest` the register writes; `EthDriverPhyTest` the PHY bring-up against a fake PHY on a simulated microsecond clock (status item 214); `LinkWatchTest` the link watch and NetTest against `FakeEthernet`, a PHY, MAC and DHCP server on a cable schedule (status item 217) |
 | `java/apps/Small/src/test/DhcpTest.java` | DHCP+DNS test, then UDP+TCP echo on port 7 |
 | `java/apps/Small/src/test/HttpServer.java` | HTTP/1.0 file server on port 80, serves files from FAT32 SD card |
 
@@ -141,7 +142,8 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 
 ```
 IP address:    192.168.0.123   static default; NetTest, DhcpTest and HttpServer
-               take a DHCP lease instead (no fallback), reached as <unit>.lan
+               wait for a link and take a DHCP lease instead (no fallback),
+               reached as <unit>.lan
 Subnet mask:   255.255.255.0
 Gateway:       192.168.0.1
 MAC address:   the unit's, from its board instance (02:4a:4f:50:00:nn);
@@ -439,6 +441,11 @@ message type (53), server ID (54), T1 (58), T2 (59)
 
 **Retry**: 4-second timeout, max 4 retries per state, then restart from INIT.
 
+**The link** (status item 217): NetLoop calls `DHCP.start()` whenever the
+link comes up -- at init, or a look after the watch sees it later -- and
+`DHCP.stop()` when it goes down: nothing is sent while the link is down,
+and `NetConfig.ip` is 0 until the next lease ([below](#the-link-after-init)).
+
 **IP receive filter**: When `dhcpActive`, `IP.receive()` accepts packets
 to `dhcpOfferedIp` or any destination when `NetConfig.ip == 0`.
 
@@ -507,6 +514,8 @@ Single entry point for all network processing:
 
 ```java
 NetLoop.poll()
+  ├── Every 500 ms: watchLink() -- BMSR; a change is reported, and with
+  │   useDhcp starts DHCP (link up) or stops it (link down)
   ├── Try receive frame from EthDriver
   │   ├── If ARP: Arp.process()
   │   └── If IP:  IP.receive()
@@ -523,6 +532,65 @@ NetLoop.poll()
 
 Called from the application main loop. **Must be called frequently** — TCP
 retransmit timers and ARP timeouts depend on it.
+
+### The link after init
+
+Status item 217. `EthDriver.init` waits up to 10 s for a link, and until
+2026-12-25 nothing looked again: NetLoop started DHCP only if `init()` had
+found a link, and NetTest, DhcpTest and HttpServer stopped at `Link DOWN`.
+A link that came up later went unused. On the Wukong that happened after failed gigabit
+attempts, when the switch port stayed downshifted for a minute or two
+([item 214](../status/item-214.md)).
+
+- **The watch.** `NetLoop.poll()` reads `IO_US_CNT`, and every 500 ms calls
+  `watchLink()`, out of line, which reads BMSR (register 1) through
+  `EthDriver.phyRead`. Its link bit latches low (IEEE 802.3 22.2.4.2.13):
+  after the link has been down at any time since the last read, it reads 0
+  once, even if the link is back. So BMSR is read once while the link is up,
+  and a drop since the last look shows, even one the stack did not see
+  happen because the application was busy elsewhere; twice while it is
+  down, and the link that comes back is seen within one look. A read of -1
+  (the controller's timeout) or 0xFFFF (no PHY answering) is no link.
+- **What a change does.** The stack prints `Link UP 1000M` or `Link DOWN`.
+  `NetLoop.init()` reports what `EthDriver.init` found the same way. With
+  `NetConfig.useDhcp`, a link that goes down calls `DHCP.stop()`: nothing
+  more is sent into it, and the address goes with it (`NetConfig.ip` is 0)
+  until a new lease. One that comes up starts discovery at the next look, if
+  it is still up: 0.5 to 1 s after the link came up (below). With DHCP and no
+  link at init there is no address either, where the static default used to
+  stand. A static address is left alone. TCP connections are left to their
+  own timers.
+- **A new link carries nothing at first.** Started at the look that saw the
+  link, DHCP's first DISCOVER went unanswered whenever that look came soon
+  after the PHY's own (real-time, not latched) link bit rose, and the lease
+  waited out the 4 s retransmission. The MAC counted no receive error or
+  drop. Measured 2026-12-25, eight link drops and returns on each board:
+
+  | board | exchange begun after the PHY's link bit | answered |
+  |---|---|---|
+  | Wukong, RTL8211EG, 1000M | 88, 112, 162 ms | no: lease 4,015-4,024 ms after `Link UP` |
+  | Wukong | 309-384 ms (5 cycles) | yes: 18-20 ms |
+  | i9+, B50612D, 100M | 29 ms | no: 4,048 ms |
+  | i9+ | 94-498 ms (7 cycles) | yes: 39-40 ms |
+
+  `EthDriver.init` never met it: it waits 1.75 s after the link comes up.
+- **The applications.** NetTest, DhcpTest and HttpServer print `Waiting for
+  the link` and wait for one, however long. NetTest's 30 s lease limit
+  counts from the link, and it prints each lease with the time since the
+  stack's `Link UP`: `IP=192.168.0.230 (23 ms after Link UP)`. `NetLoop.linkUp`
+  says where the stack is.
+- **The cost.** A clock read and a compare in each `poll()`; a BMSR read,
+  50-100 us of MDIO, every 500 ms. `poll()` is 216 bytes, from 198; the
+  170-byte watch stays out of line, beyond the general inliner's 48-byte
+  limit, so it does not take room in the hot method.
+- **The tests.** `LinkWatchTest` runs `NetLoop` and NetTest against
+  `FakeEthernet`: a PHY whose link follows a cable schedule, with BMSR's
+  link bit latching low, a link that carries nothing for its first 0.25 s,
+  the MAC, a DHCP server behind the cable and a simulated microsecond clock.
+  A link that comes up after init's 10 s, at five phases of the watch; one
+  that drops and returns; one that drops while nothing polls; a PHY that
+  stops answering; a static address; NetTest's wait. On the stack and
+  NetTest before the change 12 of its 13 tests are red.
 
 ## Colorlight i9+ (RGMII at 100 Mb/s)
 
