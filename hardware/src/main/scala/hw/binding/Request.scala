@@ -5,7 +5,7 @@
 
 package hw.binding
 
-import hw.SystemAssembly
+import hw.{PortPull, SystemAssembly}
 import spinal.core._
 import spinal.lib.io.{TriState, TriStateArray}
 import spinal.lib.master
@@ -28,12 +28,16 @@ object PortDir {
  * `port[i]`, even when it is one bit wide: a board with one LED still has a
  * `led` vector. Otherwise the port is a `Bool` carrying one signal.
  *
+ * `drive` (mA) and `defaultPull` are the design's electrical choices for the
+ * port, carried onto its records (PinBinding).
+ *
  * A tri-state Bool binds as `port`, though InOutWrapper makes it an
  * `inout [0:0]`: Quartus places `-to sd_cmd` and `-to sd_cmd[0]` on the same
  * ball, and Vivado and nextpnr take the bare name too (status item 216:
  * identical Quartus pin reports for the SD exerciser both ways, 2026-12-25).
  */
-case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Boolean) {
+case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Boolean,
+                       drive: Option[Int] = None, defaultPull: Option[PortPull] = None) {
   require(signals.nonEmpty, s"$port: a port carries at least one signal")
   require(bus || signals.size == 1, s"$port: a port that is not a bus carries one signal, not ${signals.size}")
 
@@ -98,9 +102,11 @@ object Request {
       def ballOf(ref: String, what: String) = assembly.resolvePin(ref).getOrElse(throw new IllegalArgumentException(
         s"${assembly.name}: $what is on $ref, which reaches no FPGA ball"))
       resource.mapping.get(signal) match {
-        case Some(ref) => PinBinding(bit, ballOf(ref, s"${resource.name}'s $signal"), kind)
+        case Some(ref) => PinBinding(bit, ballOf(ref, s"${resource.name}'s $signal"), kind,
+          drive = r.drive, defaultPull = r.defaultPull)
         case None => parked.get(bit) match {
-          case Some(ref) => PinBinding(bit, ballOf(ref, s"parked port $bit"), PinKind.Parked)
+          case Some(ref) => PinBinding(bit, ballOf(ref, s"parked port $bit"), PinKind.Parked,
+            drive = r.drive, defaultPull = r.defaultPull)
           case None => throw new IllegalArgumentException(
             s"${assembly.name}: ${resource.name} wires no $signal, the signal port $bit carries")
         }

@@ -112,6 +112,13 @@ object PinResolver {
         pull(design, a.verilogPort))
     def enrich(b: PinBinding) =
       b.copy(ioStandard = explicitIoStandard(design, b.port), pull = pull(design, b.port))
+    // A device's records keep their request's electrical choices (drive,
+    // default pull) through devicePins' PinAssignments.
+    val deviceRequests: Map[String, hw.binding.PortRequest] =
+      design.devices.values.toSeq.flatMap(d => JopPorts.of(d, assembly.fpgaFamily.manufacturer).toSeq.flatten)
+        .flatMap(r => r.bits.map(_._1 -> r)).toMap
+    def withChoices(b: PinBinding) = deviceRequests.get(b.port).fold(b)(r =>
+      b.copy(drive = r.drive, defaultPull = r.defaultPull))
     // The board clock's request: the port JopTop and the standalone tops make.
     val clock = hw.binding.Request.bind(assembly, JopPorts.clockResource(design.inputClock),
       Seq(JopPorts.clock(design.inputClock, design.clockPort)), PinKind.Clock).map(enrich)
@@ -130,8 +137,8 @@ object PinResolver {
       }
     // The LED request (JopPorts.leds) JopTop makes its `led` port from.
     val leds = hw.binding.Request.bind(assembly, hw.binding.Resource("LED", assembly.ledMapping),
-      Seq(JopPorts.leds(design.ledCount)), PinKind.Led).map(b => bind(PinAssignment(b.ball, b.port), PinKind.Led))
-    val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device))
+      Seq(JopPorts.leds(design.ledCount)), PinKind.Led).map(enrich)
+    val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device)).map(withChoices)
     val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset(r.activeLow))).toSeq
     // Ports the design has but the board does not wire (Board.parkedPins),
     // those no request above has bound. Gated on the interface, not merely on

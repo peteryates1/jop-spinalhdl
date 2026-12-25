@@ -327,6 +327,29 @@ Differential pairs (the Atari top's TMDS) wait for step 5, which needs them.
   design. It was proved red with the old literal header.
 - Every constraint snapshot is byte-identical.
 
+**4.2, done 2026-12-25: drive and the default pull are data.**
+- `PortRequest` and `PinBinding` carry `drive` (mA) and `defaultPull`, the
+  design's electrical choices. `PortPull.Off` is new: an explicit
+  PULLMODE=NONE.
+- JopPorts states what were LpfGenerator's rules on JOP port names:
+  - the UART: TX at 8 mA, RX pulled up;
+  - the LEDs: 4 mA, no pull;
+  - the clock: no pull;
+  - the SDRAM: 8 mA, except DQM, CKE and CSn at 4.
+- The LPF renders the board's pull, else the default, and the drive, from
+  the record. The XDC and QSF still render a board's pull only.
+- PinBindingTest hands the LPF a drive and a default pull it would never
+  choose itself (12 mA, pulled down) and holds every IOBUF to them. Red with
+  the record's drive ignored.
+- The Colorlight snapshots hold 151 `DRIVE=8`, 36 `DRIVE=4`, 7
+  `PULLMODE=UP` and 22 `PULLMODE=NONE` lines, all byte-identical. The RTL is
+  identical on all 63 tops.
+- **A change to the design: the I/O register is not a per-pin attribute.**
+  The XDC packs the SDRAM's DQ and DQM into IOBs, while the QSF registers
+  only the Ethernet's RX inputs, so one flag cannot reproduce both files.
+  The register placement joins 4.3 as a primitive, which JOP's derivation
+  supplies for each vendor, beside the Ethernet timing.
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from

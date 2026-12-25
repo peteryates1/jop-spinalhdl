@@ -5,7 +5,7 @@
 
 package jop.config
 
-import hw.{BoardClock, Manufacturer}
+import hw.{BoardClock, Manufacturer, PortPull}
 import hw.binding.{PortDir, PortRequest}
 import spinal.lib.memory.sdram.SdramLayout
 
@@ -19,13 +19,22 @@ import spinal.lib.memory.sdram.SdramLayout
  * and its pin cannot be named apart, which the tables these replaced --
  * DeviceType.verilogPins, DeviceTopWiring.topPins, PinResolver.sdramPinMap
  * -- allowed.
+ *
+ * The requests also carry JOP's electrical choices (status item 216, step
+ * 4.2), which the LPF applies; until then they were LpfGenerator's rules on
+ * these port names. A memory bus and the UART transmitter drive real loads
+ * (8 mA); a strapped-off control or an indicator does not (4 mA). The UART
+ * receive line is pulled up, so an idle line reads as silence rather than as
+ * framing errors; the clock and the LEDs say NONE rather than leave the pull
+ * to the tool.
  */
 object JopPorts {
 
   /** The board clock the design takes in, on its clock port (`clk_in` on
     * Altera and Lattice). A Xilinx top's `clk` is its default clock domain's,
     * which SpinalHDL makes and names; it is bound, not made. */
-  def clock(clock: BoardClock, port: String): PortRequest = PortRequest.bool(clock.name, port, PortDir.In)
+  def clock(clock: BoardClock, port: String): PortRequest =
+    PortRequest.bool(clock.name, port, PortDir.In).copy(defaultPull = Some(PortPull.Off))
 
   /** The board clock as a resource: its one signal, on its pin. */
   def clockResource(clock: BoardClock): hw.binding.Resource = hw.binding.Resource(s"clock ${clock.name}", Map(clock.name -> clock.pin))
@@ -39,8 +48,9 @@ object JopPorts {
     * are `ser_txd` and `ser_rxd`; system n's carry `_n`. */
   def uart(params: Map[String, Any], system: Int = 0): Seq[PortRequest] = {
     val suffix = if (system == 0) "" else s"_$system"
-    val tx = PortRequest.bool("TXD", s"ser_txd$suffix", PortDir.Out)
-    if (txOnly(params)) Seq(tx) else Seq(tx, PortRequest.bool("RXD", s"ser_rxd$suffix", PortDir.In))
+    val tx = PortRequest.bool("TXD", s"ser_txd$suffix", PortDir.Out).copy(drive = Some(8))
+    val rx = PortRequest.bool("RXD", s"ser_rxd$suffix", PortDir.In).copy(defaultPull = Some(PortPull.Up))
+    if (txOnly(params)) Seq(tx) else Seq(tx, rx)
   }
 
   /** The reset button's port: the board's SWITCH `reset` signal, on the port
@@ -52,10 +62,12 @@ object JopPorts {
   /** The status LEDs: the `led` bus, bit i on the board's `led<i>`. Its width
     * is the assembly's LED count (`SystemAssembly.ledCount`), and the board
     * must offer led0 to led<n-1>. */
-  def leds(count: Int): PortRequest = PortRequest.bus("led", PortDir.Out, (0 until count).map(i => s"led$i"))
+  def leds(count: Int): PortRequest =
+    PortRequest.bus("led", PortDir.Out, (0 until count).map(i => s"led$i"))
+      .copy(drive = Some(4), defaultPull = Some(PortPull.Off))
 
   /** The SDR SDRAM's clock output: the chip's CLK, on `sdram_clk`. */
-  val sdramClock: PortRequest = PortRequest.bool("CLK", "sdram_clk", PortDir.Out)
+  val sdramClock: PortRequest = PortRequest.bool("CLK", "sdram_clk", PortDir.Out).copy(drive = Some(8))
 
   /** The SDR SDRAM's ports: spinal.lib's SdramInterface, field by field in
     * its own order, each named `sdram_<field>` and carried on the chip's
@@ -63,15 +75,19 @@ object JopPorts {
     * widths are the layout's: a 16-bit chip has DQ0-DQ15 and DQM0-DQM1.
     * JopTop names its SdramInterface by these (`Request.adopt`). */
   def sdram(layout: SdramLayout): Seq[(String, PortRequest)] = {
-    def bus(field: String, dir: PortDir, prefix: String, n: Int) =
-      field -> PortRequest.bus(s"sdram_$field", dir, (0 until n).map(i => s"$prefix$i"))
-    def one(field: String, signal: String) = field -> PortRequest.bool(signal, s"sdram_$field", PortDir.Out)
+    def bus(field: String, dir: PortDir, prefix: String, n: Int, mA: Int) =
+      field -> PortRequest.bus(s"sdram_$field", dir, (0 until n).map(i => s"$prefix$i")).copy(drive = Some(mA))
+    def one(field: String, signal: String, mA: Int) =
+      field -> PortRequest.bool(signal, s"sdram_$field", PortDir.Out).copy(drive = Some(mA))
+    // The bus and its strobes at 8 mA; DQM, CKE and CSn -- strapped off on
+    // the Colorlight modules, where they are parked -- at 4.
     Seq(
-      bus("ADDR", PortDir.Out, "A", layout.chipAddressWidth),
-      bus("BA", PortDir.Out, "BA", layout.bankWidth),
-      bus("DQ", PortDir.InOut, "DQ", layout.dataWidth),
-      bus("DQM", PortDir.Out, "DQM", layout.bytePerWord),
-      one("CASn", "CAS_n"), one("CKE", "CKE"), one("CSn", "CS_n"), one("RASn", "RAS_n"), one("WEn", "WE_n"))
+      bus("ADDR", PortDir.Out, "A", layout.chipAddressWidth, 8),
+      bus("BA", PortDir.Out, "BA", layout.bankWidth, 8),
+      bus("DQ", PortDir.InOut, "DQ", layout.dataWidth, 8),
+      bus("DQM", PortDir.Out, "DQM", layout.bytePerWord, 4),
+      one("CASn", "CAS_n", 8), one("CKE", "CKE", 4), one("CSn", "CS_n", 4), one("RASn", "RAS_n", 8),
+      one("WEn", "WE_n", 8))
   }
 
   /** The Ethernet PHY's ports, `e_*`, as each mode has them (the parameters

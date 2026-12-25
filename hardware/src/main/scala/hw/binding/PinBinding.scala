@@ -27,13 +27,24 @@ import hw.{IoStandard, PortPull}
  *                   generator otherwise uses the FPGA board's default
  * @param pull       the internal pull the board asks for on this port, if any
  *                   (`Board.portPulls`)
+ * @param drive      the drive strength in mA the design asks for, if any
+ * @param defaultPull the pull the design asks for when the board asks for
+ *                   none: an idle-high input pulled up, a driven port with
+ *                   no pull said explicitly
+ *
+ * `drive` and `defaultPull` are the design's electrical choices, from its
+ * request (status item 216, step 4.2). A toolchain applies them where its
+ * constraint format renders them -- the LPF today; the XDC and QSF render a
+ * board's pull only, as before.
  */
 case class PinBinding(
   port: String,
   ball: String,
   kind: PinKind,
   ioStandard: Option[IoStandard] = None,
-  pull: Option[PortPull] = None)
+  pull: Option[PortPull] = None,
+  drive: Option[Int] = None,
+  defaultPull: Option[PortPull] = None)
 
 object PinBinding {
   /** The one binding of `kind` among `pins`. A design has one clock input: a

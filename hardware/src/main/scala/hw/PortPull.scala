@@ -25,4 +25,7 @@ object PortPull {
   case object Up extends PortPull("PULLUP", "UP")
   case object Down extends PortPull("PULLDOWN", "DOWN")
   case object Keeper extends PortPull("KEEPER", "KEEPER")
+  /** No pull at all, said explicitly rather than left to the tool's default
+    * (a design's default for a driven port: the LPF writes PULLMODE=NONE). */
+  case object Off extends PortPull("NONE", "NONE")
 }

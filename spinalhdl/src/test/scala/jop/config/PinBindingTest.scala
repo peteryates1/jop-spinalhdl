@@ -163,4 +163,21 @@ class PinBindingTest extends AnyFunSuite {
       }
     }
   }
+
+  // Step 4.2: drive and the default pull are the design's, carried by the
+  // records; the LPF renders what it is given, not a rule on port names.
+  test("the LPF renders the drive and default pull it is given") {
+    val lattice = designs.filter(_._2.fpgaFamily.manufacturer == Manufacturer.Lattice)
+    assert(lattice.nonEmpty, "no Lattice design to render")
+    for ((name, design, rev) <- lattice) {
+      val pins = PinResolver.bindings(design)
+        .map(_.copy(pull = None, drive = Some(12), defaultPull = Some(PortPull.Down)))
+      val bufs = lpfBuf.findAllMatchIn(renderWith(name, design, rev, pins)).map(m => m.group(1) -> m.group(2)).toMap
+      assert(bufs.keySet == pins.map(_.port).toSet, s"$name: IOBUF ports differ from the records")
+      for ((port, attrs) <- bufs) {
+        assert(lpfAttr(attrs, "DRIVE").contains("12"), s"$name: $port drives ${lpfAttr(attrs, "DRIVE")}, not 12 mA")
+        assert(lpfAttr(attrs, "PULLMODE").contains("DOWN"), s"$name: $port pulls ${lpfAttr(attrs, "PULLMODE")}, not DOWN")
+      }
+    }
+  }
 }
