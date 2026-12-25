@@ -15,13 +15,13 @@ package jvm;
  * NullPointerException; on JOP it does not -- f_athrow matches a handler by
  * f_instanceof, which is 0 for null, so only a catch-all handler catches it.
  * So the general inliner refused every such callee (UdpIp's hot
- * UdpIpNet.loop and UdpIpUdpHandler.loop among them) until its check called
- * JVMHelp.nullPoint(), which throws the NullPointerException JOP's microcode
- * and memory controller raise.
+ * UdpIpNet.loop, UdpIpLoopback.loop and getIpAddress among them) until its
+ * check called JVMHelp.nullPoint(), which throws the NullPointerException
+ * JOP's microcode and memory controller raise.
  *
  * Every check passes with the inliners off. Linked with the general inliner,
- * each callee below is one it takes WITH that check (none dereferences this
- * first), and the answer must not change:
+ * each callee below but Net.loopTwice is one it takes WITH that check (none
+ * dereferences this first), and the answer must not change:
  * <ul>
  * <li>a null receiver throws before the body's first side effect, after the
  *     arguments' own side effects, and an assignment of the result does not
