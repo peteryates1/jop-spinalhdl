@@ -131,7 +131,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 
 | File | Purpose |
 |------|---------|
-| `java/apps/Small/src/test/NetTest.java` | UDP+TCP echo on port 7, ICMP ping, diagnostics; turns on the hardware UDP echo (port 7007) where the MAC has one |
+| `java/apps/Small/src/test/NetTest.java` | UDP+TCP echo on port 7, ICMP ping, diagnostics; turns on the hardware UDP echo (port 7007) where the MAC has one; waits for a link, and prints each lease with its time since `Link UP` (status item 217) |
 | `java/apps/Small/src/test/NetBench.java` | Cycles per byte of the stack's per-byte primitives and the bulk paths that replaced them |
 | `fpga/scripts/udp_echo_flood.c` | Host tool: floods a UDP echo with numbered, patterned datagrams, checks every echo, reports rates and losses |
 | `spinalhdl/src/test/scala/jop/net/` | Host tests of the stack: `JavaNetStack` compiles `com.jopdesign.net` with javac on a shim of `Native`, `Const` and `JVMHelp`; `TcpHostTest` drives its TCP through a fake MAC; `NetStackTest` holds the bulk paths to the per-byte ones; `EthDriverTest` the register writes; `EthDriverPhyTest` the PHY bring-up against a fake PHY on a simulated microsecond clock (status item 214); `LinkWatchTest` the link watch and NetTest against `FakeEthernet`, a PHY, MAC and DHCP server on a cable schedule (status item 217) |
@@ -538,9 +538,9 @@ retransmit timers and ARP timeouts depend on it.
 Status item 217. `EthDriver.init` waits up to 10 s for a link, and until
 2026-12-25 nothing looked again: NetLoop started DHCP only if `init()` had
 found a link, and NetTest, DhcpTest and HttpServer stopped at `Link DOWN`.
-A link that came up later went unused. On the Wukong that happened after failed gigabit
-attempts, when the switch port stayed downshifted for a minute or two
-([item 214](../status/item-214.md)).
+A link that came up later went unused. On the Wukong that happened after
+failed gigabit attempts, when the switch port stayed downshifted for a
+minute or two ([item 214](../status/item-214.md)).
 
 - **The watch.** `NetLoop.poll()` reads `IO_US_CNT`, and every 500 ms calls
   `watchLink()`, out of line, which reads BMSR (register 1) through
@@ -574,6 +574,37 @@ attempts, when the switch port stayed downshifted for a minute or two
   | i9+ | 94-498 ms (7 cycles) | yes: 39-40 ms |
 
   `EthDriver.init` never met it: it waits 1.75 s after the link comes up.
+- **On the boards** (2026-12-25; the Wukong, `wukongFull`, RTL8211EG at
+  1000M; the Colorlight i9+, `colorlightDbI9PlusEth`, B50612D at 100M; both
+  bitstreams built for the change, timing met). Nobody can replug a cable,
+  so measurement builds hold the link down from software: they power the
+  PHY down through MDIO (BMCR bit 11) and release it (BMCR 0x1200). Each
+  lease is timed from the stack's `Link UP`.
+
+  | case | the link held down by | Wukong, 1000M | i9+, 100M |
+  |---|---|---|---|
+  | normal: production NetTest | -- | 3 of 3: 11, 18, 19 ms | 3 of 3: 29, 31, 33 ms |
+  | late: `init()` reports `Link DOWN`, NetTest waits | a stack copy whose `init()` powers the PHY down in place of its restart, and releases it as it returns | 3 of 3: 518-519 ms | 3 of 3: 538 ms |
+  | drop and return | a NetTest copy, 10 s after `Ready`, for 15 s | 2 of 2: 514, 520 ms | 2 of 2: 534, 538 ms |
+  | eight drops and returns in one boot | the same, 12 s each, with the PHY's own link bit read beside the watch | 8 of 8: 513-522 ms | 8 of 8: 532-539 ms |
+
+  The late and returning leases include the one look DHCP waits: they came
+  527-890 ms (Wukong) and 562-1,037 ms (i9+) after the PHY's own link bit
+  rose. Without that wait, the same eight-cycle runs had 3 of 8 and 1 of 8
+  leases at 4.0 s.
+- **The field case, tried on the Wukong.** Item 214's state was reproduced
+  with its measurement build, which restarts autonegotiation 2.6 s after
+  the PHY reset: two such runs, then the production NetTest, each reported
+  `Link DOWN` and saw no link in 120, 120 and 240 s. The link stayed down
+  for at least 8.5 minutes while the PHY kept offering 1000BASE-T, with
+  only the few seconds of each reprogramming between runs. Then the
+  board was programmed with no application, which holds the PHY in reset,
+  for 3.4 minutes; the next production run linked at 1000M at init, the
+  lease 17 ms after `Link UP`. So the watch never had a late link to catch
+  in this case: the link came back after a quiet wire, not while the stack
+  watched. Item 214 had seen it come back within a minute or two, across
+  reprogramming gaps. One trial; what clears the switch port's state is not
+  established.
 - **The applications.** NetTest, DhcpTest and HttpServer print `Waiting for
   the link` and wait for one, however long. NetTest's 30 s lease limit
   counts from the link, and it prints each lease with the time since the
