@@ -5,7 +5,7 @@
 
 package hw.binding
 
-import hw.{FpgaDevice, IoStandard}
+import hw.{FpgaDevice, IoStandard, Manufacturer}
 
 /**
  * Quartus assignments from records (status item 216, step 4.4): the pins, the
@@ -36,7 +36,8 @@ object Qsf {
     * device-wide one (`globalAssignments`). */
   def ioStandardLines(pins: Seq[PinBinding]): String =
     pins.flatMap { b =>
-      b.ioStandard.map(std => s"""set_instance_assignment -name IO_STANDARD "${std.quartusName}" -to ${b.port}""")
+      b.ioStandard.map(std =>
+        s"""set_instance_assignment -name IO_STANDARD "${std.nameFor(Manufacturer.Altera)}" -to ${b.port}""")
     }.mkString("\n")
 
   /** Each port's input flop in its I/O element: FAST_INPUT_REGISTER. */
@@ -49,6 +50,6 @@ object Qsf {
       s"""set_global_assignment -name FAMILY "${fpga.family.quartusFamilyName}"""",
       s"set_global_assignment -name DEVICE ${fpga.name}",
       s"set_global_assignment -name TOP_LEVEL_ENTITY $entity",
-      s"""set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "${deviceStd.quartusName}""""
+      s"""set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "${deviceStd.nameFor(Manufacturer.Altera)}""""
     ).mkString("\n")
 }

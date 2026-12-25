@@ -5,18 +5,20 @@
 
 package hw.binding
 
-import hw.{PortPull, SystemAssembly}
+import hw.{BoardClock, IoStandard, PortPull, SystemAssembly}
 import spinal.core._
 import spinal.lib.io.{TriState, TriStateArray}
 import spinal.lib.master
 
 /** A top-level port's direction, from the FPGA's side. An InOut port is made
-  * as a tri-state, which the top's InOutWrapper turns into an inout. */
+  * as a tri-state, which the top's InOutWrapper turns into an inout; an Analog
+  * port is a raw inout the design drives itself (`inout(Analog(...))`). */
 sealed trait PortDir
 object PortDir {
   case object In extends PortDir
   case object Out extends PortDir
   case object InOut extends PortDir
+  case object Analog extends PortDir
 }
 
 /**
@@ -28,8 +30,9 @@ object PortDir {
  * `port[i]`, even when it is one bit wide: a board with one LED still has a
  * `led` vector. Otherwise the port is a `Bool` carrying one signal.
  *
- * `drive` (mA) and `defaultPull` are the design's electrical choices for the
- * port, carried onto its records (PinBinding).
+ * `drive` (mA), `defaultPull` and `ioStandard` are the design's electrical
+ * choices for the port, carried onto its records (PinBinding): a standard the
+ * signalling needs, such as TMDS_33 on an HDMI pair.
  *
  * A tri-state Bool binds as `port`, though InOutWrapper makes it an
  * `inout [0:0]`: Quartus places `-to sd_cmd` and `-to sd_cmd[0]` on the same
@@ -37,7 +40,8 @@ object PortDir {
  * identical Quartus pin reports for the SD exerciser both ways, 2026-12-25).
  */
 case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Boolean,
-                       drive: Option[Int] = None, defaultPull: Option[PortPull] = None) {
+                       drive: Option[Int] = None, defaultPull: Option[PortPull] = None,
+                       ioStandard: Option[IoStandard] = None) {
   require(signals.nonEmpty, s"$port: a port carries at least one signal")
   require(bus || signals.size == 1, s"$port: a port that is not a bus carries one signal, not ${signals.size}")
 
@@ -68,6 +72,9 @@ object PortRequest {
 case class Resource(name: String, mapping: Map[String, String])
 
 object Resource {
+  /** A board clock: its one signal, named as the clock, on its pin. */
+  def clock(c: BoardClock): Resource = Resource(s"clock ${c.name}", Map(c.name -> c.pin))
+
   /** The board device `part`, the first of that part on the assembly's boards. */
   def device(assembly: SystemAssembly, part: String): Resource =
     Resource(part, assembly.findDevice(part).getOrElse(
@@ -103,10 +110,10 @@ object Request {
         s"${assembly.name}: $what is on $ref, which reaches no FPGA ball"))
       resource.mapping.get(signal) match {
         case Some(ref) => PinBinding(bit, ballOf(ref, s"${resource.name}'s $signal"), kind,
-          drive = r.drive, defaultPull = r.defaultPull)
+          ioStandard = r.ioStandard, drive = r.drive, defaultPull = r.defaultPull)
         case None => parked.get(bit) match {
           case Some(ref) => PinBinding(bit, ballOf(ref, s"parked port $bit"), PinKind.Parked,
-            drive = r.drive, defaultPull = r.defaultPull)
+            ioStandard = r.ioStandard, drive = r.drive, defaultPull = r.defaultPull)
           case None => throw new IllegalArgumentException(
             s"${assembly.name}: ${resource.name} wires no $signal, the signal port $bit carries")
         }
@@ -129,9 +136,11 @@ object Request {
         case (PortDir.In, false)    => in(Bool())
         case (PortDir.Out, false)   => out(Bool())
         case (PortDir.InOut, false) => master(TriState(Bool()))
+        case (PortDir.Analog, false) => inout(spinal.core.Analog(Bool()))
         case (PortDir.In, true)     => in(Bits(r.width bits))
         case (PortDir.Out, true)    => out(Bits(r.width bits))
         case (PortDir.InOut, true)  => master(TriState(Bits(r.width bits)))
+        case (PortDir.Analog, true) => inout(spinal.core.Analog(Bits(r.width bits)))
       }
       r -> port.setName(r.port)
     })
@@ -162,7 +171,8 @@ object Request {
       val (dir, width, bus) = d match {
         case t: TriState[_]   => (PortDir.InOut, widthOf(t.write), t.write.isInstanceOf[BitVector])
         case t: TriStateArray => (PortDir.InOut, t.width, true)
-        case b: BaseType      => (if (b.isInput) PortDir.In else PortDir.Out, widthOf(b), b.isInstanceOf[BitVector])
+        case b: BaseType      =>
+          (if (b.isInOut) PortDir.Analog else if (b.isInput) PortDir.In else PortDir.Out, widthOf(b), b.isInstanceOf[BitVector])
         case other => throw new IllegalArgumentException(s"$field: a ${other.getClass.getSimpleName} is no port a request describes")
       }
       require(dir == r.dir && width == r.width && bus == r.bus,

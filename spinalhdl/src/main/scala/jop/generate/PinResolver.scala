@@ -110,8 +110,14 @@ object PinResolver {
     def bind(a: PinAssignment, kind: PinKind) =
       PinBinding(a.verilogPort, a.fpgaPin, kind, explicitIoStandard(design, a.verilogPort),
         pull(design, a.verilogPort))
-    def enrich(b: PinBinding) =
-      b.copy(ioStandard = explicitIoStandard(design, b.port), pull = pull(design, b.port))
+    // A record's standard: the board's for the port, or the design's request
+    // (an HDMI pair's TMDS_33); two that disagree are refused.
+    def enrich(b: PinBinding) = {
+      val board = explicitIoStandard(design, b.port)
+      require(board.isEmpty || b.ioStandard.isEmpty || board == b.ioStandard,
+        s"${design.designName}: the board gives ${b.port} ${board.get}, the design asks for ${b.ioStandard.get}")
+      b.copy(ioStandard = board.orElse(b.ioStandard), pull = pull(design, b.port))
+    }
     // A device's records keep their request's electrical choices (drive,
     // default pull) through devicePins' PinAssignments.
     val deviceRequests: Map[String, hw.binding.PortRequest] =

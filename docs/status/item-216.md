@@ -475,6 +475,29 @@ F4 and H4 (J11). The comments look stale.
 - **How far:** the Atari's constraints only (items 6-8), or its top's ports
   too (item 9).
 
+**The owner's step-5 choices (2026-12-25):** a `ProjectRef` from the Atari
+build to this checkout's `hardware` project; the J11 SPI rig declared in the
+Atari project; and the Atari top's ports made from requests too, not only
+its constraints.
+
+**5.1, done 2026-12-25: what the generic layer lacked.**
+- `IoStandard.Tmds33` (TMDS_33). `IoStandard.nameFor` refuses a standard
+  its toolchain has no name for, and the renderers go through it, so
+  Quartus and nextpnr refuse TMDS_33.
+- `PortRequest.ioStandard`, the design's own standard, which reaches the
+  records. JOP's `PinResolver` refuses one that disagrees with the board's
+  per-port standard.
+- `PortDir.Analog`: a raw `inout(Analog(...))` the design drives itself, as
+  the Atari's SDRAM data bus is. `adopt` reads an inout field as one.
+- `Resource.clock(boardClock)`, which JopPorts now uses.
+- `Xdc.render(..., compress)`: bitstream compression is the design's
+  choice. JOP passes true.
+- **Tests:**
+  - RenderersTest gains TMDS_33 and compression.
+  - The new RequestMakeTest elaborates made ports: request order, names, and
+    an Analog bus as a raw inout. It was red with Analog made as an output.
+- Every JOP constraint snapshot is byte-identical.
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from

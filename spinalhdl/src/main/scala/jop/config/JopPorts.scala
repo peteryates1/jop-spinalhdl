@@ -37,7 +37,7 @@ object JopPorts {
     PortRequest.bool(clock.name, port, PortDir.In).copy(defaultPull = Some(PortPull.Off))
 
   /** The board clock as a resource: its one signal, on its pin. */
-  def clockResource(clock: BoardClock): hw.binding.Resource = hw.binding.Resource(s"clock ${clock.name}", Map(clock.name -> clock.pin))
+  def clockResource(clock: BoardClock): hw.binding.Resource = hw.binding.Resource.clock(clock)
 
   /** Whether a UART only transmits: the SD, SPI and config-flash exercisers
     * print results and never take input, so they have no ser_rxd port. */

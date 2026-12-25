@@ -21,8 +21,10 @@ case class XdcSection(comment: Seq[String], pins: Seq[PinBinding], lines: Seq[Xd
  * design's port names.
  */
 object Xdc {
+  /** `compress` is the design's choice of a compressed bitstream
+    * (BITSTREAM.GENERAL.COMPRESS TRUE). */
   def render(header: Seq[String], sections: Seq[XdcSection], assembly: SystemAssembly,
-             fpga: FpgaDevice, design: String): String = {
+             fpga: FpgaDevice, design: String, compress: Boolean): String = {
     require(fpga.family.manufacturer == Manufacturer.Xilinx,
       s"Vivado constraints are for Xilinx parts; $design is on ${fpga.name} (${fpga.family.manufacturer})")
     val sb = new StringBuilder
@@ -53,7 +55,7 @@ object Xdc {
     sb.append("# Configuration\n")
     sb.append(s"set_property CFGBVS ${if (v >= BigDecimal("2.5")) "VCCO" else "GND"} [current_design]\n")
     sb.append(s"set_property CONFIG_VOLTAGE $v [current_design]\n")
-    sb.append("set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]\n")
+    if (compress) sb.append("set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]\n")
     // Vivado pulls unused pins DOWN by default. Where another chip drives
     // FPGA balls the design does not use, that pull fights it -- see
     // Board.unusedPinsFloat.
@@ -67,6 +69,6 @@ object Xdc {
   def pin(b: PinBinding, defaultStd: IoStandard): String = {
     val std = b.ioStandard.getOrElse(defaultStd)
     s"set_property PACKAGE_PIN ${b.ball} [get_ports {${b.port}}]\n" +
-      s"set_property IOSTANDARD ${std.vivadoName} [get_ports {${b.port}}]\n"
+      s"set_property IOSTANDARD ${std.nameFor(Manufacturer.Xilinx)} [get_ports {${b.port}}]\n"
   }
 }

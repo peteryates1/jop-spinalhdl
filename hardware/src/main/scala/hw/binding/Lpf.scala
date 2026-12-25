@@ -39,7 +39,7 @@ object Lpf {
   /** LOCATE and IOBUF for one record. */
   def place(b: PinBinding, defaultStd: IoStandard): String = {
     val attrs = b.pull.orElse(b.defaultPull).map(p => s"PULLMODE=${p.lpfName}").toSeq ++
-      Seq(s"IO_TYPE=${b.ioStandard.getOrElse(defaultStd).lpfName}") ++
+      Seq(s"IO_TYPE=${b.ioStandard.getOrElse(defaultStd).nameFor(Manufacturer.Lattice)}") ++
       b.drive.map(d => s"DRIVE=$d").toSeq
     s"""LOCATE COMP "${b.port}" SITE "${b.ball}";\n""" +
       s"""IOBUF  PORT "${b.port}" ${attrs.mkString(" ")};\n"""
