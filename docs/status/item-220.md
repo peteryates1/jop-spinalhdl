@@ -79,7 +79,17 @@ does change, DoAll runs on the boards.
    their gaps everyone's, so the set a build may choose from is stated and
    each member is checked.
 
-**Open for the owner:**
+**The owner's choices (2026-12-25), all four as recommended:**
+- **TOML** for the data files.
+- **The order as designed:** the registry, then the data, RegIf, the
+  window, Fiber, and the RISC-V core.
+- **Data files only:** once every preset is converted, the Scala
+  definitions go. Until then a test holds each converted file to its former
+  definition.
+- **The RISC-V repository at its turn:** a new repository beside this one,
+  created when that step starts.
+
+**The questions, as they were put:**
 - **The data format:** TOML, which the lab's setup already reads through
   tomlj, or another (HOCON, JSON, YAML).
 - **The order:**
