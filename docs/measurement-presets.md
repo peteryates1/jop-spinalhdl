@@ -61,7 +61,7 @@ flow builds one when `CFG=` names it, or a sim links against it.
 | `wukongDdr3Fcu` | debug | ICU + FCU only, the same isolation; `DDR3_CFG=` |
 | `wukongDdr3Lcu` | debug | ICU + LCU only, the same isolation; `DDR3_CFG=` |
 | `minimum` | sizing | no compute units, every default: the floor in the utilization tables |
-| `wukongSdrSmpSim` | simulation | `wukongSdrSmp` with a 256 KB heap, for the `JopSmpStack*Sim` sims; `make -C java JOP_PRESET="wukongSdrSmpSim 2"` links their image |
+| `wukongSdrSmpSim` | simulation | `wukongSdrSmp` with a 256 KB heap, for the `JopSmpStack*Sim` sims; `make -C java JOP_PRESET="wukongSdrSmpSim cores=2"` links their image |
 
 **Adding a preset is a choice.** `jop.config.PresetSelectionTest` reads both
 tables on this page. It fails when `resolveBase` accepts a name that no flow
@@ -78,10 +78,10 @@ target device:
 
 ```bash
 # RTL + constraints for a measurement config
-sbt "runMain jop.system.JopTopVerilog wukongDdr3SmpMshr 8 4 buildtree"
+sbt "runMain jop.system.JopTopVerilog wukongDdr3SmpMshr cores=8 mshrs=4 buildtree"
 
 # then build it with the board's own flow, pointing CFG at the same invocation
-make -C fpga/qmtech-xc7a100t-wukong ddr3-smp-bitstream CFG="wukongDdr3SmpMshr 8 4"
+make -C fpga/qmtech-xc7a100t-wukong ddr3-smp-bitstream CFG="wukongDdr3SmpMshr cores=8 mshrs=4"
 ```
 
 Output lands in `build/<config>/`, where `<config>` is the sanitised invocation

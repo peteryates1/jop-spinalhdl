@@ -193,13 +193,13 @@ flow_cyc5000_sdram() {
 # This reaches Quartus, not its fitter: it holds the wiring of the SMP flow,
 # not whether two cores still FIT the 5CEBA2 -- only a real fit shows that.
 flow_cyc5000_sdram_smp() {
-  local args=("CFG=cyc5000Smp 2" REV=jop_smp_cyc5000) qsf
+  local args=("CFG=cyc5000Smp cores=2" REV=jop_smp_cyc5000) qsf
   qsf=$(board_expr cyc5000-sdram '$(QUARTUS_PRJ)/$(REV).qsf' "${args[@]}")
   mk cyc5000-sdram "$qsf" "${args[@]}"
-  need "build/cyc5000Smp-2/rtl/*.v" "build/cyc5000Smp-2/quartus/jop_smp_cyc5000.sdc" \
-       "build/cyc5000Smp-2/quartus/setup_proj.tcl" "build/cyc5000Smp-2/ip/*pll*.v"
-  reached "^quartus_sh -t .*/build/cyc5000Smp-2/quartus/setup_proj\.tcl "
-  preset cyc5000Smp-2
+  need "build/cyc5000Smp-cores2/rtl/*.v" "build/cyc5000Smp-cores2/quartus/jop_smp_cyc5000.sdc" \
+       "build/cyc5000Smp-cores2/quartus/setup_proj.tcl" "build/cyc5000Smp-cores2/ip/*pll*.v"
+  reached "^quartus_sh -t .*/build/cyc5000Smp-cores2/quartus/setup_proj\.tcl "
+  preset cyc5000Smp-cores2
 }
 
 flow_max1000() {

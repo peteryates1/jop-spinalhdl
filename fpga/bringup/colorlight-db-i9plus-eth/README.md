@@ -160,7 +160,7 @@ pogo contact, not the wait. Checked with the new binary:
 - this design: 4 of 4 loads clean (3 from the build directory, then 1 through
   the installed loader with the command above), and the frames reach the LAN;
 - JOP: `make program`, then `hw_verify` DoAll 68/68 and DeepAll 4/4;
-- the Wukong (`wukongSdram 80`, which has its own bootable flash image):
+- the Wukong (`wukongSdram mhz=80`, which has its own bootable flash image):
   DoAll 4 of 5, then 10 of 10 ready, the same as the old loader's 10 of 10;
 - a test build with the old wait: refused 2 of 2 loads, exit 1.
 

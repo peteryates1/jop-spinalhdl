@@ -17,8 +17,8 @@ Three rules the whole thing rests on:
 1. **A preset is the source of truth.** Clock, cores, memory, devices, UART
    baud, bytecode implementations — all of it comes from one `JopConfig`.
 2. **Everything generated lives under `build/<config>/`**, keyed by the
-   *invocation*, not the entity name. `ep4cgx150Smp 4` and `ep4cgx150Smp 12 36`
-   are different builds and get different directories.
+   *invocation*, not the entity name. `ep4cgx150Smp cores=4` and `ep4cgx150Smp cores=12
+   mhz=36` are different builds and get different directories.
 3. **The flow is written once per toolchain**, not once per board.
 
 ## Where things land

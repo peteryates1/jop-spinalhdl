@@ -164,12 +164,12 @@ in-system due to logic sharing with the common operand stack infrastructure.
 |--------|-------------|----------:|
 | `wukongDdr3` | Bare DDR3 (idiv/irem HW) | 17,741 |
 | `wukongFull` | All CUs + Eth + SD | ~26,500 |
-| `wukongSmp 2` | 2-core, all CUs, no Eth/SD | 38,011 |
-| `wukongFullSmp 2` | 2-core, all CUs + Eth + SD | ~44,400 |
+| `wukongSmp cores=2` | 2-core, all CUs, no Eth/SD | 38,011 |
+| `wukongFullSmp cores=2` | 2-core, all CUs + Eth + SD | ~44,400 |
 
 ```bash
 # Generate Verilog
-sbt "runMain jop.system.JopTopVerilog wukongSmp 2"
+sbt "runMain jop.system.JopTopVerilog wukongSmp cores=2"
 
 # Build bitstream
 cd fpga/qmtech-xc7a100t-wukong && make ddr3-smp-build

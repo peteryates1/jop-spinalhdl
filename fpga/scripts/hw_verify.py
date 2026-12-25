@@ -624,7 +624,7 @@ def main():
                 f"  make -C java/apps/{a.app.split('/')[0]} JOP_PRESET={a.preset}{inst}\n"
                 f"(BUILDTREE=1 was the opt-in for the old dual layout; there is\n"
                 f" only one layout now and the variable no longer exists.)")
-        # PRESET PLUS ITS ARGS. `ep4cgx150Smp 8 50` and `ep4cgx150Smp` are
+        # PRESET PLUS ITS ARGS. `ep4cgx150Smp cores=8 mhz=50` and `ep4cgx150Smp` are
         # different configs with different build directories, so a hint naming
         # only the preset rebuilds the wrong one -- and the next run would then
         # still be stale, with the message insisting it had been fixed.

@@ -98,10 +98,10 @@ program: program-sof
 #   make smp CORES=8
 CORES ?= 2
 smp:
-	$(MAKE) generate build CFG="ae115fbDdr2Smp $(CORES)" REV=jop_ddr2_smp
+	$(MAKE) generate build CFG="ae115fbDdr2Smp cores=$(CORES)" REV=jop_ddr2_smp
 
 smp-program:
-	$(MAKE) program CFG="ae115fbDdr2Smp $(CORES)" REV=jop_ddr2_smp
+	$(MAKE) program CFG="ae115fbDdr2Smp cores=$(CORES)" REV=jop_ddr2_smp
 
 #   make eth            the bottom board's 88E1111, GMII (ae115fbDdr2Eth)
 eth:

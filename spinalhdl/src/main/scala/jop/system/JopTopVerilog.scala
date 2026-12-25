@@ -25,7 +25,7 @@ import jop.utils.JopFileLoader
  *   sbt "runMain jop.system.JopTopVerilog auSerial"
  *   sbt "runMain jop.system.JopTopVerilog wukongSdram"
  *   sbt "runMain jop.system.JopTopVerilog wukongDdr3"
- *   sbt "runMain jop.system.JopTopVerilog ep4cgx150Smp 8"
+ *   sbt "runMain jop.system.JopTopVerilog ep4cgx150Smp cores=8"
  */
 object JopTopVerilog {
 
@@ -37,19 +37,36 @@ object JopTopVerilog {
     * of pins while the constraints named another. That is exactly how a UART
     * ends up wired to a header nobody connected. */
   def resolvePreset(name: String, args: Array[String] = Array.empty): JopConfig = {
-    // Strip switches BEFORE positional parsing. Presets read args(1) as a core
-    // count and args(2) as a MigProfile, so leaving `perf` in the array makes
-    // `wukongDualIndependent perf` die in Integer.parseInt rather than doing
-    // what it says. Switches are order-independent; positionals are not.
-    val positional = args.filterNot(a =>
+    // The build's own switches, which the overrides below apply. Until
+    // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
+    // profile), and these had to be stripped first or `wukongDualIndependent
+    // perf` died in Integer.parseInt; every argument is a switch now.
+    val otherSwitch = (a: String) =>
       a.equalsIgnoreCase("perf") || a.toLowerCase.startsWith("uart=") ||
       a.toLowerCase.startsWith("mcache=") || a.toLowerCase.startsWith("l2sets=") ||
       a.toLowerCase.startsWith("bc=") || a.toLowerCase.startsWith("methodmax=") ||
       a.toLowerCase.startsWith("baud=") || a.toLowerCase.startsWith("stack=") ||
-      a.equalsIgnoreCase("buildtree") || PresetSwitches.isSwitch(a))
-    // The preset's own arguments, as named switches (status item 220, step
-    // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync.
-    val base = PresetSwitches(resolveBase(name, positional), args.toSeq)
+      a.equalsIgnoreCase("buildtree")
+    // A preset's own arguments are named switches (status item 220, step
+    // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync. Anything else after
+    // the preset's name is refused -- the old positional form translated into
+    // the switches it became, so a command copied from a record still says
+    // what to type. `cmpsync` keeps its old position for the translation.
+    val rest = args.filterNot(a => otherSwitch(a) || (PresetSwitches.isSwitch(a) && !a.equalsIgnoreCase("cmpsync")))
+    val afterName = if (rest.headOption.contains(name)) rest.drop(1) else rest
+    if (afterName.exists(!_.equalsIgnoreCase("cmpsync"))) {
+      val was = afterName.mkString(" ")
+      throw new IllegalArgumentException(PresetSwitches.positional.get(name).filter(_.size >= afterName.size) match {
+        case Some(names) =>
+          val now = names.zip(afterName).map { case (n, v) => if (n == "cmpsync") "cmpsync" else s"$n=$v" }
+          s"$name $was: a preset's arguments are named switches now -- $name ${now.mkString(" ")} " +
+            "(status item 220, step 3.2.1)"
+        case None =>
+          s"$name: unknown argument${if (afterName.size > 1) "s" else ""} $was (a preset takes named " +
+            s"switches: ${PresetSwitches.valued.map(_ + "=").mkString(", ")}, cmpsync, and the build's own)"
+      })
+    }
+    val base = PresetSwitches(resolveBase(name), args.toSeq)
     val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
     val withUart = args.find(_.toLowerCase.startsWith("uart="))
       .map(a => UartPartOverride(withPerf, a.substring(5)))
@@ -74,7 +91,7 @@ object JopTopVerilog {
       .getOrElse(withBaud)
   }
 
-  private def resolveBase(name: String, args: Array[String]): JopConfig = name match {
+  private def resolveBase(name: String): JopConfig = name match {
     case "wukongAuMatch"       => JopConfig.wukongAuMatch
     case "ep4cgx150Serial"     => JopConfig.ep4cgx150Serial
     case "ep4cgx150Bram"       => JopConfig.ep4cgx150Bram
@@ -87,122 +104,73 @@ object JopTopVerilog {
     case "ep4cgx150DbV5Mii" => JopConfig.ep4cgx150DbV5Mii
     case "ep4cgx150DbVgaDma" => JopConfig.ep4cgx150DbVgaDma
     case "ep4cgx150HwFloat"    => JopConfig.ep4cgx150HwFloat
-    // ep4cgx150Smp <cores> [clkMhz]. clkMhz drives the generated PLL — see the
-    // note on JopConfig.ep4cgx150Smp. 4 cores needs 65; 1-2 run at 80.
-    // ep4cgx150BramSmp <cores> [clkMhz] — the sim/hardware bridge, see the note
-    // on JopConfig.ep4cgx150BramSmp. Defaults to 60 MHz, its base's clock.
-    case "ep4cgx150BramSmp" =>
-      val n   = args.drop(1).headOption.map(_.toInt).getOrElse(4)
-      val mhz = args.drop(2).headOption.map(_.toInt).getOrElse(60)
-      JopConfig.ep4cgx150BramSmp(n, mhz)
+    // A preset's arguments are named switches (status item 220, step 3.2.1;
+    // PresetSwitches): each preset here is its one configuration, and
+    // `cores=`, `mhz=`, `mig=`, `mshrs=`, `mem=` and `cmpsync` vary it.
+    // ep4cgx150Smp: mhz= drives the generated PLL -- see the note on
+    // JopConfig.ep4cgx150Smp; 4 cores needs 65, 1-2 run at 80.
+    // ep4cgx150BramSmp -- the sim/hardware bridge, see the note on
+    // JopConfig.ep4cgx150BramSmp -- at 60 MHz, its base's clock.
+    case "ep4cgx150BramSmp" => JopConfig.ep4cgx150BramSmp(4, 60)
     case "ep4cgx150NoCache" => JopConfig.ep4cgx150NoCache
-    case "ep4cgx150Smp" =>
-      val n   = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      val mhz = args.drop(2).headOption.map(_.toInt).getOrElse(80)
-      val cs  = args.drop(3).headOption.exists(_ == "cmpsync")
-      JopConfig.ep4cgx150Smp(n, mhz, cs)
+    case "ep4cgx150Smp" => JopConfig.ep4cgx150Smp(2, 80)
     case "cyc5000Serial"    => JopConfig.cyc5000Serial
-    case "cyc5000Smp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.cyc5000Smp(n)
+    case "cyc5000Smp" => JopConfig.cyc5000Smp(2)
     case "auSerial"         => JopConfig.auSerial
-    // wukongSdram [MHz] -- default the preset's own 100
-    case "wukongSdram"      =>
-      args.drop(1).headOption.map(m => JopConfig.wukongSdramAt(m.toInt)).getOrElse(JopConfig.wukongSdram)
+    // wukongSdram at 100 MHz; mhz= retunes it
+    case "wukongSdram"      => JopConfig.wukongSdram
     case "wukongSdrAllCu"   => JopConfig.wukongSdrAllCu
     case "wukongDdr3"       => JopConfig.wukongDdr3
     case "wukongDdr3AllCu"  => JopConfig.wukongDdr3AllCu
     case "wukongBram"       => JopConfig.wukongBram
     case "wukongFull"       => JopConfig.wukongFull
     case "wukongSdrFull"    => JopConfig.wukongSdrFull
-    case "wukongFullSmp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.wukongFullSmp(n)
-    case "wukongSmp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.wukongSmp(n)
-    case "wukongSdrSmp" =>
-      val n = if (args.length > 1) args(1).toInt else 4
-      val mhz = args.drop(2).headOption.map(_.toInt).getOrElse(100)
-      JopConfig.wukongSdrSmp(n, mhz)
-    // wukongSdrSmpSim <cores> [memBytes] — the SMP + stack-cache simulation
-    // vehicle. Not a board target: its only difference is a heap small enough
-    // for a minor GC to happen inside a sane cycle cap. `make -C java
-    // JOP_PRESET="wukongSdrSmpSim 2"` links the image against its Const.java.
-    case "wukongSdrSmpSim" =>
-      val n = if (args.length > 1) args(1).toInt else 2
-      val mem = args.drop(2).headOption.map(_.toInt).getOrElse(256 * 1024)
-      JopConfig.wukongSdrSmpSim(n, mem)
-    case "wukongDdr3Smp" =>
-      val n = if (args.length > 1) args(1).toInt else 4
-      // argv[2] names a MigProfile, not a frequency: the clock is one of a few
-      // measured points, and clkFreq is derived from whichever is picked.
-      val mig = args.drop(2).headOption.map { name =>
-        MigProfile.all.find(_.name.equalsIgnoreCase(name)).getOrElse(
-          throw new IllegalArgumentException(
-            s"unknown MIG profile '$name'; known: " +
-            MigProfile.all.map(_.name).mkString(", ")))
-      }.getOrElse(MigProfile.Ddr3_400)
-      JopConfig.wukongDdr3Smp(n, mig)
-    // <cores> [mshrs] [migProfile], e.g. "wukongDdr3SmpMshr 4 4"
-    case "wukongDdr3SmpMshr" =>
-      val n = if (args.length > 1) args(1).toInt else 4
-      val k = args.drop(2).headOption.map(_.toInt).getOrElse(4)
-      val mig = args.drop(3).headOption.map { name =>
-        MigProfile.all.find(_.name.equalsIgnoreCase(name)).getOrElse(
-          throw new IllegalArgumentException(
-            s"unknown MIG profile '$name'; known: " +
-            MigProfile.all.map(_.name).mkString(", ")))
-      }.getOrElse(MigProfile.Ddr3_400)
-      JopConfig.wukongDdr3SmpMshr(n, k, mig)
-    case "wukongSmpMinimal" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.wukongSmpMinimal(n)
+    case "wukongFullSmp"    => JopConfig.wukongFullSmp(2)
+    case "wukongSmp"        => JopConfig.wukongSmp(2)
+    case "wukongSdrSmp"     => JopConfig.wukongSdrSmp(4, 100)
+    // wukongSdrSmpSim -- the SMP + stack-cache simulation vehicle. Not a
+    // board target: its only difference is a heap small enough for a minor GC
+    // to happen inside a sane cycle cap (mem= sets it). `make -C java
+    // JOP_PRESET="wukongSdrSmpSim cores=2"` links the image against its
+    // Const.java.
+    case "wukongSdrSmpSim"  => JopConfig.wukongSdrSmpSim(2, 256 * 1024)
+    // mig= names a MigProfile, not a frequency: the clock is one of a few
+    // measured points, and clkFreq is derived from whichever is picked.
+    case "wukongDdr3Smp"    => JopConfig.wukongDdr3Smp(4, MigProfile.Ddr3_400)
+    // e.g. "wukongDdr3SmpMshr cores=4 mshrs=4"
+    case "wukongDdr3SmpMshr" => JopConfig.wukongDdr3SmpMshr(4, 4, MigProfile.Ddr3_400)
+    case "wukongSmpMinimal" => JopConfig.wukongSmpMinimal(2)
     case "wukongNoDcu"      => JopConfig.wukongNoDcu
     case "wukongDdr3DspMul" => JopConfig.wukongDdr3DspMul
     case "wukongDdr3Fcu"    => JopConfig.wukongDdr3Fcu
     case "wukongDdr3Lcu"    => JopConfig.wukongDdr3Lcu
     case "ae115fbDdr2" => JopConfig.ae115fbDdr2
     case "ae115fbDdr2Eth" => JopConfig.ae115fbDdr2Eth
-    case "ae115fbDdr2Smp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.ae115fbDdr2Smp(n)
-    // <cores> <mshrs>, e.g. "ae115fbDdr2SmpMshr 8 4"
-    case "ae115fbDdr2SmpMshr" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      val k = args.drop(2).headOption.map(_.toInt).getOrElse(4)
-      JopConfig.ae115fbDdr2SmpMshr(n, k)
+    case "ae115fbDdr2Smp"   => JopConfig.ae115fbDdr2Smp(2)
+    // e.g. "ae115fbDdr2SmpMshr cores=8 mshrs=4"
+    case "ae115fbDdr2SmpMshr" => JopConfig.ae115fbDdr2SmpMshr(2, 4)
     case "xc7a100tDbSerial" => JopConfig.xc7a100tDbSerial
     case "xc7a100tDbFull"   => JopConfig.xc7a100tDbFull
     case "xc7a100tDbEth"    => JopConfig.xc7a100tDbEth
     case "xc7a100tDbMii"    => JopConfig.xc7a100tDbMii
-    case "xc7a100tDbSmp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      JopConfig.xc7a100tDbSmp(n)
+    case "xc7a100tDbSmp"    => JopConfig.xc7a100tDbSmp(2)
     // These defaults must match sdrClkMhz in JopConfig AND CLKOUT1/CLKOUT2 in
     // create_sdram_clk_wiz_1.tcl. Nothing cross-checks the three, and a
     // mismatch is silent: the IP generates one frequency while the design is
     // constrained for another.
-    // wukongDualIndependent [sdrClkMhz] [migProfile]. The DDR3 half's clock is
-    // DERIVED from the profile and must match the installed mig.prj, or
-    // elaboration refuses -- this preset was unbuildable against a Ddr3_366
-    // mig.prj until the profile became selectable.
-    case "wukongDualIndependent" =>
-      val mhz = args.drop(1).headOption.map(_.toInt).getOrElse(100)
-      val mig = args.drop(2).headOption.flatMap(n =>
-        MigProfile.all.find(_.name.equalsIgnoreCase(n))).getOrElse(MigProfile.Ddr3_400)
-      JopConfig.wukongDualIndependentSmp(sdrClkMhz = mhz, mig = mig)
-    case "wukongDualSmp" =>
-      val n = args.drop(1).headOption.map(_.toInt).getOrElse(2)
-      val mhz = args.drop(2).headOption.map(_.toInt).getOrElse(100)
-      JopConfig.wukongDualIndependentSmp(n, sdrClkMhz = mhz)
+    // wukongDualIndependent: mhz= is the SDR half's clock, mig= the DDR3
+    // half's profile. The DDR3 half's clock is DERIVED from the profile and
+    // must match the installed mig.prj, or elaboration refuses -- this preset
+    // was unbuildable against a Ddr3_366 mig.prj until the profile became
+    // selectable.
+    case "wukongDualIndependent" => JopConfig.wukongDualIndependentSmp(sdrClkMhz = 100, mig = MigProfile.Ddr3_400)
+    case "wukongDualSmp"    => JopConfig.wukongDualIndependentSmp(2, sdrClkMhz = 100)
     case "minimum"          => JopConfig.minimum
     case "max1000Sdram"     => JopConfig.max1000Sdram
     case "colorlightI5Bram" => JopConfig.colorlightI5Bram
     case "colorlightI5Sdram" => JopConfig.colorlightI5Sdram
-    // colorlightDbI9PlusSdram [MHz] -- default 50, the hardware-verified clock
-    case "colorlightDbI9PlusSdram" =>
-      JopConfig.colorlightDbI9PlusSdram(args.drop(1).headOption.map(_.toInt).getOrElse(50))
+    // colorlightDbI9PlusSdram at 50 MHz, the hardware-verified clock
+    case "colorlightDbI9PlusSdram" => JopConfig.colorlightDbI9PlusSdram(50)
     case "colorlightDbI9PlusEth" => JopConfig.colorlightDbI9PlusEth
     case "colorlightDbI9PlusEth1000" => JopConfig.colorlightDbI9PlusEth1000
     case "colorlightDbI5Sdram" => JopConfig.colorlightDbI5Sdram

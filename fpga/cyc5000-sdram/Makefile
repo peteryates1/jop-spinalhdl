@@ -54,10 +54,10 @@ full: all program download monitor
 # --------------------------------------------------------------------------
 
 smp:
-	$(MAKE) generate build CFG="cyc5000Smp $(CORES)" REV=jop_smp_cyc5000
+	$(MAKE) generate build CFG="cyc5000Smp cores=$(CORES)" REV=jop_smp_cyc5000
 
 smp-program:
-	$(MAKE) program CFG="cyc5000Smp $(CORES)" REV=jop_smp_cyc5000
+	$(MAKE) program CFG="cyc5000Smp cores=$(CORES)" REV=jop_smp_cyc5000
 
 # --------------------------------------------------------------------------
 # FPGA programming

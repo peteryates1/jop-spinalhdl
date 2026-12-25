@@ -398,3 +398,48 @@ meant.
 
 The `jop.config` suites passed: 657 tests. The positional form still works
 until its callers move.
+
+### Step 3.2.1, part 3: the callers move, and the positional form is refused (2026-12-25)
+
+- **Each of the 17 presets is one configuration.** `resolveBase` calls each
+  function at the resolver's old defaults, and switches vary it.
+- **`resolvePreset` refuses anything after a preset's name that is not a
+  switch.** The old positional form is translated into the switches it
+  became: `ep4cgx150Smp 8 50: a preset's arguments are named switches now
+  -- ep4cgx150Smp cores=8 mhz=50`. Anything else is "unknown argument",
+  with the switches listed. Red first: `PresetSwitchesTest`'s refusal test
+  failed while positions were still read.
+- **The guard outlives the positional form.** It now compares the switches
+  with the Scala functions at every grid point; `byFunction` mirrors the old
+  resolver. Before the positional form went, a test held that mirror equal
+  to the resolver, as plain `==`, at all 75 points and at the defaults.
+- **The callers moved:**
+  - the Makefiles: the EP4CGX150, Wukong DDR3 and SDR SMP, A-E115FB and
+    CYC5000 flows. An empty `MHZ` or `SDR_SMP_MHZ` passes no `mhz=`;
+  - the cold-check's CYC5000 SMP flow and its directory, now
+    `build/cyc5000Smp-cores2`;
+  - the usage text of `run_bench`, `hw_verify.py`, `build_layout_dir`,
+    `quartus.mk` and `vivado.mk`, and the examples in BuildLayout's and
+    JopTopVerilog's comments;
+  - README, the Wukong and XC7A100T board docs, `measurement-presets.md`,
+    `sample-applications.md`, `build-structure.md`, the utilization sweep,
+    and the i9+ bring-up note.
+
+  Records of past runs (journals, closed items, dated measurements, three
+  comments recording old bugs) keep the form they were run with, and the
+  refusal translates them.
+- **The flows' configurations were checked.** Each changed Makefile's
+  expansion was printed with `--eval` (`[ep4cgx150Smp cores=12 mhz=36]`,
+  `[wukongSdrSmp cores=2 mhz=75]`, and with `SDR_SMP_MHZ=` empty
+  `[wukongSdrSmp cores=2]`). Twelve such configurations were resolved,
+  each to the intended core count, clock and directory.
+- **Held identical:** the normalised RTL of all 63 tops, the generated
+  sources of 63 designs, and the 130 snapshot tests.
+- **`make cold-check` was clean:** 13 flows from clones of the working
+  tree, in 3m48s, the CYC5000 SMP flow and its new directory among them.
+  CI's unit job passed with 42 + 1,362 tests, and the build guards passed.
+
+**Left open:** the order of switches names the directory, as it already did
+for `mcache=` or `bc=`. So `cores=4 mhz=60` and `mhz=60 cores=4` build in
+two directories. A canonical order in `BuildLayout.configName` would merge
+them.

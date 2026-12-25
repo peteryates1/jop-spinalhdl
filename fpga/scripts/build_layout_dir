@@ -4,8 +4,8 @@
 #
 # build_layout_dir <preset> [args...]
 #
-# Prints the build/ directory NAME of a preset invocation -- `cyc5000Smp 2` ->
-# `cyc5000Smp-2` -- as BuildLayout computes it. On a failure it prints
+# Prints the build/ directory NAME of a preset invocation -- `cyc5000Smp cores=2`
+# -> `cyc5000Smp-cores2` -- as BuildLayout computes it. On a failure it prints
 # nothing, names its log on stderr and exits 1. The board Makefiles call it
 # while make PARSES, for a multi-word CFG (quartus.mk, vivado.mk, the Wukong's
 # SDRAM_CFG).

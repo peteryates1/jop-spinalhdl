@@ -80,7 +80,7 @@ mc-fallback-program:
 #   make smp CORES=12 MHZ=36
 CORES ?= 2
 MHZ   ?=
-SMP_CFG = ep4cgx150Smp $(CORES) $(MHZ)
+SMP_CFG = ep4cgx150Smp cores=$(CORES) $(if $(MHZ),mhz=$(MHZ))
 
 smp:
 	$(MAKE) generate build CFG="$(strip $(SMP_CFG))" REV=jop_smp_sdram

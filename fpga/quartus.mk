@@ -16,7 +16,7 @@
 #
 # The board must set before including:
 #   PROJECT_ROOT   path to the repo root
-#   CFG            preset invocation, e.g. ep4cgx150Serial or "ep4cgx150Smp 4"
+#   CFG            preset invocation, e.g. ep4cgx150Serial or "ep4cgx150Smp cores=4"
 #   REV            Quartus revision name, e.g. jop_sdram
 # and may set:
 #   QUARTUS_VERSION  default 25.1; QUARTUS_DIR defaults to where this host

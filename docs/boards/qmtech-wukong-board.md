@@ -109,14 +109,14 @@ the knob. Kept here as the record of what the numbers were and why:
    1000 and 50000 ppm tolerances, and its definition refuses more.
 3. `make ddr3-create-ip` — the MIG IP, from the generated `mig.prj`.
 4. Generate with the PROFILE, which sets the matching ui_clk:
-   `sbt "runMain jop.system.JopTopVerilog wukongDdr3Smp 6 Ddr3_366 buildtree"`
+   `sbt "runMain jop.system.JopTopVerilog wukongDdr3Smp cores=6 mig=Ddr3_366 buildtree"`
    (this also writes the MIG config step 3 reads, so run it FIRST).
-   NOTE: `make ddr3-smp-build` in step 5 builds `wukongSmp $(DDR3_SMP_CORES)`,
+   NOTE: `make ddr3-smp-build` in step 5 builds `wukongSmp cores=$(DDR3_SMP_CORES)`,
    a DIFFERENT preset in a different `build/<config>/` directory. To build what
    step 4 generated, pass it through:
-   `make ddr3-smp-bitstream CFG="wukongDdr3Smp 6 Ddr3_366"`. Afterwards regenerate
+   `make ddr3-smp-bitstream CFG="wukongDdr3Smp cores=6 mig=Ddr3_366"`. Afterwards regenerate
    the shared MIG IP for `Ddr3_400`: generate a preset that NAMES that profile,
-   `wukongDdr3Smp 4 Ddr3_400 buildtree`, then `make ddr3-create-ip`. Plain
+   `wukongDdr3Smp cores=4 mig=Ddr3_400 buildtree`, then `make ddr3-create-ip`. Plain
    `wukongDdr3` names no profile, writes no MIG config, and refuses against the
    366 one ("DDR3 CLOCK CHAIN INCONSISTENT") -- found 2026-12-07.
    See `docs/measurement-presets.md` — `wukongDdr3Smp` is a measurement vehicle
@@ -545,7 +545,7 @@ controller, clock domain, and UART. Cluster 0 runs on DDR3 with all compute
 units; Cluster 1 runs on SDR SDRAM with integer-only cores.
 
 - **Presets**: `JopConfig.wukongDualIndependent` (1+1 cores), `JopConfig.wukongDualSmp(n)` (N+N cores)
-- **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongDualIndependent"` or `sbt "runMain jop.system.JopTopVerilog wukongDualSmp 2"`
+- **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongDualIndependent"` or `sbt "runMain jop.system.JopTopVerilog wukongDualSmp cores=2"`
 - **Entity name**: `JopDualWukongTop`
 
 **Cluster 0 (DDR3)**:

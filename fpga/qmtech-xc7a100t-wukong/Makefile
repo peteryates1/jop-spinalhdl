@@ -258,7 +258,7 @@ ddr3-redownload:
 # re-enter with their CFG so vivado.mk resolves the name through
 # BuildLayoutMain; only the flow actually invoked pays for the sbt round trip.
 DDR3_SMP_CORES ?= 4
-DDR3_SMP_CFG    = wukongSmp $(DDR3_SMP_CORES)
+DDR3_SMP_CFG    = wukongSmp cores=$(DDR3_SMP_CORES)
 DDR3_SMP_DIR    = $(CFG_DIR)
 
 ddr3-smp-generate:
@@ -270,7 +270,7 @@ ddr3-smp-build:
 # XDC GENERATED, NOT TRACKED (2026-09-10, item 149). This target read
 # $(XDC)/wukong_ddr3_base.xdc while `ddr3-build` two targets up read the
 # GENERATED file of the same name -- one board, one filename, two sources. The
-# generated constraints for `wukongSmp 4` are byte-identical to the tracked file
+# generated constraints for `wukongSmp cores=4` are byte-identical to the tracked file
 # once comments are stripped (16 lines each), so this is a change of source, not
 # of content. Runs with CFG already set, like sdr-smp-generate.
 ddr3-smp-xdc: generate
@@ -292,7 +292,7 @@ ddr3-smp-program:
 	    BIT_FILE=$$($(MAKE) --no-print-directory print-cfg-dir CFG="$(DDR3_SMP_CFG)")/vivado/build/JopSmpDdr3WukongTop.bit
 
 ddr3-smp-monitor:
-	$(MAKE) monitor CFG="wukongSmp $(DDR3_SMP_CORES)"
+	$(MAKE) monitor CFG="wukongSmp cores=$(DDR3_SMP_CORES)"
 
 # === JOP Dual-cluster (DDR3 + SDR) targets ===
 
@@ -459,7 +459,7 @@ jop-sdram-build: jop-sdram-generate
 # ANGLE would move it (-108 deg is -3.0 ns at 100 MHz but -3.75 ns at 80).
 SDR_SMP_CORES ?= 2
 SDR_SMP_MHZ   ?= 75
-SDR_SMP_CFG     = wukongSdrSmp $(SDR_SMP_CORES) $(SDR_SMP_MHZ)
+SDR_SMP_CFG     = wukongSdrSmp cores=$(SDR_SMP_CORES) $(if $(SDR_SMP_MHZ),mhz=$(SDR_SMP_MHZ))
 SDR_SMP_DIR     = $(CFG_DIR)
 
 # The XDC comes with it. jop-sdram-build regenerates the pin constraints for

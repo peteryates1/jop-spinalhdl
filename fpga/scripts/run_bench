@@ -8,7 +8,7 @@
 
   run_bench ae115fbDdr2         java/apps/JbeBench/JbeScale.jop 90
   run_bench wukongDdr3          java/apps/JbeBench/JbeScale.jop 90
-  run_bench ep4cgx150Smp 8 50   java/apps/JbeBench/JbeBench.jop 240
+  run_bench ep4cgx150Smp cores=8 mhz=50 java/apps/JbeBench/JbeBench.jop 240
   run_bench --dry-run wukongFull java/apps/JbeBench/JbeBench.jop
 
 Everything is derived from the BUILD, nothing from the board name:

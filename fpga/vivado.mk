@@ -6,7 +6,7 @@
 #
 # The board sets:
 #   PROJECT_ROOT   path to the repo root
-#   CFG            preset invocation, e.g. wukongDdr3 or "wukongSmp 4"
+#   CFG            preset invocation, e.g. wukongDdr3 or "wukongSmp cores=4"
 # The probe (BOARD_ALIAS), the loader (LOADER) and the console (CONSOLE_ALIAS)
 # are the unit's, from fpga/unit.mk (status item 173), not the board's.
 # and may set:
@@ -25,8 +25,8 @@
 # boards and then never wired up, so nothing exercised it. A shared include
 # nobody includes is indistinguishable from a broken one.
 #
-# WHY THE CONFIG DIRECTORY COMES FROM SCALA. `wukongSmp 4` lands in
-# build/wukongSmp-4, and the Wukong Makefile used to spell that out as
+# WHY THE CONFIG DIRECTORY COMES FROM SCALA. `wukongSmp cores=4` lands in
+# build/wukongSmp-cores4. The Wukong Makefile used to spell such a name out, as
 #     DDR3_SMP_DIR = $(REPO_ROOT)/build/wukongSmp-$(DDR3_SMP_CORES)
 # -- a second copy of BuildLayout.configName's sanitising rules, in Make. Two
 # copies of a naming rule stay in step until the day they do not, and the

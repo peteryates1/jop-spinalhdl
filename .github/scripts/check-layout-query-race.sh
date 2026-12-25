@@ -49,7 +49,7 @@
 #            (one shared log: A's error names a log holding B's run)
 # A must get its own directory (failed: a log holding its own run), B its
 # own, and a query that succeeded must leave nothing behind in build/. Each
-# order runs for two presets, one of two words as `wukongSmp 4` is, and for
+# order runs for two presets, one of two words as `wukongSmp cores=4` is, and for
 # one preset asked twice: a file per PRESET still fails the second.
 #
 # BOTH QUERIES. config.mk runs through the real java/Makefile with

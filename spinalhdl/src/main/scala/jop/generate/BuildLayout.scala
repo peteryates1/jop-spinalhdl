@@ -12,7 +12,7 @@ package jop.generate
  * WHY A CONFIG IS NOT AN ENTITY. The obvious key is `JopConfig.entityName`, and
  * it is wrong: that name encodes only the memory type, the board suffix and
  * whether `cpuCnt >= 2` -- not how many cores, and none of the overrides. So
- * `ep4cgx150Smp 2` and `ep4cgx150Smp 12 36 mcache=14/5` are both
+ * `ep4cgx150Smp cores=2` and `ep4cgx150Smp cores=12 mhz=36 mcache=14/5` are both
  * `JopSmpSdramTop`, and keying artefacts on it lets a 2-core 80 MHz build and a
  * 12-core 36 MHz build share a directory and overwrite each other's PLL. That
  * is exactly the bug that made a shared `generated/dram_pll.vhd` reclock the
@@ -20,9 +20,9 @@ package jop.generate
  *
  * The key is therefore the INVOCATION -- preset plus arguments, sanitised:
  *
- *   ep4cgx150Serial                   -> ep4cgx150Serial
- *   ep4cgx150Smp 12 36 mcache=14/5    -> ep4cgx150Smp-12-36-mcache14_5
- *   wukongSmp 4 bc=double:java        -> wukongSmp-4-bcdouble_java
+ *   ep4cgx150Serial                            -> ep4cgx150Serial
+ *   ep4cgx150Smp cores=12 mhz=36 mcache=14/5   -> ep4cgx150Smp-cores12-mhz36-mcache14_5
+ *   wukongSmp cores=4 bc=double:java           -> wukongSmp-cores4-bcdouble_java
  *
  * Deterministic, readable, and it needs no per-switch table -- a new override
  * appears in the name for free. Two spellings of the same configuration give

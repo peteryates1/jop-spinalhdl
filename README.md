@@ -271,8 +271,8 @@ sbt "Test / runMain jop.system.JopSmpBramSim"
 
 **Everything generated goes under `build/<config>/`** — RTL, constraints, the
 Quartus/Vivado project, the Java image and the bitstream — keyed by the
-invocation, so `ep4cgx150Smp 4` and `ep4cgx150Smp 12 36` never overwrite each
-other. The flow itself is written once per toolchain (`fpga/quartus.mk`,
+invocation, so `ep4cgx150Smp cores=4` and `ep4cgx150Smp cores=12 mhz=36` never overwrite
+each other. The flow itself is written once per toolchain (`fpga/quartus.mk`,
 `fpga/vivado.mk`, `fpga/console.mk`, `fpga/scripts/vivado_*.tcl`) and each board
 Makefile declares only what is specific to it.
 
@@ -406,7 +406,7 @@ Verilog can also be generated directly for any preset:
 
 ```bash
 sbt "runMain jop.system.JopTopVerilog ep4cgx150Serial"   # QMTECH SDRAM
-sbt "runMain jop.system.JopTopVerilog ep4cgx150Smp 8"    # QMTECH 8-core SMP
+sbt "runMain jop.system.JopTopVerilog ep4cgx150Smp cores=8" # QMTECH 8-core SMP
 sbt "runMain jop.system.JopTopVerilog cyc5000Serial"     # CYC5000 SDRAM
 sbt "runMain jop.system.JopTopVerilog colorlightI5Sdram" # Colorlight i5 (ECP5)
 sbt "runMain jop.system.JopTopVerilog auSerial"          # Alchitry Au V2 DDR3

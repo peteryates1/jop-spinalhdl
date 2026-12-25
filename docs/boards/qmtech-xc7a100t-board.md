@@ -390,7 +390,7 @@ sbt "runMain jop.system.JopTopVerilog xc7a100tDbSerial"
 sbt "runMain jop.system.JopTopVerilog xc7a100tDbFull"
 
 # SMP with N cores
-sbt "runMain jop.system.JopTopVerilog xc7a100tDbSmp 4"
+sbt "runMain jop.system.JopTopVerilog xc7a100tDbSmp cores=4"
 ```
 
 Board definitions: `Board.QmtechXC7A100T` + `Board.QmtechFpgaDbV5` (V5 with RP2040).
