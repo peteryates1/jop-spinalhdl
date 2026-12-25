@@ -5,6 +5,54 @@ Summary and current state: [item 216](../current-status.md#item-216).
 
 ---
 
+## Step 3, the binding: a design for review (2026-12-25)
+
+**Where it stands.** Each generator asks `PinResolver` for pins by kind:
+- `clockFpgaPin`, `resetFpgaPin`, `ledPins`, `sdramPins`;
+- `devicePins`, which goes through `DeviceType.verilogPins`;
+- `ioStandard`.
+
+It then writes its vendor's syntax around them. `PinResolver` mixes two
+things: `hw`'s board data (devices, connectors, `SystemAssembly.resolvePin`,
+I/O standards), which is generic, and JOP's naming of top-level ports
+(`verilogPins`, `sdramPinMap`), which is not.
+
+**The design: one record between them.** `hw.binding.PinBinding(port, ball,
+ioStandard, pull, diffPair, kind)` is one top-level port bit on one ball. It
+lives in the `hardware` project, which imports nothing of `jop.*`.
+- **A design gets its bindings** by asking the board for a resource: a
+  device by part or role, and an index. The resource's signals resolve to
+  balls through the board data. The design names the ports, or keeps a
+  default naming.
+- **In SpinalHDL**, `request()` creates the top-level IO for the resource
+  and records its bindings for the elaboration.
+- **The generators** render a `Seq[PinBinding]`, plus the clocks and the
+  timing facts, and take no `JopConfig`.
+
+**The path.** Each step keeps all 55 + 7 snapshots byte-identical and
+`TopPortPinTest` green:
+1. **`PinBinding` and `bindings(design)`.** The second is
+   `PinResolver`'s answer as records. A test holds every generator's pin
+   lines equal to those records, for every preset.
+2. **The generators render from the records.** Their pin sections take a
+   `Seq[PinBinding]`, and the `JopConfig` entry points become adapters.
+3. **`request()` and a naming policy.** JOP's `verilogPins` and
+   `sdramPinMap` become JOP's policy, and `JopTop` takes its ports from
+   `request()`. Then `verilogPins` goes.
+4. **The generators move** into the generic layer, with the timing facts
+   they need as data.
+5. **The Atari 800's Wukong top** uses the generic layer, through an sbt
+   `ProjectRef` to a checkout or `publishLocal`. Its generated XDC is
+   compared with its hand-written one (62 pins). It also needs per-signal
+   differential standards (TMDS_33) and devices we do not model.
+
+**Open for the owner:**
+- **Where the generic layer lives:** the `hardware` project (package
+  `hw.binding`) or a new sbt project. The plan's later split wants it
+  separable either way.
+- **Whether step 1 can start:** it changes no generated output, and the
+  test makes the records the single source.
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with
