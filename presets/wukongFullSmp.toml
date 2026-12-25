@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongFullSmp -- from JopConfig.wukongFullSmp:
+# Wukong DDR3 — full featured SMP (with Ethernet + SD)
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "smp"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { "*" = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+baudRate = 1000000
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+gmii = true
+phyDataWidth = 8
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+  { role = "Eth", mhz = 125 },
+]
+module = "ddr3_clk"
+instance = "pll"

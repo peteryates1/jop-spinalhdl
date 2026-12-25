@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongSdrSmp -- from JopConfig.wukongSdrSmp:
+# Wukong SDR — SMP, N cores. The SDR counterpart of `wukongDdr3Smp`, so the
+# two memory systems can be compared on ONE board.
+#
+# Why that matters: the scaling curves so far compare EP4CGX150-SDR against
+# Wukong-DDR3, which confounds board, fabric, clock and memory system at once.
+# Running SDR and DDR3 on the same XC7A100T leaves only the memory path
+# different, which is the variable the saturation question is about.
+#
+# Unlike DDR3, the SDR clock is NOT dictated by the memory controller — it
+# comes from the clk_wiz and is freely chosen — so `clkMhz` is a real
+# parameter here rather than a profile. Keep it at 100 unless timing forces
+# lower, and normalise per MHz when comparing against DDR3's 91.68.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "sdrsmp"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+cpuCnt = 4
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 100 },
+  { role = "Sdram", mhz = 100, phasePs = -3000 },
+]
+module = "sdr_clk"
+instance = "pll"

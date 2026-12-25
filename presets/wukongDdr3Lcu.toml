@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongDdr3Lcu -- from JopConfig.wukongDdr3Lcu:
+# Wukong DDR3 — ICU + LCU only (test LCU in isolation)
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "main"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", long = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "pll"

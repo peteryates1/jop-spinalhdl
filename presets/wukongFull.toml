@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongFull -- from JopConfig.wukongFull:
+# Wukong DDR3 — full featured: HW integer + float + long + double compute, Ethernet, SD
+#
+# 1 Mbaud, not the 2 Mbaud default. At 2 Mbaud a GcPauseTest run came
+# back with "generatlona disabled", "GsPaueTest done" and hSize=6696246
+# where the real value is 66562496 — text still readable, numbers
+# silently wrong, which is the worst kind of lossy. 100 MHz / (1e6 x 5)
+# = 20 exactly, so there is no baud error compounding a marginal cable.
+#
+# THE DEVICE BLAMED FOR THAT WAS THE WRONG ONE. This comment used to
+# say "the on-board CH340N drops characters at 2 Mbaud". It cannot have
+# been the CH340N: `devicePart` below says CH340N, but every DDR3 build
+# reads wukong_ddr3_base.xdc, which puts the UART on the J11 header ->
+# Pico uart0 and says in terms that the CH340N at E3/F3 is hardwired to
+# the PCB and "cannot be tapped". So the corruption was on the PICO CDC
+# path. The 1 Mbaud limit is real and measured; only its cause is
+# unknown, and whether 2 Mbaud works over the Pico is untested.
+# See `console` below and item 52 — devicePart is a LABEL here, not the
+# routing: the Vivado flow takes pins from the hand-written XDC.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "main"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { "*" = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+baudRate = 1000000
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+gmii = true
+phyDataWidth = 8
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+  { role = "Eth", mhz = 125 },
+]
+module = "ddr3_clk"
+instance = "pll"

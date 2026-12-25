@@ -90,46 +90,6 @@ object JopTopVerilog {
   }
 
   private def resolveBase(name: String, presets: PresetFiles): JopConfig = name match {
-    case "wukongAuMatch"       => JopConfig.wukongAuMatch
-    // wukongSdram is a data file, presets/wukongSdram.toml (status item 220,
-    // step 3.2.3); JopConfig.wukongSdram stays the base its SMP and SDR
-    // variants are built from, and PresetFilesTest holds the two equal.
-    case "wukongSdrAllCu"   => JopConfig.wukongSdrAllCu
-    case "wukongDdr3"       => JopConfig.wukongDdr3
-    case "wukongDdr3AllCu"  => JopConfig.wukongDdr3AllCu
-    case "wukongBram"       => JopConfig.wukongBram
-    case "wukongFull"       => JopConfig.wukongFull
-    case "wukongSdrFull"    => JopConfig.wukongSdrFull
-    case "wukongFullSmp"    => JopConfig.wukongFullSmp(2)
-    case "wukongSmp"        => JopConfig.wukongSmp(2)
-    case "wukongSdrSmp"     => JopConfig.wukongSdrSmp(4, 100)
-    // wukongSdrSmpSim -- the SMP + stack-cache simulation vehicle. Not a
-    // board target: its only difference is a heap small enough for a minor GC
-    // to happen inside a sane cycle cap (mem= sets it). `make -C java
-    // JOP_PRESET="wukongSdrSmpSim cores=2"` links the image against its
-    // Const.java.
-    case "wukongSdrSmpSim"  => JopConfig.wukongSdrSmpSim(2, 256 * 1024)
-    // mig= names a MigProfile, not a frequency: the clock is one of a few
-    // measured points, and clkFreq is derived from whichever is picked.
-    case "wukongDdr3Smp"    => JopConfig.wukongDdr3Smp(4, MigProfile.Ddr3_400)
-    // e.g. "wukongDdr3SmpMshr cores=4 mshrs=4"
-    case "wukongDdr3SmpMshr" => JopConfig.wukongDdr3SmpMshr(4, 4, MigProfile.Ddr3_400)
-    case "wukongSmpMinimal" => JopConfig.wukongSmpMinimal(2)
-    case "wukongNoDcu"      => JopConfig.wukongNoDcu
-    case "wukongDdr3DspMul" => JopConfig.wukongDdr3DspMul
-    case "wukongDdr3Fcu"    => JopConfig.wukongDdr3Fcu
-    case "wukongDdr3Lcu"    => JopConfig.wukongDdr3Lcu
-    // These defaults must match sdrClkMhz in JopConfig AND CLKOUT1/CLKOUT2 in
-    // create_sdram_clk_wiz_1.tcl. Nothing cross-checks the three, and a
-    // mismatch is silent: the IP generates one frequency while the design is
-    // constrained for another.
-    // wukongDualIndependent: mhz= is the SDR half's clock, mig= the DDR3
-    // half's profile. The DDR3 half's clock is DERIVED from the profile and
-    // must match the installed mig.prj, or elaboration refuses -- this preset
-    // was unbuildable against a Ddr3_366 mig.prj until the profile became
-    // selectable.
-    case "wukongDualIndependent" => JopConfig.wukongDualIndependentSmp(sdrClkMhz = 100, mig = MigProfile.Ddr3_400)
-    case "wukongDualSmp"    => JopConfig.wukongDualIndependentSmp(2, sdrClkMhz = 100)
     case other =>
       throw new RuntimeException(s"Unknown preset: '$other'. Data files (${presets.dir}): " +
         s"${presets.names.mkString(", ")}. In Scala: " +

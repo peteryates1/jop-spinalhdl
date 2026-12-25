@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongDualSmp -- from JopConfig.wukongDualIndependentSmp:
+# @param sdrClkMhz the SDR half's clock, which its PLL makes (status item
+#        173). Until 2026-11-02 it was a DECLARED frequency only: the clock
+#        came from a clk_wiz IP fixed at 100 MHz, so another value detuned
+#        the UART and the timers while timing was analysed at 10 ns.
+#
+# hasPerfCounters IS THE POINT OF THIS PRESET -- do not make it opt-in.
+# It used to rely on the `perf` CLI switch, so `make dual-generate`
+# produced a bitstream whose IO_PERFCNT reads 0 for every category.
+# That does not fail the build, it fails silently at measurement time,
+# an hour of synthesis later.
+# CORE CONFIG MUST MATCH THE sdr SYSTEM BELOW, EXACTLY.
+# This preset exists to compare two MEMORY systems on one die, so the
+# cores either side of that comparison have to be identical. They were
+# not: this half had `useDspMul = true, bytecodes = "*" -> "hw"` while
+# the sdr half took the defaults -- imul as a ~35-cycle microcode
+# shift-add and idiv/irem as ~1300-cycle Java calls. That is a compute
+# difference inside a memory experiment, and it biased the DDR3 half
+# in its own favour.
+# `idiv`/`irem` = hw is also what every other profiled board uses
+# (A-E115FB, CYC5000, Colorlight i5, wukongDdr3), so matching DOWN to
+# it makes both halves comparable to those boards as well as to each
+# other -- and drops the CUs that `*=hw` pulled in.
+# PICO_UART1 (F4/H4 = J11.2/J11.1), not CH340N. The on-board bridge at
+# E3/F3 is hardwired on the PCB and cannot be tapped, and a second
+# 1a86:7523 on the host is indistinguishable from the A-E115FB's. The
+# two systems therefore take one Pico UART each:
+#   ddr3 -> PICO_UART1 (pico uart1, gpio4/5)
+#   sdr  -> J11_UART   (A5/A4 = pico uart0, gpio12/13)
+# which is what makes a simultaneous two-backend run possible at all.
+# Identical to the ddr3 core above -- see the note there.
+# 2 Mbaud on both halves. 115200 here was a bring-up leftover from when
+# the UART divided the clock by an INTEGER and an awkward core clock
+# could not express a round rate. jop.io.UartBaudTick removed that, so
+# both 91.676 MHz (DDR3) and 100 MHz (SDR) hit 2 Mbaud exactly, and a
+# 65 KB download drops from ~6 s to ~0.4 s. The measurement itself is
+# unaffected -- the counters bracket the benchmark, not the printing.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t-dual"
+migProfile = "Ddr3_400"
+
+[[systems]]
+name = "ddr3"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100000000 Hz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+hasPerfCounters = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "PICO_UART1"
+baudRate = 2000000
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "ddr3Pll"
+
+[[systems]]
+name = "sdr"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+hasPerfCounters = true
+cardTableBudgetBytes = 8192
+
+[systems.devices.uart]
+type = "uart"
+part = "J11_UART"
+baudRate = 2000000
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 100 },
+  { role = "Sdram", mhz = 100, phasePs = -3000 },
+]
+module = "sdr_clk"
+instance = "sdrPll"

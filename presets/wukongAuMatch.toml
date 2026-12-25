@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongAuMatch -- from JopConfig.wukongAuMatch:
+# Wukong DDR3, configured to MATCH `auSerial` field for field.
+#
+# Exists to compare the Alchitry Au (XC7A35T) against the same design on a
+# bigger part of the same family (XC7A100T), and to route L2 sizes the Au
+# cannot fit. `wukongFull` is NOT usable for that: it is all four CUs
+# (`"*" -> "hw"`), DSP multiply, a 16 KB card table, plus Ethernet and SD.
+# An A/B whose arms differ in that much measures nothing -- the same trap as
+# the dual-system halves that once differed in CORES.
+#
+# Everything here is auSerial's: ICU only, no DSP multiply, a 4 KB L2, the
+# same 16 KB card table (both classic GC until status item 3), UART only,
+# 100 MHz DDR3. The differences that REMAIN are the board itself
+# (assembly, DDR3 device, UART part) and are unavoidable.
+#
+# Sweep the L2 with the switch rather than editing this:
+#   sbt "runMain jop.system.JopTopVerilog wukongAuMatch l2sets=512"
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "au-match"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+l2SetCount = 64
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+baudRate = 1000000
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "pll"

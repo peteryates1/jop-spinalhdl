@@ -665,3 +665,22 @@ left `resolveBase`.
   name is found, so the failed run had changed nothing.
 - Held identical: the normalised RTL of all 63 tops, the generated sources
   of 63 designs, and the 130 snapshot tests.
+
+### Step 3.2.4, batch 3: the Wukong (2026-12-25)
+
+The last twenty presets are data files now: the Wukong's, its two dual
+designs among them. `resolveBase` has no case left, so every preset the
+build knows is `presets/<name>.toml`: 56 files.
+- `PresetFilesTest` holds all 56 to their Scala definitions as built.
+- `PresetSwitchesTest` checks all 17 that took arguments, from their files
+  and under switches, against the Scala functions at all 75 grid points.
+- The `jop.config` suites passed: 676 tests.
+- Held identical: the normalised RTL of all 63 tops, the generated sources
+  of 63 designs, and the 130 snapshot tests. That is so against batch 2,
+  and against the capture taken before step 3.1 (611e8900): through all of
+  3.1 to 3.2.4, no top's RTL and no generated source changed. The only
+  output change is the 13 constraint headers of 3.2.1, part 1.
+
+**Left in 3.2.4:** the Scala definitions go, with their direct users moved
+to the resolver: tests, sims and the utilization sweeps. The converter and
+the oracle comparisons go with them.

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongDdr3SmpMshr -- from JopConfig.wukongDdr3SmpMshr:
+# Wukong DDR3 SMP with a NON-BLOCKING L2 — `mshr` misses in flight.
+#
+# The DDR3 counterpart of `ae115fbDdr2SmpMshr`, and the same experiment: the
+# only difference from `wukongDdr3Smp(n, mig)` is `l2MshrCount`, so running
+# `JbeScale` on the pair isolates exactly that. DDR2 went 682 -> 1613 kacc/s
+# at eight cores on the equivalent A/B.
+#
+# DDR3 needed a second change before this could pay off at all:
+# `CacheToMigAdapter` used to serialise reads (ISSUE_READ -> WAIT_READ), so
+# the cache would offer concurrency the adapter refused. Both halves have to
+# be in place, which is why this preset arrived later than the DDR2 one.
+#
+# Derived from `wukongDdr3Smp`, NOT `wukongSmp`: only the former derives
+# clkFreq from the MigProfile, and the DDR3 path has no system PLL — the
+# cluster runs at ui_clk, so a preset that declares its own frequency simply
+# goes quiet on the board.
+#
+# From its case in JopTopVerilog.resolveBase:
+# e.g. "wukongDdr3SmpMshr cores=4 mshrs=4"
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+migProfile = "Ddr3_400"
+
+[[systems]]
+name = "ddr3smp-mshr"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100000000 Hz"
+cpuCnt = 4
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+l2MshrCount = 4
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "pll"

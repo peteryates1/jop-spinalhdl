@@ -9,6 +9,7 @@ import java.nio.file.Files
 
 import org.scalatest.funsuite.AnyFunSuite
 
+import hw.MigProfile
 import jop.system.JopTopVerilog
 
 /**
@@ -58,6 +59,26 @@ class PresetFilesTest extends AnyFunSuite {
     "xc7a100tDbEth" -> (() => JopConfig.xc7a100tDbEth),
     "xc7a100tDbMii" -> (() => JopConfig.xc7a100tDbMii),
     "xc7a100tDbSmp" -> (() => JopConfig.xc7a100tDbSmp(2)),
+    "wukongAuMatch" -> (() => JopConfig.wukongAuMatch),
+    "wukongSdrAllCu" -> (() => JopConfig.wukongSdrAllCu),
+    "wukongDdr3" -> (() => JopConfig.wukongDdr3),
+    "wukongDdr3AllCu" -> (() => JopConfig.wukongDdr3AllCu),
+    "wukongBram" -> (() => JopConfig.wukongBram),
+    "wukongFull" -> (() => JopConfig.wukongFull),
+    "wukongSdrFull" -> (() => JopConfig.wukongSdrFull),
+    "wukongFullSmp" -> (() => JopConfig.wukongFullSmp(2)),
+    "wukongSmp" -> (() => JopConfig.wukongSmp(2)),
+    "wukongSdrSmp" -> (() => JopConfig.wukongSdrSmp(4, 100)),
+    "wukongSdrSmpSim" -> (() => JopConfig.wukongSdrSmpSim(2, 256 * 1024)),
+    "wukongDdr3Smp" -> (() => JopConfig.wukongDdr3Smp(4, MigProfile.Ddr3_400)),
+    "wukongDdr3SmpMshr" -> (() => JopConfig.wukongDdr3SmpMshr(4, 4, MigProfile.Ddr3_400)),
+    "wukongSmpMinimal" -> (() => JopConfig.wukongSmpMinimal(2)),
+    "wukongNoDcu" -> (() => JopConfig.wukongNoDcu),
+    "wukongDdr3DspMul" -> (() => JopConfig.wukongDdr3DspMul),
+    "wukongDdr3Fcu" -> (() => JopConfig.wukongDdr3Fcu),
+    "wukongDdr3Lcu" -> (() => JopConfig.wukongDdr3Lcu),
+    "wukongDualIndependent" -> (() => JopConfig.wukongDualIndependentSmp(sdrClkMhz = 100, mig = MigProfile.Ddr3_400)),
+    "wukongDualSmp" -> (() => JopConfig.wukongDualIndependentSmp(2, sdrClkMhz = 100)),
     "wukongSdram" -> (() => JopConfig.wukongSdram))
 
   // AS BUILT (the owner's choice, 2026-12-25): a file leaves out what

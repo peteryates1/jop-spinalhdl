@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# wukongBram -- from JopConfig.wukongBram:
+# Wukong BRAM (single-system, simulation-mode)
+#
+# The card table, as on wukongDdr3 (status item 3). The geometry follows
+# the BRAM JopTop is BUILT with, not this 64 KB: JopTopBramSim and
+# JopTopJvmTestsBramSim build this preset with 256 KB and 4 MB.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "wukong-xc7a100t"
+
+[[systems]]
+name = "main"
+memory = "bram"
+bootMode = "Simulation"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+mainMemSize = 65536
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 100 },
+]
+module = "bram_clk"
+instance = "pll"
