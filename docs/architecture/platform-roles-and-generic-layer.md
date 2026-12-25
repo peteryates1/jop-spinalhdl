@@ -107,9 +107,13 @@ core. Two things the core owes a DMA device, which a component cannot provide:
   DMA writes joining the snoop bus the cores already use.
 
 **Opening the device registry and configuration as data are one design.**
-`DeviceType` is a sealed trait of seven members (`config/DeviceInstance.scala`).
+`DeviceType` was a sealed trait of seven members (`config/DeviceInstance.scala`).
+Since step 3.1 ([item 220](../current-status.md#item-220)) it is open:
+- a type states its own ports, wiring and typed parameters;
+- `DeviceRegistry` names the types by key.
+
 A data file names devices from the registry, and the configuration form takes
-its fields from each device's typed parameters. The registry can be opened first
+its fields from each device's typed parameters. The registry was opened first
 as plain Scala; the data format builds on it.
 
 ## Composition: SpinalHDL's Fiber

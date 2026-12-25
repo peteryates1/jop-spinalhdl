@@ -169,9 +169,9 @@ object ConstGenerator {
     // advertise it would link at a speed the MAC cannot run.
     val ethInst = config.systems.flatMap(_.effectiveDevices.values)
       .find(_.deviceType == DeviceType.Ethernet)
-    val ethPhyAddr = ethInst.flatMap(_.params.get("phyAddr")).map(_.asInstanceOf[Int]).getOrElse(-1)
+    val ethPhyAddr = ethInst.flatMap(_.intOption("phyAddr")).getOrElse(-1)
     // GMII, or RGMII with `gigabit` (jop.io.Rgmii1000): a MAC that carries 1000 Mb/s.
-    def ethFlag(k: String) = ethInst.exists(_.params.getOrElse(k, false).asInstanceOf[Boolean])
+    def ethFlag(k: String) = ethInst.exists(_.flag(k))
     val ethGigabit = ethFlag("gmii") || (ethFlag("rgmii") && ethFlag("gigabit"))
     val ethUdpEcho = ethFlag("udpEcho")
     val hasSdSpi = config.systems.exists(_.hasDevice(DeviceType.SdSpi))

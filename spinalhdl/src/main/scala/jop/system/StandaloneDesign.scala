@@ -29,9 +29,11 @@ trait StandaloneDesign extends jop.config.BoardDesign {
   def clockRequest: PortRequest = JopPorts.clock(inputClock, clockPort)
 
   /** Device `key`'s ports. */
-  def deviceRequests(key: String): Seq[PortRequest] =
-    JopPorts.of(devices(key), fpgaFamily.manufacturer).getOrElse(
-      throw new IllegalArgumentException(s"$designName: device $key has no top-level ports to request"))
+  def deviceRequests(key: String): Seq[PortRequest] = {
+    val requests = devices(key).ports(fpgaFamily.manufacturer)
+    require(requests.nonEmpty, s"$designName: device $key has no top-level ports to request")
+    requests
+  }
 
   /** The status LEDs: the assembly's count. */
   def ledRequest: PortRequest = JopPorts.leds(ledCount)

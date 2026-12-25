@@ -153,22 +153,16 @@ case class JopSystem(
   def hasDevice(dt: DeviceType): Boolean =
     effectiveDevices.values.exists(_.deviceType == dt)
   def ethGmii: Boolean =
-    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet)
-      .flatMap(_.params.get("gmii"))
-      .exists(_.asInstanceOf[Boolean])
+    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet).exists(_.flag("gmii"))
   def phyDataWidth: Int = if (ethGmii || ethRgmii1000) 8 else 4
   /** RGMII pins: at 100 Mb/s through jop.io.Rgmii100 (the MAC in its 4-bit
     * mode), or at 1000 with `gigabit` (ethRgmii1000). */
   def ethRgmii: Boolean =
-    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet)
-      .flatMap(_.params.get("rgmii"))
-      .exists(_.asInstanceOf[Boolean])
+    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet).exists(_.flag("rgmii"))
   /** RGMII at 1000 Mb/s through jop.io.Rgmii1000 (the MAC in its 8-bit mode):
     * an Ethernet device with both `rgmii` and `gigabit`. */
   def ethRgmii1000: Boolean = ethRgmii &&
-    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet)
-      .flatMap(_.params.get("gigabit"))
-      .exists(_.asInstanceOf[Boolean])
+    effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet).exists(_.flag("gigabit"))
 }
 
 // ==========================================================================

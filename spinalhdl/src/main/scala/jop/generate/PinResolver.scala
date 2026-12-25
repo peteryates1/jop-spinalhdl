@@ -15,7 +15,7 @@ case class PinAssignment(fpgaPin: String, verilogPort: String)
  * Shared pin resolution for constraint generators (QSF, XDC).
  *
  * Resolution chain:
- *   JopPorts.of (the requests JopTop makes its ports from): port -> deviceSignal
+ *   DeviceType.ports (the requests JopTop makes its ports from): port -> deviceSignal
  *   BoardDevice.mapping: deviceSignal -> connectorRef
  *   SystemAssembly.resolvePin: connectorRef -> fpgaPin
  */
@@ -121,7 +121,7 @@ object PinResolver {
     // A device's records keep their request's electrical choices (drive,
     // default pull) through devicePins' PinAssignments.
     val deviceRequests: Map[String, hw.binding.PortRequest] =
-      design.devices.values.toSeq.flatMap(d => JopPorts.of(d, assembly.fpgaFamily.manufacturer).toSeq.flatten)
+      design.devices.values.toSeq.flatMap(_.ports(assembly.fpgaFamily.manufacturer))
         .flatMap(r => r.bits.map(_._1 -> r)).toMap
     def withChoices(b: PinBinding) = deviceRequests.get(b.port).fold(b)(r =>
       b.copy(drive = r.drive, defaultPull = r.defaultPull))
@@ -162,16 +162,16 @@ object PinResolver {
   }
 
   /** Resolve device pins. Each device with a devicePart binds the ports
-   *  JopTop makes for it (JopPorts.of, `Request.bind`; status item 216,
+   *  JopTop makes for it (DeviceType.ports, `Request.bind`; status item 216,
    *  step 3), and a signal the board cannot give it is refused. A device type
-   *  without top-level pins (a Custom type, which a board's own package
-   *  wires) has none. */
+   *  without top-level pins requests none. */
   def devicePins(assembly: SystemAssembly,
                  devices: Map[String, DeviceInstance]): Seq[PinAssignment] =
     devices.values.toSeq.flatMap { inst =>
       for {
         part <- inst.devicePart.toSeq
-        requests <- JopPorts.of(inst, assembly.fpgaFamily.manufacturer).toSeq
+        requests = inst.ports(assembly.fpgaFamily.manufacturer)
+        if requests.nonEmpty
         b <- hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
       } yield PinAssignment(b.ball, b.port)
     }

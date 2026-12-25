@@ -14,6 +14,10 @@
 # green once jop.utils.* joined the unit job. The named-suite check: ci.yml's
 # JopCoreWithSdramTest misspelt, then a runMain's JopCardMarkSim -- each
 # "no class or object ... is declared"; green with both restored.
+# PROVED RED 2026-12-25 (status item 220, step 3.1): it scanned jop/ alone, so
+# thirdparty, a test root beside jop, ran in no job unseen. Extended to every
+# root: "test package thirdparty is in no CI testOnly filter" until the unit
+# job named thirdparty.*, and again with it removed.
 #
 # EVERY TEST PACKAGE RUNS IN CI, OR IS EXCLUDED BY NAME WITH A REASON.
 #
@@ -46,6 +50,22 @@ for d in spinalhdl/src/test/scala/jop/*/; do
 done
 for pkg in "${!EXCLUDED[@]}"; do
   [ -d "spinalhdl/src/test/scala/jop/$pkg" ] || { echo "FAIL: excluded package jop.$pkg no longer exists -- drop it from EXCLUDED"; fail=1; }
+done
+
+# A TEST ROOT BESIDE jop RUNS TOO. thirdparty (status item 220, step 3.1)
+# stands in for another repository's package, so its suites are outside jop on
+# purpose -- and this check scanned jop/ alone, so they would have run in no
+# CI job with nothing to say so. Each such root with a suite needs its own
+# `<root>.*` filter.
+roots=$(command grep -oE 'testOnly[^"]*' "$ci" | tr ' ' '\n' | command grep -oE '^[a-z][a-z0-9_]*\.\*$' | sort -u)
+for d in spinalhdl/src/test/scala/*/; do
+  root=$(basename "$d")
+  [ "$root" = jop ] && continue
+  command grep -rqE 'extends (AnyFunSuite|AnyFlatSpec|AnyFreeSpec|AnyWordSpec|FunSuite|SpinalFormalFunSuite)' "$d" || continue
+  n=$((n + 1))
+  command grep -qx "$root\.\*" <<< "$roots" && continue
+  echo "FAIL: test package $root is in no CI testOnly filter ($ci)"
+  fail=1
 done
 
 # A SUITE NAMED IN CI MUST EXIST. A filter may name one suite rather than a

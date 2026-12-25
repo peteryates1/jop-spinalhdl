@@ -57,22 +57,19 @@ case class DeviceClockDomains(
 /**
  * Encapsulates top-level wiring for one device type.
  *
- * Each device type that needs non-trivial wiring at the FPGA top level
- * implements this trait. UART is excluded (special hang-detector/CDC path).
+ * Each device type that needs non-trivial wiring at the FPGA top level names
+ * its wiring (`DeviceType.topWiring`; status item 220, step 3.1). The UART
+ * has none: JopTop wires it itself (its hang detector and clock crossing).
  *
  * Two phases:
  *   1. createClockDomains — called after PLL, before mainArea
  *   2. wireDevice — called inside mainArea, wires cluster.devicePins to io pins
  */
 trait DeviceTopWiring {
-  /** Device type key matching DeviceType.key.
-    * This is the string key, not DeviceType, because VgaTopWiring
-    * covers both vgadma and vgatext under a single "vga" key. */
-  def deviceType: String
-
-  // The device's top-level ports are its requests (JopPorts.of; status item
-  // 216, step 3): JopTop makes them and the constraints bind them. Until then
-  // this trait listed them here, in `topPins`, a second table.
+  // The device's top-level ports are its requests (DeviceType.ports; status
+  // item 216, step 3): JopTop makes them and the constraints bind them. Until
+  // then this trait listed them here, in `topPins`, a second table. One
+  // wiring may serve several types: VgaTopWiring is both VGAs'.
 
   /**
    * Create clock domains needed before mainArea.
@@ -107,7 +104,6 @@ trait DeviceTopWiring {
 // ========================================================================
 
 object EthernetTopWiring extends DeviceTopWiring {
-  val deviceType = "ethernet"
 
   // Its ports are requested, not listed here: JopPorts.ethernet names them,
   // JopTop makes them and PinResolver binds them (status item 216, step 3).
@@ -213,8 +209,7 @@ object EthernetTopWiring extends DeviceTopWiring {
     // RGMII at 1000 Mb/s: the whole pin side is Rgmii1000, and its RX delays
     // need an IDELAYCTRL on the PLL's 200 MHz.
     if (sys.ethRgmii1000) {
-      val taps = sys.effectiveDevices.get(instanceName)
-        .flatMap(_.params.get("rxDelayTaps")).map(_.asInstanceOf[Int]).getOrElse(0)
+      val taps = sys.effectiveDevices.get(instanceName).map(_.int("rxDelayTaps")).getOrElse(0)
       val rgmii = Rgmii1000(clockDomains.ethTxCd.get, clockDomains.ethRxCd.get, taps)
       rgmii.io.phy.tx << ethPhyIo.tx
       ethPhyIo.rx << rgmii.io.phy.rx
@@ -316,8 +311,6 @@ object EthernetTopWiring extends DeviceTopWiring {
 }
 
 object VgaTopWiring extends DeviceTopWiring {
-  val deviceType = "vga"
-
 
   override def createClockDomains(
     ctx: TopWiringContext,
@@ -363,8 +356,6 @@ object VgaTopWiring extends DeviceTopWiring {
 }
 
 object SdNativeTopWiring extends DeviceTopWiring {
-  val deviceType = "sdnative"
-
 
   def wireDevice(
     instanceName: String,
@@ -410,8 +401,6 @@ object SdNativeTopWiring extends DeviceTopWiring {
 }
 
 object SdSpiTopWiring extends DeviceTopWiring {
-  val deviceType = "sdspi"
-
 
   def wireDevice(
     instanceName: String,
@@ -433,8 +422,6 @@ object SdSpiTopWiring extends DeviceTopWiring {
 }
 
 object ConfigFlashTopWiring extends DeviceTopWiring {
-  val deviceType = "cfgflash"
-
 
   def wireDevice(
     instanceName: String,
@@ -455,34 +442,5 @@ object ConfigFlashTopWiring extends DeviceTopWiring {
       cluster.devicePin[Bool](instanceName, "data0") := ioPins("cf_miso").asInstanceOf[Bool]
       cluster.devicePin[Bool](instanceName, "flashReady") := True
     }
-  }
-}
-
-// ========================================================================
-// Registry
-// ========================================================================
-
-object DeviceTopWirings {
-  /** All available top-level wiring objects */
-  private val all: Seq[DeviceTopWiring] = Seq(
-    EthernetTopWiring,
-    VgaTopWiring,
-    SdNativeTopWiring,
-    SdSpiTopWiring,
-    ConfigFlashTopWiring
-  )
-
-  /** Map from device type string key to wiring object */
-  val byType: Map[String, DeviceTopWiring] =
-    all.map(w => w.deviceType -> w).toMap
-
-  /** Look up wiring for a DeviceInstance. VGA maps both vgadma/vgatext to VgaTopWiring. */
-  def forInstance(inst: DeviceInstance): Option[DeviceTopWiring] = {
-    byType.get(inst.deviceType.key).orElse(
-      inst.deviceType match {
-        case DeviceType.VgaDma | DeviceType.VgaText => Some(VgaTopWiring)
-        case _ => None
-      }
-    )
   }
 }

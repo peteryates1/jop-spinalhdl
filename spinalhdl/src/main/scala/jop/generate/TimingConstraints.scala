@@ -74,7 +74,7 @@ object TimingConstraints {
     // replacement predicate never matched anything.
     val hasEth = config.devices.values.exists(_.deviceType.key == DeviceType.Ethernet.key)
     def ethParam(key: String) = config.devices.values.exists(d =>
-      d.deviceType.key == DeviceType.Ethernet.key && d.params.getOrElse(key, false) == true)
+      d.deviceType.key == DeviceType.Ethernet.key && d.flag(key))
     // MII: the PHY drives TX_CLK as well as RX_CLK. GMII transmits on the
     // Ethernet PLL, RGMII on the board PLL's Ethernet output.
     val mii = hasEth && !ethParam("gmii") && !ethParam("rgmii")

@@ -44,7 +44,7 @@ object AlteraUtilSweep extends App {
   private def pllFor(devs: Map[String, DeviceInstance]) =
     Seq(JopConfig.ep4cgx150Pll(80, sdram = true,
       vga = devs.values.exists(d => d.deviceType == DeviceType.VgaText || d.deviceType == DeviceType.VgaDma))) ++
-    (if (devs.values.exists(d => d.deviceType == DeviceType.Ethernet && d.params.get("gmii").contains(true)))
+    (if (devs.values.exists(d => d.deviceType == DeviceType.Ethernet && d.flag("gmii")))
        Seq(JopConfig.gmii125Pll("CLK50M")) else Nil)
 
   def withDevices(devs: Map[String, DeviceInstance]): JopConfig =

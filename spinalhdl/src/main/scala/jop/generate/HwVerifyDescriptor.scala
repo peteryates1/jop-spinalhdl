@@ -54,7 +54,7 @@ object HwVerifyDescriptor {
       case Some(u) if config.isInstanceOf[JopConfig] => ConsoleRate.of(u)
       // The exercisers declare no baudRate and run at 1 Mbaud, which is what
       // their Makefiles have always used.
-      case Some(u) => u.params.get("baudRate").map(_.asInstanceOf[Int]).getOrElse(1000000)
+      case Some(u) => u.intOption("baudRate").getOrElse(1000000)
       case None    => if (config.isInstanceOf[JopConfig]) ConsoleRate.Default else 1000000
     }
     // The console a system talks through is the one wired to its UART part

@@ -6,43 +6,109 @@
 package jop.config
 
 import spinal.core._
+import hw.Manufacturer
+import hw.binding.PortRequest
 import jop.io._
 
 /**
- * Known I/O device types — sealed enum carrying factory and bus metadata.
+ * An I/O device type: what JOP needs to place a device on its I/O bus, make
+ * its top-level ports, wire them, and build it.
  *
- * Each case object defines everything needed to instantiate and wire a device:
- * address space, interrupts, pin mapping, and a factory that creates the
- * SpinalHDL component.  Adding a new device type = adding one case object here.
+ * Open since status item 220, step 3.1. A component in another package, or
+ * another repository, defines its own type (the tests' thirdparty.gpio.GpioOutType
+ * is one), and a design names it in a DeviceInstance, or by key through a
+ * DeviceRegistry. Until then the trait was sealed, and a type's ports and
+ * wiring were rows in two tables that matched on every type (JopPorts.of,
+ * DeviceTopWirings).
  */
-sealed trait DeviceType {
+trait DeviceType {
   def key: String
   def addrBits: Int
   def interruptCount: Int
   def hasDma: Boolean = false
   def registerNames: Seq[(Int, String)] = Seq.empty
-  // Its top-level ports are requested: JopPorts.of names them, JopTop makes
-  // them and PinResolver binds them (status item 216, step 3).
+
+  /** The parameters it takes, each typed, with its values and its default. */
+  def parameters: Seq[DeviceParam] = Seq.empty
+  /** Names it no longer takes, each with why; they are refused with the reason. */
+  def retired: Map[String, String] = Map.empty
+  /** Rules between its parameters: what is wrong with `p`, whose values are
+    * each already of their own type and range. */
+  protected def combinationRefusals(p: Map[String, Any]): Seq[String] = Seq.empty
+
+  /** Its top-level ports, which it requests of its board device: JopTop makes
+    * them and PinResolver binds them (status item 216). None for a type with
+    * no pins. */
+  def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = Seq.empty
+  /** How JopTop wires those ports to the device. None for a type with no
+    * pins, and for the UART, whose ports JopTop wires itself (its hang
+    * detector and clock crossing). */
+  def topWiring: Option[DeviceTopWiring] = None
+
   def create(cfg: JopCoreConfig, params: Map[String, Any], ctx: DeviceContext): Component with HasBusIo
+
+  /** Everything wrong with `p`: a name it does not take or has retired, a
+    * value of the wrong type or out of range, then a rule between them. */
+  final def refusals(p: Map[String, Any]): Seq[String] = {
+    val known = parameters.map(d => d.name -> d).toMap
+    val each = p.toSeq.sortBy(_._1).flatMap { case (name, value) =>
+      known.get(name) match {
+        case Some(d) => d.refusal(value)
+        case None => Some(retired.get(name).fold(
+          s"no parameter '$name' (it takes ${if (parameters.isEmpty) "none" else parameters.map(_.name).mkString(", ")})")(
+          why => s"'$name' is retired: $why"))
+      }
+    }
+    if (each.nonEmpty) each else combinationRefusals(p)
+  }
+
+  /** Refuses `p` if anything is wrong with it, naming this type and each fault. */
+  final def check(p: Map[String, Any]): Unit = {
+    val faults = refusals(p)
+    require(faults.isEmpty, s"$key: ${faults.mkString("; ")}")
+  }
+
+  /** A flag's value: off unless given. */
+  final def flag(p: Map[String, Any], name: String): Boolean = declared(name) match {
+    case _: DeviceParam.Flag => p.get(name).exists(_.asInstanceOf[Boolean])
+    case _ => throw new IllegalArgumentException(s"$key's '$name' is not a flag")
+  }
+
+  /** A number's value, else its default; None if it has neither. */
+  final def intOption(p: Map[String, Any], name: String): Option[Int] = declared(name) match {
+    case n: DeviceParam.Number => p.get(name).map(_.asInstanceOf[Int]).orElse(n.default)
+    case _ => throw new IllegalArgumentException(s"$key's '$name' is not a number")
+  }
+
+  /** A number's value, else its default. */
+  final def int(p: Map[String, Any], name: String): Int = intOption(p, name).getOrElse(
+    throw new IllegalArgumentException(s"$key's '$name' has no default: its reader supplies one"))
+
+  private def declared(name: String): DeviceParam = parameters.find(_.name == name).getOrElse(
+    throw new IllegalArgumentException(s"$key has no parameter '$name' to read"))
+
   override def toString: String = key
 }
 
 object DeviceType {
+  import DeviceParam.{Between, Flag, Number, OneOf, PowerOfTwo}
 
   case object Uart extends DeviceType {
     val key = "uart"
     val addrBits = 1
     val interruptCount = 2
     override val registerNames = Seq((0, "STATUS"), (1, "DATA"))
-    // Its ports are requested, not listed here: JopPorts.uart names them,
-    // JopTop makes them and PinResolver binds them (status item 216, step 3).
-    // `txOnly` for designs that only report -- the SD, SPI and config-flash
-    // exercisers print results and never take input, so they have no ser_rxd
-    // port. Constraining one is not harmless: the tool assigns a pin to a port
-    // that does not exist and says so only in a warning.
+    override val parameters = Seq(
+      Number("baudRate", Between(1, Int.MaxValue), None,
+        "the line rate; absent, the core's uartBaudRate (JopConfig sets one on every UART it resolves)"),
+      // The SD, SPI and config-flash exercisers print results and never take
+      // input. Constraining a port that does not exist is not harmless: the
+      // tool assigns a pin to it and says so only in a warning.
+      Flag("txOnly", "it only transmits: no ser_rxd port"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.uart(p)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.Uart(
-        baudRate = p.getOrElse("baudRate", cfg.uartBaudRate).asInstanceOf[Int],
+        baudRate = intOption(p, "baudRate").getOrElse(cfg.uartBaudRate),
         clkFreq = cfg.clkFreq)
   }
 
@@ -50,57 +116,93 @@ object DeviceType {
     val key = "ethernet"
     val addrBits = 4
     val interruptCount = 1
-    /** `rgmii` (jop.io.Rgmii100): RGMII at 100 Mb/s, TXC driven by the FPGA.
-      * With `gigabit` too (jop.io.Rgmii1000): RGMII at 1000, the MAC 8 bits
-      * wide, its RX delayed `rxDelayTaps` IDELAYE2 taps.
-      * `noPhyReset`: the design leaves the PHY's reset alone, so there is no
-      * e_resetn port.
-      * `noErPins`: the board routes neither RX_ER nor TX_ER (the A-E115FB's
-      * connector), so there is no e_rxer or e_txer port; the MAC sees no
-      * receive errors and transmits none.
-      * Its ports are requested (JopPorts.ethernet; status item 216, step 3),
-      * which JopTop makes and PinResolver binds.
-      * `rxCapture`: the MAC's RX capture, a diagnostic (jop.io.Mac).
-      * `rxBufferBytes`: the MAC's receive buffer, a power of two (default
-      * Mac.RxBufferBytes, 16 KB; 2 KB, one full-size frame, lost the second
-      * of two that arrived back to back).
-      * `udpEcho`: the MAC's hardware UDP echo, at line rate (jop.io.UdpEcho;
-      * an 8-bit MAC). JOP turns it on: EthDriver.udpEcho. */
-    /** The MAC's PHY width. RGMII's follows its speed -- a nibble at 100 Mb/s,
-      * a byte at 1000 -- so a preset cannot pair the wrong one with it. */
+    override val parameters = Seq(
+      Flag("gmii", "GMII at 1000 Mb/s: 8 data lines each way, GTX_CLK driven by the FPGA " +
+        "(the RTL8211EG of the Wukong and the DB_FPGA boards). With neither this nor rgmii, MII at 100 Mb/s"),
+      Flag("rgmii", "RGMII, TXC driven by the FPGA: at 100 Mb/s (jop.io.Rgmii100) unless gigabit"),
+      Flag("gigabit", "with rgmii: RGMII at 1000 Mb/s (jop.io.Rgmii1000), the MAC 8 bits wide"),
+      Number("phyDataWidth", OneOf(Seq(4, 8)), None,
+        "the PHY's data lines each way with GMII or MII, which the mode sets: 8 with GMII, 4 with MII"),
+      Number("rxDelayTaps", Between(0, 31), Some(0),
+        "with RGMII at 1000 Mb/s, the IDELAYE2 taps in front of the RX IDDRs"),
+      Number("phyAddr", Between(0, 31), None,
+        "the PHY's MDIO address; absent, the driver scans and takes the first PHY to answer"),
+      Flag("noPhyReset", "the design leaves the PHY's reset alone: no e_resetn port"),
+      Flag("noErPins", "the board routes neither RX_ER nor TX_ER (the A-E115FB's connector): no e_rxer " +
+        "or e_txer port; the MAC sees no receive errors and transmits none"),
+      Flag("rxCapture", "the MAC's RX capture, a diagnostic (jop.io.Mac)"),
+      Number("rxBufferBytes", PowerOfTwo(2048, 1 << 30), Some(Mac.RxBufferBytes),
+        "the MAC's receive buffer (2 KB, one full-size frame, lost the second of two that arrived back to back)"),
+      Flag("udpEcho", "the MAC's hardware UDP echo, at line rate (jop.io.UdpEcho); JOP turns it on: EthDriver.udpEcho"),
+      Number("mdioClkDivider", Between(1, Int.MaxValue), Some(40), "MDC is the system clock / (2 x this)"))
+    // A PHY clock's waiver used to be a preset flag (status item 208).
+    override val retired = Seq("rxClkNotClockCapable", "txClkNotClockCapable").map(_ ->
+      "the clock's route waiver follows from its pin now (status item 208); remove it from the preset").toMap
+
+    /** The PHY's data lines each way with GMII or MII: the mode's. Until
+      * 2026-12-25 the ports took 8 with GMII by default and the MAC 4; every
+      * preset gave the width, so no build met it. */
+    def lineWidth(p: Map[String, Any]): Int = if (flag(p, "gmii")) 8 else 4
+    /** The MAC's width. RGMII's follows its speed -- a nibble at 100 Mb/s, a
+      * byte at 1000 -- so a preset cannot pair the wrong one with it. */
     def macWidth(p: Map[String, Any]): Int =
-      if (p.getOrElse("rgmii", false).asInstanceOf[Boolean])
-        (if (p.getOrElse("gigabit", false).asInstanceOf[Boolean]) 8 else 4)
-      else p.getOrElse("phyDataWidth", 4).asInstanceOf[Int]
-    /** The MAC's receive buffer in bytes: `rxBufferBytes`, or the default. */
-    def rxBufferBytes(p: Map[String, Any]): Int =
-      p.getOrElse("rxBufferBytes", Mac.RxBufferBytes).asInstanceOf[Int]
+      if (flag(p, "rgmii")) (if (flag(p, "gigabit")) 8 else 4) else lineWidth(p)
+    /** The MAC's receive buffer in bytes. */
+    def rxBufferBytes(p: Map[String, Any]): Int = int(p, "rxBufferBytes")
+
+    /** A parameter the mode would ignore is refused, as two modes at once are. */
+    override protected def combinationRefusals(p: Map[String, Any]): Seq[String] = {
+      val gmii = flag(p, "gmii")
+      val rgmii = flag(p, "rgmii")
+      val gigabit = flag(p, "gigabit")
+      Seq(
+        (gmii && rgmii) -> "'gmii' and 'rgmii' both: a PHY has one interface (GMII, RGMII, or MII with neither)",
+        (gigabit && !rgmii) -> "'gigabit' is RGMII's: GMII runs at 1000 Mb/s already, and MII never does",
+        (p.contains("rxDelayTaps") && !(rgmii && gigabit)) ->
+          "'rxDelayTaps' sets the IDELAYs of RGMII at 1000 Mb/s, and this PHY is not that",
+        (p.contains("noErPins") && rgmii) -> "'noErPins': RGMII has no error pins",
+        (p.contains("phyDataWidth") && rgmii) -> "'phyDataWidth': RGMII's width follows its speed",
+        (!rgmii && p.get("phyDataWidth").exists(_ != lineWidth(p))) ->
+          s"'phyDataWidth' is ${lineWidth(p)} with ${if (gmii) "GMII" else "MII"}, the mode's width",
+        (flag(p, "udpEcho") && macWidth(p) != 8) -> "'udpEcho' needs a byte-wide MAC: GMII, or RGMII with gigabit",
+        (flag(p, "udpEcho") && flag(p, "rxCapture")) -> "'udpEcho' and 'rxCapture' both use the MAC's registers 5 to 7"
+      ).collect { case (true, why) => why }
+    }
+
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.ethernet(p)
+    override def topWiring: Option[DeviceTopWiring] = Some(EthernetTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       Eth(
         txCd = ctx.ethTxCd.get,
         rxCd = ctx.ethRxCd.get,
         phyTxDataWidth = macWidth(p),
         phyRxDataWidth = macWidth(p),
-        mdioClkDivider = p.getOrElse("mdioClkDivider", 40).asInstanceOf[Int],
+        mdioClkDivider = int(p, "mdioClkDivider"),
         rxBufferByteSize = rxBufferBytes(p),
-        rxCapture = p.getOrElse("rxCapture", false).asInstanceOf[Boolean],
-        udpEcho = p.getOrElse("udpEcho", false).asInstanceOf[Boolean])
+        rxCapture = flag(p, "rxCapture"),
+        udpEcho = flag(p, "udpEcho"))
   }
+
+  /** `noCardDetect` is for a board that does not route the socket's detect
+    * switch to the FPGA -- the DB_FPGA V5 is one: its SD block was copied from
+    * V4, but V5 moved the console onto the pin V4 used for CD. Leaving the
+    * entry in put sd_spi_cd and ser_txd on the same FPGA pin. Dropping only the
+    * CONSTRAINT would leave the port declared and unconstrained, i.e.
+    * floating, so the request drops the port too. Same shape as `txOnly`. */
+  private val noCardDetect = Flag("noCardDetect", "the board does not route the card-detect switch: no CD port")
 
   case object SdSpi extends DeviceType {
     val key = "sdspi"
     val addrBits = 2
     val interruptCount = 1
     override val registerNames = Seq((0, "STATUS"), (1, "DATA"), (2, "CLK_DIV"))
-    /** `noCardDetect` for a board that does not route the socket's detect
-      * switch to the FPGA -- the DB_FPGA V5 is one: its SD block was copied
-      * from V4, but V5 moved the console onto the pin V4 used for CD. Leaving
-      * the entry in put sd_spi_cd and ser_txd on the same FPGA pin. Dropping
-      * only the CONSTRAINT would leave the port declared and unconstrained,
-      * i.e. floating, so the request (JopPorts.sdSpi) drops the port too.
-      * Same shape as `txOnly`. */
+    override val parameters = Seq(
+      Number("clkDivInit", Between(0, 0xFFFF), Some(199), "the SPI clock divider at reset (a 16-bit register)"),
+      noCardDetect)
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.sdSpi(p)
+    override def topWiring: Option[DeviceTopWiring] = Some(SdSpiTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
-      jop.io.SdSpi(clkDivInit = p.getOrElse("clkDivInit", 199).asInstanceOf[Int])
+      jop.io.SdSpi(clkDivInit = int(p, "clkDivInit"))
   }
 
   case object SdNative extends DeviceType {
@@ -111,10 +213,15 @@ object DeviceType {
       * InOutWrapper makes each an `inout [0:0]`. Until 2026-12-25 the SD
       * exerciser bound `sd_cmd[0]` (a `tristateIndexed` parameter), copied
       * from its hand-written project as "what Quartus wants"; Quartus placed
-      * both forms identically (status item 216). See the SdSpi note for
-      * `noCardDetect`. The ports: JopPorts.sdNative. */
+      * both forms identically (status item 216). See `noCardDetect` above. */
+    override val parameters = Seq(
+      Number("clkDivInit", Between(0, 1023), Some(99),
+        "the SD clock divider at reset (a 10-bit register; 99 gives 400 kHz at 80 MHz)"),
+      noCardDetect)
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.sdNative(p)
+    override def topWiring: Option[DeviceTopWiring] = Some(SdNativeTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
-      jop.io.SdNative(clkDivInit = p.getOrElse("clkDivInit", 99).asInstanceOf[Int])
+      jop.io.SdNative(clkDivInit = int(p, "clkDivInit"))
   }
 
   case object VgaDma extends DeviceType {
@@ -122,17 +229,23 @@ object DeviceType {
     val addrBits = 2
     val interruptCount = 1
     override val hasDma = true
+    override val parameters = Seq(
+      Number("fifoDepth", PowerOfTwo(2, 1 << 30), Some(512), "the pixel FIFO across the clock domains, in 32-bit words"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.vga
+    override def topWiring: Option[DeviceTopWiring] = Some(VgaTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       VgaBmbDma(
         bmbParam = cfg.memConfig.bmbParameter,
         vgaCd = ctx.vgaCd.get,
-        fifoDepth = p.getOrElse("fifoDepth", 512).asInstanceOf[Int])
+        fifoDepth = int(p, "fifoDepth"))
   }
 
   case object VgaText extends DeviceType {
     val key = "vgatext"
     val addrBits = 4
     val interruptCount = 1
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.vga
+    override def topWiring: Option[DeviceTopWiring] = Some(VgaTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.VgaText(vgaCd = ctx.vgaCd.get)
   }
@@ -142,34 +255,21 @@ object DeviceType {
     val addrBits = 1
     val interruptCount = 0
     override val registerNames = Seq((0, "STATUS"), (1, "DATA"))
+    override val parameters = Seq(
+      Number("clkDivInit", Between(0, 0xFFFF), Some(3), "the flash clock divider at reset (a 16-bit register)"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.cfgFlash(manufacturer)
+    override def topWiring: Option[DeviceTopWiring] = Some(ConfigFlashTopWiring)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
-      ConfigFlash(clkDivInit = p.getOrElse("clkDivInit", 3).asInstanceOf[Int])
+      ConfigFlash(clkDivInit = int(p, "clkDivInit"))
   }
-
-  /** Custom device type for external peripherals not defined in jop-spinalhdl.
-   *  Allows board-specific packages to register I/O devices with JopCore. */
-  case class Custom(
-    key: String,
-    addrBits: Int,
-    interruptCount: Int = 0,
-    override val registerNames: Seq[(Int, String)] = Seq.empty,
-    factory: (JopCoreConfig, Map[String, Any], DeviceContext) => Component with HasBusIo
-  ) extends DeviceType {
-    def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
-      factory(cfg, p, ctx)
-  }
-
-  val all: Seq[DeviceType] = Seq(Uart, Ethernet, SdNative, SdSpi, VgaDma, VgaText, CfgFlash)
-
-  def byKey(key: String): Option[DeviceType] = all.find(_.key == key)
 }
 
 /**
  * A named device instance within a core or cluster.
  *
- * @param deviceType  I/O device type (carries factory, address space, pin map)
+ * @param deviceType  I/O device type (its factory, address space, parameters, ports, wiring)
  * @param mapping     Signal → board connector pin (e.g., "txd" -> "j10.1")
- * @param params      Device-specific parameters (baud rate, clock divider, etc.)
+ * @param params      Its type's parameters (baud rate, clock divider, etc.), checked when made
  * @param devicePart  Physical device part name on the board (e.g., "CP2102N", "RTL8211EG").
  *                    Used by PinResolver to look up pin mappings from BoardDevice.
  */
@@ -178,4 +278,17 @@ case class DeviceInstance(
   mapping: Map[String, String] = Map.empty,
   params: Map[String, Any] = Map.empty,
   devicePart: Option[String] = None
-)
+) {
+  // Its parameters are its type's, each of its type and in its range (status
+  // item 220, step 3.1): a misspelt or retired name is refused here, by name.
+  deviceType.check(params)
+
+  /** A flag parameter: off unless given. */
+  def flag(name: String): Boolean = deviceType.flag(params, name)
+  /** A number parameter, else its type's default. */
+  def int(name: String): Int = deviceType.int(params, name)
+  /** A number parameter, else its type's default; None if it has neither. */
+  def intOption(name: String): Option[Int] = deviceType.intOption(params, name)
+  /** Its top-level ports, requested of its board device. */
+  def ports(manufacturer: Manufacturer): Seq[PortRequest] = deviceType.ports(params, manufacturer)
+}

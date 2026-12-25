@@ -98,3 +98,135 @@ does change, DoAll runs on the boards.
 - **The Scala presets:** do they go once every preset is data, or stay as an
   API beside the files?
 - **The RISC-V repository:** where it lives, and when it starts.
+
+---
+
+## Step 3.1: opening the registry -- the plan (2026-12-25)
+
+**What the survey found.** `DeviceType` is matched in 39 places. Only these
+dispatch over the types, so that a new type means editing them:
+- `JopPorts.of`, six cases: a device's port requests.
+- `DeviceTopWirings`, a table by key plus a VGA special case: a device's
+  top-level wiring.
+- `DeviceType.all` and `byKey`, which nothing uses.
+
+The other 31 ask about one built-in type by identity: the console UART, the
+Ethernet's mode, the VGA's pixel clock, the config flash as boot device. An
+open registry leaves those valid, so they stay. The design said all 39 would
+become methods; this corrects it.
+
+**Parameters are untyped.** A device's parameters are a `Map[String, Any]`,
+read at about 30 sites, each with its own default. Nothing refuses an unknown
+name, so a misspelt one is silently ignored. Two defaults disagree:
+- with `gmii` and no `phyDataWidth`, the ports are 8 wide (`JopPorts`) and
+  the MAC 4 (`Ethernet.macWidth`);
+- every preset sets the width, so no build has hit it;
+- in every preset the width is the mode's: 8 with GMII, 4 with MII.
+
+**The change:**
+1. **`DeviceType` is no longer sealed.** Each type says:
+   - its port requests (`ports`), in place of `JopPorts.of`'s match; the
+     built-in types use `JopPorts`' naming functions;
+   - its top-level wiring (`topWiring`), in place of `DeviceTopWirings`;
+   - its parameters (`params`), each typed, with a range and a default, plus
+     the rules between them. A `DeviceInstance` with an unknown, mistyped or
+     out-of-range parameter is refused when it is made, by name. A retired
+     name (`rxClkNotClockCapable`, `txClkNotClockCapable`) is refused with
+     its reason.
+
+   The read sites take each value, and its default, from the type.
+2. **`DeviceRegistry`** holds the built-in types and any a design adds. A key
+   taken twice is refused. Step 3.2's data files name their devices through
+   it.
+3. **`DeviceType.Custom` goes.** Nothing uses it, and a subclass now does what
+   it did, with ports and wiring too.
+4. **"Its driver" waits for RegIf** (step 3.3), which generates the Java
+   driver. Until then nothing would read it.
+
+**Guards:**
+- **Held identical:**
+  - the port snapshots (63 tops);
+  - the constraint snapshots;
+  - every top's normalised RTL (A/B);
+  - every preset's `Const.java`, linker properties and hw-verify
+    descriptor, and the standalone designs' descriptors (A/B, a new scratch
+    capture: nothing checked them across presets).
+- **New, each red first:**
+  - **A type from outside `jop.config`.** A test package stands in for
+    another repository: a device type with pins and a wiring elaborates in a
+    JopTop. Its ports are made and bound to a board device, and it gets an
+    I/O address and its register constants.
+  - **Each parameter refusal.**
+  - **The GMII width:** ports and MAC agree with no width given.
+
+## Step 3.1: done (2026-12-25)
+
+**What changed:**
+- **`DeviceType` is open.** A type states its own:
+  - port requests (`ports`);
+  - top-level wiring (`topWiring`);
+  - parameters (`parameters`, `DeviceParam`), each a flag or a number with
+    its values (`Between`, `OneOf`, `PowerOfTwo`) and a default;
+  - retired names, each with its reason;
+  - rules between its parameters.
+
+  `JopPorts.of`, `DeviceTopWirings` and `DeviceType.Custom` are gone.
+- **`DeviceRegistry`** holds the built-in types (`DeviceRegistry.builtin`),
+  plus any a design adds (`builtin + MyType`). A key taken twice is refused.
+- **A `DeviceInstance` checks its parameters when it is made.** Refused, by
+  name:
+  - an unknown name;
+  - a retired one, with its reason (`rxClkNotClockCapable`,
+    `txClkNotClockCapable`; `JopConstraints` no longer needs its own
+    refusal);
+  - a value of the wrong type or out of range;
+  - an Ethernet with two interfaces, or with a parameter its mode would
+    ignore (`gigabit` without RGMII, `rxDelayTaps` without RGMII at 1000,
+    `noErPins` or `phyDataWidth` with RGMII);
+  - a width other than its mode's;
+  - `udpEcho` on a 4-bit MAC, or with `rxCapture`. The MAC refused those
+    only when it was built.
+- **Every read site takes its value and default from the type.** No
+  `params.get`/`getOrElse` is left in main code. A GMII PHY with no width
+  now gets 8 lines for its ports and its MAC alike.
+
+**Held identical** (base 611e8900):
+- the normalised RTL of all 63 tops;
+- every preset's `Const.java`, linker properties and hw-verify descriptor,
+  and the 7 standalone designs' descriptors. A scratch capture with no setup
+  data; a control run was identical;
+- the port snapshots and the constraint snapshots (130 tests).
+
+**New tests:**
+- **`DeviceParamTest` (10).** It was written against the old API and ran red
+  there: 9 of 10 failed, and the tenth (every preset's parameters accepted)
+  holds both ways. The GMII width failed as "4 did not equal 8".
+- **`DeviceRegistryTest` (5).**
+- **`thirdparty.gpio.OutsideDeviceTypeTest` (5),** with `GpioOut`: a device
+  in a package of its own, on the Wukong's J11 beside `wukongSdram`'s
+  console. It is bound to J11's balls, made and driven at the top, and given
+  `IO_GPIO` and `IO_GPIO_DATA`.
+
+Both suites failed to compile on the old code ("illegal inheritance from
+sealed trait DeviceType"). PROVED RED, each by a perturbation that failed
+only its own test, then reverted:
+- JopTop wiring only the built-in types: "key not found: gpio_out";
+- PinResolver binding only them: `Map()`;
+- the registry allowing a key twice.
+
+**CI's jobs, run locally:** build-microcode, simulation-tests,
+check-build-guards, and the three card-table groups. All passed, including
+the six JopSim/RTL differentials: GenBarrier, TimerInt at two clocks,
+StackLimit, ExcInt and ArrayCast.
+
+**A gap the outside type found.** CI's unit job runs a fixed list of
+packages, and `check-test-packages.sh`, the guard that every test package
+is in that list, scanned only `jop/`. So `thirdparty.gpio`'s suite would
+have run in no job, with nothing to say so: the first local run counted 15
+new tests of 20. The guard now checks every test root.
+- It was red on the old `ci.yml`: "test package thirdparty is in no CI
+  testOnly filter".
+- It turned green once the unit job named `thirdparty.*`.
+- It was red again with that name removed.
+
+The unit job then ran all 20 new tests: 1,356 in all, against 1,336 before.

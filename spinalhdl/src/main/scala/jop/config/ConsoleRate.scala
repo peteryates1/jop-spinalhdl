@@ -13,7 +13,7 @@ object ConsoleRate {
 
   /** The rate a preset's UART device runs at. */
   def of(d: DeviceInstance): Int =
-    d.params.get("baudRate").map(_.asInstanceOf[Int]).getOrElse(default(d.devicePart))
+    d.intOption("baudRate").getOrElse(default(d.devicePart))
 
   /** CH340-class bridges -- the Wukong's CH340N, the A-E115FB's CH340 --
     * garble at 2 Mbaud. Measured 2026-12-19 (UartStream, 1.56 MB at full line

@@ -41,8 +41,7 @@ object JopPorts {
 
   /** Whether a UART only transmits: the SD, SPI and config-flash exercisers
     * print results and never take input, so they have no ser_rxd port. */
-  def txOnly(params: Map[String, Any]): Boolean =
-    params.getOrElse("txOnly", false).asInstanceOf[Boolean]
+  def txOnly(params: Map[String, Any]): Boolean = DeviceType.Uart.flag(params, "txOnly")
 
   /** A UART's ports: TXD out and, unless it only transmits, RXD in. System 0's
     * are `ser_txd` and `ser_rxd`; system n's carry `_n`. */
@@ -91,11 +90,11 @@ object JopPorts {
   }
 
   /** The Ethernet PHY's ports, `e_*`, as each mode has them (the parameters
-    * are DeviceType.Ethernet's). Only the ports a mode uses are requested:
+    * are DeviceType.Ethernet's, and so is the width). Only the ports a mode uses are requested:
     * a declared port without a pin is placed by the fitter wherever it likes.
     *  - RGMII: TXC driven by the FPGA, TXD 4 wide, TX_CTL; RXC, RXD 4 wide,
     *    RX_CTL. At 1000 Mb/s too: RGMII moves a byte per cycle on 4 lines.
-    *  - GMII or MII: TXD and RXD `phyDataWidth` wide (8 with GMII, else 4),
+    *  - GMII or MII: TXD and RXD 8 wide with GMII, 4 with MII,
     *    TX_EN, RX_DV, RX_CLK, and the error pins unless `noErPins` (the
     *    A-E115FB's connector routes neither). GMII drives GTX_CLK; MII takes
     *    TX_CLK from the PHY.
@@ -103,9 +102,9 @@ object JopPorts {
     *    `noPhyReset`.
     * The order is the order JopTop makes them in. */
   def ethernet(params: Map[String, Any]): Seq[PortRequest] = {
-    def flag(k: String) = params.getOrElse(k, false).asInstanceOf[Boolean]
+    def flag(k: String) = DeviceType.Ethernet.flag(params, k)
     val gmii = flag("gmii")
-    val dataWidth = params.getOrElse("phyDataWidth", if (gmii) 8 else 4).asInstanceOf[Int]
+    val dataWidth = DeviceType.Ethernet.lineWidth(params)
     def out1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.Out)
     def in1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.In)
     def bus(port: String, dir: PortDir, prefix: String, n: Int) =
@@ -124,7 +123,6 @@ object JopPorts {
       (if (gmii) Seq(out1("e_gtxc", "GTX_CLK")) else Seq(in1("e_txc", "TX_CLK")))
   }
 
-  private def flag(params: Map[String, Any], k: String) = params.getOrElse(k, false).asInstanceOf[Boolean]
   private def out1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.Out)
   private def in1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.In)
   private def bus(port: String, dir: PortDir, prefix: String, n: Int) =
@@ -136,7 +134,7 @@ object JopPorts {
   def sdSpi(params: Map[String, Any]): Seq[PortRequest] =
     Seq(out1("sd_spi_clk", "CLK"), out1("sd_spi_mosi", "CMD"), in1("sd_spi_miso", "DAT0"),
       out1("sd_spi_cs", "DAT3")) ++
-      (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_spi_cd", "CD")))
+      (if (DeviceType.SdSpi.flag(params, "noCardDetect")) Nil else Seq(in1("sd_spi_cd", "CD")))
 
   /** An SD card on its native 4-bit bus: CLK, then CMD and DAT0-DAT3 as
     * tri-states, and the card detect unless `noCardDetect`. The board pulls
@@ -144,7 +142,7 @@ object JopPorts {
   def sdNative(params: Map[String, Any]): Seq[PortRequest] = {
     def io(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.InOut)
     Seq(out1("sd_clk", "CLK"), io("sd_cmd", "CMD")) ++ (0 to 3).map(i => io(s"sd_dat_$i", s"DAT$i")) ++
-      (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_cd", "CD")))
+      (if (DeviceType.SdNative.flag(params, "noCardDetect")) Nil else Seq(in1("sd_cd", "CD")))
   }
 
   /** A VGA output, text or DMA: HS, VS and 5-6-5 RGB. */
@@ -161,17 +159,5 @@ object JopPorts {
       Seq(out1("cf_dclk", "DCLK"), out1("cf_ncs", "NCS"), out1("cf_asdo", "ASDO"), in1("cf_data0", "DATA0"))
     case Manufacturer.Xilinx => Seq(in1("cf_miso", "MISO"))
     case _ => Nil
-  }
-
-  /** A device's requests, by its type; None for a type without top-level
-    * pins (a Custom type, which a board's own package wires). */
-  def of(device: DeviceInstance, manufacturer: Manufacturer): Option[Seq[PortRequest]] = device.deviceType match {
-    case DeviceType.Uart                       => Some(uart(device.params))
-    case DeviceType.Ethernet                   => Some(ethernet(device.params))
-    case DeviceType.SdSpi                      => Some(sdSpi(device.params))
-    case DeviceType.SdNative                   => Some(sdNative(device.params))
-    case DeviceType.VgaDma | DeviceType.VgaText => Some(vga)
-    case DeviceType.CfgFlash                   => Some(cfgFlash(manufacturer))
-    case _                                     => None
   }
 }

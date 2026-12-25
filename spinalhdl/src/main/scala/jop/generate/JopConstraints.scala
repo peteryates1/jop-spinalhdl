@@ -28,19 +28,12 @@ object JopConstraints {
     Comment("SDR SDRAM I/O block packing (deterministic timing)"),
     IoRegister("sdram_DQ[*]"), IoRegister("sdram_DQM[*]"), Blank)
 
-  /** Each Ethernet mode's Vivado timing, after the peripherals' pins. */
-  def ethernetTiming(config: BoardDesign): Seq[XdcLine] = {
-    // A PHY clock waiver used to be a preset flag; it follows from the pin now
-    // (status item 208). A preset still carrying one is refused.
-    config.devices.values.filter(_.deviceType == DeviceType.Ethernet).foreach { eth =>
-      for (flag <- Seq("rxClkNotClockCapable", "txClkNotClockCapable"))
-        require(!eth.params.contains(flag), s"${config.designName}: Ethernet parameter '$flag' is gone -- " +
-          "the waiver now follows from the pin (status item 208); remove it from the preset")
-    }
-    ethernet(config).flatten
-  }
+  /** Each Ethernet mode's Vivado timing, after the peripherals' pins. A PHY
+    * clock's waiver used to be a preset flag; it follows from the pin now
+    * (status item 208), and DeviceType.Ethernet refuses the old flags. */
+  def ethernetTiming(config: BoardDesign): Seq[XdcLine] = ethernet(config).flatten
 
-  private def param(d: DeviceInstance, key: String) = d.params.getOrElse(key, false) == true
+  private def param(d: DeviceInstance, key: String) = d.flag(key)
 
   /** The Vivado clock name of the PLL output that clocks the Ethernet
     * transmitter: Vivado names a clock it derives from a clk_wiz output
@@ -142,7 +135,7 @@ object JopConstraints {
     * margin is whatever the capture path does not spend. In record order. */
   def qsfInputRegisters(config: BoardDesign, pins: Seq[PinBinding]): Seq[String] = {
     val singleEdgeRx = config.devices.values.exists(d =>
-      d.deviceType == DeviceType.Ethernet && d.params.getOrElse("rgmii", false) != true)
+      d.deviceType == DeviceType.Ethernet && !d.flag("rgmii"))
     if (!singleEdgeRx) Nil
     else pins.map(_.port).filter(p => p.startsWith("e_rxd[") || p == "e_rxdv" || p == "e_rxer")
   }

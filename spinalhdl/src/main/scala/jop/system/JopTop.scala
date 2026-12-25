@@ -17,7 +17,7 @@ import jop.memory.SdramDeviceInfo
 import jop.ddr3.MigBlackBox
 import jop.system.pll.{Pll, PllResult}
 import jop.system.memory.MemoryControllerFactory
-import jop.io.{DeviceTopWirings, TopWiringContext, DeviceClockDomains}
+import jop.io.{TopWiringContext, DeviceClockDomains}
 import hw.binding.{PortRequest, Request}
 
 /**
@@ -191,10 +191,11 @@ case class JopTop(
 
   noIoPrefix()
 
-  // Device IO ports: each wired device's requests (JopPorts.of), made in
-  // request order -- the ports the constraints bind (PinResolver.devicePins;
-  // status item 216, step 3). Adding a device type needs its DeviceTopWiring
-  // and its requests -- no JopTop changes.
+  // Device IO ports: each wired device's requests (DeviceType.ports), made
+  // in request order -- the ports the constraints bind (PinResolver.devicePins;
+  // status item 216, step 3). A device type names its wiring and its requests
+  // itself (status item 220, step 3.1) -- no JopTop changes, and none to any
+  // table in jop.*.
   // Public for simulation access (e.g. dut.ioPinMap("vga_hs")).
   val ioPinMap: Map[String, Data] = {
     val manufacturer = config.fpgaFamily.manufacturer
@@ -206,9 +207,10 @@ case class JopTop(
       sys.effectiveDevices.toSeq
     }
     for ((_, inst) <- allDevices) {
-      DeviceTopWirings.forInstance(inst).foreach { _ =>
-        val requests = JopPorts.of(inst, manufacturer).getOrElse(throw new IllegalArgumentException(
-          s"${inst.deviceType.key}: a device JopTop wires must request its ports (JopPorts.of)"))
+      inst.deviceType.topWiring.foreach { _ =>
+        val requests = inst.ports(manufacturer)
+        require(requests.nonEmpty,
+          s"${inst.deviceType.key}: a device JopTop wires must request its ports (DeviceType.ports)")
         for ((name, signal) <- Request.make(requests.filterNot(r => ports.contains(r.port))).ordered)
           ports(name) = signal
       }
@@ -498,7 +500,7 @@ case class JopTop(
     deviceClockDomains = {
       val ctx = TopWiringContext(config, simulation, systemReset, pllResult)
       sys.effectiveDevices.values.flatMap { inst =>
-        DeviceTopWirings.forInstance(inst).map(_.createClockDomains(ctx, ioPinMap))
+        inst.deviceType.topWiring.map(_.createClockDomains(ctx, ioPinMap))
       }.foldLeft(DeviceClockDomains())(_ orElse _)
     }
 
@@ -611,7 +613,7 @@ case class JopTop(
 
       val wiringCtx = TopWiringContext(config, simulation, systemReset, pllResult)
       for ((instanceName, inst) <- sys.effectiveDevices) {
-        DeviceTopWirings.forInstance(inst).foreach { wiring =>
+        inst.deviceType.topWiring.foreach { wiring =>
           wiring.wireDevice(instanceName, cluster, ioPinMap, deviceClockDomains, wiringCtx)
         }
       }
