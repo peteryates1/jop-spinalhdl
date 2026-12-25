@@ -293,3 +293,65 @@ Switches then apply to any preset: `perf`, `uart=`, `mcache=`, `l2sets=`,
     change.
 - **Where the files live:** `presets/` at the root, beside `setup/`; or
   `spinalhdl/src/main/resources/presets/`, on the classpath.
+
+**The owner's choices (2026-12-25):**
+- **Flat files.** Each file is the whole preset.
+- **Named switches only** (not the recommendation). Every preset takes its
+  arguments as named switches (`cores=4`, `mhz=80`, ...). The positional
+  form goes, and the Makefiles, CI, scripts and docs that pass it change
+  with it. A configuration's directory follows: it is the preset and its
+  sanitised arguments (`BuildLayout.configName`), so `wukongSmp 4`'s
+  `build/wukongSmp-4` becomes `build/wukongSmp-cores4`.
+- **`presets/` at the root,** beside `setup/`.
+
+### Step 3.2.1: named switches -- the plan (2026-12-25)
+
+What the 17 presets do with their arguments (`JopConfig`):
+- **cores:** sets `cpuCnt` on every system: both of `wukongDual*`'s. Ten
+  presets also name the system after it (`smp$n`, `ddr3smp${n}mshr$k`, ...),
+  and constraint headers print that name (`System: smp2`). `cyc5000Smp`
+  builds `perCoreConfigs` from it: one full core, then `n-1` without caches.
+- **mhz:** `JopSystem.atClock`, the clock with its PLLs. A DDR3 system's
+  clock is its MIG profile's instead.
+- **mig:** the config's `migProfile`, and each DDR3 system's clock and PLL
+  (`migPll`).
+- **mshrs:** `l2MshrCount`. **mem:** `mainMemSize`. **cmpsync:**
+  `useCmpSync`.
+
+The plan:
+1. **System names stop carrying argument values.** `smp$n` becomes `smp`
+   (and likewise for the others), so a switch need not rename. The only
+   output change is the constraint headers' `System:` line (A/B on the
+   rest).
+2. **Switches on any preset:**
+   - `cores=` sets every system's core count. Where a preset gives its
+     cores their own configurations (`cyc5000Smp`), core 0 keeps its own and
+     the others take core 1's; if cores 1 and up differ among themselves,
+     `cores=` is refused;
+   - `mhz=` retunes every system that makes its own clock, and is refused
+     for a MIG-clocked one;
+   - `mig=`, `mshrs=`, `mem=` and `cmpsync`, each on every system it can
+     apply to.
+3. **Guard:** for every parameterized preset over a grid of values, the
+   positional form and the switches give equal configurations.
+4. **The callers move:** about 108 places in 47 files (tests, Makefiles,
+   CI, scripts, docs). Then the positional form is refused, naming the
+   switch.
+
+### Step 3.2.1, part 1: system names carry no arguments (2026-12-25)
+
+- **The change.** Twelve system names no longer carry their preset's
+  arguments: `smp$n` is `smp`, `ddr3smp${n}mshr$k` is `ddr3smp-mshr`, and
+  so on.
+- **Red first.** `PresetSwitchesTest`'s first test resolves each
+  core-counted preset at two argument lists and compares the names. It
+  failed on the old presets: `List("smp2") did not equal List("smp4")`.
+  `JopConfigTest`'s `smp4` became `smp`.
+- **Held identical:**
+  - the normalised RTL of all 63 tops;
+  - every preset's `Const.java`, linker properties and hw-verify
+    descriptor;
+  - the port snapshots.
+- **What did change.** The constraint snapshots changed in 13 lines, one
+  per affected file, each a header naming the system (`# System: smp2`
+  became `# System: smp`). The snapshots were regenerated and reviewed.

@@ -27,7 +27,7 @@ class JopConfigTest extends AnyFunSuite {
   test("ep4cgx150Smp preset is valid") {
     val config = JopConfig.ep4cgx150Smp(4)
     assert(config.system.cpuCnt == 4)
-    assert(config.system.name == "smp4")
+    assert(config.system.name == "smp")
   }
 
   test("ep4cgx150HwMath preset has IntegerComputeUnit") {

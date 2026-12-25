@@ -1096,7 +1096,7 @@ object JopConfig {
     // moving the address into the already-idle RAM_DELAY state and driving it
     // from the registered index — no extra cycles. Set useCmpSync = true if you
     // want the simpler global lock.
-    base.copy(systems = Seq(base.system.copy(name = s"smp$n", cpuCnt = n,
+    base.copy(systems = Seq(base.system.copy(name = "smp", cpuCnt = n,
       coreConfig = base.system.coreConfig.copy(useCmpSync = cmpSync)).atClock(clkMhz)))
   }
 
@@ -1289,7 +1289,7 @@ object JopConfig {
   def ep4cgx150BramSmp(n: Int, clkMhz: Int = 50) = {
     val base = ep4cgx150BramSerial
     base.copy(systems = Seq(base.system.copy(
-      name = s"bram-smp$n",
+      name = "bram-smp",
       cpuCnt = n,
       coreConfig = base.system.coreConfig.copy(
         memConfig = JopMemoryConfig(mainMemSize = 128 * 1024,
@@ -1706,7 +1706,7 @@ object JopConfig {
    */
   def wukongSdrSmp(n: Int, clkMhz: Int = 100) = {
     val base = wukongSdram
-    base.copy(systems = Seq(base.system.copy(name = s"sdrsmp$n", cpuCnt = n).atClock(clkMhz)))
+    base.copy(systems = Seq(base.system.copy(name = "sdrsmp", cpuCnt = n).atClock(clkMhz)))
   }
 
   /**
@@ -1748,7 +1748,7 @@ object JopConfig {
   def wukongSdrSmpSim(n: Int, memBytes: Int = 256 * 1024, clkMhz: Int = 100) = {
     val base = wukongSdrSmp(n, clkMhz)
     base.copy(systems = Seq(base.system.copy(
-      name = s"sdrsmpsim$n",
+      name = "sdrsmpsim",
       coreConfig = base.system.coreConfig.copy(
         memConfig = base.system.coreConfig.memConfig.copy(mainMemSize = memBytes)))))
   }
@@ -2156,7 +2156,7 @@ object JopConfig {
   /** Wukong DDR3 — full featured SMP (with Ethernet + SD) */
   def wukongFullSmp(n: Int) = {
     val base = wukongFull
-    base.copy(systems = Seq(base.system.copy(name = s"smp$n", cpuCnt = n)))
+    base.copy(systems = Seq(base.system.copy(name = "smp", cpuCnt = n)))
   }
 
   /** Wukong DDR3 — SMP with all compute units, no Ethernet/SD (saves LUTs) */
@@ -2204,7 +2204,7 @@ object JopConfig {
     val base = wukongFull
     val cc = base.system.coreConfig
     base.copy(systems = Seq(base.system.copy(
-      name = s"smp$n",
+      name = "smp",
       cpuCnt = n,
       coreConfig = cc.copy(
         jpcWidth = 15,
@@ -2251,7 +2251,7 @@ object JopConfig {
     base.copy(
       migProfile = Some(mig),
       systems = Seq(base.system.copy(
-        name = s"ddr3smp$n", cpuCnt = n, clkFreq = HertzNumber(mig.uiClkHz),
+        name = "ddr3smp", cpuCnt = n, clkFreq = HertzNumber(mig.uiClkHz),
         plls = Seq(migPll("CLK50M", mig, gmii = false)))))
   }
 
@@ -2276,7 +2276,7 @@ object JopConfig {
     val base = wukongDdr3Smp(n, mig)
     val sys = base.system
     base.copy(systems = Seq(sys.copy(
-      name = s"ddr3smp${n}mshr$mshr",
+      name = "ddr3smp-mshr",
       coreConfig = sys.coreConfig.copy(
         memConfig = sys.coreConfig.memConfig.copy(l2MshrCount = mshr)))))
   }
@@ -2287,7 +2287,7 @@ object JopConfig {
   def wukongSmpMinimal(n: Int) = {
     val base = wukongDdr3
     base.copy(systems = Seq(base.system.copy(
-      name = s"smpmin$n",
+      name = "smpmin",
       cpuCnt = n,
       coreConfig = JopCoreConfig(memConfig = base.system.coreConfig.memConfig))))
   }
@@ -2443,7 +2443,7 @@ object JopConfig {
     */
   def ae115fbDdr2Smp(n: Int) = {
     val base = ae115fbDdr2
-    base.copy(systems = Seq(base.system.copy(name = s"ddr2smp$n", cpuCnt = n)))
+    base.copy(systems = Seq(base.system.copy(name = "ddr2smp", cpuCnt = n)))
   }
 
   /** A-E115FB DDR2 SMP with a NON-BLOCKING L2 — `mshr` misses in flight.
@@ -2464,7 +2464,7 @@ object JopConfig {
     val base = ae115fbDdr2Smp(n)
     val sys = base.system
     base.copy(systems = Seq(sys.copy(
-      name = s"ddr2smp${n}mshr$mshr",
+      name = "ddr2smp-mshr",
       coreConfig = sys.coreConfig.copy(
         memConfig = sys.coreConfig.memConfig.copy(l2MshrCount = mshr)))))
   }
@@ -2541,7 +2541,7 @@ object JopConfig {
   /** XC7A100T + DB_FPGA V5 — DDR3 SMP */
   def xc7a100tDbSmp(n: Int) = {
     val base = xc7a100tDbSerial
-    base.copy(systems = Seq(base.system.copy(name = s"smp$n", cpuCnt = n)))
+    base.copy(systems = Seq(base.system.copy(name = "smp", cpuCnt = n)))
   }
 
   /** Wukong SDR — full featured: HW integer + float + long + double compute, Ethernet, SD */

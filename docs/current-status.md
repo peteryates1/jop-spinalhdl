@@ -390,8 +390,8 @@ RISC-V repository at its turn.
   generated Java constants.
 - **The case it opens:** a device type from a package of its own
   (`thirdparty.gpio`) builds in a JopTop, bound to the board.
-- **Next:** step 3.2, a preset as a TOML file. Its design is in the
-  journal, for the owner's review.
+- **Next:** step 3.2, a preset as a TOML file. The owner chose flat files,
+  named switches in place of positional arguments, and `presets/` at the root.
 
 **[Full journal →](status/item-220.md)**
 
