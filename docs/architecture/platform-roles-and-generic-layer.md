@@ -398,6 +398,11 @@ each item links back here. Steps are detailed in their item when they start.
 
 ### Step 2 -- boards as their own concern ([item 216](../current-status.md#item-216))
 
+**Closed 2026-12-25.** The binding and the constraint renderers are
+`hw.binding`; JOP's tops make their ports from requests, and the Atari 800's
+Wukong top builds from the same layer
+([item 216](../current-status.md#item-216)).
+
 - **Goal:** board binding (`request()`) and the constraint generators out of
   `jop.*`; a board is data and adding one touches only board files.
 - **Done when:** Atari 800 builds a board from the generic layer's data and

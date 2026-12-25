@@ -54,26 +54,25 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#216](#item-216)** — Platform plan step 2: boards as their own concern. Board binding (`request()`) and the constraint generators move out of `jop.*`, so a board is data and adding one touches only board files; done when the Atari 800 builds a board from the generic layer and JOP's builds use the same binding in place of `DeviceType.verilogPins` ([plan](architecture/platform-roles-and-generic-layer.md#the-plan))
-2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -132,7 +131,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
-- **[216](#item-216)** — Platform plan step 2: boards as their own concern -- board binding and the constraint generators out of `jop.*`
 
 ### Closed
 
@@ -314,6 +312,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-213"></a>**[213](status/item-213.md)** — ~~the toolchain needs a separate JDK 8 to compile JOP code at `-target 1.6`, because the linker (BCEL 5.2) reads only Java 6 class files~~ — CLOSED 2026-12-23: JOPizer and PreLinker on BCEL 6.14.1, all 31 images byte-identical across the port (A/B check); no deprecated calls, `-Werror` keeps it so; the runtime and apps compile with the host's javac at `-source 8 -target 8` with an empty boot class path (JDK 8's rt.jar had supplied three annotation types), the linker reads version 52 and refuses invokedynamic by name; images change only by javac 9+'s bytecode (DoAll -23 words), CI's JDK 17 and JDK 21 build the same image; every CI job that runs an image, DoAll 68/68 on the EP4CGX150 (timing met), and a cold clone with only JDK 21 pass; JDK 8 gone from CI and the setup. Guard: `check-target-javac.sh`, the tools' `-Xlint:deprecation -Werror`, `check-linker-ab.sh` (by hand)
 - <a id="item-214"></a>**[214](status/item-214.md)** — ~~the Ethernet driver's PHY bring-up depends on how fast its own code runs; a gigabit-only MAC is offered 10/100~~ — CLOSED 2026-12-24: every wait in `EthDriver.init` timed by the microsecond counter; autonegotiation restarted 200 ms after the PHY reset (the Wukong's window, measured, is about 2.5-2.65 s; restarts from 0.15 to 2.5 s were clean); a gigabit-only MAC offered 1000BASE-T only; a failed MDIO read no longer taken as a link. NetTest at 1000M with a lease on the Wukong 9/9 (inliner off, simple, general), the A-E115FB and the i9+ gigabit preset 4/4 each, at 100M on the i9+, the i5 and the EP4CGX150. Guard: `EthDriverPhyTest` (CI simulation-tests)
 - <a id="item-215"></a>**[215](status/item-215.md)** — ~~concurrent Java app builds in one tree race on `build/.buildlayout.dir`, `java/config.mk`'s answer file for the build directory~~ — CLOSED 2026-12-24: each build-directory query, `java/config.mk`'s and `fpga/scripts/build_layout_dir`'s, has its own directory from mktemp, `build/.buildlayout.XXXXXX/`, holding its answer and its log; it is removed once read and kept on a failure, whose error names that log. A file per preset would still race two builds of one preset. A fresh clone builds the Java tree and an app; app builds for wukongFull and ae115fbDdr2Eth started together passed 5 rounds, each in its own tree; check-build-guards, simulation-tests and cold-check (13 flows) pass. Guard: `check-layout-query-race.sh` (`make check-build`)
+- <a id="item-216"></a>**[216](status/item-216.md)** — ~~Platform plan step 2: boards as their own concern~~ — CLOSED 2026-12-25: board binding and the constraint renderers are `hw.binding`: requests, records, the timing model, and the XDC/LPF/QSF renderers. JOP's tops make every board port from requests, and `DeviceType.verilogPins`, `topPins` and `sdramPinMap` are gone. The Atari 800's Wukong top builds from the same layer (atari800-spinalhdl 30890e9); its Vivado implementation is identical to the one from its hand-written XDC. The RTL stayed identical on 63 tops throughout. Guard: `PinBindingTest`, `TopPortSnapshotTest`, `TopPortPinTest`, the `hw.binding` suites (`RenderersTest`, `XdcLineTest`, `RequestMakeTest`, `TimingModelTest`), `UartRequestTest`, `EthernetRequestTest` and the constraint snapshots; `WukongAtariBindingSpec` in atari800-spinalhdl
 - <a id="item-217"></a>**[217](status/item-217.md)** — ~~the network stack does not watch the link after `init()`: a link that comes up later, or drops and returns, goes unused~~ — CLOSED 2026-12-25: `NetLoop.poll` reads BMSR every 500 ms (otherwise a clock read and a compare; once while up, so the latched-low bit shows a drop, twice while down); a change is printed, a drop stops DHCP and gives up the address, a link that comes up starts DHCP one look later -- started at once, its first DISCOVER went unanswered when the link was 29-162 ms old (measured on both boards) and the lease waited 4 s; NetTest, DhcpTest and HttpServer wait for a link. The Wukong (1000M) and the i9+ (100M), the link held down from software: late, 3 of 3 each, 518-538 ms from `Link UP` to the lease; drop and return, 10 of 10 each, 513-539 ms; normal, 4 of 4 each, 11-33 ms. Guard: `LinkWatchTest` (CI simulation-tests)
 - <a id="item-218"></a>**[218](status/item-218.md)** — ~~JOP's `RuntimeException` extends `Throwable`, not `Exception`: `catch (Exception)` misses runtime exceptions~~ — CLOSED 2026-12-25: `RuntimeException extends Exception`, as the original JOP's library and JLS 11.1.1 have it (the JDK class-library port, 309f4518, had changed it); ExceptionHierarchyTest (DoAll's 72nd) was red on probes A-F and is green; NullCheckInlineTest now also catches its NPE as an Exception. DoAll 73/73 twice on the EP4CGX150, Wukong DDR3, A-E115FB and i5, and on the 8-core Wukong with SmpGcTest; every image-linking CI job passes in a fresh worktree. Guard: `ExceptionHierarchyTest` (DoAll, CI jvm-suite-sims)
 - <a id="item-219"></a>**[219](status/item-219.md)** — ~~`throw null` raises no NullPointerException~~ — CLOSED 2026-12-25: `f_athrow` throws `JVMHelp.NPExc`, the microcode's own NullPointerException, for a null reference (JVMS 6.5), one statement and no method added to JVM.java; ThrowNullTest (DoAll's 73rd) was red on probes A-D and is green. DoAll 73/73 twice on four boards and on the 8-core Wukong. Guard: `ThrowNullTest` (DoAll, CI jvm-suite-sims)
@@ -355,100 +354,7 @@ detail is in `docs/status/item-N.md`, linked from its §2 entry.
 The [platform plan](architecture/platform-roles-and-generic-layer.md#the-plan):
 one item per step, opened when the step starts. Step 1,
 [item 213](#item-213) (the toolchain to Java 8), closed 2026-12-23. Step 2,
-[item 216](#item-216), opened 2026-12-24.
-
-<a id="item-216"></a>
-
-### Item 216 — Platform plan step 2: boards as their own concern
-
-**Opened 2026-12-24** (owner: the next step after item 179's inliners).
-
-- **Goal:** board binding (`request()`) and the constraint generators out of
-  `jop.*`; a board is data, and adding one touches only board files.
-- **Done when:** the Atari 800 builds a board from the generic layer's data and
-  generators, and JOP's own builds use the same binding in place of
-  `DeviceType.verilogPins`.
-- **Rule:** before anything moves, every capability it carries has a check
-  that would notice its loss. The generic layer never imports `jop.*`.
-
-**Where it stands.** The generators live in `jop.generate` and `jop.config`:
-- `PinResolver` (139 lines), `QsfGenerator` (226), `XdcGenerator` (401),
-  `LpfGenerator` (223), `TimingConstraints` (328), `QuartusProject` (279);
-- `BoardDesign` (120), which already imports only `hw`.
-
-Each generator imports `hw._` and `jop.config._`. `PinResolver` resolves a
-pin in three hops, and only the first is JOP's: `DeviceType.verilogPins`
-(port to device signal), then `BoardDevice.mapping` (signal to connector),
-then `SystemAssembly.resolvePin` (connector to ball). The existing guard is
-`ConstraintSnapshotTest`. It freezes every preset's generated constraint
-files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
-`ConstraintDriftTest` checks some against hand-verified files.
-
-**The plan, in order:**
-1. **Guards for what the snapshots miss. Done 2026-12-24.**
-   - **`TopPortPinTest`**, the binding's other half. For each of the 55
-     presets it elaborates the top as `JopTopVerilog` does and compares its
-     port bits with every pin the build reads: the generated constraints, a
-     sourced tracked QSF (the A-E115FB's DDR2 pins), and the MIG's
-     `mig.prj`. It runs in about 16 s and was proved red both ways.
-   - **Its one excuse went with its board.** `GenericEP4CE6`, a placeholder
-     whose pins were unverified and whose SDRAM was unmapped, and its
-     `ep4ce6Sdram` preset were removed 2026-12-24 (the owner's decision:
-     untestable boards stay out). The part, `FpgaDevice.EP4CE6E22`, stays.
-   - **`StandaloneConstraintSnapshotTest`** freezes the seven standalone
-     builds that render through the generators (the exercisers, the flash
-     programmer, the UART test), found from their build objects. It was
-     proved red.
-2. **Board data right before it moves.**
-   - **The litex-boards cross-check as a test. Done 2026-12-24:**
-     `hw.LitexBoardsTest`, 817 pins and 9 clock frequencies on 11 boards
-     against a committed fixture from litex-boards `a32bc4da`. Five known
-     differences are stated exactly. Two are new: the i5's SDRAM data
-     numbering, and the EP4CGX150's SDRAM clock on E22 here, J23 in LiteX
-     (not checked against the schematic).
-   - **The DB_FPGA V5's UART1. Done 2026-12-24.** `TXD1` sat on the
-     RP2040's own transmit (GPIO4): it was named from the RP2040's side,
-     where UART0 is named from the FPGA's. It is swapped now, and
-     `DbV5UartNamingTest` holds both UARTs; it was red on the old data. No
-     preset uses UART1, so no snapshot changed.
-   - **The A-E115FB's SD card and SMA pins. Done 2026-12-25.** They come
-     from the vendor's 2019 pin table, read from the workbook's cells. For
-     the SD card the table agrees ball for ball with the board doc's
-     socket-pin table, DAT0-3 order included. `Ae115fbVendorPinsTest` holds
-     them; it was red first. Neither has run on the board.
-3. **A generic binding.** A design asks the board for a resource (serial 0,
-   the SDRAM, Ethernet) and gets top-level ports. Their pins, I/O standards,
-   pulls and differential pairs are recorded for the generators. Start with
-   what JOP uses. **The design is in the journal. Done 2026-12-25:**
-   - steps 1 and 2: `hw.binding.PinBinding` and `PinResolver.bindings`,
-     which the three generators render (`PinBindingTest`);
-   - step 3: every board port of JopTop and of the seven standalone tops is
-     a request (`hw.binding.Request`, with JOP's naming in
-     `jop.config.JopPorts`), except the vendor DRAM interfaces.
-     `verilogPins`, `topPins` and `sdramPinMap` are gone.
-   - step 4: the timing model and the XDC, LPF and QSF renderers are in
-     `hw.binding`; JOP supplies its layouts and its timing as data.
-   - step 5: the Atari 800's Wukong top (atari800-spinalhdl) makes its ports
-     and its XDC from `hw.binding`; its spec holds the XDC to the
-     hand-written one (53 pins).
-
-   Left: the Atari's Vivado flow still reads its hand-written XDC.
-4. **The generators move** out of `jop.*` and take the binding's records,
-   not `DeviceType`. Every snapshot stays byte-identical.
-5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay
-   byte-identical.
-6. **The Atari 800,** in its own repository, builds its Wukong top from the
-   generic layer. Its generated constraints are compared with its
-   hand-written `.xdc` (62 pins). It also needs per-signal differential I/O
-   standards (TMDS_33, LVCMOS33D) and devices we do not model (HDMI, audio,
-   joysticks).
-
-**Carries:** untestable boards stay out of this repository (PR #1);
-`GenericEP4CE6` and `ep4ce6Sdram` went on 2026-12-24. What
-plugs into a header is an assembly fact: our Wukong declares JOP's two Pico
-UARTs on J11, where the Atari runs an SPI link.
-
-**[Full journal →](status/item-216.md)**
+[item 216](#item-216) (boards as their own concern), closed 2026-12-25.
 
 ### Performance
 

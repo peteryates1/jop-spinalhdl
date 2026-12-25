@@ -1,7 +1,138 @@
-# Item 216 — Platform plan step 2: boards as their own concern
+# Item 216 — ~~Platform plan step 2: boards as their own concern~~ — CLOSED 2026-12-25: boards are data, and the binding and the constraint renderers are generic
 
-Journal split out of `docs/current-status.md` on 2026-12-25.
-Summary and current state: [item 216](../current-status.md#item-216).
+Moved out of `docs/current-status.md` on 2026-12-25 when it closed ([item 155](../current-status.md#item-155)): its entry in the index is [item 216](../current-status.md#item-216).
+
+> **CLOSED 2026-12-25.** Its "done when" is met. The Atari 800 builds a board
+> from the generic layer's data and generators, and JOP's own builds use the
+> same binding in place of `DeviceType.verilogPins`.
+> - **The generic layer, `hw.binding`** (the hardware project; it imports
+>   nothing of `jop.*`):
+>   - `PinBinding` records.
+>   - `Request`: a design asks a board device, or any `Resource`, for
+>     signals as `PortRequest`s, makes its ports from them (`make`, `adopt`
+>     for a library bundle), and binds them to balls (`bind`). A request the
+>     board cannot meet is refused.
+>   - The timing model, and the XDC, LPF and QSF renderers. They know their
+>     tool's syntax and no design's port names.
+> - **JOP:**
+>   - It names its ports in `jop.config.JopPorts`.
+>   - JopTop and the seven standalone tops make every board port from
+>     requests; only the vendor DRAM interfaces keep their IP pin files.
+>   - `DeviceType.verilogPins`, `DeviceTopWiring.topPins` and
+>     `PinResolver.sdramPinMap` are gone.
+>   - Its generators are now its layouts over the generic renderers, and its
+>     timing and interface constraints are data.
+> - **The Atari 800** (atari800-spinalhdl b33b7b1, 30890e9):
+>   - its Wukong top makes its ports and its XDC from the same layer;
+>   - its Vivado flow reads the generated XDC;
+>   - built from each XDC, the two implementations were identical.
+> - **Held throughout:**
+>   - The RTL was identical after every change: port snapshots and
+>     normalised Verilog, on 56 presets and then 63 tops.
+>   - The constraint files were byte-identical, or only reordered where a
+>     hash-ordered table had set the order (46 files, each proved a
+>     permutation).
+>   - One real constraint change: the SD exerciser's tri-states now bound
+>     bare, after Quartus placed both forms identically.
+> - **Behaviour that changed, each red first:** a UART, SD card, Ethernet PHY
+>   or SDRAM the board cannot serve is refused by name. Before, its pins
+>   were silently dropped.
+>
+> **Guard:** `PinBindingTest`, `TopPortSnapshotTest`, `TopPortPinTest`
+> (presets and standalone tops), the `hw.binding` suites (`RenderersTest`,
+> `XdcLineTest`, `RequestMakeTest`, `TimingModelTest`), `UartRequestTest`,
+> `EthernetRequestTest` and the constraint snapshots; in atari800-spinalhdl,
+> `WukongAtariBindingSpec`.
+
+## The item as the status file held it (opened 2026-12-24)
+
+
+**Opened 2026-12-24** (owner: the next step after item 179's inliners).
+
+- **Goal:** board binding (`request()`) and the constraint generators out of
+  `jop.*`; a board is data, and adding one touches only board files.
+- **Done when:** the Atari 800 builds a board from the generic layer's data and
+  generators, and JOP's own builds use the same binding in place of
+  `DeviceType.verilogPins`.
+- **Rule:** before anything moves, every capability it carries has a check
+  that would notice its loss. The generic layer never imports `jop.*`.
+
+**Where it stands.** The generators live in `jop.generate` and `jop.config`:
+- `PinResolver` (139 lines), `QsfGenerator` (226), `XdcGenerator` (401),
+  `LpfGenerator` (223), `TimingConstraints` (328), `QuartusProject` (279);
+- `BoardDesign` (120), which already imports only `hw`.
+
+Each generator imports `hw._` and `jop.config._`. `PinResolver` resolves a
+pin in three hops, and only the first is JOP's: `DeviceType.verilogPins`
+(port to device signal), then `BoardDevice.mapping` (signal to connector),
+then `SystemAssembly.resolvePin` (connector to ball). The existing guard is
+`ConstraintSnapshotTest`. It freezes every preset's generated constraint
+files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
+`ConstraintDriftTest` checks some against hand-verified files.
+
+**The plan, in order:**
+1. **Guards for what the snapshots miss. Done 2026-12-24.**
+   - **`TopPortPinTest`**, the binding's other half. For each of the 55
+     presets it elaborates the top as `JopTopVerilog` does and compares its
+     port bits with every pin the build reads: the generated constraints, a
+     sourced tracked QSF (the A-E115FB's DDR2 pins), and the MIG's
+     `mig.prj`. It runs in about 16 s and was proved red both ways.
+   - **Its one excuse went with its board.** `GenericEP4CE6`, a placeholder
+     whose pins were unverified and whose SDRAM was unmapped, and its
+     `ep4ce6Sdram` preset were removed 2026-12-24 (the owner's decision:
+     untestable boards stay out). The part, `FpgaDevice.EP4CE6E22`, stays.
+   - **`StandaloneConstraintSnapshotTest`** freezes the seven standalone
+     builds that render through the generators (the exercisers, the flash
+     programmer, the UART test), found from their build objects. It was
+     proved red.
+2. **Board data right before it moves.**
+   - **The litex-boards cross-check as a test. Done 2026-12-24:**
+     `hw.LitexBoardsTest`, 817 pins and 9 clock frequencies on 11 boards
+     against a committed fixture from litex-boards `a32bc4da`. Five known
+     differences are stated exactly. Two are new: the i5's SDRAM data
+     numbering, and the EP4CGX150's SDRAM clock on E22 here, J23 in LiteX
+     (not checked against the schematic).
+   - **The DB_FPGA V5's UART1. Done 2026-12-24.** `TXD1` sat on the
+     RP2040's own transmit (GPIO4): it was named from the RP2040's side,
+     where UART0 is named from the FPGA's. It is swapped now, and
+     `DbV5UartNamingTest` holds both UARTs; it was red on the old data. No
+     preset uses UART1, so no snapshot changed.
+   - **The A-E115FB's SD card and SMA pins. Done 2026-12-25.** They come
+     from the vendor's 2019 pin table, read from the workbook's cells. For
+     the SD card the table agrees ball for ball with the board doc's
+     socket-pin table, DAT0-3 order included. `Ae115fbVendorPinsTest` holds
+     them; it was red first. Neither has run on the board.
+3. **A generic binding.** A design asks the board for a resource (serial 0,
+   the SDRAM, Ethernet) and gets top-level ports. Their pins, I/O standards,
+   pulls and differential pairs are recorded for the generators. Start with
+   what JOP uses. **The design is in the journal. Done 2026-12-25:**
+   - steps 1 and 2: `hw.binding.PinBinding` and `PinResolver.bindings`,
+     which the three generators render (`PinBindingTest`);
+   - step 3: every board port of JopTop and of the seven standalone tops is
+     a request (`hw.binding.Request`, with JOP's naming in
+     `jop.config.JopPorts`), except the vendor DRAM interfaces.
+     `verilogPins`, `topPins` and `sdramPinMap` are gone.
+   - step 4: the timing model and the XDC, LPF and QSF renderers are in
+     `hw.binding`; JOP supplies its layouts and its timing as data.
+   - step 5: the Atari 800's Wukong top (atari800-spinalhdl) makes its ports
+     and its XDC from `hw.binding`; its spec holds the XDC to the
+     hand-written one (53 pins).
+
+   Left: the Atari's Vivado flow still reads its hand-written XDC.
+4. **The generators move** out of `jop.*` and take the binding's records,
+   not `DeviceType`. Every snapshot stays byte-identical.
+5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay
+   byte-identical.
+6. **The Atari 800,** in its own repository, builds its Wukong top from the
+   generic layer. Its generated constraints are compared with its
+   hand-written `.xdc` (62 pins). It also needs per-signal differential I/O
+   standards (TMDS_33, LVCMOS33D) and devices we do not model (HDMI, audio,
+   joysticks).
+
+**Carries:** untestable boards stay out of this repository (PR #1);
+`GenericEP4CE6` and `ep4ce6Sdram` went on 2026-12-24. What
+plugs into a header is an assembly fact: our Wukong declares JOP's two Pico
+UARTs on J11, where the Atari runs an SPI link.
 
 ---
 
