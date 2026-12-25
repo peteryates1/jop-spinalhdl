@@ -264,6 +264,65 @@ ways and read Quartus's pin report).
   CD up with 4.7 kOhm resistors (R68-R74, docs/boards/images/
   dbfpga-v4-sdcard.png).
 
+## Step 4, the generators in the generic layer: a design for review (2026-12-25)
+
+**The goal.** The XDC, LPF and QSF pin renderers live in `hw.binding` and
+take only generic data: records, a timing model and board facts. JOP keeps:
+- its naming policy (`JopPorts`);
+- its timing derivation;
+- its Quartus project script (sources, IP, microcode paths).
+
+**What the generators still read from JOP's design** (other than the
+records):
+
+| Generator | Reads | Becomes |
+|---|---|---|
+| all | design name, assembly name (header comments) | a title in the data |
+| XDC | board clock (`TimingConstraints.boardClock`) | the timing model's clock |
+| XDC | Ethernet mode (RGMII 100/1000, GMII, MII): its own create_clock, groups, input delays, false paths, IOB lines; `Rgmii1000.TxClockMhz`; the Eth PLL's clock name | generic timing primitives that JOP's Ethernet request supplies |
+| XDC | `ClockCapablePins` for the dedicated-route waiver | a generic rule: a clock input on a pin that cannot take one |
+| XDC | IOB TRUE on SDRAM DQ/DQM | a per-pin register attribute |
+| XDC | CFGBVS VCCO, CONFIG_VOLTAGE 3.3, COMPRESS (literals) | board data |
+| LPF | the timing model (`TimingConstraints.forConfig`) | the timing model, passed in |
+| LPF | drive and default pull, by JOP port name (`sdram_*` 8 mA, `ser_rxd` UP, clock and LEDs NONE) | per-pin attributes the request carries |
+| QSF | FAST_INPUT_REGISTER on GMII/MII RX (`ethRxCapture`) | the per-pin register attribute |
+| QSF | FAMILY, DEVICE, entity, device-wide I/O standard | the FPGA, the entity name and the board default |
+
+`TimingConstraints` itself (clocks, groups, PLL derivation, false paths, and
+its SDC/XDC/LPF renderers) uses no JOP type and can move as it is. Its
+derivation, `forConfig`, reads JOP's devices, PLL roles and memory type, so
+it stays JOP's.
+
+**The path.** Each step keeps the constraint snapshots identical and leaves
+the RTL untouched; step 4 changes no RTL at all.
+1. **The timing model moves** to `hw.binding`; `forConfig` stays in
+   jop.generate as JOP's derivation.
+2. **Records gain per-pin attributes:** drive, the design's default pull,
+   and an I/O register. JopPorts sets them, and the LPF, XDC and QSF read
+   them instead of rules on port names.
+3. **The XDC's Ethernet section becomes timing data:** clocks, async
+   groups, input delays, port false paths and the waiver rule. JOP's
+   Ethernet request supplies it.
+4. **The generators move** (`hw.binding.Xdc`, `Lpf`, `Qsf`), and JOP's
+   `XdcGenerator`, `LpfGenerator` and `QsfGenerator` become adapters.
+   `QuartusProject` stays JOP's and calls the generic pin section.
+
+Differential pairs (the Atari top's TMDS) wait for step 5, which needs them.
+
+**Open for the owner:**
+- **Comments that name JOP** in generated files, such as
+  `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from
+  the data JOP passes, so the files stay byte-identical, or the generic
+  layer writes its own and the change is proved comment-only.
+- **The LPF's drive and default-pull rules:** carried by the requests, or
+  kept as an LPF rule keyed by record kind.
+- **The Ethernet timing:** generic primitives (input delay, false path,
+  clock group), or an RGMII/GMII interface type in `hw.binding`.
+- **The configuration-bank settings** (CFGBVS, CONFIG_VOLTAGE): board data,
+  or constants as now.
+
+---
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with
