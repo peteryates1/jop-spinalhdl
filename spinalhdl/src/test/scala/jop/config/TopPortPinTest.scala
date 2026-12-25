@@ -5,15 +5,10 @@
 
 package jop.config
 
-import hw.MemoryType
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import jop.generate.BuildLayout
-import jop.system.{JopSpinalConfig, JopTop}
-import jop.utils.JopFileLoader
 import org.scalatest.funsuite.AnyFunSuite
 import spinal.core._
-import spinal.lib.io.InOutWrapper
 
 /**
  * Every preset's top-level ports and the pins its build reads agree: each port
@@ -122,16 +117,8 @@ class TopPortPinTest extends AnyFunSuite {
   }
 
   /** The preset's top, elaborated as JopTopVerilog.generate does. */
-  def elaborate(name: String, config: JopConfig): Component = {
-    val sys = config.resolvedSystems.head
-    val isBram = config.builtMemType(sys) == MemoryType.BRAM
-    val rom = JopFileLoader.loadMicrocodeRom(sys.romPath)
-    val ram = JopFileLoader.loadStackRam(sys.ramPath)
-    val dir = BuildLayout.default.standaloneDir(s"TopPortPinTest-$name")
-    JopSpinalConfig(config, dir).generate(InOutWrapper(JopTop(config = config, romInit = rom, ramInit = ram,
-      mainMemInit = None,
-      mainMemSize = if (isBram) sys.coreConfig.memConfig.mainMemSize.toInt else 64 * 1024))).toplevel
-  }
+  def elaborate(name: String, config: JopConfig): Component =
+    TopElaboration.elaborate(name, config, "TopPortPinTest")
 
   for (name <- ConstraintSnapshots.snapshotted) {
     test(s"$name: every top-level port bit has a pin, and every pin names a port bit") {

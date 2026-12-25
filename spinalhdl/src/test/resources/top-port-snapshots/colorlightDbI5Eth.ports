@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'colorlightDbI5Eth' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopSdramI5Top
+in clk_in 1
+out ser_txd 1
+in ser_rxd 1
+in reset_n 1
+out led 8
+out sdram_clk 1
+out sdram_ADDR 11
+out sdram_BA 2
+out sdram_DQM 4
+out sdram_CASn 1
+out sdram_CKE 1
+out sdram_CSn 1
+out sdram_RASn 1
+out sdram_WEn 1
+out e_txc 1
+out e_txd 4
+out e_txctl 1
+in e_rxc 1
+in e_rxd 4
+in e_rxctl 1
+out e_mdc 1
+inout sdram_DQ 32
+inout e_mdio 1

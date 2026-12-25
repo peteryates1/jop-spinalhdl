@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'ae115fbDdr2SmpMshr' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopSmpDdr2Ae115fbTop
+in clk_in 1
+out ser_txd 1
+in ser_rxd 1
+out led 4
+out mem_odt 2
+out mem_cs_n 2
+out mem_cke 2
+out mem_addr 14
+out mem_ba 3
+out mem_ras_n 1
+out mem_cas_n 1
+out mem_we_n 1
+out mem_dm 8
+inout mem_clk 2
+inout mem_clk_n 2
+inout mem_dq 64
+inout mem_dqs 8
+in reset 1

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'ep4cgx150DbV5Mii' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopSdramTop
+in clk_in 1
+out ser_txd 1
+in ser_rxd 1
+in reset_n 1
+out led 2
+out sdram_clk 1
+out sdram_ADDR 13
+out sdram_BA 2
+out sdram_DQM 2
+out sdram_CASn 1
+out sdram_CKE 1
+out sdram_CSn 1
+out sdram_RASn 1
+out sdram_WEn 1
+out e_txd 4
+out e_txen 1
+out e_txer 1
+in e_rxd 4
+in e_rxdv 1
+in e_rxer 1
+in e_rxc 1
+out e_mdc 1
+out e_resetn 1
+in e_txc 1
+out vga_hs 1
+out vga_vs 1
+out vga_r 5
+out vga_g 6
+out vga_b 5
+out sd_clk 1
+inout sdram_DQ 16
+inout e_mdio 1
+inout sd_cmd 1
+inout sd_dat_0 1
+inout sd_dat_1 1
+inout sd_dat_2 1
+inout sd_dat_3 1

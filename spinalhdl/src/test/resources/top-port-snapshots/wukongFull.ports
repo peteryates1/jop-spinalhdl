@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'wukongFull' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopDdr3WukongTop
+out ser_txd 1
+in ser_rxd 1
+out led 2
+inout ddr3_dq 16
+inout ddr3_dqs_n 2
+inout ddr3_dqs_p 2
+out ddr3_addr 14
+out ddr3_ba 3
+out ddr3_ras_n 1
+out ddr3_cas_n 1
+out ddr3_we_n 1
+out ddr3_reset_n 1
+out ddr3_ck_p 1
+out ddr3_ck_n 1
+out ddr3_cke 1
+out ddr3_dm 2
+out ddr3_odt 1
+out e_txd 8
+out e_txen 1
+out e_txer 1
+in e_rxd 8
+in e_rxdv 1
+in e_rxer 1
+in e_rxc 1
+out e_mdc 1
+out e_resetn 1
+out e_gtxc 1
+out sd_clk 1
+in sd_cd 1
+in clk 1
+in resetn 1
+inout e_mdio 1
+inout sd_cmd 1
+inout sd_dat_0 1
+inout sd_dat_1 1
+inout sd_dat_2 1
+inout sd_dat_3 1

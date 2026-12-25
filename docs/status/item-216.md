@@ -109,6 +109,28 @@ review before step 2.
     which the test reaches: red, then green.
 - **No generated file changed:** all 54 + 7 snapshots are byte-identical.
 
+**Step 3's guard, 2026-12-25 (the owner's order: guard first, then the UART).**
+- **`TopPortSnapshotTest`** freezes each preset's top: its module name, then
+  every port's direction, name and width, in the module's order. It covers
+  all 56 presets, the two-system designs included, in
+  `spinalhdl/src/test/resources/top-port-snapshots/`.
+  - Every fixture equals its generated module header, and a retake was
+    byte-identical.
+  - Proved red on all 56 presets twice: by swapping two port declarations,
+    and by renaming a port.
+  - The top is elaborated by `TopElaboration`, which TopPortPinTest now
+    shares.
+- **The RTL comparison for each change** uses the Verilog that test leaves
+  in `build/standalone/TopPortSnapshotTest-<preset>/`.
+  - **Normalisation:** the generator, git-hash and date header lines are
+    dropped, and SpinalHDL's source-line names lose their number
+    (`when_JopTop_l632` becomes `when_JopTop_l`). The `.bin` memory images
+    are compared as they are.
+  - **Validated before use:** two runs of unchanged code compare identical,
+    and so does a two-line shift of JopTop.scala. A renamed port compares
+    different.
+  - Each change in step 3 must compare identical, on all 56 presets.
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with

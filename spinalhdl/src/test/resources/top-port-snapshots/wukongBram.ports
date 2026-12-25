@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'wukongBram' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopBramWukongTop
+out ser_txd 1
+in ser_rxd 1
+out led 2
+in clk 1
+in resetn 1

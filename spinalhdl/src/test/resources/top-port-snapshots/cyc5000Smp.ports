@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'cyc5000Smp' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module JopSmpCyc5000Top
+in clk_in 1
+out ser_txd 1
+in ser_rxd 1
+out led 8
+out sdram_clk 1
+out sdram_ADDR 12
+out sdram_BA 2
+out sdram_DQM 2
+out sdram_CASn 1
+out sdram_CKE 1
+out sdram_CSn 1
+out sdram_RASn 1
+out sdram_WEn 1
+inout sdram_DQ 16
