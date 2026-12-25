@@ -40,10 +40,7 @@ class MicrocodeVariantTest extends AnyFunSuite {
   private val layout = BuildLayout.default
 
   /** Every preset, found as PresetIsBuiltTest finds them: there is no registry. */
-  private val presets: Seq[(String, JopConfig)] = JopConfig.getClass.getMethods.toSeq
-    .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-    .map(m => m.getName -> m.invoke(JopConfig).asInstanceOf[JopConfig])
-    .sortBy(_._1)
+  private val presets: Seq[(String, JopConfig)] = AllConfigs.named
 
   private def isAltera(c: JopConfig) = c.fpgaFamily.manufacturer == hw.Manufacturer.Altera
 
@@ -102,7 +99,7 @@ class MicrocodeVariantTest extends AnyFunSuite {
   test("a resolved system copied to another boot mode is built with that mode's microcode") {
     // `config.system` is the RESOLVED system, LPM path included, and the JVM
     // test harness (JopConfigJvmTestsSim) copies it with a new boot mode.
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     for (mode <- Seq(BootMode.Simulation, BootMode.Flash)) {
       val moved = base.copy(systems = Seq(base.system.copy(bootMode = mode)))
       assert(lpmDirs(moved) == Seq(lpmDirFor(mode)), s"$mode: ${lpmDirs(moved)}")
@@ -112,7 +109,7 @@ class MicrocodeVariantTest extends AnyFunSuite {
   test("an LPM path set by hand is not the one built") {
     // ep4cgx150BramGc boots from preloaded BRAM. The path is right in every
     // respect except the variant: three levels, the serial directory.
-    val base = JopConfig.ep4cgx150BramGc
+    val base = Presets("ep4cgx150BramGc")
     assert(base.system.bootMode == BootMode.Simulation)
     val serialMif = layout.relativeTo(layout.quartusDir("ep4cgx150BramGc", Nil), MicrocodePaths.serialDir)
     val forced = base.copy(systems = Seq(base.system.copy(coreConfig =
@@ -163,7 +160,7 @@ class MicrocodeVariantTest extends AnyFunSuite {
     // name and nothing else. FLASH, so the variant can be neither the old
     // default's nor the one most presets use; SDR, so no .jop is embedded.
     val name = "item124-flash"
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     val config = base.copy(systems = Seq(base.system.copy(bootMode = BootMode.Flash)))
     JopTopVerilog.generate(config, presetName = name)
 

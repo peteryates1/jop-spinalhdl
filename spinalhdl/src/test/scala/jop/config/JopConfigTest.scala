@@ -12,7 +12,7 @@ import hw._
 class JopConfigTest extends AnyFunSuite {
 
   test("ep4cgx150Serial preset is valid") {
-    val config = JopConfig.ep4cgx150Serial
+    val config = Presets("ep4cgx150Serial")
     assert(config.systems.length == 1)
     assert(config.system.name == "main")
     assert(config.system.memory == "sdr")
@@ -25,13 +25,13 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("ep4cgx150Smp preset is valid") {
-    val config = JopConfig.ep4cgx150Smp(4)
+    val config = Presets("ep4cgx150Smp", "cores=4")
     assert(config.system.cpuCnt == 4)
     assert(config.system.name == "smp")
   }
 
   test("ep4cgx150HwMath preset has IntegerComputeUnit") {
-    val config = JopConfig.ep4cgx150HwMath
+    val config = Presets("ep4cgx150HwMath")
     assert(config.system.coreConfig.needsIntegerCompute)
     assert(config.system.coreConfig.needsIntDiv)
     assert(!config.system.coreConfig.needsFloatCompute)
@@ -43,21 +43,21 @@ class JopConfigTest extends AnyFunSuite {
   // configuration (status item 75). A preset test has to assert what the
   // preset ADDS, not what it inherits.
   test("ep4cgx150HwMath differs from its base — imul is the whole point") {
-    val hwMath = JopConfig.ep4cgx150HwMath.system.coreConfig
-    val serial = JopConfig.ep4cgx150Serial.system.coreConfig
+    val hwMath = Presets("ep4cgx150HwMath").system.coreConfig
+    val serial = Presets("ep4cgx150Serial").system.coreConfig
     assert(hwMath.needsIntMul, "imul must be Hardware, or this IS ep4cgx150Serial")
     assert(!serial.needsIntMul, "base changed: it now covers imul, so this preset adds nothing")
     assert(hwMath.impl("imul") != serial.impl("imul"))
   }
 
   test("ep4cgx150HwFloat preset has both compute units") {
-    val config = JopConfig.ep4cgx150HwFloat
+    val config = Presets("ep4cgx150HwFloat")
     assert(config.system.coreConfig.needsIntegerCompute)
     assert(config.system.coreConfig.needsFloatCompute)
   }
 
   test("cyc5000 preset resolves memory") {
-    val config = JopConfig.cyc5000Serial
+    val config = Presets("cyc5000Serial")
     val mem = config.resolveMemory(config.system)
     assert(mem.isDefined)
     assert(mem.get.name == "W9864G6JT")
@@ -65,7 +65,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("CYC5000 pin mappings match QSF (5CEBA2U15C8)") {
-    val config = JopConfig.cyc5000Serial
+    val config = Presets("cyc5000Serial")
     assert(config.fpga.name == "5CEBA2U15C8")
     assert(config.fpgaFamily == FpgaFamily.CycloneV)
     val asm = config.assembly
@@ -89,7 +89,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("auSerial preset resolves DDR3 memory") {
-    val config = JopConfig.auSerial
+    val config = Presets("auSerial")
     val mem = config.resolveMemory(config.system)
     assert(mem.isDefined)
     assert(mem.get.memType == MemoryType.SDRAM_DDR3)
@@ -124,7 +124,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("minimum preset has no compute units") {
-    val config = JopConfig.minimum
+    val config = Presets("minimum")
     // imul: Microcode uses pure-microcode shift-and-add (imul_sw), no IntegerComputeUnit.
     assert(config.system.coreConfig.impl("imul") == Implementation.Microcode)
     assert(config.system.coreConfig.impl("idiv") == Implementation.Java)
@@ -239,7 +239,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("builder pattern with copy") {
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     val custom = base.copy(
       systems = Seq(base.system.copy(cpuCnt = 8).atClock(100)))
     assert(custom.system.cpuCnt == 8)
@@ -253,7 +253,7 @@ class JopConfigTest extends AnyFunSuite {
   test("a system copied to a new clock without its PLL is refused") {
     // It would keep its base's PLL and run at the old clock while the UART
     // divider and the timers assumed the new one -- which reads as a dead board.
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     assertThrows[IllegalArgumentException](base.system.copy(clkFreq = 100 MHz))
   }
 
@@ -337,7 +337,7 @@ class JopConfigTest extends AnyFunSuite {
 
   test("devicePins resolves UART from devicePart") {
     import jop.generate.PinResolver
-    val config = JopConfig.ep4cgx150Serial
+    val config = Presets("ep4cgx150Serial")
     val pins = PinResolver.devicePins(config.assembly, config.system.effectiveDevices)
     val pinMap = pins.map(p => p.verilogPort -> p.fpgaPin).toMap
     assert(pinMap("ser_txd") == "PIN_AD20")
@@ -346,7 +346,7 @@ class JopConfigTest extends AnyFunSuite {
 
   test("devicePins resolves full Wukong (UART + Eth + SD)") {
     import jop.generate.PinResolver
-    val config = JopConfig.wukongFull
+    val config = Presets("wukongFull")
     val pins = PinResolver.devicePins(config.assembly, config.system.effectiveDevices)
     val pinMap = pins.map(p => p.verilogPort -> p.fpgaPin).toMap
     // UART on the on-board CH340N, the default for single-system Wukong builds
@@ -368,7 +368,7 @@ class JopConfigTest extends AnyFunSuite {
 
   test("devicePins resolves all peripherals for wukongFull") {
     import jop.generate.PinResolver
-    val config = JopConfig.wukongFull
+    val config = Presets("wukongFull")
     val pins = PinResolver.devicePins(config.assembly, config.system.effectiveDevices)
     val pinMap = pins.map(p => p.verilogPort -> p.fpgaPin).toMap
     // UART + Ethernet (GMII) + SD Native all resolved
@@ -389,11 +389,10 @@ class JopConfigTest extends AnyFunSuite {
   test("every preset with Ethernet buffers 16 KB of received frames") {
     // Found as BramBuildTest finds them: there is no registry.
     val eth = for {
-      m <- JopConfig.getClass.getMethods.toSeq
-      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-      sys <- m.invoke(JopConfig).asInstanceOf[JopConfig].systems
+      (name, named) <- AllConfigs.named
+      sys <- named.systems
       dev <- sys.effectiveDevices.values if dev.deviceType == DeviceType.Ethernet
-    } yield m.getName -> DeviceType.Ethernet.rxBufferBytes(dev.params)
+    } yield name -> DeviceType.Ethernet.rxBufferBytes(dev.params)
     for (p <- Seq("wukongFull", "wukongSdrFull", "ae115fbDdr2Eth", "ep4cgx150DbFull",
         "xc7a100tDbMii", "colorlightDbI5Eth", "colorlightDbI9PlusEth"))
       assert(eth.exists(_._1 == p), s"$p is not among the Ethernet presets found: ${eth.map(_._1)}")
@@ -411,13 +410,11 @@ class JopConfigTest extends AnyFunSuite {
     val reproducers = Set("ep4cgx150DbV5Eth", "xc7a100tDbEth")
     val modules = Set(Board.QmtechEP4CGX150.name, Board.QmtechXC7A100T.name)
     val onModules = for {
-      m <- JopConfig.getClass.getMethods.toSeq
-      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-      cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+      (name, cfg) <- AllConfigs.named
       if modules(cfg.assembly.fpgaBoard.name)
       sys <- cfg.systems
       dev <- sys.effectiveDevices.values if dev.deviceType == DeviceType.Ethernet
-    } yield m.getName -> (dev.params.getOrElse("gmii", false) == true)
+    } yield name -> (dev.params.getOrElse("gmii", false) == true)
     assert(onModules.map(_._1).toSet.intersect(reproducers) == reproducers,
       s"the reproducers were not found among: ${onModules.map(_._1)}")
     assert(onModules.exists(p => !p._2), "no MII preset found on the modules -- the check would be vacuous")
@@ -433,16 +430,16 @@ class JopConfigTest extends AnyFunSuite {
   // the 80 MHz margin (2 of 5 fitter seeds failed setup), so it stays off.
   test("an SDR preset that asks for the stack cache gets it and its spill region; the EP4CGX150 presets do not ask") {
     def built(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig)
-    val base = JopConfig.ep4cgx150DbFull
+    val base = Presets("ep4cgx150DbFull")
     val s = base.system
     val asked = base.copy(systems = Seq(s.copy(coreConfig = s.coreConfig.copy(useStackCache = true,
       memConfig = s.coreConfig.memConfig.copy(stackRegionWordsPerCore = 8192)))))
     val a = built(asked)
     assert(a.useStackCache, "an SDR preset that asks for the stack cache builds none")
     assert(a.memConfig.stackRegionWordsPerCore > 0, "an SDR preset's stack cache has no spill region")
-    for ((name, c) <- Seq("ep4cgx150DbFull" -> JopConfig.ep4cgx150DbFull,
-                          "ep4cgx150Serial" -> JopConfig.ep4cgx150Serial,
-                          "ep4cgx150Smp 4" -> JopConfig.ep4cgx150Smp(4))) {
+    for ((name, c) <- Seq("ep4cgx150DbFull" -> Presets("ep4cgx150DbFull"),
+                          "ep4cgx150Serial" -> Presets("ep4cgx150Serial"),
+                          "ep4cgx150Smp 4" -> Presets("ep4cgx150Smp", "cores=4"))) {
       val b = built(c)
       assert(!b.useStackCache, s"$name builds a stack cache (item 67: it costs this board its 80 MHz margin)")
       assert(b.memConfig.stackRegionWordsPerCore == 0, s"$name reserves a spill region")

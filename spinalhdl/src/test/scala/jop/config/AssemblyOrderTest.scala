@@ -29,10 +29,7 @@ import jop.generate._
 class AssemblyOrderTest extends AnyFunSuite {
 
   private lazy val presets: Seq[(String, JopConfig)] =
-    JopConfig.getClass.getMethods.toSeq
-      .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-      .map(m => m.getName -> m.invoke(JopConfig).asInstanceOf[JopConfig])
-      .sortBy(_._1)
+    AllConfigs.named
 
   /** The same design with every board that carries no FPGA listed first. */
   private def fpgaLast(c: JopConfig): JopConfig = {
@@ -83,7 +80,7 @@ class AssemblyOrderTest extends AnyFunSuite {
 
   test("a base-board-first assembly's descriptor names the FPGA board and its family") {
     // The i5 module on Colorlight's ext board: the ext board carries no FPGA.
-    val c = fpgaLast(JopConfig.colorlightI5Sdram)
+    val c = fpgaLast(Presets("colorlightI5Sdram"))
     assert(!c.assembly.boards.head.hasFpga, "the test needs the FPGA board second")
     val d = HwVerifyDescriptor.generate(c, "colorlightI5Sdram", Seq("colorlightI5Sdram"))
     assert(d.linesIterator.contains(s"BOARD=${Board.ColorlightI5.name}"), d)
@@ -94,7 +91,7 @@ class AssemblyOrderTest extends AnyFunSuite {
     // A DISTINGUISHING case: give the board listed first a standard the FPGA
     // board does not have. With both at the default, reading the wrong board
     // gives the right answer.
-    val base = JopConfig.colorlightI5Sdram
+    val base = Presets("colorlightI5Sdram")
     val a = base.assembly
     val other = a.boards.filterNot(_.hasFpga).map(_.copy(ioStandard = IoStandard.Lvcmos25))
     val c = base.copy(assembly = a.copy(boards = other ++ a.boards.filter(_.hasFpga)))

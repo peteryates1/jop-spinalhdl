@@ -40,7 +40,7 @@ import spinal.lib.memory.sdram.sdr.sim.SdramModel
 object JopSmpStackLocalSim extends App {
   val cpuCnt = 2
   val presetName = "wukongSdrSmpSim"
-  val config = JopConfig.wukongSdrSmpSim(cpuCnt)
+  val config = jop.config.Presets("wukongSdrSmpSim", s"cores=${cpuCnt}")
   val jsys = config.system
   val builtCfg = config.builtCoreConfig(jsys, jsys.coreConfig)
   val appDir = BuildLayout.default.javaDir(presetName, Seq(cpuCnt.toString))

@@ -70,10 +70,10 @@ class GmiiRxCaptureTest extends AnyFunSuite {
   }
 
   test("every GMII receive pin feeds one register and nothing else") {
-    receivePinLoads(JopConfig.ep4cgx150DbV5Eth, "gmii")
+    receivePinLoads(Presets("ep4cgx150DbV5Eth"), "gmii")
   }
 
   test("every MII receive pin feeds one register and nothing else") {
-    receivePinLoads(JopConfig.ep4cgx150DbFull, "mii")
+    receivePinLoads(Presets("ep4cgx150DbFull"), "mii")
   }
 }

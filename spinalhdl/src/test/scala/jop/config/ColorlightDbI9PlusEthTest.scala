@@ -24,7 +24,7 @@ import jop.utils.JopFileLoader
  */
 class ColorlightDbI9PlusEthTest extends AnyFunSuite {
 
-  private lazy val cfg = JopConfig.colorlightDbI9PlusEth
+  private lazy val cfg = Presets("colorlightDbI9PlusEth")
   private lazy val xdc = XdcGenerator.generate(cfg)
 
   /** port -> ball, from every PACKAGE_PIN line. */
@@ -82,14 +82,14 @@ class ColorlightDbI9PlusEthTest extends AnyFunSuite {
   }
 
   test("a GMII board still scans for its PHY and advertises gigabit") {
-    val c = ConstGenerator.generate(JopConfig.ep4cgx150DbV5Eth)
+    val c = ConstGenerator.generate(Presets("ep4cgx150DbV5Eth"))
     assert(c.contains("public static final int ETH_PHY_ADDR = -1;"), "ETH_PHY_ADDR")
     assert(c.contains("public static final boolean ETH_GIGABIT = true;"), "ETH_GIGABIT")
   }
 
   test("the build summary asks the clock IP for 50 MHz on its third output") {
     assert(JopTopVerilog.configSummary("colorlightDbI9PlusEth", cfg).contains("Eth clock:   50 MHz"))
-    val plain = JopTopVerilog.configSummary("colorlightDbI9PlusSdram", JopConfig.colorlightDbI9PlusSdram())
+    val plain = JopTopVerilog.configSummary("colorlightDbI9PlusSdram", Presets("colorlightDbI9PlusSdram"))
     assert(!plain.contains("Eth clock"), plain)
   }
 

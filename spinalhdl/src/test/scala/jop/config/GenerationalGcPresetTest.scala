@@ -20,7 +20,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * rebuilt `coreConfig` from a bare `JopCoreConfig()`, dropping it
  * (`wukongSdrAllCu`, `wukongSmpMinimal`).
  *
- * So every preset `JopTopVerilog.resolveBase` accepts -- resolved as `make`
+ * So every preset (presets/<name>.toml) -- resolved as `make`
  * resolves it, every system of a two-system design, AS BUILT
  * (`builtCoreConfig`) -- must have a card table, or be listed in `exempt` with
  * the reason it does not. An exemption is checked too: it must name a preset
@@ -67,7 +67,7 @@ class GenerationalGcPresetTest extends AnyFunSuite {
   test("every exemption names a preset that exists and still runs classic GC") {
     val names = ConstraintSnapshots.presetNames.toSet
     val unknown = exempt.keySet -- names
-    assert(unknown.isEmpty, s"exempt presets resolveBase does not accept: ${unknown.mkString(", ")}")
+    assert(unknown.isEmpty, s"exempt presets that are not presets: ${unknown.mkString(", ")}")
     val stale = exempt.keys.filter(p => measured.exists(m => m._1 == p && m._3))
     assert(stale.isEmpty, s"exempt presets that now HAVE a card table -- drop the entry: ${stale.mkString(", ")}")
     val blank = exempt.collect { case (p, r) if r.trim.isEmpty => p }

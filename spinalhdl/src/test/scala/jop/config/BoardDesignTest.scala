@@ -135,7 +135,7 @@ class BoardDesignTest extends AnyFunSuite {
   }
 
   test("JopConfig still satisfies BoardDesign") {
-    val jop: BoardDesign = JopConfig.ep4cgx150Serial
+    val jop: BoardDesign = Presets("ep4cgx150Serial")
     assert(jop.entityName.nonEmpty)
     assert(jop.assembly.boards.nonEmpty)
   }

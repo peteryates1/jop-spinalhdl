@@ -33,7 +33,7 @@ object JopJvmTestsBramSim extends App {
     s"/apps/${if (args.length > 0) args(0) else "JvmTests"}/$appName.jop"
   private val baseCore = JopCoreConfig(memConfig = JopMemoryConfig(mainMemSize = 512 * 1024))
   val coreConfig: JopCoreConfig = presetArgs.find(_.startsWith("stack=")).fold(baseCore) { a =>
-    val probe = jop.config.JopConfig.ep4cgx150Serial
+    val probe = jop.config.Presets("ep4cgx150Serial")
     val sc = jop.config.StackOverride(probe, a.substring(6)).system.coreConfig
     baseCore.copy(ramWidth = sc.ramWidth, stackOverflowMarginOverride = sc.stackOverflowMarginOverride)
   }

@@ -45,26 +45,26 @@ class StackSpillGeometryTest extends AnyFunSuite {
    * "Const.java describes the hardware", which has content either way.
    */
   private val presets: Seq[(String, JopConfig)] = Seq(
-    "wukongSdram"      -> JopConfig.wukongSdram,      // SDR, stack cache, 1 core
-    "wukongSdrSmp 2"   -> JopConfig.wukongSdrSmp(2),  // SDR, stack cache, SMP
-    "wukongSdrSmp 4"   -> JopConfig.wukongSdrSmp(4),
-    "wukongSdrSmpSim 2" -> JopConfig.wukongSdrSmpSim(2),  // the sim vehicle, small heap
-    "wukongSdrSmpSim 4" -> JopConfig.wukongSdrSmpSim(4),
-    "wukongSdrFull"    -> JopConfig.wukongSdrFull,
-    "wukongDdr3"       -> JopConfig.wukongDdr3,       // DDR3 1 core -> stack cache
+    "wukongSdram"      -> Presets("wukongSdram"),      // SDR, stack cache, 1 core
+    "wukongSdrSmp 2"   -> Presets("wukongSdrSmp", "cores=2"),  // SDR, stack cache, SMP
+    "wukongSdrSmp 4"   -> Presets("wukongSdrSmp", "cores=4"),
+    "wukongSdrSmpSim 2" -> Presets("wukongSdrSmpSim", "cores=2"),  // the sim vehicle, small heap
+    "wukongSdrSmpSim 4" -> Presets("wukongSdrSmpSim", "cores=4"),
+    "wukongSdrFull"    -> Presets("wukongSdrFull"),
+    "wukongDdr3"       -> Presets("wukongDdr3"),       // DDR3 1 core -> stack cache
     // DDR3 SMP: effectiveUseStackCache is false past one core, so this config
     // must reserve NOTHING. It reserved 8192 words per core anyway -- the DDR
     // branch set the reservation unconditionally while the enable was gated,
     // so wukongDdr3Smp-6 lost 192 KB of heap and an 8-core build 256 KB. The
     // SDR branch gates both on one predicate and cannot drift; this is the
     // testable twin of the DDR2 waste, which has no reachable hardware.
-    "wukongDdr3Smp 4"  -> JopConfig.wukongDdr3Smp(4),
-    "wukongDdr3Smp 8"  -> JopConfig.wukongDdr3Smp(8),
-    "wukongFull"       -> JopConfig.wukongFull,
-    "xc7a100tDbSerial" -> JopConfig.xc7a100tDbSerial, // DDR3, the item 133 board
-    "ep4cgx150Serial"  -> JopConfig.ep4cgx150Serial,  // SDR, board flag off
-    "ep4cgx150Smp 4"   -> JopConfig.ep4cgx150Smp(4),
-    "auSerial"         -> JopConfig.auSerial)
+    "wukongDdr3Smp 4"  -> Presets("wukongDdr3Smp", "cores=4"),
+    "wukongDdr3Smp 8"  -> Presets("wukongDdr3Smp", "cores=8"),
+    "wukongFull"       -> Presets("wukongFull"),
+    "xc7a100tDbSerial" -> Presets("xc7a100tDbSerial"), // DDR3, the item 133 board
+    "ep4cgx150Serial"  -> Presets("ep4cgx150Serial"),  // SDR, board flag off
+    "ep4cgx150Smp 4"   -> Presets("ep4cgx150Smp", "cores=4"),
+    "auSerial"         -> Presets("auSerial"))
 
   /** The three stack-cache constants as `Const.java` states them. */
   private def constants(config: JopConfig): (Int, Int, Int) = {

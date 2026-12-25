@@ -29,82 +29,12 @@ import jop.utils.JopFileLoader
  */
 object JopTopVerilog {
 
-  /** Resolve a preset name to a JopConfig, INCLUDING any argument overrides.
-    *
-    * The overrides belong here, not in `main`. XdcGenerator and QsfGenerator
-    * call resolvePreset themselves, so an override applied afterwards in main
-    * reached the Verilog and nothing else -- the generated design drove one set
-    * of pins while the constraints named another. That is exactly how a UART
-    * ends up wired to a header nobody connected. */
+  /** Resolve a preset name to a JopConfig, INCLUDING any argument overrides:
+    * jop.config.Presets.resolve, where the presets are read (status item 220,
+    * step 3.2.4). */
   def resolvePreset(name: String, args: Array[String] = Array.empty,
-                    presets: PresetFiles = PresetFiles.default): JopConfig = {
-    // The build's own switches, which the overrides below apply. Until
-    // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
-    // profile), and these had to be stripped first or `wukongDualIndependent
-    // perf` died in Integer.parseInt; every argument is a switch now.
-    val otherSwitch = (a: String) => PresetSwitches.isBuildSwitch(a) || a.equalsIgnoreCase("buildtree")
-    // A preset's own arguments are named switches (status item 220, step
-    // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync. Anything else after
-    // the preset's name is refused -- the old positional form translated into
-    // the switches it became, so a command copied from a record still says
-    // what to type. `cmpsync` keeps its old position for the translation.
-    val rest = args.filterNot(a => otherSwitch(a) || (PresetSwitches.isSwitch(a) && !a.equalsIgnoreCase("cmpsync")))
-    val afterName = if (rest.headOption.contains(name)) rest.drop(1) else rest
-    if (afterName.exists(!_.equalsIgnoreCase("cmpsync"))) {
-      val was = afterName.mkString(" ")
-      throw new IllegalArgumentException(PresetSwitches.positional.get(name).filter(_.size >= afterName.size) match {
-        case Some(names) =>
-          val now = names.zip(afterName).map { case (n, v) => if (n == "cmpsync") "cmpsync" else s"$n=$v" }
-          s"$name $was: a preset's arguments are named switches now -- $name ${now.mkString(" ")} " +
-            "(status item 220, step 3.2.1)"
-        case None =>
-          s"$name: unknown argument${if (afterName.size > 1) "s" else ""} $was (a preset takes named " +
-            s"switches: ${PresetSwitches.valued.map(_ + "=").mkString(", ")}, cmpsync, and the build's own)"
-      })
-    }
-    // A preset that is a data file (presets/<name>.toml; status item 220,
-    // step 3.2.3) is read as it is written; the rest are still Scala.
-    val base = PresetSwitches(presets.read(name).getOrElse(resolveBase(name, presets)), args.toSeq)
-    val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
-    val withUart = args.find(_.toLowerCase.startsWith("uart="))
-      .map(a => UartPartOverride(withPerf, a.substring(5)))
-      .getOrElse(withPerf)
-    val withMCache = args.find(_.toLowerCase.startsWith("mcache="))
-      .map(a => MCacheOverride(withUart, a.substring(7)))
-      .getOrElse(withUart)
-    val withL2 = args.find(_.toLowerCase.startsWith("l2sets="))
-      .map(a => L2SetsOverride(withMCache, a.substring(7)))
-      .getOrElse(withMCache)
-    val withBc = args.find(_.toLowerCase.startsWith("bc="))
-      .map(a => BytecodesOverride(withL2, a.substring(3)))
-      .getOrElse(withL2)
-    val withMethodMax = args.find(_.toLowerCase.startsWith("methodmax="))
-      .map(a => MethodMaxOverride(withBc, a.substring(10)))
-      .getOrElse(withBc)
-    val withBaud = args.find(_.toLowerCase.startsWith("baud="))
-      .map(a => BaudOverride(withMethodMax, a.substring(5).toInt))
-      .getOrElse(withMethodMax)
-    args.find(_.toLowerCase.startsWith("stack="))
-      .map(a => StackOverride(withBaud, a.substring(6)))
-      .getOrElse(withBaud)
-  }
-
-  private def resolveBase(name: String, presets: PresetFiles): JopConfig = name match {
-    case other =>
-      throw new RuntimeException(s"Unknown preset: '$other'. Data files (${presets.dir}): " +
-        s"${presets.names.mkString(", ")}. In Scala: " +
-        "ep4cgx150Serial, ep4cgx150Bram, ep4cgx150BramGc, ep4cgx150BramSerial, " +
-        "ep4cgx150HwMath, ep4cgx150HwFloat, ep4cgx150Smp, ep4cgx150McFallback, " +
-        "ep4cgx150DbFull, ep4cgx150DbVgaDma, " +
-        "cyc5000Serial, auSerial, wukongDdr3, wukongBram, " +
-        "wukongFull, wukongSdrFull, wukongFullSmp, wukongSmp, " +
-        "wukongDualIndependent, wukongDualSmp, " +
-        "xc7a100tDbSerial, xc7a100tDbFull, xc7a100tDbSmp, ae115fbDdr2, ae115fbDdr2Eth, " +
-        "colorlightI5Bram, colorlightI5Sdram, colorlightDbI9PlusSdram, colorlightDbI9PlusEth, " +
-        "colorlightDbI9PlusEth1000, " +
-        "colorlightDbI5Sdram, colorlightDbI5Eth, " +
-        "minimum, max1000Sdram")
-  }
+                    presets: PresetFiles = PresetFiles.default): JopConfig =
+    Presets.resolve(name, args, presets)
 
   /** Build a human-readable configuration summary for a resolved JopConfig. */
   /** The boot mode whose microcode `config`'s image carries: every system's,

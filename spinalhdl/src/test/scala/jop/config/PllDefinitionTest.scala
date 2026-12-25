@@ -22,8 +22,8 @@ import hw._
  */
 class PllDefinitionTest extends AnyFunSuite {
 
-  private val i5Designs = Seq(JopConfig.colorlightI5Bram, JopConfig.colorlightI5Sdram,
-                              JopConfig.colorlightDbI5Sdram, JopConfig.colorlightDbI5Eth)
+  private val i5Designs = Seq(Presets("colorlightI5Bram"), Presets("colorlightI5Sdram"),
+                              Presets("colorlightDbI5Sdram"), Presets("colorlightDbI5Eth"))
 
   test("the i5's PLL is its designs', not its board's") {
     for (d <- i5Designs) {
@@ -50,7 +50,7 @@ class PllDefinitionTest extends AnyFunSuite {
 
   test("a design whose PLL takes another clock than the one it takes in is refused") {
     // One clock input today: a PLL fed from a second board clock needs a second port.
-    val base = JopConfig.ae115fbDdr2
+    val base = Presets("ae115fbDdr2")
     val pll = PllDefinition("CLK100M", Seq(PllOutput(PllRole.System, 75)), module = "m", instance = "i")
     val e = intercept[IllegalArgumentException](
       base.copy(systems = Seq(base.system.copy(plls = Seq(pll)))))
@@ -60,7 +60,7 @@ class PllDefinitionTest extends AnyFunSuite {
   test("a PLL's system output must be the clock its system is built for") {
     // clkFreq feeds the UART divider and the timers; a PLL running the system
     // at another frequency detunes them, which reads as a dead board.
-    val base = JopConfig.colorlightI5Sdram
+    val base = Presets("colorlightI5Sdram")
     val e = intercept[IllegalArgumentException](base.copy(systems = Seq(base.system.copy(clkFreq = 50 MHz))))
     assert(e.getMessage.contains("40 MHz") && e.getMessage.contains(base.system.name), e.getMessage)
   }

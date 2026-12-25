@@ -38,7 +38,7 @@ object JopTopBramSim extends App {
   println(s"Loaded RAM: ${ramData.length} entries")
   println(s"Loaded main memory: ${mainMemData.length} entries")
 
-  val config = JopConfig.wukongBram
+  val config = jop.config.Presets("wukongBram")
 
   val run = TestHistory.startRun("JopTopBramSim", "sim-verilator", jopFilePath, romFilePath, ramFilePath)
 

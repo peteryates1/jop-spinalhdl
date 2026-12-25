@@ -26,7 +26,7 @@ class AlteraDesignPllTest extends AnyFunSuite {
   private val sdram80 = Seq(PllOutput(PllRole.System, 80), PllOutput(PllRole.Sdram, 80, phasePs = -3000))
 
   private val small = Seq(
-    ("max1000Sdram", JopConfig.max1000Sdram, PllDefinition("CLK12M", sdram80, "max1000_pll", "pll")))
+    ("max1000Sdram", Presets("max1000Sdram"), PllDefinition("CLK12M", sdram80, "max1000_pll", "pll")))
 
   test("the MAX1000's PLL belongs to its design, not its board") {
     for ((name, cfg, want) <- small) {
@@ -40,8 +40,8 @@ class AlteraDesignPllTest extends AnyFunSuite {
     // named a family the device is not in. Its preset is gone (status item
     // 216); the A-E115FB's EP4CE115 is the Cyclone IV E design now.
     assert(FpgaDevice.EP4CE6E22.family == FpgaFamily.CycloneIVE)
-    assert(JopConfig.ae115fbDdr2.fpgaFamily == FpgaFamily.CycloneIVE)
-    val tcl = QuartusProject.generate(JopConfig.ae115fbDdr2, "test_rev", "ae115fbDdr2", Seq("ae115fbDdr2"))
+    assert(Presets("ae115fbDdr2").fpgaFamily == FpgaFamily.CycloneIVE)
+    val tcl = QuartusProject.generate(Presets("ae115fbDdr2"), "test_rev", "ae115fbDdr2", Seq("ae115fbDdr2"))
     assert(tcl.contains("FAMILY \"Cyclone IV E\""), tcl.linesIterator.filter(_.contains("FAMILY")).mkString)
   }
 
@@ -65,7 +65,7 @@ class AlteraDesignPllTest extends AnyFunSuite {
 
   test("the MAX1000's PLL multiplies its 12 MHz clock to 80 MHz") {
     // The stub passed 12 MHz through, so an image built for 80 ran 6.7x slow.
-    val v = read(DesignPlls.emit(JopConfig.max1000Sdram, Files.createTempDirectory("ip").toString).head)
+    val v = read(DesignPlls.emit(Presets("max1000Sdram"), Files.createTempDirectory("ip").toString).head)
     assert(v.contains(".inclk0_input_frequency(83333)"))
     assert(v.contains(".clk0_multiply_by(20)") && v.contains(".clk0_divide_by(3)"))
     assert(!v.contains("assign c0 = inclk0"))
@@ -74,7 +74,7 @@ class AlteraDesignPllTest extends AnyFunSuite {
   test("the SDC names a design PLL's outputs by its instance and their order") {
     // One PLL, one group: a lone group constrains nothing and is not written,
     // as before -- but the group is the design's, not a fixed numbering.
-    val tc = TimingConstraints.forConfig(JopConfig.max1000Sdram)
+    val tc = TimingConstraints.forConfig(Presets("max1000Sdram"))
     assert(tc.asyncGroups == Seq(Seq(
       "pll|altpll_component|auto_generated|pll1|clk[0]",
       "pll|altpll_component|auto_generated|pll1|clk[1]")))
@@ -88,12 +88,12 @@ class AlteraDesignPllTest extends AnyFunSuite {
     // board's validated lead, not the -3000 the others run.
     val want = PllDefinition("CLK12M", Seq(PllOutput(PllRole.System, 80),
       PllOutput(PllRole.Sdram, 80, phasePs = -2500)), module = "cyc5000_pll", instance = "pll")
-    for (cfg <- Seq(JopConfig.cyc5000Serial, JopConfig.cyc5000Smp(2)))
+    for (cfg <- Seq(Presets("cyc5000Serial"), Presets("cyc5000Smp", "cores=2")))
       assert(cfg.system.plls == Seq(want), cfg.system.plls)
   }
 
   test("the CYC5000's project reads the generated PLL, not the hand-written file") {
-    val tcl = QuartusProject.generate(JopConfig.cyc5000Serial, "rev", "cyc5000Serial", Seq("cyc5000Serial"))
+    val tcl = QuartusProject.generate(Presets("cyc5000Serial"), "rev", "cyc5000Serial", Seq("cyc5000Serial"))
     assert(tcl.linesIterator.exists(l => l.contains("VERILOG_FILE") && l.contains("build/cyc5000Serial/ip/cyc5000_pll.v")), tcl)
     assert(!tcl.contains("cyc5000_pll.vhd"), "the project still names the hand-written file")
     assert(!Files.exists(Paths.get("fpga/cyc5000-sdram/cyc5000_pll.vhd")), "the hand-written PLL is back")
@@ -111,7 +111,7 @@ class AlteraDesignPllTest extends AnyFunSuite {
   }
 
   test("a design that defines no PLL is refused, not handed its board's") {
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     val none = base.copy(systems = Seq(base.system.copy(plls = Nil)))
     val rom = jop.utils.JopFileLoader.loadMicrocodeRom(MicrocodePaths.rom(BootMode.Serial))
     val ram = jop.utils.JopFileLoader.loadStackRam(MicrocodePaths.ram(BootMode.Serial))
@@ -132,17 +132,15 @@ class AlteraDesignPllTest extends AnyFunSuite {
     * (ep4cgx150Smp: 4 cores at 60 MHz, 8 at 50, 12 at 36). */
   private lazy val ep4cgx150Presets: Seq[(String, JopConfig)] = {
     val named = for {
-      m <- JopConfig.getClass.getMethods.toSeq
-      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-      cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+      (name, cfg) <- AllConfigs.named
       if cfg.assembly.fpgaBoard.name == "qmtech-ep4cgx150"
-    } yield (m.getName, cfg)
+    } yield (name, cfg)
     named ++ Seq(
-      "ep4cgx150Smp(2)"         -> JopConfig.ep4cgx150Smp(2),
-      "ep4cgx150Smp(4, 60)"     -> JopConfig.ep4cgx150Smp(4, 60),
-      "ep4cgx150Smp(8, 50)"     -> JopConfig.ep4cgx150Smp(8, 50),
-      "ep4cgx150Smp(12, 36)"    -> JopConfig.ep4cgx150Smp(12, 36),
-      "ep4cgx150BramSmp(4, 50)" -> JopConfig.ep4cgx150BramSmp(4, 50))
+      "ep4cgx150Smp(2)"         -> Presets("ep4cgx150Smp", "cores=2"),
+      "ep4cgx150Smp(4, 60)"     -> Presets("ep4cgx150Smp", "cores=4", "mhz=60"),
+      "ep4cgx150Smp(8, 50)"     -> Presets("ep4cgx150Smp", "cores=8", "mhz=50"),
+      "ep4cgx150Smp(12, 36)"    -> Presets("ep4cgx150Smp", "cores=12", "mhz=36"),
+      "ep4cgx150BramSmp(4, 50)" -> Presets("ep4cgx150BramSmp", "cores=4", "mhz=50"))
   }
 
   test("an EP4CGX150 design's PLL: its clock, the SDRAM's copy 3 ns early, VGA's 25 MHz, nothing else") {
@@ -163,11 +161,11 @@ class AlteraDesignPllTest extends AnyFunSuite {
   }
 
   test("an EP4CGX150 project reads the generated PLL, and its SDC names the outputs by role") {
-    val tcl = QuartusProject.generate(JopConfig.ep4cgx150Serial, "rev", "ep4cgx150Serial", Seq("ep4cgx150Serial"))
+    val tcl = QuartusProject.generate(Presets("ep4cgx150Serial"), "rev", "ep4cgx150Serial", Seq("ep4cgx150Serial"))
     assert(tcl.linesIterator.exists(l => l.contains("VERILOG_FILE") && l.contains("build/ep4cgx150Serial/ip/ep4cgx150_pll.v")))
     assert(!tcl.contains("dram_pll"), "the project still names DramPllGen's file")
     // VGA is its own domain (status item 65): system and SDRAM together, 25 MHz apart.
-    val groups = TimingConstraints.forConfig(JopConfig.ep4cgx150DbFull).asyncGroups
+    val groups = TimingConstraints.forConfig(Presets("ep4cgx150DbFull")).asyncGroups
     assert(groups.contains(Seq(
       "pll|altpll_component|auto_generated|pll1|clk[0]",
       "pll|altpll_component|auto_generated|pll1|clk[1]")), groups)
@@ -201,11 +199,9 @@ class AlteraDesignPllTest extends AnyFunSuite {
 
   test("a GMII design on an ALTPLL family defines its 125 MHz PLL; an MII design does not") {
     val onAltpll = for {
-      m <- JopConfig.getClass.getMethods.toSeq
-      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-      cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+      (name, cfg) <- AllConfigs.named
       if cfg.fpgaFamily.pll.exists(_.isInstanceOf[AlteraAltpll])
-    } yield (m.getName, cfg)
+    } yield (name, cfg)
     val names = onAltpll.map(_._1)
     assert(names.contains("ae115fbDdr2Eth") && names.contains("ep4cgx150DbV5Eth") &&
       names.contains("ep4cgx150DbV5Mii"), names)
@@ -217,19 +213,19 @@ class AlteraDesignPllTest extends AnyFunSuite {
   }
 
   test("the A-E115FB's GMII design has only the 125 MHz PLL: DDR2's PHY makes the system clock") {
-    assert(JopConfig.ae115fbDdr2Eth.system.plls == Seq(eth125("CLK25M")))
-    assert(JopConfig.ae115fbDdr2.system.plls.isEmpty)
-    assert(JopConfig.ep4cgx150DbV5Eth.system.plls ==
+    assert(Presets("ae115fbDdr2Eth").system.plls == Seq(eth125("CLK25M")))
+    assert(Presets("ae115fbDdr2").system.plls.isEmpty)
+    assert(Presets("ep4cgx150DbV5Eth").system.plls ==
       Seq(JopConfig.ep4cgx150Pll(80, sdram = true, vga = true), eth125("CLK50M")))
   }
 
   test("a design's PLLs give each role once") {
-    val sys = JopConfig.ep4cgx150DbV5Eth.system
+    val sys = Presets("ep4cgx150DbV5Eth").system
     assertThrows[IllegalArgumentException](sys.copy(plls = sys.plls :+ eth125("CLK50M").copy(module = "m2", instance = "i2")))
   }
 
   test("the GMII designs read the generated pll_125 and still name its clock ethPll's clk[0]") {
-    for ((name, cfg) <- Seq("ae115fbDdr2Eth" -> JopConfig.ae115fbDdr2Eth, "ep4cgx150DbV5Eth" -> JopConfig.ep4cgx150DbV5Eth)) {
+    for ((name, cfg) <- Seq("ae115fbDdr2Eth" -> Presets("ae115fbDdr2Eth"), "ep4cgx150DbV5Eth" -> Presets("ep4cgx150DbV5Eth"))) {
       val tcl = QuartusProject.generate(cfg, "rev", name, Seq(name))
       assert(tcl.linesIterator.exists(l => l.contains("VERILOG_FILE") && l.contains(s"build/$name/ip/pll_125.v")), name)
       assert(!tcl.contains("fpga/a-e115fb-ddr2/pll_125.v") && !tcl.contains("fpga/qmtech-ep4cgx150-sdram/pll_125.v"), name)

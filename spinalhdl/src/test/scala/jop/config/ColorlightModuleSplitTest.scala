@@ -55,7 +55,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
   }
 
   test("i5 on its ext board: DAPLink console J17/H18, the module's LED, parking on 69-79") {
-    val lpf = LpfGenerator.generate(JopConfig.colorlightI5Sdram)
+    val lpf = LpfGenerator.generate(Presets("colorlightI5Sdram"))
     val p = lpfPins(lpf)
     assert(p.get("ser_txd").contains("J17") && p.get("ser_rxd").contains("H18"), p)
     assert(p.get("led[0]").contains("U16"), p)
@@ -67,7 +67,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
   }
 
   test("i9+ on the Atari base: the base board's console, eight LEDs, reset and aliases") {
-    val p = pins(XdcGenerator.generate(JopConfig.colorlightDbI9PlusSdram()), xdcPin)
+    val p = pins(XdcGenerator.generate(Presets("colorlightDbI9PlusSdram")), xdcPin)
     assert(p.get("ser_txd").contains("AB21") && p.get("ser_rxd").contains("Y21"), p)
     assert((0 until 8).map(i => p(s"led[$i]")) == Seq("M1", "L1", "K1", "J1", "H3", "U1", "V5", "U5"), p)
     assert(p.get("resetn").contains("P5"), p)

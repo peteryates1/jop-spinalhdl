@@ -329,7 +329,7 @@ object JopIhluGcBramSim extends App {
   // STACKROOT probe runs ABOVE word 256 of core 1's stack (item 197).
   val presetArgs: Seq[String] = args.toSeq.filter(_.startsWith("stack="))
   val stackRamWidth: Option[Int] = presetArgs.headOption.map { a =>
-    jop.config.StackOverride(jop.config.JopConfig.ep4cgx150Serial, a.substring(6)).system.coreConfig.ramWidth
+    jop.config.StackOverride(jop.config.Presets("ep4cgx150Serial"), a.substring(6)).system.coreConfig.ramWidth
   }
 
   // SmpGcTest, not HelloWorld. This sim used to load a SINGLE-CORE app, so core

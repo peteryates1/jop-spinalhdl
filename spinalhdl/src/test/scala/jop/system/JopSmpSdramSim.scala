@@ -77,7 +77,7 @@ case class JopSmpSdramTestHarness(
   // no Verilog body, so Verilator fails with "Cannot find file containing
   // module: 'rom'". Generic infers the same memories. Everything else — burstLen,
   // hasBackendFill, the caches, addressWidth — is the board's.
-  val boardCfg = coreCfg.getOrElse(JopConfig.ep4cgx150Smp(cpuCnt, 60).system.coreConfig)
+  val boardCfg = coreCfg.getOrElse(jop.config.Presets("ep4cgx150Smp", s"cores=${cpuCnt}", "mhz=60").system.coreConfig)
   val harnessCfg = boardCfg.copy(useCmpSync = false, memoryStyle = Some(MemoryStyle.Generic))
 
   val io = new Bundle {

@@ -26,8 +26,8 @@ import jop.system.JopTopVerilog
  *
  * Each preset is resolved exactly as `make` resolves it: by name through
  * `JopTopVerilog.resolvePreset`, with the arguments' defaults. The names are
- * read from `resolveBase` itself, so a preset added there has no snapshot
- * until one is made deliberately, and the snapshot test says so.
+ * the preset files' (presets/<name>.toml), so a preset added there has no
+ * snapshot until one is made deliberately, and the snapshot test says so.
  *
  * A snapshot is NOT an independent oracle. It records what the generators
  * emitted on the day it was taken, so it catches CHANGE, not error; whether
@@ -52,23 +52,10 @@ object ConstraintSnapshots {
   val regenerateCommand: String =
     s"""$updateEnv=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.ConstraintSnapshotTest""""
 
-  private val resolverSource = Paths.get("spinalhdl/src/main/scala/jop/system/JopTopVerilog.scala")
-
-  /** Every preset: those still defined in Scala, in source order, then the
-    * data files (presets/<name>.toml; status item 220, step 3.2.3). */
-  lazy val presetNames: Seq[String] =
-    scalaPresetNames ++ PresetFiles.default.names.filterNot(scalaPresetNames.contains)
-
-  /** Every preset name `JopTopVerilog.resolveBase` accepts, in source order. */
-  lazy val scalaPresetNames: Seq[String] = {
-    require(Files.exists(resolverSource),
-      s"$resolverSource not found (the test expects to run from the repo root)")
-    val src = new String(Files.readAllBytes(resolverSource), StandardCharsets.UTF_8)
-    val start = src.indexOf("private def resolveBase")
-    val end = src.indexOf("case other =>", start)
-    require(start >= 0 && end > start, "resolveBase's match was not found in JopTopVerilog.scala")
-    """case\s+"(\w+)"\s*=>""".r.findAllMatchIn(src.substring(start, end)).map(_.group(1)).toSeq
-  }
+  /** Every preset: the data files, presets/<name>.toml (status item 220,
+    * step 3.2.4), by name. Until then the presets were resolveBase's Scala
+    * cases, which this read from JopTopVerilog.scala's source. */
+  lazy val presetNames: Seq[String] = PresetFiles.default.names
 
   /** Presets whose build generates NO constraints, and so have nothing to
     * snapshot: preset -> why. The snapshot test holds each to it -- if a

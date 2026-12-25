@@ -63,7 +63,7 @@ class ConnectorResolutionTest extends AnyFunSuite {
 
   test("XC7A100T + DB_FPGA V5 — console is not crossed") {
     // A5 is the FPGA's OUTPUT. Swapping these two is the defect this catches.
-    expect("xc7a100tDbSerial", XdcGenerator.generate(JopConfig.xc7a100tDbSerial),
+    expect("xc7a100tDbSerial", XdcGenerator.generate(Presets("xc7a100tDbSerial")),
       "ser_txd" -> "A5",
       "ser_rxd" -> "B5",
       "resetn"  -> "P4")
@@ -90,12 +90,12 @@ class ConnectorResolutionTest extends AnyFunSuite {
     // board file inherited by copy needs its differences re-derived, not its
     // similarities assumed.
     val presets: Seq[(String, JopConfig)] = Seq(
-      "xc7a100tDbSerial" -> JopConfig.xc7a100tDbSerial,
-      "xc7a100tDbFull"   -> JopConfig.xc7a100tDbFull,
-      "ep4cgx150DbFull"  -> JopConfig.ep4cgx150DbFull,
-      "wukongDdr3"       -> JopConfig.wukongDdr3,
-      "wukongSdram"      -> JopConfig.wukongSdram,
-      "wukongFull"       -> JopConfig.wukongFull)
+      "xc7a100tDbSerial" -> Presets("xc7a100tDbSerial"),
+      "xc7a100tDbFull"   -> Presets("xc7a100tDbFull"),
+      "ep4cgx150DbFull"  -> Presets("ep4cgx150DbFull"),
+      "wukongDdr3"       -> Presets("wukongDdr3"),
+      "wukongSdram"      -> Presets("wukongSdram"),
+      "wukongFull"       -> Presets("wukongFull"))
 
     // Each preset's pins from its own toolchain's generator. ep4cgx150DbFull
     // is an Altera preset, and until 2026-11-02 this read it through the XDC
@@ -114,7 +114,7 @@ class ConnectorResolutionTest extends AnyFunSuite {
   }
 
   test("XC7A100T + DB_FPGA V5 — SD card resolves to the documented pins") {
-    expect("xc7a100tDbFull", XdcGenerator.generate(JopConfig.xc7a100tDbFull),
+    expect("xc7a100tDbFull", XdcGenerator.generate(Presets("xc7a100tDbFull")),
       "sd_clk"   -> "A3",
       "sd_cmd"   -> "A2",
       "sd_dat_0" -> "A4",

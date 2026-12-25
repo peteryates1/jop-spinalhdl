@@ -37,24 +37,11 @@ import jop.system.JopTopVerilog
  */
 class ConsoleBaudDerivationTest extends AnyFunSuite {
 
-  /** Every preset, found by reflection as PresetIsBuiltTest finds them, but
-    * also those whose parameters all have defaults (the dual Wukong build is
-    * one: a test of multi-system summaries that skipped it would test none). */
-  private val presets: Seq[(String, JopConfig)] = {
-    val obj = JopConfig
-    val methods = obj.getClass.getMethods.toSeq
-    def defaults(name: String, n: Int): Option[Seq[AnyRef]] = {
-      val ds = (1 to n).map(i => methods.find(m => m.getName == s"$name$$default$$$i" && m.getParameterCount == 0))
-      if (ds.forall(_.isDefined)) Some(ds.map(_.get.invoke(obj))) else None
-    }
-    methods
-      .filter(m => m.getReturnType == classOf[JopConfig] && !m.getName.contains("$"))
-      .flatMap { m =>
-        val args = if (m.getParameterCount == 0) Some(Seq.empty) else defaults(m.getName, m.getParameterCount)
-        args.map(a => m.getName -> m.invoke(obj, a: _*).asInstanceOf[JopConfig])
-      }
-      .sortBy(_._1)
-  }
+  /** Every configuration: the presets, the data files -- the dual Wukong
+    * builds among them, so a test of multi-system summaries tests some -- and
+    * the Scala configurations that are not presets (AllConfigs). Until
+    * 2026-12-25 this found the presets by reflection, defaults and all. */
+  private val presets: Seq[(String, JopConfig)] = AllConfigs.named.sortBy(_._1)
 
   /** The board flow the derivation is run through. Which one does not matter
     * to the answer -- console.mk is shared -- and check-console-baud.sh runs
@@ -117,7 +104,7 @@ class ConsoleBaudDerivationTest extends AnyFunSuite {
     * derivation used to take the first (`head -1`), right only because the two
     * agreed. Give the halves different rates and ask for each. */
   test("a multi-system summary yields the rate of the system asked for, and refuses an unknown one") {
-    val dual = JopConfig.wukongDualIndependentSmp()
+    val dual = Presets("wukongDualIndependent")
     val split = dual.copy(systems = dual.systems.map { s =>
       if (s.name != "sdr") s
       else s.copy(devices = s.devices.map { case (k, d) =>

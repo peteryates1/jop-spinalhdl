@@ -27,7 +27,7 @@ class DeviceRegisterMapTest extends AnyFunSuite {
   }
 
   test("Const.java carries every device register map") {
-    val k = ConstGenerator.generate(JopConfig.ep4cgx150DbFull)
+    val k = ConstGenerator.generate(jop.config.Presets("ep4cgx150DbFull"))
     val missing = for (m <- DeviceRegisters.all; (n, v) <- m.javaConstants
                        if !k.contains(s"public static final int $n = $v;")) yield s"$n = $v"
     assert(missing.isEmpty, s"Const.java lacks: ${missing.mkString(", ")}")

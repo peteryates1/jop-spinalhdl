@@ -221,7 +221,7 @@ class XilinxClkWizTest extends AnyFunSuite {
   test("the Verilog generator writes the definition, and removes one an earlier generation left") {
     // The Vivado flow builds every definition in the directory (JOP_PLL_TCL),
     // so a stale one -- a PLL renamed or dropped since -- would be built too.
-    val base = JopConfig.wukongBram
+    val base = Presets("wukongBram")
     val cfg = base.copy(systems = Seq(base.system.copy(plls = Seq(PllDefinition("CLK50M",
       Seq(PllOutput(PllRole.System, 100)), module = "bram_pll", instance = "pll")))))
     val dir = Files.createTempDirectory("clkwiz")

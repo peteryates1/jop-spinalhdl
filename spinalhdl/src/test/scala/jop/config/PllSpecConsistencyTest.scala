@@ -46,8 +46,8 @@ class PllSpecConsistencyTest extends AnyFunSuite {
   // The EP4CGX150 at the clocks it runs: 80 MHz single-core, and 60, 50 and
   // 36 at 4, 8 and 12 cores. Until 2026-11-02 this read DramPllGen's patched
   // template; the design's own PLL is held to the same thing.
-  for ((mhz, cfg) <- Seq(80 -> JopConfig.ep4cgx150Serial, 60 -> JopConfig.ep4cgx150Smp(4, 60),
-                         50 -> JopConfig.ep4cgx150Smp(8, 50), 36 -> JopConfig.ep4cgx150Smp(12, 36))) {
+  for ((mhz, cfg) <- Seq(80 -> Presets("ep4cgx150Serial"), 60 -> Presets("ep4cgx150Smp", "cores=4", "mhz=60"),
+                         50 -> Presets("ep4cgx150Smp", "cores=8", "mhz=50"), 36 -> Presets("ep4cgx150Smp", "cores=12", "mhz=36"))) {
     test(s"generated altpll implements $mhz MHz as declared") {
       val in = (cfg.inputClock.freq.toBigDecimal / 1000000).toIntExact
       // c0 is the SYSTEM clock: the definition's first output.
@@ -60,7 +60,7 @@ class PllSpecConsistencyTest extends AnyFunSuite {
   test("the SDRAM output tracks the system output") {
     // They must be the same frequency: the SDRAM clock is the system clock with
     // a phase shift, and a divergence here would be invisible until hardware.
-    val v = generated(JopConfig.ep4cgx150Smp(4, 60))
+    val v = generated(Presets("ep4cgx150Smp", "cores=4", "mhz=60"))
     assert(declaredRatio(v, 0) == declaredRatio(v, 1),
       "system (c0) and SDRAM (c1) clocks must have the same ratio")
   }

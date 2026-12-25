@@ -59,13 +59,13 @@ class NonDefaultGeometryElabTest extends AnyFunSuite {
 
   for ((jw, bb) <- geometries) {
     test(s"single-system preset elaborates at jpcWidth=$jw blockBits=$bb") {
-      elaborates("ae115fbDdr2", MCacheOverride(JopConfig.ae115fbDdr2, s"$jw/$bb"))
+      elaborates("ae115fbDdr2", MCacheOverride(Presets("ae115fbDdr2"), s"$jw/$bb"))
     }
     // The dual carries HangDetector/DiagUart, which is where three of the nine
     // hardcoded widths lived. Without this arm the test passes and proves less.
     test(s"multi-system preset WITH MONITORS elaborates at jpcWidth=$jw blockBits=$bb") {
       elaborates("wukongDualIndependent",
-        MCacheOverride(JopConfig.wukongDualIndependent, s"$jw/$bb"))
+        MCacheOverride(Presets("wukongDualIndependent"), s"$jw/$bb"))
     }
   }
 }

@@ -189,23 +189,29 @@ is why the EP4CGX150 presets run MII.
 
 ## Configuration
 
-The Ethernet device is part of the preset (`JopConfig.scala`):
+The Ethernet device is part of the preset, in its file (`presets/<name>.toml`):
 
-```scala
-// ep4cgx150DbFull -- the DB_FPGA V4, MII at 100 Mb/s
-"eth" -> DeviceInstance(DeviceType.Ethernet,
-  params = Map("phyDataWidth" -> 4),
-  devicePart = Some("RTL8211EG"))
+```toml
+# presets/ep4cgx150DbFull.toml -- the DB_FPGA V4, MII at 100 Mb/s
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+phyDataWidth = 4
 
-// ep4cgx150DbV5Eth -- the V5, GMII at 1 Gb/s, kept to reproduce item 166
-"eth" -> devs("eth").copy(params = Map("gmii" -> true, "phyDataWidth" -> 8, "rxCapture" -> true))
+# presets/ep4cgx150DbV5Eth.toml -- the V5, GMII at 1 Gb/s, kept to reproduce item 166
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+gmii = true
+phyDataWidth = 8
+rxCapture = true
 ```
 
 `rxCapture` adds the MAC's receive-stream capture, the logic analyser that
 found the extra RX_CLK edges (`Mac.scala`; read out by the `EthCapDiag` app).
 
 Key files, under `spinalhdl/src/main/scala/jop/`:
-- `config/JopConfig.scala` — the presets above
+- `presets/ep4cgx150DbFull.toml` and the V5 presets, at the repository's root -- the presets above
 - `hardware/src/main/scala/hw/Board.scala` — the DB_FPGA's J3 pins (`QmtechFpgaDbV4`, `QmtechFpgaDbV5`)
 - `io/DeviceTopWiring.scala` — the PHY clock domains, the 125 MHz PLL for GMII, the TX/RX adapters
 - `io/Eth.scala` — the device: `Mac` (TX/RX buffers around SpinalHDL's `MacEth`) plus `Mdio`

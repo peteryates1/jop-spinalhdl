@@ -116,13 +116,13 @@ class FirstPassElaborationTest extends AnyFunSuite {
 
   test("JopTop, wukongBram (JopTopBramSim)") {
     firstPass("JopTop wukongBram", at100MHz) {
-      JopTop(config = JopConfig.wukongBram, romInit = rom, ramInit = ram,
+      JopTop(config = jop.config.Presets("wukongBram"), romInit = rom, ramInit = ram,
         mainMemInit = Some(mem(256 * 1024)), mainMemSize = 256 * 1024, simulation = true)
     }
   }
 
   test("JopTop, ep4cgx150Serial, as the board build elaborates it (JopTopVerilog)") {
-    val cfg = JopConfig.ep4cgx150Serial
+    val cfg = jop.config.Presets("ep4cgx150Serial")
     val cc = cfg.resolvedSystems.head.coreConfig
     firstPass("JopTop ep4cgx150Serial", JopSpinalConfig(cfg, "unused")) {
       InOutWrapper(JopTop(config = cfg,

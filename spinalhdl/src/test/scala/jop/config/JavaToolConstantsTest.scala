@@ -50,7 +50,7 @@ class JavaToolConstantsTest extends AnyFunSuite {
       "Instruction.INSTLEN is not JopCoreConfig.instrWidth")
     // The variables and constants live below the Java stack, which starts at
     // STACK_OFF; Jopa refuses a 33rd of either (check-microcode-toolchain.sh).
-    val stackOff = """STACK_OFF\s*=\s*(\d+)""".r.findFirstMatchIn(ConstGenerator.generate(JopConfig.ep4cgx150Serial))
+    val stackOff = """STACK_OFF\s*=\s*(\d+)""".r.findFirstMatchIn(ConstGenerator.generate(Presets("ep4cgx150Serial")))
       .map(_.group(1).toInt)
     assert(stackOff.contains(javaInt(jopa, "SCRATCH_LEN")), s"Jopa.SCRATCH_LEN is not Const.STACK_OFF ($stackOff)")
   }
@@ -69,8 +69,8 @@ class JavaToolConstantsTest extends AnyFunSuite {
   }
 
   test("Const carries the method cache each preset builds, and JopSim defaults to it") {
-    for ((name, c) <- Seq("ep4cgx150Serial" -> JopConfig.ep4cgx150Serial,
-                          "wukongDdr3SmpMshr 8" -> JopConfig.wukongDdr3SmpMshr(8))) {
+    for ((name, c) <- Seq("ep4cgx150Serial" -> Presets("ep4cgx150Serial"),
+                          "wukongDdr3SmpMshr 8" -> Presets("wukongDdr3SmpMshr", "cores=8"))) {
       val cc = c.resolvedSystems.head.coreConfig
       val k = ConstGenerator.generate(c)
       def const(n: String) = (n + """\s*=\s*(\d+)""").r.findFirstMatchIn(k).map(_.group(1).toInt)
@@ -78,8 +78,8 @@ class JavaToolConstantsTest extends AnyFunSuite {
       assert(const("METHOD_CACHE_BLOCKS").contains(1 << cc.blockBits), s"$name: METHOD_CACHE_BLOCKS is not ${1 << cc.blockBits}")
     }
     // The two presets differ (item 53's step-down), or the check proves nothing.
-    assert(JopConfig.wukongDdr3SmpMshr(8).resolvedSystems.head.coreConfig.jpcWidth !=
-           JopConfig.ep4cgx150Serial.resolvedSystems.head.coreConfig.jpcWidth)
+    assert(Presets("wukongDdr3SmpMshr", "cores=8").resolvedSystems.head.coreConfig.jpcWidth !=
+           Presets("ep4cgx150Serial").resolvedSystems.head.coreConfig.jpcWidth)
     val cache = code(s"$tools/tools/Cache.java")
     val fromConst = cache.contains("Const.METHOD_CACHE_BYTES") && cache.contains("Const.METHOD_CACHE_BLOCKS")
     val literal = cache.contains("\"8,64\"")

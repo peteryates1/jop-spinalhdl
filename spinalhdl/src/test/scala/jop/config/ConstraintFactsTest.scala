@@ -85,9 +85,7 @@ class ConstraintFactsTest extends AnyFunSuite {
   // ------------------------------------------------------------ the PLL clocks
 
   private lazy val alteraDesigns: Seq[(String, BoardDesign)] = {
-    val presets = JopConfig.getClass.getMethods.toSeq
-      .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-      .map(m => m.getName -> (m.invoke(JopConfig).asInstanceOf[JopConfig]: BoardDesign))
+    val presets = AllConfigs.named.map { case (n, c) => n -> (c: BoardDesign) }
     val designs = presets ++ Seq[(String, BoardDesign)](
       "ConfigFlashExerciserDesign" -> jop.system.ConfigFlashExerciserDesign,
       "Ddr2ExerciserDesign"        -> jop.system.Ddr2ExerciserDesign,
@@ -147,14 +145,14 @@ class ConstraintFactsTest extends AnyFunSuite {
       .findAllMatchIn(xdc).map(m => m.group(2) -> m.group(1)).toMap
 
   test("a Xilinx board's I/O standard reaches every pin of its XDC") {
-    val c = onFpgaBoard(JopConfig.wukongSdram)(_.copy(ioStandard = IoStandard.Lvcmos25))
+    val c = onFpgaBoard(Presets("wukongSdram"))(_.copy(ioStandard = IoStandard.Lvcmos25))
     val stds = xdcStandards(XdcGenerator.generate(c))
     assert(stds.nonEmpty)
     assert(stds.values.toSet == Set("LVCMOS25"), stds)
   }
 
   test("a per-port I/O standard reaches the XDC, and only that port's pins") {
-    val c = onFpgaBoard(JopConfig.wukongSdram)(_.copy(portIoStandards = Map("led" -> IoStandard.Lvcmos18)))
+    val c = onFpgaBoard(Presets("wukongSdram"))(_.copy(portIoStandards = Map("led" -> IoStandard.Lvcmos18)))
     val stds = xdcStandards(XdcGenerator.generate(c))
     val (led, other) = stds.partition(_._1.startsWith("led["))
     assert(led.nonEmpty && led.values.toSet == Set("LVCMOS18"), stds)
@@ -162,17 +160,17 @@ class ConstraintFactsTest extends AnyFunSuite {
   }
 
   test("an Altera board's I/O standard is the project's device-wide standard") {
-    val c = onFpgaBoard(JopConfig.max1000Sdram)(_.copy(ioStandard = IoStandard.Lvcmos25))
+    val c = onFpgaBoard(Presets("max1000Sdram"))(_.copy(ioStandard = IoStandard.Lvcmos25))
     val want = """STRATIX_DEVICE_IO_STANDARD "2.5 V""""
     assert(QuartusProject.generate(c, "jop", "max1000Sdram", Seq("max1000Sdram")).contains(want))
     assert(QsfGenerator.generate(c).contains(want))
     // Unchanged where the board says 3.3 V, which every Altera board does.
-    assert(QuartusProject.generate(JopConfig.max1000Sdram, "jop", "max1000Sdram", Seq("max1000Sdram"))
+    assert(QuartusProject.generate(Presets("max1000Sdram"), "jop", "max1000Sdram", Seq("max1000Sdram"))
       .contains("""STRATIX_DEVICE_IO_STANDARD "3.3-V LVCMOS""""))
   }
 
   test("a per-port I/O standard reaches the LPF") {
-    val c = onFpgaBoard(JopConfig.colorlightI5Sdram)(_.copy(portIoStandards = Map("ser_txd" -> IoStandard.Lvcmos25)))
+    val c = onFpgaBoard(Presets("colorlightI5Sdram"))(_.copy(portIoStandards = Map("ser_txd" -> IoStandard.Lvcmos25)))
     val lpf = LpfGenerator.generate(c)
     val txd = lpf.linesIterator.find(_.startsWith("""IOBUF  PORT "ser_txd""""))
     assert(txd.exists(_.contains("IO_TYPE=LVCMOS25")), lpf)
@@ -181,7 +179,7 @@ class ConstraintFactsTest extends AnyFunSuite {
   }
 
   test("the A-E115FB's per-port standards still reach its project, in Quartus's names") {
-    val tcl = QuartusProject.generate(JopConfig.ae115fbDdr2, "jop", "ae115fbDdr2", Seq("ae115fbDdr2"))
+    val tcl = QuartusProject.generate(Presets("ae115fbDdr2"), "jop", "ae115fbDdr2", Seq("ae115fbDdr2"))
     for (port <- Seq("ser_txd", "ser_rxd", "led[0]"))
       assert(tcl.contains(s"""set_instance_assignment -name IO_STANDARD "2.5 V" -to $port"""), s"$port\n$tcl")
   }

@@ -35,8 +35,9 @@ All hardware object classes are in `java/runtime/src/jop/com/jopdesign/hw/`.
 | `VgaText` | VGA text controller | `IO_VGA` | `DeviceType.VgaText` |
 | `VgaDma` | VGA DMA framebuffer | `IO_VGA_DMA` | `DeviceType.VgaDma` |
 
-A device is present when the preset lists it in its `devices` map, e.g.
-`"eth" -> DeviceInstance(DeviceType.Ethernet, ...)` in `JopConfig.scala`. The
+A device is present when the preset lists it among its devices, e.g. a
+`[systems.devices.eth]` table with `type = "ethernet"` in its file,
+`presets/<name>.toml`. The
 generated `Const.java` gives every device an address, and each optional one a
 presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
 `HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`; `HAS_SD_CARD` and `HAS_VGA`

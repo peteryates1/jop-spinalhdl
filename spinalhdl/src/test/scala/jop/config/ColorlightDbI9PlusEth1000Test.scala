@@ -22,7 +22,7 @@ import jop.utils.JopFileLoader
  */
 class ColorlightDbI9PlusEth1000Test extends AnyFunSuite {
 
-  private lazy val cfg = JopConfig.colorlightDbI9PlusEth1000
+  private lazy val cfg = Presets("colorlightDbI9PlusEth1000")
   private lazy val xdc = XdcGenerator.generate(cfg)
 
   /** port -> ball, from every PACKAGE_PIN line. */

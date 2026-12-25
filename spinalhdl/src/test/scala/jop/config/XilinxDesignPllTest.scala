@@ -22,22 +22,20 @@ class XilinxDesignPllTest extends AnyFunSuite {
   private def read(p: String) = new String(Files.readAllBytes(Paths.get(p)), "UTF-8")
 
   private def presets: Seq[(String, JopConfig)] = for {
-    m <- JopConfig.getClass.getMethods.toSeq
-    if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-    cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+    (name, cfg) <- AllConfigs.named
     if cfg.fpgaFamily == FpgaFamily.Artix7
-  } yield (m.getName, cfg)
+  } yield (name, cfg)
 
   /** Parameterised points the flows build: the clocks a design moves to. */
   private def points: Seq[(String, JopConfig)] = Seq(
-    "wukongSdramAt 80" -> JopConfig.wukongSdramAt(80),
-    "wukongSdrSmp 2 75" -> JopConfig.wukongSdrSmp(2, 75),
-    "wukongDdr3Smp 6 Ddr3_366" -> JopConfig.wukongDdr3Smp(6, MigProfile.Ddr3_366),
-    "wukongDdr3SmpMshr 4" -> JopConfig.wukongDdr3SmpMshr(4),
+    "wukongSdramAt 80" -> Presets("wukongSdram", "mhz=80"),
+    "wukongSdrSmp 2 75" -> Presets("wukongSdrSmp", "cores=2", "mhz=75"),
+    "wukongDdr3Smp 6 Ddr3_366" -> Presets("wukongDdr3Smp", "cores=6", "mig=Ddr3_366"),
+    "wukongDdr3SmpMshr 4" -> Presets("wukongDdr3SmpMshr", "cores=4"),
     "wukongDualIndependentSmp 2 80 Ddr3_366" ->
-      JopConfig.wukongDualIndependentSmp(2, 80, MigProfile.Ddr3_366),
-    "colorlightDbI9PlusSdram 80" -> JopConfig.colorlightDbI9PlusSdram(80),
-    "xc7a100tDbSmp 2" -> JopConfig.xc7a100tDbSmp(2))
+      Presets("wukongDualIndependent", "cores=2", "mhz=80", "mig=Ddr3_366"),
+    "colorlightDbI9PlusSdram 80" -> Presets("colorlightDbI9PlusSdram", "mhz=80"),
+    "xc7a100tDbSmp 2" -> Presets("xc7a100tDbSmp", "cores=2"))
 
   /** The -3.0 ns SDRAM clock lead every SDR board here runs (Wukong, i5,
     * i9+): a delay, so it holds at every clock. */
@@ -97,18 +95,18 @@ class XilinxDesignPllTest extends AnyFunSuite {
     // MIG dictates its sys_clk from a table and silently retunes a mismatch
     // (MigProfile): a PLL built for another profile than the preset's is
     // refused when the preset is built, not found on the board.
-    val base = JopConfig.wukongDdr3
+    val base = Presets("wukongDdr3")
     val e = intercept[IllegalArgumentException](base.copy(migProfile = Some(MigProfile.Ddr3_366)))
     assert(e.getMessage.contains("97.787") && e.getMessage.contains("100"), e.getMessage)
   }
 
   test("the dual design's two systems each define their PLL, under their own names") {
-    for (cfg <- Seq(JopConfig.wukongDualIndependent, JopConfig.wukongDual)) {
+    for (cfg <- Seq(Presets("wukongDualIndependent"), JopConfig.wukongDual)) {
       val ps = cfg.systems.flatMap(_.plls)
       assert(ps.map(_.module).distinct.size == 2 && ps.map(_.instance).distinct.size == 2, ps)
     }
     // A clash across systems is refused like one within a system.
-    val base = JopConfig.wukongDualIndependent
+    val base = Presets("wukongDualIndependent")
     val clash = base.systems(1).plls.map(_.copy(module = base.systems(0).plls.head.module))
     assertThrows[IllegalArgumentException](
       base.copy(systems = Seq(base.systems(0), base.systems(1).copy(plls = clash))))
@@ -119,15 +117,15 @@ class XilinxDesignPllTest extends AnyFunSuite {
     // refuses a two-system design, so `make dual-generate` failed from
     // 2026-08-26 until this step's first dual build found it. Both clusters
     // take the one ROM and RAM image the top is given.
-    val dual = JopConfig.wukongDualIndependent
+    val dual = Presets("wukongDualIndependent")
     assert(jop.system.JopTopVerilog.bootModeOf(dual) == BootMode.Serial)
     val mixed = dual.copy(systems = Seq(dual.systems(0), dual.systems(1).copy(bootMode = BootMode.Flash)))
     assertThrows[IllegalArgumentException](jop.system.JopTopVerilog.bootModeOf(mixed))
   }
 
   test("the generated XDC groups the GMII transmit clock by the name Vivado derives from the design's PLL") {
-    for ((cfg, clk) <- Seq(JopConfig.wukongFull -> "clk_eth_ddr3_clk", JopConfig.wukongSdrFull -> "clk_eth_sdr_clk",
-                           JopConfig.xc7a100tDbEth -> "clk_eth_ddr3_clk")) {
+    for ((cfg, clk) <- Seq(Presets("wukongFull") -> "clk_eth_ddr3_clk", Presets("wukongSdrFull") -> "clk_eth_sdr_clk",
+                           Presets("xc7a100tDbEth") -> "clk_eth_ddr3_clk")) {
       val xdc = XdcGenerator.generate(cfg)
       assert(xdc.contains(s"set_clock_groups -asynchronous -group [get_clocks $clk]"), xdc)
       assert(!xdc.contains("clk_125"), "the clock is named for its role now")
@@ -135,21 +133,21 @@ class XilinxDesignPllTest extends AnyFunSuite {
     // With no Ethernet output to name, the group would match nothing and the
     // crossings would be timed as synchronous (2.591 ns on xc7a100tDbEth,
     // status item 58): refused, not guessed.
-    val base = JopConfig.xc7a100tDbEth
+    val base = Presets("xc7a100tDbEth")
     val noEthClock = base.copy(systems = Seq(base.system.copy(
       plls = base.system.plls.map(p => p.copy(outputs = p.outputs.filterNot(_.role == PllRole.Eth))))))
     assertThrows[IllegalArgumentException](XdcGenerator.generate(noEthClock))
   }
 
   test("Verilog generation writes each design's clk_wiz definition into its ip/") {
-    for ((name, cfg, file) <- Seq(("wukongDdr3", JopConfig.wukongDdr3, "ddr3_clk.tcl"),
-                                  ("wukongSdram", JopConfig.wukongSdram, "sdr_clk.tcl"),
-                                  ("colorlightDbI9PlusSdram", JopConfig.colorlightDbI9PlusSdram(), "sdr_clk.tcl"))) {
+    for ((name, cfg, file) <- Seq(("wukongDdr3", Presets("wukongDdr3"), "ddr3_clk.tcl"),
+                                  ("wukongSdram", Presets("wukongSdram"), "sdr_clk.tcl"),
+                                  ("colorlightDbI9PlusSdram", Presets("colorlightDbI9PlusSdram"), "sdr_clk.tcl"))) {
       val dir = Files.createTempDirectory("ip").toString
       assert(DesignPlls.emit(cfg, dir) == Seq(Paths.get(dir, file).toString), name)
       assert(DesignPlls.files(cfg) == Seq(file), name)
     }
-    val dual = DesignPlls.files(JopConfig.wukongDualIndependent)
+    val dual = DesignPlls.files(Presets("wukongDualIndependent"))
     assert(dual.toSet == Set("ddr3_clk.tcl", "sdr_clk.tcl"), dual)
   }
 
@@ -171,9 +169,9 @@ class XilinxDesignPllTest extends AnyFunSuite {
   test("a DDR3 design holds its PLL in reset with the board's reset; an SDR design never resets it") {
     // As the hand-wired clock wizards did: pressing reset on a DDR3 board
     // drops the lock, which resets MIG and recalibrates.
-    val ddr3 = pllPorts("ddr3", JopConfig.wukongDdr3)
+    val ddr3 = pllPorts("ddr3", Presets("wukongDdr3"))
     assert("""\.reset\s*\(\s*1'b0\s*\)""".r.findFirstIn(ddr3).isEmpty, ddr3)
-    val sdr = pllPorts("sdr", JopConfig.wukongSdram)
+    val sdr = pllPorts("sdr", Presets("wukongSdram"))
     assert("""\.reset\s*\(\s*1'b0\s*\)""".r.findFirstIn(sdr).isDefined, sdr)
   }
 

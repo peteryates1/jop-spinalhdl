@@ -15,11 +15,12 @@ import org.scalatest.funsuite.AnyFunSuite
 /**
  * EVERY PRESET IS SELECTED BY A FLOW, OR LISTED AS HAND-DRIVEN -- status item 117.
  *
- * A preset `JopTopVerilog.resolveBase` accepts but nothing builds is reachable
+ * A preset (presets/<name>.toml; until 2026-12-25 a case of
+ * JopTopVerilog.resolveBase) that nothing builds is reachable
  * only by typing its name. Seven were found that way in an audit on
  * 2026-08-31 -- after months -- and recorded in `docs/measurement-presets.md`.
- * Recording them did not stop an eighth. This test does: every name
- * `resolveBase` accepts must be either
+ * Recording them did not stop an eighth. This test does: every preset must
+ * be either
  *
  *   - REFERENCED BY A FLOW: named in a Makefile or `.mk` include, a CI
  *     workflow, a CI guard script, or a script under `fpga/scripts` or
@@ -143,7 +144,7 @@ class PresetSelectionTest extends AnyFunSuite {
   test("every preset is selected by a flow or listed as driven by hand") {
     val unselected = presets.filter(n => !listed.contains(n) && referencedBy(n).isEmpty)
     assert(unselected.isEmpty,
-      s"${unselected.size} preset(s) resolveBase accepts that no flow selects and $doc does not " +
+      s"${unselected.size} preset(s) that no flow selects and $doc does not " +
         s"list: ${unselected.mkString(", ")}\n" +
         "Either wire each into a flow (a board Makefile target, CI), or add a row to that page " +
         "saying why it is driven by hand and how.")
@@ -151,7 +152,7 @@ class PresetSelectionTest extends AnyFunSuite {
 
   test("every listed preset still exists, once") {
     val stale = listed.filterNot(presets.contains)
-    assert(stale.isEmpty, s"$doc lists preset(s) resolveBase does not accept: ${stale.mkString(", ")}")
+    assert(stale.isEmpty, s"$doc lists preset(s) that are not presets: ${stale.mkString(", ")}")
     val twice = listed.diff(listed.distinct).distinct
     assert(twice.isEmpty, s"$doc lists preset(s) twice: ${twice.mkString(", ")}")
   }

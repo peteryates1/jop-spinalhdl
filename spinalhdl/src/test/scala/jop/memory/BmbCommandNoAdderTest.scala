@@ -64,7 +64,7 @@ class BmbCommandNoAdderTest extends AnyFunSuite {
 
   test("the A-E115FB 4-core DDR2 core's controller drives the BMB address from registers") {
     // As built: builtCoreConfig widens the address to the 1 GB SODIMM.
-    val cfg = jop.config.JopConfig.ae115fbDdr2SmpMshr(4)
+    val cfg = jop.config.Presets("ae115fbDdr2SmpMshr", "cores=4")
     val sys = cfg.system
     check("ae115fbDdr2SmpMshr 4", cfg.builtCoreConfig(sys, sys.coreConfig).memConfig)
   }

@@ -41,7 +41,7 @@ class UartPartOverrideTest extends AnyFunSuite {
   test("a UART on the assembly's second board is accepted, and its pins resolve") {
     // J11_UART is on the J11 adapter board, not on the Wukong.
     assert(!Board.WukongXC7A100T.devices.exists(_.part == "J11_UART"))
-    val base = JopConfig.wukongDdr3.copy(assembly = SystemAssembly.wukongWithJ11Uart)
+    val base = Presets("wukongDdr3").copy(assembly = SystemAssembly.wukongWithJ11Uart)
     val c = UartPartOverride(base, "J11_UART")
     assert(uartPart(c, c.system.name).contains("J11_UART"))
     val xdc = XdcGenerator.generate(c)
@@ -51,7 +51,7 @@ class UartPartOverrideTest extends AnyFunSuite {
 
   test("a UART on the second board is found whichever order the boards are listed in") {
     val a = SystemAssembly.wukongWithJ11Uart
-    val base = JopConfig.wukongDdr3.copy(assembly = a.copy(boards = a.boards.reverse))
+    val base = Presets("wukongDdr3").copy(assembly = a.copy(boards = a.boards.reverse))
     assert(!base.assembly.boards.head.hasFpga)
     assert(uartPart(UartPartOverride(base, "J11_UART"), base.system.name).contains("J11_UART"))
   }
@@ -59,11 +59,11 @@ class UartPartOverrideTest extends AnyFunSuite {
   test("a part whose TXD and RXD do not reach the FPGA is refused, even one the board carries") {
     // The Wukong carries an LED and an SDRAM: real parts, and not UARTs.
     for (part <- Seq("LED", "W9825G6JH6")) {
-      assert(JopConfig.wukongDdr3.assembly.allDevices.exists(_.part == part), part)
-      val m = refused(UartPartOverride(JopConfig.wukongDdr3, part))
+      assert(Presets("wukongDdr3").assembly.allDevices.exists(_.part == part), part)
+      val m = refused(UartPartOverride(Presets("wukongDdr3"), part))
       assert(m.contains(part) && m.contains("CH340N"), m)
     }
-    assert(refused(UartPartOverride(JopConfig.wukongDdr3, "NO_SUCH_PART")).contains("NO_SUCH_PART"))
+    assert(refused(UartPartOverride(Presets("wukongDdr3"), "NO_SUCH_PART")).contains("NO_SUCH_PART"))
   }
 
   test("uart=<system>:<part> moves one system's console and leaves the other's") {

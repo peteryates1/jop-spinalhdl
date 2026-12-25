@@ -17,7 +17,7 @@ import jop.config._
  */
 object UtilSweep extends App {
 
-  val base = JopConfig.wukongDdr3
+  val base = jop.config.Presets("wukongDdr3")
   val baseCc = base.system.coreConfig
 
   def withCc(cc: JopCoreConfig): JopConfig =
@@ -67,7 +67,7 @@ object UtilSweep extends App {
 
     "eth_sd" -> withDevices(Map(uartDev, ethDev, sdNativeDev)),
 
-    "full" -> JopConfig.wukongFull,
+    "full" -> jop.config.Presets("wukongFull"),
 
     // --- Cache size sweep variants ---
     "ocache_32" -> withCc(baseCc.copy(

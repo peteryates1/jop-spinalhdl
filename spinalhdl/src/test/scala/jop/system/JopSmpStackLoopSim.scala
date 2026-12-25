@@ -220,7 +220,7 @@ object JopSmpStackLoopSim extends App {
 object JopSmpStackLoopCacheSim extends App {
   val cpuCnt = 2
   val presetName = "wukongSdrSmpSim"
-  val config = JopConfig.wukongSdrSmpSim(cpuCnt)
+  val config = jop.config.Presets("wukongSdrSmpSim", s"cores=${cpuCnt}")
   val jsys = config.system
   val builtCfg = config.builtCoreConfig(jsys, jsys.coreConfig)
   require(builtCfg.stackConfig.cacheConfig.isDefined, s"$presetName has no stack cache as built")

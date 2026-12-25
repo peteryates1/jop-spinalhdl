@@ -79,7 +79,7 @@ class ColorlightDbI5EthTest extends AnyFunSuite {
     // 125 MHz constraint cannot pass here, and nothing needs it to.
     assert(lpf.contains("FREQUENCY PORT \"e_rxc\" 25 MHZ;"), lpf)
     // The Xilinx RGMII build is unchanged: it meets 8 ns and was validated so.
-    val i9 = jop.generate.TimingConstraints.forConfig(JopConfig.colorlightDbI9PlusEth)
+    val i9 = jop.generate.TimingConstraints.forConfig(Presets("colorlightDbI9PlusEth"))
     assert(i9.clocks.exists(c => c.port == "e_rxc" && c.freqHz == BigDecimal("125000000")), i9.clocks)
   }
 

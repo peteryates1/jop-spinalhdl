@@ -163,8 +163,8 @@ See [QMTECH DB_FPGA Daughter Board](qmtech-db-fpga.md) for pin assignments.
 
 ## JOP Configuration
 
-The single-core configuration is the `ep4cgx150Serial` preset in
-`spinalhdl/src/main/scala/jop/config/JopConfig.scala`: SDR SDRAM, serial boot,
+The single-core configuration is the `ep4cgx150Serial` preset,
+`presets/ep4cgx150Serial.toml`: SDR SDRAM, serial boot,
 80 MHz, console on the CP2102N, card table and backend fill on. The DB_FPGA
 presets (`ep4cgx150DbFull` and the V5 variants) add Ethernet, VGA and SD.
 

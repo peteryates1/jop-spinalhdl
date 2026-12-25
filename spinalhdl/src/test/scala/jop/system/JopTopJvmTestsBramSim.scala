@@ -34,7 +34,7 @@ object JopTopJvmTestsBramSim extends App {
   println(s"Loaded RAM: ${ramData.length} entries")
   println(s"Loaded main memory: ${mainMemData.length} entries")
 
-  val config = JopConfig.wukongBram
+  val config = jop.config.Presets("wukongBram")
 
   JopSimDefaults.config
     .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))

@@ -31,7 +31,7 @@ class StackDepthTest extends AnyFunSuite {
   private val TosWords = 2
 
   private def core(spec: Option[String]): JopCoreConfig = {
-    val base = JopConfig.ep4cgx150Serial
+    val base = Presets("ep4cgx150Serial")
     spec.fold(base)(s => StackOverride(base, s)).system.coreConfig
   }
 

@@ -27,10 +27,7 @@ import jop.system.JopTopVerilog
 class PresetIsBuiltTest extends AnyFunSuite {
 
   /** Every preset, found as BoardClockTest finds them: there is no registry. */
-  private val presets: Seq[(String, JopConfig)] = JopConfig.getClass.getMethods.toSeq
-    .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-    .map(m => m.getName -> m.invoke(JopConfig).asInstanceOf[JopConfig])
-    .sortBy(_._1)
+  private val presets: Seq[(String, JopConfig)] = AllConfigs.named
 
   private val default = JopMemoryConfig()
 

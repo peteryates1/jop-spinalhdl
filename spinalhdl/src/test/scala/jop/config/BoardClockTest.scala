@@ -99,11 +99,9 @@ class BoardClockTest extends AnyFunSuite {
     // frequency by construction (PllDefinition.spec); what can still go wrong
     // is naming a clock the assembly lacks, or another than the design takes in.
     val defined = for {
-      m <- JopConfig.getClass.getMethods.toSeq
-      if m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig]
-      cfg = m.invoke(JopConfig).asInstanceOf[JopConfig]
+      (name, cfg) <- AllConfigs.named
       s <- cfg.systems; p <- s.plls
-    } yield (m.getName, cfg, p)
+    } yield (name, cfg, p)
     assert(defined.size >= 4, s"only ${defined.size} designs define their PLL")
     for ((n, cfg, p) <- defined) {
       val c = cfg.assembly.clock(p.reference)
@@ -138,7 +136,7 @@ class BoardClockTest extends AnyFunSuite {
   test("the A-E115FB offers both of its clocks, and its designs take the 25 MHz one") {
     val a = SystemAssembly.ae115fb
     assert(a.clocks == Seq(BoardClock("CLK25M", 25 MHz, "PIN_AB11"), BoardClock("CLK100M", 100 MHz, "PIN_A11")))
-    for (d <- Seq[BoardDesign](JopConfig.ae115fbDdr2, JopConfig.ae115fbDdr2Eth, JopConfig.ae115fbDdr2SmpMshr(8),
+    for (d <- Seq[BoardDesign](Presets("ae115fbDdr2"), Presets("ae115fbDdr2Eth"), Presets("ae115fbDdr2SmpMshr", "cores=8"),
                                jop.system.Ddr2ExerciserDesign))
       assert(d.inputClock.name == "CLK25M", d.designName)
     assert(jop.system.Ddr2ExerciserDesign.clkMhz == 25)
@@ -172,9 +170,7 @@ class BoardClockTest extends AnyFunSuite {
   }
 
   test("every preset and design takes in a clock its assembly offers") {
-    val presets = JopConfig.getClass.getMethods.toSeq
-      .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-      .map(m => m.getName -> m.invoke(JopConfig).asInstanceOf[JopConfig])
+    val presets = AllConfigs.named
     assert(presets.size > 40, s"only ${presets.size} presets found")
     val designs = presets ++ Seq[(String, BoardDesign)](
       "ConfigFlashExerciserDesign" -> jop.system.ConfigFlashExerciserDesign,

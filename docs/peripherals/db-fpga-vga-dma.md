@@ -175,7 +175,7 @@ Key source files:
 | File | Description |
 |------|-------------|
 | `spinalhdl/src/main/scala/jop/io/VgaBmbDma.scala` | VGA DMA controller (DMA engine, CDC FIFO, pixel output) |
-| `spinalhdl/src/main/scala/jop/config/JopConfig.scala` | The `ep4cgx150DbVgaDma` preset |
+| `presets/ep4cgx150DbVgaDma.toml` | The `ep4cgx150DbVgaDma` preset |
 | `spinalhdl/src/main/scala/jop/io/IoAddressAllocator.scala` | I/O address allocation |
 | `build/ep4cgx150DbVgaDma/java/gen/com/jopdesign/sys/Const.java` | Generated per preset: `IO_VGA_DMA` |
 | `java/runtime/src/jop/com/jopdesign/hw/VgaDma.java` | Java hardware object |

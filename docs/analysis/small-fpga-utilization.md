@@ -215,7 +215,7 @@ spent in getfield/iaload vs other operations.
 
 | File | Description |
 |------|-------------|
-| `jop/config/JopConfig.scala` | `auMinimal`, `max1000Sdram`, `ep4ce6Sdram` presets |
+| `presets/max1000Sdram.toml`, `jop/config/JopConfig.scala` | the `max1000Sdram` preset, and `auMinimal` (a Scala configuration); `ep4ce6Sdram` is gone |
 | `jop/config/JopCoreConfig.scala` | `memoryStyle`, `useSyncRam`, per-bytecode config |
 | `jop/memory/JopMemoryConfig.scala` | `useOcache`, `useAcache` flags |
 | `jop/memory/AlteraLpmBlackBox.scala` | `AlteraLpmRom` and `AlteraLpmRam` BlackBox wrappers |

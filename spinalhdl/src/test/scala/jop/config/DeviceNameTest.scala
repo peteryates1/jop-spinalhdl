@@ -49,7 +49,7 @@ class DeviceNameTest extends AnyFunSuite {
   }
 
   test("dropping all but the UART keeps a UART whatever it is named") {
-    val sys = JopConfig.wukongFull.system
+    val sys = Presets("wukongFull").system
     val renamed = sys.copy(devices = sys.devices.map { case (k, d) =>
       (if (d.deviceType == DeviceType.Uart) "console" else k) -> d })
     val kept = JopConfig.uartOnly(renamed)
@@ -57,7 +57,7 @@ class DeviceNameTest extends AnyFunSuite {
   }
 
   test("replacing a device by type works whatever the old one is named") {
-    val sys = JopConfig.ep4cgx150DbFull.system
+    val sys = Presets("ep4cgx150DbFull").system
     val renamed = sys.copy(devices = sys.devices.map { case (k, d) =>
       (if (d.deviceType == DeviceType.VgaText) "vga" else k) -> d })
     val out = JopConfig.replaceDevice(renamed, DeviceType.VgaText,
@@ -65,7 +65,7 @@ class DeviceNameTest extends AnyFunSuite {
     val vgas = out.values.map(_.deviceType).filter(t => t == DeviceType.VgaText || t == DeviceType.VgaDma)
     assert(vgas.toSeq == Seq(DeviceType.VgaDma), s"after replacing VgaText the VGA devices are $vgas")
     // and the preset built that way has exactly one VGA driver
-    val dma = JopConfig.ep4cgx150DbVgaDma.system.devices.values.map(_.deviceType)
+    val dma = Presets("ep4cgx150DbVgaDma").system.devices.values.map(_.deviceType)
     assert(dma.count(_ == DeviceType.VgaText) == 0 && dma.count(_ == DeviceType.VgaDma) == 1, s"ep4cgx150DbVgaDma: $dma")
   }
 }

@@ -62,8 +62,8 @@ object JopSmpStackCacheSdramSim extends App {
   // boot -- which is the window the fault lives in. Slower, but faithful.
   val boardCfgMode = args.length > 3 && args(3) == "board"
   val presetName = if (boardCfgMode) "wukongSdrSmp" else "wukongSdrSmpSim"
-  val config = if (boardCfgMode) JopConfig.wukongSdrSmp(cpuCnt, 75)
-               else JopConfig.wukongSdrSmpSim(cpuCnt)
+  val config = if (boardCfgMode) jop.config.Presets("wukongSdrSmp", s"cores=${cpuCnt}", "mhz=75")
+               else jop.config.Presets("wukongSdrSmpSim", s"cores=${cpuCnt}")
   val jsys = config.system
   val builtCfg = config.builtCoreConfig(jsys, jsys.coreConfig)
   val sc = builtCfg.stackConfig.cacheConfig.getOrElse(

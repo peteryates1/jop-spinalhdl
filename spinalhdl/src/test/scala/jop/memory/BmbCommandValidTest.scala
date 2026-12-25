@@ -97,7 +97,7 @@ class BmbCommandValidTest extends AnyFunSuite {
   }
 
   test("the A-E115FB 4-core DDR2 core's controller decides its command valid without a counter compare") {
-    val cfg = jop.config.JopConfig.ae115fbDdr2SmpMshr(4)
+    val cfg = jop.config.Presets("ae115fbDdr2SmpMshr", "cores=4")
     val sys = cfg.system
     check("ae115fbDdr2SmpMshr 4", cfg.builtCoreConfig(sys, sys.coreConfig).memConfig)
   }

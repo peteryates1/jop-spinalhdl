@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+// (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+
+package jop.config
+
+/**
+ * The presets (status item 220, step 3.2.4): each a data file,
+ * presets/<name>.toml, which PresetFiles reads, resolved with its switches
+ * as every build resolves it. Until 2026-12-25 they were Scala definitions in
+ * JopConfig, and this resolver was JopTopVerilog.resolvePreset's.
+ */
+object Presets {
+
+  /** Preset `name` with `switches` ("cores=4", "mhz=60", "cmpsync", ...),
+    * as the build resolves it. */
+  def apply(name: String, switches: String*): JopConfig = resolve(name, (name +: switches).toArray)
+
+  /** Resolve a preset name to a JopConfig, INCLUDING any argument overrides.
+    *
+    * The overrides belong here, not in a main. XdcGenerator and QsfGenerator
+    * resolve presets themselves, so an override applied afterwards in a main
+    * reached the Verilog and nothing else -- the generated design drove one
+    * set of pins while the constraints named another. That is exactly how a
+    * UART ends up wired to a header nobody connected. */
+  def resolve(name: String, args: Array[String] = Array.empty,
+              presets: PresetFiles = PresetFiles.default): JopConfig = {
+    // The build's own switches, which the overrides below apply. Until
+    // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
+    // profile), and these had to be stripped first or `wukongDualIndependent
+    // perf` died in Integer.parseInt; every argument is a switch now.
+    val otherSwitch = (a: String) => PresetSwitches.isBuildSwitch(a) || a.equalsIgnoreCase("buildtree")
+    // A preset's own arguments are named switches (status item 220, step
+    // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync. Anything else after
+    // the preset's name is refused -- the old positional form translated into
+    // the switches it became, so a command copied from a record still says
+    // what to type. `cmpsync` keeps its old position for the translation.
+    val rest = args.filterNot(a => otherSwitch(a) || (PresetSwitches.isSwitch(a) && !a.equalsIgnoreCase("cmpsync")))
+    val afterName = if (rest.headOption.contains(name)) rest.drop(1) else rest
+    if (afterName.exists(!_.equalsIgnoreCase("cmpsync"))) {
+      val was = afterName.mkString(" ")
+      throw new IllegalArgumentException(PresetSwitches.positional.get(name).filter(_.size >= afterName.size) match {
+        case Some(names) =>
+          val now = names.zip(afterName).map { case (n, v) => if (n == "cmpsync") "cmpsync" else s"$n=$v" }
+          s"$name $was: a preset's arguments are named switches now -- $name ${now.mkString(" ")} " +
+            "(status item 220, step 3.2.1)"
+        case None =>
+          s"$name: unknown argument${if (afterName.size > 1) "s" else ""} $was (a preset takes named " +
+            s"switches: ${PresetSwitches.valued.map(_ + "=").mkString(", ")}, cmpsync, and the build's own)"
+      })
+    }
+    // Every preset is a data file, read as it is written (status item 220,
+    // step 3.2.4).
+    val base = PresetSwitches(presets.read(name).getOrElse(throw new IllegalArgumentException(
+      s"Unknown preset: '$name'. The presets (${presets.dir}): ${presets.names.mkString(", ")}")), args.toSeq)
+    val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
+    val withUart = args.find(_.toLowerCase.startsWith("uart="))
+      .map(a => UartPartOverride(withPerf, a.substring(5)))
+      .getOrElse(withPerf)
+    val withMCache = args.find(_.toLowerCase.startsWith("mcache="))
+      .map(a => MCacheOverride(withUart, a.substring(7)))
+      .getOrElse(withUart)
+    val withL2 = args.find(_.toLowerCase.startsWith("l2sets="))
+      .map(a => L2SetsOverride(withMCache, a.substring(7)))
+      .getOrElse(withMCache)
+    val withBc = args.find(_.toLowerCase.startsWith("bc="))
+      .map(a => BytecodesOverride(withL2, a.substring(3)))
+      .getOrElse(withL2)
+    val withMethodMax = args.find(_.toLowerCase.startsWith("methodmax="))
+      .map(a => MethodMaxOverride(withBc, a.substring(10)))
+      .getOrElse(withBc)
+    val withBaud = args.find(_.toLowerCase.startsWith("baud="))
+      .map(a => BaudOverride(withMethodMax, a.substring(5).toInt))
+      .getOrElse(withMethodMax)
+    args.find(_.toLowerCase.startsWith("stack="))
+      .map(a => StackOverride(withBaud, a.substring(6)))
+      .getOrElse(withBaud)
+  }
+}

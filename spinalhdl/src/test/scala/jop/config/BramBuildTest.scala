@@ -33,9 +33,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class BramBuildTest extends AnyFunSuite {
 
   /** Every preset, found as BoardClockTest finds them: there is no registry. */
-  private val presets: Seq[(String, JopConfig)] = JopConfig.getClass.getMethods.toSeq
-    .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[JopConfig])
-    .map(m => m.getName -> m.invoke(JopConfig).asInstanceOf[JopConfig])
+  private val presets: Seq[(String, JopConfig)] = AllConfigs.named
 
   private val bramSystems: Seq[(String, JopConfig, JopSystem)] = for {
     (name, config) <- presets

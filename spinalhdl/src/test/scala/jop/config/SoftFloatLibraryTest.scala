@@ -98,8 +98,8 @@ class SoftFloatLibraryTest extends AnyFunSuite {
   /** The property that actually decides whether the library is linked. */
   test("SUPPORT_FLOAT survives every preset that gives everything to hardware") {
     val wildcardPresets = Seq(
-      "wukongFull"        -> JopConfig.wukongFull,
-      "xc7a100tDbFull"    -> JopConfig.xc7a100tDbFull,
+      "wukongFull"        -> Presets("wukongFull"),
+      "xc7a100tDbFull"    -> Presets("xc7a100tDbFull"),
     )
     for ((name, cfg) <- wildcardPresets) {
       val cores = cfg.systems.map(_.coreConfig)

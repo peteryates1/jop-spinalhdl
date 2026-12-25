@@ -39,33 +39,33 @@ class SmpMethodCacheTest extends AnyFunSuite {
   private val default = (JopCoreConfig().jpcWidth, JopCoreConfig().blockBits)
 
   test("wukongDdr3Smp 8 resolves to 14/5: 32 blocks of 512 B, the measured fit") {
-    assert(geometry(JopConfig.wukongDdr3Smp(8, MigProfile.Ddr3_366)) == Set((14, 5)))
-    assert(geometry(JopConfig.wukongDdr3Smp(8)) == Set((14, 5)))
+    assert(geometry(Presets("wukongDdr3Smp", "cores=8", "mig=Ddr3_366")) == Set((14, 5)))
+    assert(geometry(Presets("wukongDdr3Smp", "cores=8")) == Set((14, 5)))
   }
 
   test("every Wukong SMP preset derived without a geometry takes the rule at 8 cores") {
-    assert(geometry(JopConfig.wukongDdr3SmpMshr(8, 4, MigProfile.Ddr3_366)) == Set((14, 5)))
-    assert(geometry(JopConfig.wukongSdrSmp(8, 75)) == Set((14, 5)))
-    assert(geometry(JopConfig.wukongFullSmp(8)) == Set((14, 5)))
+    assert(geometry(Presets("wukongDdr3SmpMshr", "cores=8", "mshrs=4", "mig=Ddr3_366")) == Set((14, 5)))
+    assert(geometry(Presets("wukongSdrSmp", "cores=8", "mhz=75")) == Set((14, 5)))
+    assert(geometry(Presets("wukongFullSmp", "cores=8")) == Set((14, 5)))
   }
 
   test("below the threshold the default stands") {
-    assert(geometry(JopConfig.wukongDdr3) == Set(default))
+    assert(geometry(Presets("wukongDdr3")) == Set(default))
     for (n <- Seq(2, 4, 6))
-      assert(geometry(JopConfig.wukongDdr3Smp(n, MigProfile.Ddr3_366)) == Set(default), s"$n cores")
+      assert(geometry(Presets("wukongDdr3Smp", s"cores=${n}", "mig=Ddr3_366")) == Set(default), s"$n cores")
   }
 
   test("a geometry the preset chose is left alone") {
-    assert(geometry(JopConfig.wukongSmp(8)) == Set((15, 6)))
+    assert(geometry(Presets("wukongSmp", "cores=8")) == Set((15, 6)))
   }
 
   test("the mcache= switch wins, so a 13/6 arm can still be built at eight cores") {
-    assert(geometry(MCacheOverride(JopConfig.wukongDdr3Smp(8), "13/6")) == Set((13, 6)))
-    assert(geometry(MCacheOverride(JopConfig.wukongDdr3Smp(8), "12/5")) == Set((12, 5)))
+    assert(geometry(MCacheOverride(Presets("wukongDdr3Smp", "cores=8"), "13/6")) == Set((13, 6)))
+    assert(geometry(MCacheOverride(Presets("wukongDdr3Smp", "cores=8"), "12/5")) == Set((12, 5)))
   }
 
   test("boards with no rule keep the default at eight cores") {
-    assert(geometry(JopConfig.ep4cgx150Smp(8, 50)) == Set(default))
-    assert(geometry(JopConfig.ae115fbDdr2Smp(8)) == Set(default))
+    assert(geometry(Presets("ep4cgx150Smp", "cores=8", "mhz=50")) == Set(default))
+    assert(geometry(Presets("ae115fbDdr2Smp", "cores=8")) == Set(default))
   }
 }

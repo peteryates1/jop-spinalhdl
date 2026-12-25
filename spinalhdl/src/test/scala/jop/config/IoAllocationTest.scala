@@ -42,7 +42,7 @@ class IoAllocationTest extends AnyFunSuite {
   test("an absent device's address is never a present device's, even with the I/O space full") {
     // Six 16-address SD controllers fill the space down to 0x80, which
     // Const.java gave the absent Ethernet controller as well.
-    val full = withDevices(JopConfig.ep4cgx150Serial,
+    val full = withDevices(Presets("ep4cgx150Serial"),
       Map(uart) ++ (0 until 6).map(i => s"sd$i" -> DeviceInstance(DeviceType.SdNative)))
     Try(ConstGenerator.generate(full)) match {
       case Failure(e) =>
@@ -78,7 +78,7 @@ class IoAllocationTest extends AnyFunSuite {
   }
 
   test("Const.java finds a device by its type, whatever it is named") {
-    val cfg = withDevices(JopConfig.ep4cgx150Serial,
+    val cfg = withDevices(Presets("ep4cgx150Serial"),
       Map(uart, "vga" -> DeviceInstance(DeviceType.VgaDma), "card" -> DeviceInstance(DeviceType.SdSpi)))
     val c = ConstValues(ConstGenerator.generate(cfg))
     val placed = IoAddressAllocator.allocate(jop.io.DeviceTypes.toDescriptorsForAllocation(

@@ -81,7 +81,7 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
   // 1's stackCacheDma state enable, 27 levels.
   private def stackCacheCluster(registerCmdReady: Boolean): JopCluster = {
     var dut: JopCluster = null
-    val built = { val c = JopConfig.wukongSdrSmpSim(2); c.builtCoreConfig(c.system, c.system.coreConfig) }
+    val built = { val c = jop.config.Presets("wukongSdrSmpSim", "cores=2"); c.builtCoreConfig(c.system, c.system.coreConfig) }
     require(built.useStackCache, "wukongSdrSmpSim no longer builds a stack cache -- pick another preset")
     val cfg = built.copy(memConfig = built.memConfig.copy(registerCmdReady = registerCmdReady))
     SpinalConfig(targetDirectory = java.nio.file.Files.createTempDirectory("cmdready").toString)
@@ -109,12 +109,12 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
   private def flag(c: JopConfig) = c.builtCoreConfig(c.system, c.system.coreConfig).memConfig.registerCmdReady
 
   test("set where it is measured and board-verified: DDR2 SMP, and the Wukong's DRAM SMP") {
-    assert(flag(JopConfig.ae115fbDdr2SmpMshr(4)))
-    assert(flag(JopConfig.ae115fbDdr2Smp(2)))
+    assert(flag(jop.config.Presets("ae115fbDdr2SmpMshr", "cores=4")))
+    assert(flag(jop.config.Presets("ae115fbDdr2Smp", "cores=2")))
     // The Wukong's two that missed on the same family (item 41).
-    assert(flag(JopConfig.wukongSdrSmp(4, 75)), "wukongSdrSmp 4 75")
-    assert(flag(JopConfig.wukongDdr3SmpMshr(8, 4, hw.MigProfile.Ddr3_366)), "wukongDdr3SmpMshr 8 4 Ddr3_366")
-    assert(flag(JopConfig.wukongDdr3Smp(8)), "wukongDdr3Smp 8")
+    assert(flag(jop.config.Presets("wukongSdrSmp", "cores=4", "mhz=75")), "wukongSdrSmp 4 75")
+    assert(flag(jop.config.Presets("wukongDdr3SmpMshr", "cores=8", "mshrs=4", "mig=Ddr3_366")), "wukongDdr3SmpMshr 8 4 Ddr3_366")
+    assert(flag(jop.config.Presets("wukongDdr3Smp", "cores=8")), "wukongDdr3Smp 8")
   }
 
   // ONLY THERE, by the owner's decision (2026-12-13). On the EP4CGX150,
@@ -123,15 +123,15 @@ class CoreCmdReadyRegisterTest extends AnyFunSuite {
   // cannot be run now; the CYC5000 2-core was neutral. Neither gains, so neither
   // changes until it is measured to help and verified on its board.
   test("not set on the SMP builds it was not measured to help: EP4CGX150 and CYC5000") {
-    assert(!flag(JopConfig.ep4cgx150Smp(4, 60)), "ep4cgx150Smp 4 60")
-    assert(!flag(JopConfig.ep4cgx150Smp(4)), "ep4cgx150Smp 4")
-    assert(!flag(JopConfig.cyc5000Smp(2)), "cyc5000Smp 2")
+    assert(!flag(jop.config.Presets("ep4cgx150Smp", "cores=4", "mhz=60")), "ep4cgx150Smp 4 60")
+    assert(!flag(jop.config.Presets("ep4cgx150Smp", "cores=4")), "ep4cgx150Smp 4")
+    assert(!flag(jop.config.Presets("cyc5000Smp", "cores=2")), "cyc5000Smp 2")
   }
 
   test("single-core builds and BRAM clusters do not") {
-    assert(!flag(JopConfig.ae115fbDdr2))
-    assert(!flag(JopConfig.wukongDdr3))
-    assert(!flag(JopConfig.wukongSdram))
-    assert(!flag(JopConfig.ep4cgx150BramSmp(2)), "ep4cgx150BramSmp 2")
+    assert(!flag(jop.config.Presets("ae115fbDdr2")))
+    assert(!flag(jop.config.Presets("wukongDdr3")))
+    assert(!flag(jop.config.Presets("wukongSdram")))
+    assert(!flag(jop.config.Presets("ep4cgx150BramSmp", "cores=2", "mhz=50")), "ep4cgx150BramSmp 2")
   }
 }

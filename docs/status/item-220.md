@@ -684,3 +684,65 @@ build knows is `presets/<name>.toml`: 56 files.
 **Left in 3.2.4:** the Scala definitions go, with their direct users moved
 to the resolver: tests, sims and the utilization sweeps. The converter and
 the oracle comparisons go with them.
+
+### Step 3.2.4, last part: the Scala presets go (2026-12-25)
+
+The presets are data files only, as the owner chose.
+
+**What changed:**
+- **The resolver moved to `jop.config.Presets`** (`resolve`).
+  `JopTopVerilog.resolvePreset` delegates, and `Presets("name", "cores=4",
+  ...)` is the short form. An unknown preset is refused, naming the files.
+- **The 57 Scala preset definitions left `JopConfig.scala`,** 1,499 lines.
+  What stays:
+  - the PLL builders that tests and sims use;
+  - the four configurations that are not presets (`simulation`,
+    `auMinimal`, `wukongDual`, `wukongBramFull`, the last now built on
+    `Presets("wukongFull")`);
+  - the two helpers `DeviceNameTest` holds.
+
+  Three helpers only the presets used went: `wukongDualIndependentMig`,
+  `sdram80Pll`, `withoutEth`. A check of every definition before against
+  after found nothing else gone. The deletion first took the two
+  `private[config]` helpers, whose modifier its pattern did not know; they
+  are restored.
+- **About 300 calls in 44 files moved to `Presets(name, switches)`.**
+  - A script translated each call by its function's own defaults, not its
+    preset's: `ep4cgx150BramSmp(2)` meant 50 MHz, its preset 60.
+  - Before any definition went, a one-off test proved each of the 76
+    distinct literal translations gave its call's configuration as built,
+    equal and printing the same.
+  - The few with variable arguments (`cores=${cpuCnt}`) take the same
+    mapping.
+- **Tests that found presets by reflecting on `JopConfig`'s members** (10
+  suites) read `AllConfigs`: the preset files, then the Scala
+  configurations.
+- **Retired, their record kept in the tests' comments:**
+  - `PresetFilesTest`'s comparison of each file with its Scala definition
+    (all 56 equal as built);
+  - `PresetSwitchesTest`'s comparison with the Scala functions (75 points,
+    from the Scala presets and then from the files);
+  - the converter.
+
+  A new guard: `JopConfig` defines no member named like a preset.
+- **Docs that put the presets in `JopConfig.scala` point at `presets/`:**
+  the programmer's guide, three peripheral pages, the EP4CGX150 board
+  page, measurement-presets, and three architecture pages.
+
+**Held identical**, with the Scala presets gone:
+- against the capture taken before step 3.1 (611e8900): the normalised RTL
+  of all 63 tops and the generated sources of 63 designs;
+- the 130 snapshot tests; the `jop.config` suites (673).
+
+**CI's jobs, run locally:**
+- build-microcode, simulation-tests (42 + 1,377), check-build-guards, and
+  readme-walkthrough;
+- the four JVM-suite sims, `JopJvmTestsBramSim` on its translated preset
+  among them;
+- the three card-table groups, with the six JopSim/RTL differentials.
+
+All passed. `make cold-check` was clean: 13 flows in 4m0s.
+
+**Step 3.2 is done:** the presets are data files, `presets/`, and nothing
+else defines one. The owner has asked that the files be grouped by assembly,
+names staying flat; that comes next, as its own change.
