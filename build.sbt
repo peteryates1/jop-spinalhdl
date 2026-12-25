@@ -28,6 +28,10 @@ lazy val hardware = (project in file("hardware"))
     scalaVersion := scala213,
     libraryDependencies ++= Seq(
       "com.github.spinalhdl" %% "spinalhdl-core" % spinalVersion,
+      // spinal.lib for the binding's tri-state ports (hw.binding.Request:
+      // TriState, TriStateArray; status item 216). Still SpinalHDL only: no
+      // JOP type compiles here.
+      "com.github.spinalhdl" %% "spinalhdl-lib" % spinalVersion,
       compilerPlugin("com.github.spinalhdl" %% "spinalhdl-idsl-plugin" % spinalVersion),
       "org.scalatest" %% "scalatest" % "3.2.17" % Test
     ),

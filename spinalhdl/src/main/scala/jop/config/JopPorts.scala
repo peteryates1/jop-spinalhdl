@@ -6,6 +6,7 @@
 package jop.config
 
 import hw.binding.{PortDir, PortRequest}
+import spinal.lib.memory.sdram.SdramLayout
 
 /**
  * JOP's naming policy: the top-level ports JOP's tops make for a board
@@ -42,6 +43,26 @@ object JopPorts {
     * is the assembly's LED count (`SystemAssembly.ledCount`), and the board
     * must offer led0 to led<n-1>. */
   def leds(count: Int): PortRequest = PortRequest.bus("led", PortDir.Out, (0 until count).map(i => s"led$i"))
+
+  /** The SDR SDRAM's clock output: the chip's CLK, on `sdram_clk`. */
+  val sdramClock: PortRequest = PortRequest.bool("CLK", "sdram_clk", PortDir.Out)
+
+  /** The SDR SDRAM's ports: spinal.lib's SdramInterface, field by field in
+    * its own order, each named `sdram_<field>` and carried on the chip's
+    * signals (A<i>, BA<i>, DQ<i>, DQM<i>, CAS_n, CKE, CS_n, RAS_n, WE_n). The
+    * widths are the layout's: a 16-bit chip has DQ0-DQ15 and DQM0-DQM1.
+    * JopTop names its SdramInterface by these (`Request.adopt`). */
+  def sdram(layout: SdramLayout): Seq[(String, PortRequest)] = {
+    def bus(field: String, dir: PortDir, prefix: String, n: Int) =
+      field -> PortRequest.bus(s"sdram_$field", dir, (0 until n).map(i => s"$prefix$i"))
+    def one(field: String, signal: String) = field -> PortRequest.bool(signal, s"sdram_$field", PortDir.Out)
+    Seq(
+      bus("ADDR", PortDir.Out, "A", layout.chipAddressWidth),
+      bus("BA", PortDir.Out, "BA", layout.bankWidth),
+      bus("DQ", PortDir.InOut, "DQ", layout.dataWidth),
+      bus("DQM", PortDir.Out, "DQM", layout.bytePerWord),
+      one("CASn", "CAS_n"), one("CKE", "CKE"), one("CSn", "CS_n"), one("RASn", "RAS_n"), one("WEn", "WE_n"))
+  }
 
   /** The requests for a device, if its type is requested this way; None for
     * the types that still name their ports in DeviceType.verilogPins. */

@@ -141,9 +141,11 @@ case class JopTop(
     // LEDs: the `led` bus JopPorts.leds asks of the board's LEDs.
     val led = Request.makeBits(JopPorts.leds(ledCount))
 
-    // SDR SDRAM (conditional)
-    val sdram_clk = anySdr generate (out Bool())
-    val sdram = anySdr generate master(SdramInterface(sdrLayoutForIo))
+    // SDR SDRAM (conditional): the memory clock, and spinal.lib's
+    // SdramInterface named by the requests the constraints bind
+    // (JopPorts.sdram; status item 216, step 3).
+    val sdram_clk = anySdr generate Request.make(Seq(JopPorts.sdramClock))("CLK")
+    val sdram = anySdr generate Request.adopt(master(SdramInterface(sdrLayoutForIo)), JopPorts.sdram(sdrLayoutForIo))
 
     // DDR3 (conditional — Au V2 has CS pin, Wukong does not)
     val ddr3HasCs = anyDdr3 && board.ddr3HasCs

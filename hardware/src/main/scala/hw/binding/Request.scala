@@ -7,12 +7,16 @@ package hw.binding
 
 import hw.SystemAssembly
 import spinal.core._
+import spinal.lib.io.{TriState, TriStateArray}
+import spinal.lib.master
 
-/** A top-level port's direction, from the FPGA's side. */
+/** A top-level port's direction, from the FPGA's side. An InOut port is made
+  * as a tri-state, which the top's InOutWrapper turns into an inout. */
 sealed trait PortDir
 object PortDir {
   case object In extends PortDir
   case object Out extends PortDir
+  case object InOut extends PortDir
 }
 
 /**
@@ -79,15 +83,23 @@ object Request {
    *
    * A request the board cannot meet is refused, not dropped. A port bit
    * without a pin is left for the tool to place, and the constraints would
-   * say nothing about it.
+   * say nothing about it. The one exception is a bit the board PARKS
+   * (`parked`, port bit -> pin; Board.parkedPins): a port the design has
+   * but the board does not wire, bound to a free ball as kind Parked.
    */
-  def bind(assembly: SystemAssembly, resource: Resource, requests: Seq[PortRequest], kind: PinKind): Seq[PinBinding] =
+  def bind(assembly: SystemAssembly, resource: Resource, requests: Seq[PortRequest], kind: PinKind,
+           parked: Map[String, String] = Map.empty): Seq[PinBinding] =
     for (r <- requests; (bit, signal) <- r.bits) yield {
-      val ref = resource.mapping.getOrElse(signal, throw new IllegalArgumentException(
-        s"${assembly.name}: ${resource.name} wires no $signal, the signal port $bit carries"))
-      val ball = assembly.resolvePin(ref).getOrElse(throw new IllegalArgumentException(
-        s"${assembly.name}: ${resource.name}'s $signal is on $ref, which reaches no FPGA ball"))
-      PinBinding(bit, ball, kind)
+      def ballOf(ref: String, what: String) = assembly.resolvePin(ref).getOrElse(throw new IllegalArgumentException(
+        s"${assembly.name}: $what is on $ref, which reaches no FPGA ball"))
+      resource.mapping.get(signal) match {
+        case Some(ref) => PinBinding(bit, ballOf(ref, s"${resource.name}'s $signal"), kind)
+        case None => parked.get(bit) match {
+          case Some(ref) => PinBinding(bit, ballOf(ref, s"parked port $bit"), PinKind.Parked)
+          case None => throw new IllegalArgumentException(
+            s"${assembly.name}: ${resource.name} wires no $signal, the signal port $bit carries")
+        }
+      }
     }
 
   /** `bind` on the board device `part`. */
@@ -103,16 +115,49 @@ object Request {
   def make(requests: Seq[PortRequest]): Ports =
     new Ports(requests.map { r =>
       val port: Data = (r.dir, r.bus) match {
-        case (PortDir.In, false)  => in(Bool())
-        case (PortDir.Out, false) => out(Bool())
-        case (PortDir.In, true)   => in(Bits(r.width bits))
-        case (PortDir.Out, true)  => out(Bits(r.width bits))
+        case (PortDir.In, false)    => in(Bool())
+        case (PortDir.Out, false)   => out(Bool())
+        case (PortDir.InOut, false) => master(TriState(Bool()))
+        case (PortDir.In, true)     => in(Bits(r.width bits))
+        case (PortDir.Out, true)    => out(Bits(r.width bits))
+        case (PortDir.InOut, true)  => master(TriState(Bits(r.width bits)))
       }
       r -> port.setName(r.port)
     })
 
   /** One bus, made as `make` makes it. */
   def makeBits(r: PortRequest): Bits = make(Seq(r)).bits(r.port)
+
+  /**
+   * Name the ports of `bundle` -- an interface a library defines, which its
+   * users connect to as one (spinal.lib's SdramInterface) -- as the requests
+   * say. Each (field, request) names the bundle's element `field`.
+   *
+   * The bundle keeps its own structure, so the requests must describe it.
+   * Each element's direction, width and shape (Bool, Bits or tri-state) must
+   * be its request's, and every element must have one; anything else is
+   * refused. Call it where the bundle is declared, in its direction.
+   */
+  def adopt[T <: Bundle](bundle: T, fields: Seq[(String, PortRequest)]): T = {
+    val elements = bundle.elements.toMap
+    val unnamed = elements.keySet -- fields.map(_._1)
+    require(unnamed.isEmpty, s"${bundle.getClass.getSimpleName}: no request names ${unnamed.toSeq.sorted.mkString(", ")}")
+    for ((field, r) <- fields) {
+      val d = elements.getOrElse(field, throw new IllegalArgumentException(
+        s"${bundle.getClass.getSimpleName} has no field $field for ${r.port}"))
+      val (dir, width, bus) = d match {
+        case t: TriState[_]   => (PortDir.InOut, widthOf(t.write), t.write.isInstanceOf[BitVector])
+        case t: TriStateArray => (PortDir.InOut, t.width, true)
+        case b: BaseType      => (if (b.isInput) PortDir.In else PortDir.Out, widthOf(b), b.isInstanceOf[BitVector])
+        case other => throw new IllegalArgumentException(s"$field: a ${other.getClass.getSimpleName} is no port a request describes")
+      }
+      require(dir == r.dir && width == r.width && bus == r.bus,
+        s"${r.port}: the bundle's $field is ${if (bus) s"a $width-bit bus" else "one bit"} $dir, " +
+          s"the request ${if (r.bus) s"a ${r.width}-bit bus" else "one bit"} ${r.dir}")
+      d.setName(r.port)
+    }
+    bundle
+  }
 }
 
 /**
@@ -131,4 +176,7 @@ final class Ports private[binding] (made: Seq[(PortRequest, Data)]) {
   def bits(port: String): Bits =
     made.collectFirst { case (r, b: Bits) if r.port == port => b }.getOrElse(
       throw new NoSuchElementException(s"no bus port $port was requested; requested: ${made.map(_._1.port).mkString(", ")}"))
+
+  /** Every port, by its name: for a top that wires ports by name. */
+  def byPort: Map[String, Data] = made.map { case (r, d) => r.port -> d }.toMap
 }
