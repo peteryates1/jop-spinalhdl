@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150HwFloat -- from JopConfig.ep4cgx150HwFloat:
+# EP4CGX150 + daughter board — hardware float (FloatComputeUnit)
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "hwfloat"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw", float = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

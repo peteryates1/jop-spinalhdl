@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150DbFull -- from JopConfig.ep4cgx150DbFull:
+# EP4CGX150 + DB_FPGA V4 with the daughter board's peripherals: Ethernet,
+# SD card and VGA.
+#
+# ETHERNET IS 100 Mb/s MII, NOT GIGABIT. At 1 Gb/s this module's RX_CLK
+# (ball B10, an ordinary pin no PLL can take) picks up an extra edge whenever
+# six or more RXD lines rise together, and that byte arrives twice: on this
+# board 3.75 % of 98-byte pings failed CRC, the router's DHCP offer about 70 %,
+# and random payloads mostly vanished. MII switches at most four lines. Status
+# item 166; `ep4cgx150DbV5Eth` keeps GMII to reproduce it.
+#
+# RESTORES A CAPABILITY THAT WAS LOST, NOT A NEW ONE. This board ran a
+# poll-based TCP/IP stack over an RTL8211EG at 1 Gbps -- ARP, DHCP, TCP, an
+# HTTP server -- documented in docs/peripherals/networking.md. The RTL came
+# from `JopDbFpgaTopVerilog`, an object inside the 920-line hand-written
+# JopSdramTop.scala, configured by `IoConfig.qmtechDbFpga`:
+#
+#   hasEth = true, ethGmii = true, hasSdNative = true, hasVgaText = true
+#
+# Commit 7258661 deleted that top in the move to declarative presets, and
+# 8641942 repointed `make generate-dbfpga` at `ep4cgx150Serial` -- which
+# declares none of those devices. Nothing replaced it, so jop_dbfpga.qsf has
+# been assigning 95 pins to a 45-port design ever since. See item 66.
+#
+# ONLY WHAT BOTH DB BOARDS CARRY. V4 and V5 share Ethernet, SD, VGA, J10, J11
+# and JP1; V4 adds a 7-segment display, LEDs and switches, V5 drops those and
+# adds an RP2040 for JTAG and UART. This preset takes the common set, which is
+# exactly what the working configuration used -- no 7-segment, no DIP
+# switches. The UART is the one board-specific part, and `devicePart` already
+# carries it: CP2102N here, RP2040 on the V5 (see `xc7a100tDbFull`).
+#
+# DIFFERS FROM THE ORIGINAL IN ONE KNOWN WAY, ON PURPOSE: `useStackCache` was
+# true in JopDbFpgaTopVerilog and is off here (status item 67, closed
+# 2026-12-19). Turned on, this preset ran DoAll, DeepAll and the TCP/IP stack
+# on the board, but the cache cost 3.3 k LE and the 80 MHz margin: 2 of 5
+# fitter seeds failed setup (worst -0.049 ns; seed 1 +0.051, against +0.450
+# without it). A preset may still ask for it (`useStackCache` plus an
+# 8192-word spill region); this one does not.
+#
+# NO burstLen OR SPILL REGION here (status item 130): one SDR core
+# gets no burst, and with no stack cache (item 67) there is nothing
+# to spill. Both are the build's to derive; `PresetIsBuiltTest`
+# fails a preset that sets one to anything else.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { idiv = "hw", irem = "hw", imul = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+phyDataWidth = 4
+
+[systems.devices.vgaText]
+type = "vgatext"
+part = "VGA"
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+  { role = "Vga", mhz = 25 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

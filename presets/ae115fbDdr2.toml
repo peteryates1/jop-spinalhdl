@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ae115fbDdr2 -- from JopConfig.ae115fbDdr2:
+# A-E115FB — EP4CE115 + 1 GB DDR2 SODIMM, serial boot.
+#
+# clkFreq is 75 MHz because the core runs in the controller's `phy_clk`
+# domain. The IP is generated at a 150 MHz memory clock, half-rate, so
+# phy_clk = 75 MHz. It was originally 166/83 MHz, but LruCacheCore could not
+# close timing at 83 MHz on this -7 part (-1.053 ns, on
+# pendingIndex -> compVictimIsDirty), and lowering the memory clock fixes
+# every path at once. DDR2 bandwidth is not the constraint — the exerciser
+# measured 1.2 GB/s and was command-rate limited, not clock limited. The
+# 25 MHz board oscillator only feeds the controller's PLL reference.
+#
+# addressWidth/mainMemSize are overridden from the memory device by JopTop, so
+# this picks up 1 GB (addressWidth 30) automatically. That path was
+# parameterised in Stage 1 but has never run on hardware before this board.
+#
+# The UART is the board's own CH340 (FPGA TX H5 / RX N1), not a Pico bridge.
+#
+# The DDR2 controller's PLL takes the 25 MHz clock: its MegaWizard
+# variation is built for it (ip-src/ddr2_64bit.params.tsv), and so is pll_125.
+# cardTableBudgetBytes 64 KB, not the 16 KB the other boards use.
+# cardShift is derived as the smallest shift that fits the budget, so on
+# a 1 GB heap 16 KB gives 2048-word (8 KB) cards — four times coarser
+# than the XC7A100T gets from the same budget over 256 MB. A dirty card
+# costs a scan of every word it covers, which made the card scan 5.1 ms
+# of a 17.3 ms minor pause here against 1.5 ms on the XC7A100T. 64 KB
+# buys 512-word cards, matching that board's granularity, for ~10% more
+# of the EP4CE115's BRAM.
+# 1 Mbaud, not the 2 Mbaud default. UartCtrl divides by baud x 5 samples,
+# 2 Mbaud since 2026-08-18, and this board is WHY the baud generator was
+# made fractional. It used to read: "at 75 MHz a 2 Mbaud divider is
+# 7.5 -> 7, i.e. 2.143 Mbaud: +7% and far outside UART tolerance. 75 MHz
+# divides EXACTLY into 1 M (divider 15), 1.5 M (10) and 3 M (5) — 2 M is
+# the one standard rate it cannot reach." That was true of an INTEGER
+# divider. jop.io.UartBaudTick accumulates a fractional phase instead, so
+# 75 MHz reaches 2 Mbaud to within 0.0006 % and the restriction is gone.
+# Brought up at 115200, then 1 M (4.0 s -> 0.5 s for a 44 KB download),
+# now 2 M. The hosts read the rate from the build's summary
+# (fpga/scripts/summary_baud, items 125/126), so they follow this line;
+# a bitstream older than that date still needs 1000000, passed by hand.
+# 1 M again since 2026-12-19: the CH340 garbles at 2 M (1,172 errors
+# per million at full line rate, item 210) -- ConsoleRate's default
+# for the part, so no rate is named here.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "a-e115fb"
+clockName = "CLK25M"
+
+[[systems]]
+name = "main"
+memory = "ddr2"
+bootMode = "Serial"
+clkFreq = "75 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 65536
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340"

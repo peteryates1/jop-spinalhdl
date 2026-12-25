@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150HwMath -- from JopConfig.ep4cgx150HwMath:
+# EP4CGX150 + daughter board — the FULL integer group in hardware.
+#
+# The `int` group is exactly `imul`, `idiv`, `irem`. `ep4cgx150Serial` already
+# puts `idiv` and `irem` on the ICU, so the one this adds is **`imul`**, which
+# otherwise runs as a microcode shift-add of about 35 cycles against roughly
+# 22 on the compute unit and 2 on a DSP block.
+#
+# IT USED TO SET `idiv`/`irem` AND NOTHING ELSE, which is what the base had
+# already acquired -- so it generated Verilog byte-identical to
+# `ep4cgx150Serial` (11,112 LE either way) while its name, two doc tables and
+# a passing test all described a distinct configuration. The test asserted
+# only that the preset "has IntegerComputeUnit", which the BASE satisfies, so
+# nothing caught it. A preset that selects nothing new gives no coverage
+# while reading as a second configuration -- the mirror of the fallback-
+# coverage problem, where an implementation no preset selects gets none.
+# See status item 75.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "hwmath"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+bytecodes = { int = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

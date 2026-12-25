@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ae115fbDdr2Eth -- from JopConfig.ae115fbDdr2Eth:
+# A-E115FB + the bottom board's Ethernet: `ae115fbDdr2` plus a Marvell
+# 88E1111 on GMII at 1 Gb/s, transmitting on `pll_125` (25 MHz to 125 MHz).
+# The connector carries no RX_ER or TX_ER (`noErPins`). RX_CLK is on an
+# ordinary pin, as on the EP4CGX150 whose 1 Gb/s receive picks up extra
+# clock edges (status item 166), so this carries the MAC's RX capture
+# (`rxCapture`, read with `EthCapDiag`) to see whether this board does too.
+# The board's TX_CLK is wired, so MII at 100 Mb/s remains open.
+#
+# Only the GMII transmit clock's PLL: the DDR2 PHY makes the system clock.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "a-e115fb"
+clockName = "CLK25M"
+
+[[systems]]
+name = "main"
+memory = "ddr2"
+bootMode = "Serial"
+clkFreq = "75 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 65536
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "88E1111"
+gmii = true
+phyDataWidth = 8
+noErPins = true
+rxCapture = true
+
+[[systems.plls]]
+reference = "CLK25M"
+outputs = [
+  { role = "Eth", mhz = 125 },
+]
+module = "pll_125"
+instance = "ethPll"

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150Bram -- from JopConfig.ep4cgx150Bram:
+# EP4CGX150 -- BRAM main memory (512KB), no serial download.
+#
+# 60 MHz, NOT the 80 the SDRAM presets use, because the BRAM read-data path
+# will not close at 80 on this device. From an M9K address register inside
+# `BmbOnChipRam`, through the memory's clock-to-out, through the read mux
+# across the block array, through the BMB response fabric and into
+# `BmbMemoryController.rdDataReg` -- and onward to the UART FIFO -- is ONE
+# combinational cycle, measured at 15.1 ns for a 32-block array and 16.3 ns
+# for the 126 blocks this 512KB preset needs, against a 12.5 ns period.
+# `ep4cgx150Serial` closes at +0.626 ns on the same device at the same 80 MHz
+# because `BmbSdramCtrl32` REGISTERS read data and breaks the path.
+#
+# These presets were at 80 (and 100 before that) since March and never closed
+# timing; nothing looked, because the board appeared to work. It appeared to
+# work because `dram_pll.vhd` used to be hardwired to 60 regardless of what
+# the preset declared, so the silicon ran at 60 while the .sdc claimed 80.
+# The PLL has been built from the preset since (DramPllGen, then the design's
+# own definition), so the declared frequency is the real one and the
+# violation became real with it.
+#
+# NOTE the array-size term is secondary: 32 blocks is already 15.1 ns. Making
+# the memory smaller does not fix this, and lowering the clock is not a
+# workaround for a marginal path -- the path is 2.5 ns over at its best.
+#
+# 50, not the 60 the 128KB BRAM presets use. 512KB is 126 M9K blocks
+# against their 32, and the read mux across the array adds ~1.2 ns: this
+# preset still missed by 0.431 ns at 60 when the others had cleared it.
+# LPM microcode memories, the family's style. This said
+# `memoryStyle = Some(MemoryStyle.Generic)` from March, and every build
+# since 2026-08-24 was LPM regardless: the board flow's MifPathOverride
+# replaced the style on any Altera family. The preset now says what is
+# built (status item 124).
+# The card table: generational GC, as on ep4cgx150Serial (status item 3).
+# The budget is a ceiling: the table is one bit per card at the 4-word
+# floor, so 4 KB of it covers these 512 KB.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "bram"
+memory = "bram"
+bootMode = "Simulation"
+clkFreq = "50 MHz"
+
+[systems.coreConfig.memConfig]
+mainMemSize = 524288
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 50 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

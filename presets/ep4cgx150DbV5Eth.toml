@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150DbV5Eth -- from JopConfig.ep4cgx150DbV5Eth:
+# EP4CGX150 core on DB_FPGA V5 -- `ep4cgx150DbFull` with only what the V5
+# forces changed: the console is the RP2040's UART0, and the SD socket's
+# card-detect is not routed (item 151) -- and Ethernet at 1 Gb/s, GMII, which
+# the V4 preset gave up. The module-swap half of status item 166: the V5
+# carries the same RTL8211EG on the same J3 pins as the V4, so it reproduces
+# the fault on the other board. It also carries the MAC's RX capture
+# (`rxCapture`, four M9Ks), the logic analyser that item 166's lost frames
+# are read with: `EthCapDiag`.
+#
+# GMII transmits on its own 125 MHz PLL.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v5"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { idiv = "hw", irem = "hw", imul = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "RP2040"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+gmii = true
+phyDataWidth = 8
+rxCapture = true
+
+[systems.devices.vgaText]
+type = "vgatext"
+part = "VGA"
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+noCardDetect = true
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+  { role = "Vga", mhz = 25 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "Eth", mhz = 125 },
+]
+module = "pll_125"
+instance = "ethPll"

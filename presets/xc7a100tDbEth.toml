@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# xc7a100tDbEth -- from JopConfig.xc7a100tDbEth:
+# XC7A100T + DB_FPGA V5 — `xc7a100tDbSerial` plus GMII Ethernet, nothing else.
+#
+# The board-swap comparison for status item 166: DB_FPGA V4 and V5 carry the
+# same RTL8211EG on the same J3 pins, so this and `ep4cgx150DbFull` differ in
+# the core module, not the PHY wiring. Built on the hardware-validated serial
+# preset rather than `xc7a100tDbFull`, which did not elaborate until the
+# designs defined their PLLs: its VGA needed a pixel clock the hand-made
+# clock wizard did not have.
+#
+# The DB_FPGA routes RX_CLK to J3:37 -- L5 on this core board, not a
+# clock-capable pin, so the clock takes a general route to its BUFG;
+# XdcGenerator derives the waiver from the pin (status item 208). On
+# the EP4CGX150 the same J3 pin is B10, also an ordinary I/O -- and
+# there it picks up extra edges (status item 166).
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-xc7a100t-db-v5"
+
+[[systems]]
+name = "main"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "RP2040"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+gmii = true
+phyDataWidth = 8
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+  { role = "Eth", mhz = 125 },
+]
+module = "ddr3_clk"
+instance = "pll"

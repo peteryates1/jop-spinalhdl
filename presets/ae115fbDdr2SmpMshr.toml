@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ae115fbDdr2SmpMshr -- from JopConfig.ae115fbDdr2SmpMshr:
+# A-E115FB DDR2 SMP with a NON-BLOCKING L2 — `mshr` misses in flight.
+#
+# The measurement vehicle for docs/architecture/nonblocking-cache-mshr-plan.md.
+# `ae115fbDdr2Smp` above is the blocking baseline that measured the 1.81x
+# eight-core ceiling; this is the same system with `l2MshrCount` raised, so
+# the pair differ in exactly the thing under test. Run `JbeScale` on both.
+#
+# Two cautions before reading a number off this. The MSHR file adds logic to
+# the cmdFifo command path, which is already where the 4- and 8-core
+# critical paths terminate, so check WNS on the first fit rather than at the
+# end. And the board cannot give a timing-clean 8-core build at any legal
+# DDR2 clock regardless — JbeScale's CHECK makes a corner-violating
+# bitstream acceptable for measurement, but not shippable.
+#
+# From its case in JopTopVerilog.resolveBase:
+# e.g. "ae115fbDdr2SmpMshr cores=8 mshrs=4"
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "a-e115fb"
+clockName = "CLK25M"
+
+[[systems]]
+name = "ddr2smp-mshr"
+memory = "ddr2"
+bootMode = "Serial"
+clkFreq = "75 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 65536
+l2MshrCount = 4
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340"

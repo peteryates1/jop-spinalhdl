@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# xc7a100tDbSmp -- from JopConfig.xc7a100tDbSmp:
+# XC7A100T + DB_FPGA V5 — DDR3 SMP
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-xc7a100t-db-v5"
+
+[[systems]]
+name = "smp"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "RP2040"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "pll"

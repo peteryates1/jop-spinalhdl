@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150BramSmp -- from JopConfig.ep4cgx150BramSmp:
+# EP4CGX150 — BRAM, serial download, N cores. THE SIM/HARDWARE BRIDGE.
+#
+# At 4 cores SmpGcTest passed in simulation on BOTH memory models (BRAM and
+# the SDRAM model) but STALLED on the board, with one core starving
+# deterministically. **That no longer reproduces** (2026-08-26): SmpGcTest
+# prints `SMPGC OK` with all 4 cores at 50 MHz. It was fixed somewhere
+# between, and which fix is NOT established -- do not assume this preset is
+# still demonstrating the original defect. Timing closure was tested as the
+# explanation and REFUTED: the violated 60 MHz build passes too. Every other variable has been matched — core count, lock
+# (Ihlu), GC mode, even the layout (cardShift 4, nurseryBase 1902394) — so the
+# remaining difference is silicon itself. This build keeps Quartus synthesis
+# and the real device while removing the SDRAM controller and the physical
+# memory from the equation, which bisects "silicon" from "the SDRAM path".
+#
+# 50 MHz by default. The single-core BRAM presets close at 60, but 4 cores do
+# not: the critical path reverses direction, running from core 3's
+# `BmbMemoryController.addrReg` INTO the shared `BmbOnChipRam` port-A address
+# and write-enable registers -- four cores arbitrating for one on-chip
+# memory, rather than the read-data path out of it that limits the
+# single-core builds (see ep4cgx150Bram). 4 cores measured -0.629 ns at 60
+# and +1.906 ns at 50.
+#
+# This note used to justify the 60 differently: that `dram_pll.vhd` was
+# hardwired to 60 and the preset frequency "only feeds the SDC constraint and
+# the UART divider". That was true, and it is why three BRAM presets sat
+# violated at 80 for months without anyone noticing -- the declared frequency
+# was understood to be decorative. The PLL is built from the preset now
+# (the design's own definition, status item 173), so it is not.
+#
+# hasCardTable is required or IO_CARD_SHIFT reads 0, GC.init falls back to the
+# classic collector, and the run exercises nothing generational.
+#
+# From its case in JopTopVerilog.resolveBase:
+# A preset's arguments are named switches (status item 220, step 3.2.1;
+# PresetSwitches): each preset here is its one configuration, and
+# `cores=`, `mhz=`, `mig=`, `mshrs=`, `mem=` and `cmpsync` vary it.
+# ep4cgx150Smp: mhz= drives the generated PLL -- see the note on
+# JopConfig.ep4cgx150Smp; 4 cores needs 65, 1-2 run at 80.
+# ep4cgx150BramSmp -- the sim/hardware bridge, see the note on
+# JopConfig.ep4cgx150BramSmp -- at 60 MHz, its base's clock.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "bram-smp"
+memory = "bram"
+bootMode = "Serial"
+clkFreq = "60 MHz"
+cpuCnt = 4
+
+[systems.coreConfig.memConfig]
+mainMemSize = 131072
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 60 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

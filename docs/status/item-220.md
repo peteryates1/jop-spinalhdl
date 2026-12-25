@@ -653,3 +653,15 @@ Colorlight (7).
   `colorlightDbI9PlusSdram mhz=50..75`).
 - Held identical: the normalised RTL of all 63 tops, the generated sources
   of 63 designs, and the 130 snapshot tests.
+
+### Step 3.2.4, batch 2: EP4CGX150, A-E115FB, XC7A100T (2026-12-25)
+
+Twenty-four presets are data files now: the EP4CGX150 family with `minimum`
+(15), the A-E115FB (4) and the XC7A100T with the DB_FPGA (5). Their cases
+left `resolveBase`.
+- The case-moving script first matched `ep4cgx150BramGc` twice. The second
+  match was `appImage`, which picks the app a preset embeds and stays. The
+  script now looks only in `resolveBase`, and it writes nothing until every
+  name is found, so the failed run had changed nothing.
+- Held identical: the normalised RTL of all 63 tops, the generated sources
+  of 63 designs, and the 130 snapshot tests.

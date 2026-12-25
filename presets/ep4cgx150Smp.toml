@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150Smp -- from JopConfig.ep4cgx150Smp:
+# clkMhz IS the frequency: the system takes it with its PLL (`atClock`), and
+# the ALTPLL builder writes that PLL (multiply/divide reduced against the 50
+# MHz input), so the PLL cannot disagree with the preset any more -- a system
+# whose PLL does not make its clock is refused. `JopTopVerilog` also reports
+# the baud the board will actually manage, and warns when it is not exact.
+#
+# It used to be the other way round, and the comment here said "clkMhz must
+# match dram_pll.vhd". Nothing cross-checked them, the PLL decided the real
+# frequency, and a mismatch surfaced as "FPGA not responding" rather than a
+# build error. That cost time on the 4-, 8- and 12-core bring-ups.
+#
+# 80 MHz is right for 1-2 cores (PLL 8/5, the checked-in default). At 4 cores
+# the BMB arbiter misses it badly — -2.399 ns setup, worst path
+# cores_1|zeroCur -> arbiter -> cores_3|bcFillAddr, with NO CardTable nodes on
+# it, so this is arbiter scaling and not the card-table work.
+#
+# Measured on EP4CGX150, 4 cores: 65 MHz still misses (-0.070), 60 MHz closes
+# (+0.302 setup / +0.321 hold). 60 also divides cleanly — exact microsecond
+# prescaler (59) and an exact 2 Mbaud UART divider (30), where 65 would have
+# given 32.5 and ~1.5% baud error.
+#
+# The PLL follows automatically now — `ep4cgx150Smp 4 60` emits a 6/5 PLL.
+# Known-good points: 4 cores 60 MHz, 8 cores 50 MHz, 12 cores 36 MHz (and at
+# 36 the UART drops to 1.8 Mbaud, which the generator warns about).
+# useCmpSync swaps IHLU (per-object locking) for the single global lock. It
+# exists to bisect the >2-core generational deadlock (item 1): IHLU's drain
+# exempts lock owners from gcHalt, so if 4 cores run with CmpSync and hang
+# with IHLU, the fault is in that exemption rather than in gcHalt itself.
+#
+# Leaves useCmpSync at its default (false), so JopCluster instantiates Ihlu
+# — per-object hardware locking. That is the point of SMP: CmpSync is a
+# single global lock, so two threads locking DIFFERENT objects still
+# serialise on it.
+#
+# Ihlu previously missed 100 MHz here by 1.282 ns, owning the four worst
+# paths in the design, because its queue RAM address was computed from the
+# combinational CAM result inside one cycle. That is fixed in Ihlu.scala by
+# moving the address into the already-idle RAM_DELAY state and driving it
+# from the registered index — no extra cycles. Set useCmpSync = true if you
+# want the simpler global lock.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "smp"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

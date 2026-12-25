@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# xc7a100tDbFull -- from JopConfig.xc7a100tDbFull:
+# XC7A100T + DB_FPGA V5 — DDR3, full I/O (Ethernet + VGA + SD).
+#
+# Ethernet is MII at 100 Mb/s (status item 170, owner's decision
+# 2026-12-12): at 1 Gb/s this board's PHY drops its link whenever many RXD
+# lines switch at once. `xc7a100tDbEth` keeps GMII to reproduce it.
+#
+# The VGA's 25 MHz pixel clock too, which the hand-made clock wizard
+# never had: this preset did not elaborate until 2026-11-02.
+# MII: both PHY clocks come from the PHY, so no 125 MHz transmit clock.
+# DB_FPGA V5 does not route the SD socket's card-detect switch:
+# V5 moved the console onto the pin V4 used for CD, so the port is
+# dropped and SdNative sees "card present". Item 151.
+# The card table xc7a100tDbSerial has: generational GC (status item 3).
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-xc7a100t-db-v5"
+
+[[systems]]
+name = "main"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { "*" = "hw" }
+
+[systems.coreConfig.memConfig]
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "RP2040"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+phyDataWidth = 4
+
+[systems.devices.vgaText]
+type = "vgatext"
+part = "VGA"
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+noCardDetect = true
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+  { role = "Vga", mhz = 25 },
+]
+module = "ddr3_clk"
+instance = "pll"

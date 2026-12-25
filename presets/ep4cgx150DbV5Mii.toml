@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150DbV5Mii -- from JopConfig.ep4cgx150DbV5Mii:
+# `ep4cgx150DbV5Eth` with Ethernet at 100 Mb/s: MII, four data lines at
+# 25 MHz, both clocks from the PHY. Status item 166: at 1 Gb/s this module's
+# RX_CLK (ball B10, an ordinary pin that no PLL can take) gets an extra edge
+# whenever six or more RXD lines rise together -- the RX capture showed the
+# byte arriving twice -- and MII never switches more than five. Keeps the RX
+# capture. ConstGenerator stops the PHY advertising 1000BASE-T.
+#
+# MII: the PHY drives TX_CLK, so not the GMII design's 125 MHz PLL.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v5"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "80 MHz"
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { idiv = "hw", irem = "hw", imul = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "RP2040"
+
+[systems.devices.eth]
+type = "ethernet"
+part = "RTL8211EG"
+phyDataWidth = 4
+rxCapture = true
+
+[systems.devices.vgaText]
+type = "vgatext"
+part = "VGA"
+
+[systems.devices.sdNative]
+type = "sdnative"
+part = "SD_CARD"
+noCardDetect = true
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 80 },
+  { role = "Sdram", mhz = 80, phasePs = -3000 },
+  { role = "Vga", mhz = 25 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"

@@ -91,27 +91,6 @@ object JopTopVerilog {
 
   private def resolveBase(name: String, presets: PresetFiles): JopConfig = name match {
     case "wukongAuMatch"       => JopConfig.wukongAuMatch
-    case "ep4cgx150Serial"     => JopConfig.ep4cgx150Serial
-    case "ep4cgx150Bram"       => JopConfig.ep4cgx150Bram
-    case "ep4cgx150BramGc"     => JopConfig.ep4cgx150BramGc
-    case "ep4cgx150BramSerial" => JopConfig.ep4cgx150BramSerial
-    case "ep4cgx150HwMath"     => JopConfig.ep4cgx150HwMath
-    case "ep4cgx150McFallback" => JopConfig.ep4cgx150McFallback
-    case "ep4cgx150DbFull"  => JopConfig.ep4cgx150DbFull
-    case "ep4cgx150DbV5Eth" => JopConfig.ep4cgx150DbV5Eth
-    case "ep4cgx150DbV5Mii" => JopConfig.ep4cgx150DbV5Mii
-    case "ep4cgx150DbVgaDma" => JopConfig.ep4cgx150DbVgaDma
-    case "ep4cgx150HwFloat"    => JopConfig.ep4cgx150HwFloat
-    // A preset's arguments are named switches (status item 220, step 3.2.1;
-    // PresetSwitches): each preset here is its one configuration, and
-    // `cores=`, `mhz=`, `mig=`, `mshrs=`, `mem=` and `cmpsync` vary it.
-    // ep4cgx150Smp: mhz= drives the generated PLL -- see the note on
-    // JopConfig.ep4cgx150Smp; 4 cores needs 65, 1-2 run at 80.
-    // ep4cgx150BramSmp -- the sim/hardware bridge, see the note on
-    // JopConfig.ep4cgx150BramSmp -- at 60 MHz, its base's clock.
-    case "ep4cgx150BramSmp" => JopConfig.ep4cgx150BramSmp(4, 60)
-    case "ep4cgx150NoCache" => JopConfig.ep4cgx150NoCache
-    case "ep4cgx150Smp" => JopConfig.ep4cgx150Smp(2, 80)
     // wukongSdram is a data file, presets/wukongSdram.toml (status item 220,
     // step 3.2.3); JopConfig.wukongSdram stays the base its SMP and SDR
     // variants are built from, and PresetFilesTest holds the two equal.
@@ -140,16 +119,6 @@ object JopTopVerilog {
     case "wukongDdr3DspMul" => JopConfig.wukongDdr3DspMul
     case "wukongDdr3Fcu"    => JopConfig.wukongDdr3Fcu
     case "wukongDdr3Lcu"    => JopConfig.wukongDdr3Lcu
-    case "ae115fbDdr2" => JopConfig.ae115fbDdr2
-    case "ae115fbDdr2Eth" => JopConfig.ae115fbDdr2Eth
-    case "ae115fbDdr2Smp"   => JopConfig.ae115fbDdr2Smp(2)
-    // e.g. "ae115fbDdr2SmpMshr cores=8 mshrs=4"
-    case "ae115fbDdr2SmpMshr" => JopConfig.ae115fbDdr2SmpMshr(2, 4)
-    case "xc7a100tDbSerial" => JopConfig.xc7a100tDbSerial
-    case "xc7a100tDbFull"   => JopConfig.xc7a100tDbFull
-    case "xc7a100tDbEth"    => JopConfig.xc7a100tDbEth
-    case "xc7a100tDbMii"    => JopConfig.xc7a100tDbMii
-    case "xc7a100tDbSmp"    => JopConfig.xc7a100tDbSmp(2)
     // These defaults must match sdrClkMhz in JopConfig AND CLKOUT1/CLKOUT2 in
     // create_sdram_clk_wiz_1.tcl. Nothing cross-checks the three, and a
     // mismatch is silent: the IP generates one frequency while the design is
@@ -161,7 +130,6 @@ object JopTopVerilog {
     // selectable.
     case "wukongDualIndependent" => JopConfig.wukongDualIndependentSmp(sdrClkMhz = 100, mig = MigProfile.Ddr3_400)
     case "wukongDualSmp"    => JopConfig.wukongDualIndependentSmp(2, sdrClkMhz = 100)
-    case "minimum"          => JopConfig.minimum
     case other =>
       throw new RuntimeException(s"Unknown preset: '$other'. Data files (${presets.dir}): " +
         s"${presets.names.mkString(", ")}. In Scala: " +

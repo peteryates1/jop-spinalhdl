@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ae115fbDdr2Smp -- from JopConfig.ae115fbDdr2Smp:
+# A-E115FB EP4CE115 + 1 GB DDR2 — SMP.
+#
+# The third memory architecture in the scaling study, and the one that
+# separates two explanations that the SDR-vs-DDR3 comparison confounds. The
+# DDR2 path shares `LruCacheCore` with DDR3 but replaces the whole backend
+# (`CacheToDdr2Adapter` + Altera half-rate ALTMEMPHY, 256-bit local
+# interface) where DDR3 uses `CacheToMigAdapter` + MIG. So if DDR2 also
+# stalls at ~1.75x on eight cores, the limit is the shared cache; if it
+# scales like SDR, the limit is specific to the MIG adapter.
+#
+# Scaling ratios are the comparable quantity here, not absolute rates: this
+# is a different fabric (Cyclone IV E) at a different clock (75 MHz) from
+# both Artix-7 boards, so n-core/1-core normalises away what per-MHz cannot.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "a-e115fb"
+clockName = "CLK25M"
+
+[[systems]]
+name = "ddr2smp"
+memory = "ddr2"
+bootMode = "Serial"
+clkFreq = "75 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 65536
+
+[systems.devices.uart]
+type = "uart"
+part = "CH340"

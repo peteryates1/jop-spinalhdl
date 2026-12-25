@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# ep4cgx150BramGc -- from JopConfig.ep4cgx150BramGc:
+# EP4CGX150 — pre-initialized BRAM (128KB) for GC testing.
+#
+# Restores the 60 MHz that ep4cgx150Bram gives up for its larger array: at
+# 128KB the mux is 31 blocks, and this closes at +0.745 ns. Overridden
+# explicitly rather than inherited, so shrinking the base's memory later
+# cannot silently reclock this one.
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, mhz=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-ep4cgx150-db-v4"
+
+[[systems]]
+name = "bram"
+memory = "bram"
+bootMode = "Simulation"
+clkFreq = "60 MHz"
+
+[systems.coreConfig.memConfig]
+mainMemSize = 131072
+hasCardTable = true
+cardTableBudgetBytes = 16384
+
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "System", mhz = 60 },
+]
+module = "ep4cgx150_pll"
+instance = "pll"
