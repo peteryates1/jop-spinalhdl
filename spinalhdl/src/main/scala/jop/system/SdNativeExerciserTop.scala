@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 import spinal.lib.io.{InOutWrapper, TriState}
@@ -38,16 +39,19 @@ case class SdNativeExerciserTop(
 ) extends Component {
 
   val io = new Bundle {
-    val clk_in  = in Bool()
-    val ser_txd = out Bool()
-    val led     = out Bits(2 bits)
-    val sd_clk  = out Bool()
-    val sd_cmd  = master(TriState(Bool))
-    val sd_dat_0 = master(TriState(Bool))
-    val sd_dat_1 = master(TriState(Bool))
-    val sd_dat_2 = master(TriState(Bool))
-    val sd_dat_3 = master(TriState(Bool))
-    val sd_cd   = in Bool()
+    // The ports SdNativeExerciserDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    val clk_in  = Request.makeBool(SdNativeExerciserDesign.clockRequest)
+    val ser_txd = Request.make(SdNativeExerciserDesign.deviceRequests("uart"))("TXD")
+    val led     = Request.makeBits(SdNativeExerciserDesign.ledRequest)
+    private val sd = Request.make(SdNativeExerciserDesign.deviceRequests("sd"))
+    val sd_clk  = sd("CLK")
+    val sd_cmd  = sd.triState("CMD")
+    val sd_dat_0 = sd.triState("DAT0")
+    val sd_dat_1 = sd.triState("DAT1")
+    val sd_dat_2 = sd.triState("DAT2")
+    val sd_dat_3 = sd.triState("DAT3")
+    val sd_cd   = sd("CD")
   }
 
   noIoPrefix()

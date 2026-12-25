@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 
@@ -16,10 +17,13 @@ import spinal.lib.com.uart._
 case class UartTestTop() extends Component {
 
   val io = new Bundle {
-    val clk_in  = in Bool()
-    val ser_txd = out Bool()
-    val ser_rxd = in Bool()
-    val led     = out Bits(2 bits)
+    // The ports UartTestDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    val clk_in  = Request.makeBool(UartTestDesign.clockRequest)
+    private val uart = Request.make(UartTestDesign.deviceRequests("uart"))
+    val ser_txd = uart("TXD")
+    val ser_rxd = uart("RXD")
+    val led     = Request.makeBits(UartTestDesign.ledRequest)
   }
 
   noIoPrefix()

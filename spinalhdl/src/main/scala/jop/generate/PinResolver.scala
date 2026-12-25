@@ -112,7 +112,9 @@ object PinResolver {
         pull(design, a.verilogPort))
     def enrich(b: PinBinding) =
       b.copy(ioStandard = explicitIoStandard(design, b.port), pull = pull(design, b.port))
-    val clock = Seq(bind(PinAssignment(clockFpgaPin(design), design.clockPort), PinKind.Clock))
+    // The board clock's request: the port JopTop and the standalone tops make.
+    val clock = hw.binding.Request.bind(assembly, JopPorts.clockResource(design.inputClock),
+      Seq(JopPorts.clock(design.inputClock, design.clockPort)), PinKind.Clock).map(enrich)
     // The SDR SDRAM, with SDR only: the chip's clock, and the requests JopTop
     // names its SdramInterface by (JopPorts.sdram). A port the board parks
     // instead of wiring (Board.parkedPins) binds as Parked.

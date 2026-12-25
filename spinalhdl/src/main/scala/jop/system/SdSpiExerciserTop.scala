@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 import jop.io.SdSpi
@@ -45,14 +46,17 @@ case class SdSpiExerciserTop(
 ) extends Component {
 
   val io = new Bundle {
-    val clk_in     = in Bool()
-    val ser_txd    = out Bool()
-    val led        = out Bits(2 bits)
-    val sd_spi_clk  = out Bool()
-    val sd_spi_mosi = out Bool()
-    val sd_spi_miso = in Bool()
-    val sd_spi_cs   = out Bool()
-    val sd_spi_cd   = in Bool()
+    // The ports SdSpiExerciserDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    val clk_in     = Request.makeBool(SdSpiExerciserDesign.clockRequest)
+    val ser_txd    = Request.make(SdSpiExerciserDesign.deviceRequests("uart"))("TXD")
+    val led        = Request.makeBits(SdSpiExerciserDesign.ledRequest)
+    private val sd = Request.make(SdSpiExerciserDesign.deviceRequests("sd"))
+    val sd_spi_clk  = sd("CLK")
+    val sd_spi_mosi = sd("CMD")
+    val sd_spi_miso = sd("DAT0")
+    val sd_spi_cs   = sd("DAT3")
+    val sd_spi_cd   = sd("CD")
   }
 
   noIoPrefix()

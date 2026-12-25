@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 import spinal.lib.io.InOutWrapper
@@ -54,11 +55,15 @@ case class Ddr2ExerciserTop(
 ) extends Component {
 
   val io = new Bundle {
-    val clk_in = in Bool()       // PIN_AB11, 25 MHz core-board oscillator
-    val rst_n = in Bool()       // PIN_N21, KEY1, active low
-    val led   = out Bits (4 bits)   // active LOW on this board
-    val ser_txd = out Bool()    // PIN_H5  -> CH340 RX
-    val ser_rxd = in Bool()     // PIN_N1  <- CH340 TX
+    // The ports Ddr2ExerciserDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    // The DDR2 interface below is the IP's: its pins are the sourced ddr2_pins.qsf.
+    val clk_in = Request.makeBool(Ddr2ExerciserDesign.clockRequest)  // 25 MHz core-board oscillator
+    val rst_n = Request.makeBool(Ddr2ExerciserDesign.resetRequest)   // KEY1, active low
+    val led   = Request.makeBits(Ddr2ExerciserDesign.ledRequest)     // active LOW on this board
+    private val uart = Request.make(Ddr2ExerciserDesign.deviceRequests("uart"))
+    val ser_txd = uart("TXD")    // -> CH340 RX
+    val ser_rxd = uart("RXD")    // <- CH340 TX
 
     // DDR2 SODIMM. mem_ba is 3 bits at the top level to match the board's pin
     // assignments, but this IP was generated with 2 bank bits (2 banks x 2

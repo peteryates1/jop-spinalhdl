@@ -6,6 +6,8 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.PortRequest
+import jop.config.JopPorts
 
 /**
  * A standalone design -- an exerciser or a test top that is not JopTop --
@@ -19,4 +21,22 @@ import spinal.core._
 trait StandaloneDesign extends jop.config.BoardDesign {
   /** Generate the design's top into `targetDirectory`, as its build does. */
   def elaborate(targetDirectory: String): SpinalReport[Component]
+
+  // The requests its top makes its ports from, which the constraints bind
+  // (JopPorts; status item 216, step 3).
+
+  /** The board clock's port. */
+  def clockRequest: PortRequest = JopPorts.clock(inputClock, clockPort)
+
+  /** Device `key`'s ports. */
+  def deviceRequests(key: String): Seq[PortRequest] =
+    JopPorts.of(devices(key), fpgaFamily.manufacturer).getOrElse(
+      throw new IllegalArgumentException(s"$designName: device $key has no top-level ports to request"))
+
+  /** The status LEDs: the assembly's count. */
+  def ledRequest: PortRequest = JopPorts.leds(ledCount)
+
+  /** The reset input's port. */
+  def resetRequest: PortRequest = JopPorts.reset(resetInput.getOrElse(
+    throw new IllegalArgumentException(s"$designName has no reset input")))
 }

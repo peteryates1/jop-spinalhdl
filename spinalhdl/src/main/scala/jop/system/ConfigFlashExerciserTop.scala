@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 
@@ -23,14 +24,17 @@ import spinal.lib.com.uart._
 case class ConfigFlashExerciserTop() extends Component {
 
   val io = new Bundle {
-    val clk_in    = in Bool()
-    val ser_txd   = out Bool()
-    val led       = out Bits(2 bits)
+    // The ports ConfigFlashExerciserDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    val clk_in    = Request.makeBool(ConfigFlashExerciserDesign.clockRequest)
+    val ser_txd   = Request.make(ConfigFlashExerciserDesign.deviceRequests("uart"))("TXD")
+    val led       = Request.makeBits(ConfigFlashExerciserDesign.ledRequest)
     // Direct SPI pins to config flash (active serial pins)
-    val cf_dclk = out Bool()
-    val cf_ncs  = out Bool()
-    val cf_asdo = out Bool()
-    val cf_data0 = in Bool()
+    private val cf = Request.make(ConfigFlashExerciserDesign.deviceRequests("cfgflash"))
+    val cf_dclk = cf("DCLK")
+    val cf_ncs  = cf("NCS")
+    val cf_asdo = cf("ASDO")
+    val cf_data0 = cf("DATA0")
   }
 
   noIoPrefix()

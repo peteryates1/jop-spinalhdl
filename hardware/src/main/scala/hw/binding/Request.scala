@@ -133,6 +133,9 @@ object Request {
   /** One bus, made as `make` makes it. */
   def makeBits(r: PortRequest): Bits = make(Seq(r)).bits(r.port)
 
+  /** One `Bool` port, made as `make` makes it. */
+  def makeBool(r: PortRequest): Bool = make(Seq(r))(r.signals.head)
+
   /**
    * Name the ports of `bundle` -- an interface a library defines, which its
    * users connect to as one (spinal.lib's SdramInterface) -- as the requests
@@ -175,6 +178,12 @@ final class Ports private[binding] (made: Seq[(PortRequest, Data)]) {
   def apply(signal: String): Bool =
     made.collectFirst { case (r, b: Bool) if !r.bus && r.signals.head == signal => b }.getOrElse(
       throw new NoSuchElementException(s"no single-signal port was requested for $signal; " +
+        s"requested: ${made.map(_._1.port).mkString(", ")}"))
+
+  /** The tri-state `Bool` port carrying board signal `signal`. */
+  def triState(signal: String): TriState[Bool] =
+    made.collectFirst { case (r, t: TriState[_]) if !r.bus && r.signals.head == signal => t.asInstanceOf[TriState[Bool]] }
+      .getOrElse(throw new NoSuchElementException(s"no tri-state port was requested for $signal; " +
         s"requested: ${made.map(_._1.port).mkString(", ")}"))
 
   /** The bus port named `port`. */

@@ -5,7 +5,7 @@
 
 package jop.config
 
-import hw.Manufacturer
+import hw.{BoardClock, Manufacturer}
 import hw.binding.{PortDir, PortRequest}
 import spinal.lib.memory.sdram.SdramLayout
 
@@ -21,6 +21,14 @@ import spinal.lib.memory.sdram.SdramLayout
  * -- allowed.
  */
 object JopPorts {
+
+  /** The board clock the design takes in, on its clock port (`clk_in` on
+    * Altera and Lattice). A Xilinx top's `clk` is its default clock domain's,
+    * which SpinalHDL makes and names; it is bound, not made. */
+  def clock(clock: BoardClock, port: String): PortRequest = PortRequest.bool(clock.name, port, PortDir.In)
+
+  /** The board clock as a resource: its one signal, on its pin. */
+  def clockResource(clock: BoardClock): hw.binding.Resource = hw.binding.Resource(s"clock ${clock.name}", Map(clock.name -> clock.pin))
 
   /** Whether a UART only transmits: the SD, SPI and config-flash exercisers
     * print results and never take input, so they have no ser_rxd port. */

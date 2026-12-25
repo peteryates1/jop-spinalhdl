@@ -120,7 +120,8 @@ case class JopTop(
 
   val io = new Bundle {
     // Clock input (Altera: explicit port; Xilinx: uses default clock domain; Sim: none)
-    val clk_in = (!simulation && manufacturer.explicitClockPort) generate (in Bool())
+    val clk_in = (!simulation && manufacturer.explicitClockPort) generate
+      Request.makeBool(JopPorts.clock(config.inputClock, config.clockPort))
 
     // UART (primary — system 0): the ports JopPorts.uart asks of the board,
     // made here so the module keeps its port order. The constraints bind the

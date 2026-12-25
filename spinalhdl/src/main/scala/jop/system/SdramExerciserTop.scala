@@ -6,6 +6,7 @@
 package jop.system
 
 import spinal.core._
+import hw.binding.Request
 import spinal.lib._
 import spinal.lib.com.uart._
 import spinal.lib.io.InOutWrapper
@@ -40,11 +41,14 @@ case class SdramExerciserTop(
 ) extends Component {
 
   val io = new Bundle {
-    val clk_in    = in Bool()
-    val ser_txd   = out Bool()
-    val led       = out Bits(2 bits)
-    val sdram_clk = out Bool()
-    val sdram     = master(SdramInterface(SdramDeviceInfo.layoutFor(md)))
+    // The ports SdramExerciserDesign asks of the board, made in this order: the constraints
+    // bind the same requests (StandaloneDesign; status item 216, step 3).
+    val clk_in    = Request.makeBool(SdramExerciserDesign.clockRequest)
+    val ser_txd   = Request.make(SdramExerciserDesign.deviceRequests("uart"))("TXD")
+    val led       = Request.makeBits(SdramExerciserDesign.ledRequest)
+    val sdram_clk = Request.makeBool(jop.config.JopPorts.sdramClock)
+    val sdram     = Request.adopt(master(SdramInterface(SdramDeviceInfo.layoutFor(md))),
+      jop.config.JopPorts.sdram(SdramDeviceInfo.layoutFor(md)))
   }
 
   noIoPrefix()
