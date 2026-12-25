@@ -396,7 +396,12 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      programmer, the UART test), found from their build objects. It was
      proved red.
 2. **Board data right before it moves.**
-   - The litex-boards cross-check as a test (in progress).
+   - **The litex-boards cross-check as a test. Done 2026-12-24:**
+     `hw.LitexBoardsTest`, 817 pins and 9 clock frequencies on 11 boards
+     against a committed fixture from litex-boards `a32bc4da`. Five known
+     differences are stated exactly. Two are new: the i5's SDRAM data
+     numbering, and the EP4CGX150's SDRAM clock on E22 here, J23 in LiteX
+     (not checked against the schematic).
    - The DB_FPGA V5's UART1: `TXD1` sits on the RP2040's own transmit
      (GPIO4), named from the RP2040's side where UART0 is named from the
      FPGA's. No preset uses it, and the doc says it does not work.
@@ -416,9 +421,12 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
    standards (TMDS_33, LVCMOS33D) and devices we do not model (HDMI, audio,
    joysticks).
 
-**Carries:** untestable boards stay out of this repository (PR #1). What
+**Carries:** untestable boards stay out of this repository (PR #1);
+the owner chose on 2026-12-24 to remove `GenericEP4CE6` and `ep4ce6Sdram`. What
 plugs into a header is an assembly fact: our Wukong declares JOP's two Pico
 UARTs on J11, where the Atari runs an SPI link.
+
+**[Full journal →](status/item-216.md)**
 
 ### Performance
 

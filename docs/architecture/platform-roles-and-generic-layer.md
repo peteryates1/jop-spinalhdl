@@ -198,7 +198,7 @@ recorded for the generators. That replaces `verilogPins`, and it can be the
 litex-boards (BSD-2-Clause, 261 board files) covers almost every board here.
 Cross-checked by hand on 2026-12-22 against our `hardware` layer (litex-boards
 commit `a32bc4da`), parsed without executing it. Since 2026-12-24 the check is
-a test that CI runs, `hw.LitexBoardsTest` (status item 216). Its fixture holds
+a test that CI runs, `hw.LitexBoardsTest` ([status item 216](../current-status.md#item-216)). Its fixture holds
 LiteX's pins for our boards, extracted from that commit by
 `hardware/scripts/litex_boards_pins.py`; rerun the script to move to a newer
 commit. The test compares 817 pins and 9 clock frequencies on 11 boards:

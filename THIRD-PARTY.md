@@ -44,7 +44,7 @@ exception is what permits linking them with independently licensed modules.
 
 The litex-boards file is data, not code: the pins of the boards this
 repository has, for `hw.LitexBoardsTest`, which compares our board layer with
-them (status item 216). CI has no litex-boards checkout, so
+them ([status item 216](docs/current-status.md#item-216)). CI has no litex-boards checkout, so
 `hardware/scripts/litex_boards_pins.py` (GPL-3.0-or-later) extracts the facts
 into the file. Its header records the litex-boards commit, the notices of the
 files the facts come from and litex-boards' licence text, as that licence's
