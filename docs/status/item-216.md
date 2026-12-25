@@ -498,6 +498,37 @@ its constraints.
     an Analog bus as a raw inout. It was red with Analog made as an output.
 - Every JOP constraint snapshot is byte-identical.
 
+**5.2, done 2026-12-25: the Atari 800's Wukong top is on the generic
+layer** (atari800-spinalhdl b33b7b1, local).
+- **Its build links this checkout's `hardware` project as source:**
+  `ProjectRef(file("../jop-spinalhdl"), "hardware")`. Loading it also runs
+  this build's plugins; nothing was written to this repo but the
+  git-ignored `.bloop/`.
+- **`WukongAtariBinding` is the Atari's naming policy:** requests over
+  `hw.Board.WukongXC7A100T`, plus a rig board it declares for the Pico 2
+  W's SPI1 link on J11 (`picoSpiRig`, the owner's choice):
+  - `clk_in`, `rst_n`;
+  - `tmds_*` at TMDS_33;
+  - `sdram_*`, its data bus `PortDir.Analog`;
+  - `fpga_spi_*`.
+- **`Atari800WukongTop` makes its io from them** (the owner's choice: the
+  ports too). Its SystemVerilog is identical to before once SpinalHDL's
+  line-numbered names are normalised; the only differences were a
+  nine-line shift. A control run of the old code compared identical first.
+  The capture tool had normalised only `.v`, and now normalises `.sv` too.
+- **`WukongAtariBinding.xdc`** renders the same requests through
+  `hw.binding.Xdc`. `WukongAtariBindingSpec` holds it to the hand-written
+  `wukong_atari.xdc` (53 ports, the same pins and standards; the clock; the
+  bank). It was red with DQM0 and DQM1 swapped.
+  - Its first parser was wrong: a Scala regex matches the whole line, and
+    the port pattern stopped at a bus bit's `]`, leaving 14 pins.
+  - A Python check made the same mistake on both files and agreed.
+  - The size assertion (53) caught it.
+- **The Atari's whole suite passes** (30 tests).
+- **Still hand-written:** the Atari's Vivado flow reads `wukong_atari.xdc`.
+  Switching it to the generated file wants a bitstream built from it and
+  run on the Wukong.
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from

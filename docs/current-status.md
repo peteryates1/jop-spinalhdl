@@ -428,8 +428,11 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
      `verilogPins`, `topPins` and `sdramPinMap` are gone.
    - step 4: the timing model and the XDC, LPF and QSF renderers are in
      `hw.binding`; JOP supplies its layouts and its timing as data.
+   - step 5: the Atari 800's Wukong top (atari800-spinalhdl) makes its ports
+     and its XDC from `hw.binding`; its spec holds the XDC to the
+     hand-written one (53 pins).
 
-   Step 5, the Atari top on the generic layer, is next.
+   Left: the Atari's Vivado flow still reads its hand-written XDC.
 4. **The generators move** out of `jop.*` and take the binding's records,
    not `DeviceType`. Every snapshot stays byte-identical.
 5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay
