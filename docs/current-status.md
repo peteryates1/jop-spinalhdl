@@ -422,10 +422,10 @@ files (55 snapshots: Quartus project Tcl and SDC, XDC, LPF), and
    what JOP uses. **The design is in the journal. Done 2026-12-25:**
    - steps 1 and 2: `hw.binding.PinBinding` and `PinResolver.bindings`,
      which the three generators render (`PinBindingTest`);
-   - step 3 for the UART, reset, LEDs, SDRAM and Ethernet:
-     `hw.binding.Request`, with JOP's naming in `jop.config.JopPorts`.
-
-   The SD, VGA and config-flash devices are still to move.
+   - step 3: every board port of JopTop and of the seven standalone tops is
+     a request (`hw.binding.Request`, with JOP's naming in
+     `jop.config.JopPorts`), except the vendor DRAM interfaces.
+     `verilogPins`, `topPins` and `sdramPinMap` are gone.
 4. **The generators move** out of `jop.*` and take the binding's records,
    not `DeviceType`. Every snapshot stays byte-identical.
 5. **JOP's builds use the binding;** `verilogPins` goes. The snapshots stay

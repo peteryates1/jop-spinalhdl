@@ -198,12 +198,51 @@ review at the end.
   - Constraint snapshots changed only in line ORDER, where a hash-map table
     had set it: 23 files for the SDRAM and 13 for the Ethernet. Each was
     proved a permutation of the old file, every line kept.
-- **What is left of step 3:**
-  - The SD (SPI, native), VGA (DMA, text) and config-flash device types
-    still name their ports in `verilogPins` and `topPins`.
-  - The seven standalone exerciser tops declare their own ports.
-  - The board clock input is bound but not requested.
-  - `verilogPins` goes when those move.
+- **What was left of step 3** after this: the SD (SPI, native), VGA (DMA,
+  text) and config-flash device types; the seven standalone tops; and the
+  board clock. All three moved the same day (below).
+
+**Step 3, finished 2026-12-25.** The owner chose to finish it, with one
+review at the end.
+- **The guard reached the seven standalone tops** (the exercisers, the
+  flash programmer and the UART test):
+  - Each design is a `StandaloneDesign`, whose `elaborate` is its build's
+    one generation call, shared by the build and the tests.
+  - All seven builds' normalised RTL was identical before and after that
+    move.
+  - TopPortSnapshotTest freezes their ports, and TopPortPinTest checks
+    them against their pins. All agreed; proved red by renaming one.
+- **SD, VGA and the config flash are requests** (JopPorts.sdSpi,
+  sdNative, vga, cfgFlash). Three things went with them:
+  - `DeviceType.verilogPins`;
+  - `DeviceTopWiring.topPins`, with `TopPin` and `TopPinType`;
+  - JopTop's topPins branch.
+
+  A device JopTop wires must request its ports, and
+  `PinResolver.devicePins` binds only requests.
+- **The board clock is a request** (JopPorts.clock). JopTop's `clk_in` and
+  the standalone tops' are made from it. A Xilinx `clk` is the default
+  clock domain's, so it is bound, not made.
+- **The standalone tops make their ports from their designs' requests:**
+  clock, UART, LEDs, reset, SD, config flash and SDRAM, in their old
+  declaration order.
+- **Still declared by hand, on purpose:**
+  - the DDR2 and DDR3 memory interfaces, which are the vendor IPs'. Their
+    pins are the sourced `ddr2_pins.qsf` and MIG's `mig.prj`, which
+    TopPortPinTest reads.
+  - JopTop's per-core UART debug ports (`jp1_*`), which no preset enables.
+- **Identical after each change:**
+  - the port snapshots and the normalised RTL, now on 63 tops;
+  - the constraint snapshots, except 10 more reorderings (the SD and VGA
+    presets and the SD exercisers), each proved a permutation.
+- **A finding, left as it was:**
+  - InOutWrapper makes every tri-state Bool an `inout [0:0]`.
+  - JopTop's constraints name those ports bare (`e_mdio`, `sd_cmd`). The
+    SD exerciser names the bit (`sd_cmd[0]`, `tristateIndexed`), because
+    "Quartus wants" it.
+  - MDIO works on the EP4CGX150, so Quartus seems to accept the bare name
+    for a one-bit vector, and the exerciser's reason may be stale.
+  - Both namings are kept, identical to before (`PortRequest.indexed`).
 
 ## The litex-boards cross-check is a test (2026-12-24)
 
