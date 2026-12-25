@@ -73,11 +73,11 @@ class BoardDesignTest extends AnyFunSuite {
     * Note the DB boards are shared between the EP4CGX150 and the XC7A100T, so
     * the SAME SD_CARD mapping is being resolved behind two different FPGA
     * families here. */
-  private def sdDesign(asm: SystemAssembly, dt: DeviceType) = new BoardDesign {
+  private def sdDesign(asm: SystemAssembly, dt: DeviceType, params: Map[String, Any] = Map.empty) = new BoardDesign {
     val assembly   = asm
     val entityName = "SdExerciserTop"
     val designName = "sd-exerciser"
-    val devices    = Map("sd" -> DeviceInstance(dt, devicePart = Some("SD_CARD")))
+    val devices    = Map("sd" -> DeviceInstance(dt, params = params, devicePart = Some("SD_CARD")))
     val resetInput = None
     val usesSdr    = false
     val memType    = None
@@ -105,19 +105,32 @@ class BoardDesignTest extends AnyFunSuite {
   // keying this map exactly and indexing it directly aborted the whole SUITE on
   // "key not found: wukong" the first time, which is a worse failure than the
   // one it was meant to express.
+  //
+  // Since status item 216 made the SD ports requests, a board without the
+  // detect line takes `noCardDetect`, as the V5 presets do: the request then
+  // has no sd_cd at all. Without it the request is refused by name -- the
+  // floating port this comment warns of, which devicePins used to let through
+  // by dropping the pin alone.
   val cdPins = Map("xc7a100t + DB v5" -> 0).withDefaultValue(1)
 
   for ((label, asm) <- sdBoards) {
     val cd = cdPins(label)
+    val params: Map[String, Any] = if (cd == 0) Map("noCardDetect" -> true) else Map.empty
     test(s"SD-over-SPI pins resolve on $label") {
-      val pins = PinResolver.devicePins(asm, sdDesign(asm, DeviceType.SdSpi).devices)
+      val pins = PinResolver.devicePins(asm, sdDesign(asm, DeviceType.SdSpi, params).devices)
       assert(pins.size == 4 + cd, s"expected ${4 + cd} SPI pins, got ${pins.map(_.verilogPort)}")
       assert(pins.forall(_.fpgaPin.nonEmpty))
     }
     test(s"SD native 4-bit pins resolve on $label") {
-      val pins = PinResolver.devicePins(asm, sdDesign(asm, DeviceType.SdNative).devices)
+      val pins = PinResolver.devicePins(asm, sdDesign(asm, DeviceType.SdNative, params).devices)
       assert(pins.size == 6 + cd, s"expected ${6 + cd} native pins, got ${pins.map(_.verilogPort)}")
       assert(pins.forall(_.fpgaPin.nonEmpty))
+    }
+    if (cd == 0) test(s"an SD card that asks for card detect on $label is refused, not left floating") {
+      for (dt <- Seq(DeviceType.SdSpi, DeviceType.SdNative)) {
+        val e = intercept[IllegalArgumentException](PinResolver.devicePins(asm, sdDesign(asm, dt).devices))
+        assert(e.getMessage.contains("SD_CARD wires no CD"), e.getMessage)
+      }
     }
   }
 
