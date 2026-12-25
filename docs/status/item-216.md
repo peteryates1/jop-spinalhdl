@@ -350,6 +350,33 @@ Differential pairs (the Atari top's TMDS) wait for step 5, which needs them.
   The register placement joins 4.3 as a primitive, which JOP's derivation
   supplies for each vendor, beside the Ethernet timing.
 
+**4.3, done 2026-12-25: the interface timing is data.**
+- `hw.binding.XdcLine` holds the Vivado primitives a design asks for beside
+  its pins:
+  - comments and blank lines;
+  - create_clock and a lone-group async clock;
+  - input delays (max or min, rising or falling edge, -add_delay);
+  - port false paths, and IOB registers;
+  - a route waiver for a clock input, which the renderer writes only when
+    the pin cannot take a clock (hw.ClockCapablePins), and refuses for a
+    clock with no pin.
+- `XdcBlock(after, lines)` places a block after one pin section.
+- `jop.generate.JopConstraints` is JOP's derivation, the last code here to
+  read JOP's device parameters:
+  - the SDRAM's IOB packing, after the SDRAM pins;
+  - each Ethernet mode's timing (RGMII 100/1000, GMII, MII), after the
+    peripherals' pins, with JOP's comments as data;
+  - the Ethernet PHY clock-flag check;
+  - the Quartus input registers (`qsfInputRegisters`).
+- `XdcGenerator.render(config, pins, blocks)` writes whatever blocks it is
+  given, and no longer reads `config.devices`, the PLL roles,
+  `XilinxClkWiz` or `ClockCapablePins`. `QsfGenerator.ethRxCapture` renders
+  JOP's register ports.
+- `hw.binding.XdcLineTest` holds each primitive's syntax and the waiver
+  rule. It was red with the waiver written whatever the pin.
+- Every constraint snapshot is byte-identical, PhyClockPinTest still passes,
+  and no RTL changed.
+
 **The questions, as they were put (now answered above):**
 - **Comments that name JOP** in generated files, such as
   `# Ethernet: RGMII at 100 Mb/s (jop.io.Rgmii100)`. Either they come from

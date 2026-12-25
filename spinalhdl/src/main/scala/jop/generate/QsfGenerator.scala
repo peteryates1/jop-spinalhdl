@@ -99,16 +99,15 @@ object QsfGenerator {
     *
     * GMII and MII only: RGMII is captured on both edges, in DDIO registers,
     * which this assignment does not describe. Keyed off the pin assignments,
-    * so it names only ports the design has. */
-  def ethRxCapture(config: BoardDesign, pins: Seq[PinBinding]): String = {
-    val singleEdgeRx = config.devices.values.exists(d =>
-      d.deviceType == DeviceType.Ethernet && d.params.getOrElse("rgmii", false) != true)
-    if (!singleEdgeRx) ""
-    else pins.map(_.port)
-      .filter(p => p.startsWith("e_rxd[") || p == "e_rxdv" || p == "e_rxer")
-      .map(p => s"set_instance_assignment -name FAST_INPUT_REGISTER ON -to $p")
-      .mkString("\n")
-  }
+    * so it names only ports the design has. Which ports is JOP's choice
+    * (JopConstraints.qsfInputRegisters; status item 216, step 4.3); this
+    * renders them. */
+  def ethRxCapture(config: BoardDesign, pins: Seq[PinBinding]): String =
+    inputRegisters(JopConstraints.qsfInputRegisters(config, pins))
+
+  /** Each port's input flop in its I/O element: FAST_INPUT_REGISTER. */
+  def inputRegisters(ports: Seq[String]): String =
+    ports.map(p => s"set_instance_assignment -name FAST_INPUT_REGISTER ON -to $p").mkString("\n")
 
   /** Generate global assignments (FAMILY, DEVICE, TOP_LEVEL_ENTITY) */
   def globalAssignments(config: BoardDesign): String = {
