@@ -55,27 +55,25 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#216](#item-216)** — Platform plan step 2: boards as their own concern. Board binding (`request()`) and the constraint generators move out of `jop.*`, so a board is data and adding one touches only board files; done when the Atari 800 builds a board from the generic layer and JOP's builds use the same binding in place of `DeviceType.verilogPins` ([plan](architecture/platform-roles-and-generic-layer.md#the-plan))
-2. **[#218](#item-218)** — JOP's `RuntimeException` extends `Throwable`, not `Exception`, so `catch (Exception e)` misses NullPointerException and every other runtime exception. The original JOP's library had it right; the JDK class-library port (309f4518) changed it
-3. **[#219](#item-219)** — `throw null` raises no NullPointerException: f_athrow matches handlers with f_instanceof, which is 0 for null, so only a catch-all handler catches it
-4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 
 ## 2. All items — summary
 
@@ -135,8 +133,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[216](#item-216)** — Platform plan step 2: boards as their own concern -- board binding and the constraint generators out of `jop.*`
-- **[218](#item-218)** — JOP's `RuntimeException` extends `Throwable`, not `Exception`: `catch (Exception)` misses runtime exceptions
-- **[219](#item-219)** — `throw null` raises no NullPointerException
 
 ### Closed
 
@@ -319,6 +315,8 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-214"></a>**[214](status/item-214.md)** — ~~the Ethernet driver's PHY bring-up depends on how fast its own code runs; a gigabit-only MAC is offered 10/100~~ — CLOSED 2026-12-24: every wait in `EthDriver.init` timed by the microsecond counter; autonegotiation restarted 200 ms after the PHY reset (the Wukong's window, measured, is about 2.5-2.65 s; restarts from 0.15 to 2.5 s were clean); a gigabit-only MAC offered 1000BASE-T only; a failed MDIO read no longer taken as a link. NetTest at 1000M with a lease on the Wukong 9/9 (inliner off, simple, general), the A-E115FB and the i9+ gigabit preset 4/4 each, at 100M on the i9+, the i5 and the EP4CGX150. Guard: `EthDriverPhyTest` (CI simulation-tests)
 - <a id="item-215"></a>**[215](status/item-215.md)** — ~~concurrent Java app builds in one tree race on `build/.buildlayout.dir`, `java/config.mk`'s answer file for the build directory~~ — CLOSED 2026-12-24: each build-directory query, `java/config.mk`'s and `fpga/scripts/build_layout_dir`'s, has its own directory from mktemp, `build/.buildlayout.XXXXXX/`, holding its answer and its log; it is removed once read and kept on a failure, whose error names that log. A file per preset would still race two builds of one preset. A fresh clone builds the Java tree and an app; app builds for wukongFull and ae115fbDdr2Eth started together passed 5 rounds, each in its own tree; check-build-guards, simulation-tests and cold-check (13 flows) pass. Guard: `check-layout-query-race.sh` (`make check-build`)
 - <a id="item-217"></a>**[217](status/item-217.md)** — ~~the network stack does not watch the link after `init()`: a link that comes up later, or drops and returns, goes unused~~ — CLOSED 2026-12-25: `NetLoop.poll` reads BMSR every 500 ms (otherwise a clock read and a compare; once while up, so the latched-low bit shows a drop, twice while down); a change is printed, a drop stops DHCP and gives up the address, a link that comes up starts DHCP one look later -- started at once, its first DISCOVER went unanswered when the link was 29-162 ms old (measured on both boards) and the lease waited 4 s; NetTest, DhcpTest and HttpServer wait for a link. The Wukong (1000M) and the i9+ (100M), the link held down from software: late, 3 of 3 each, 518-538 ms from `Link UP` to the lease; drop and return, 10 of 10 each, 513-539 ms; normal, 4 of 4 each, 11-33 ms. Guard: `LinkWatchTest` (CI simulation-tests)
+- <a id="item-218"></a>**[218](status/item-218.md)** — ~~JOP's `RuntimeException` extends `Throwable`, not `Exception`: `catch (Exception)` misses runtime exceptions~~ — CLOSED 2026-12-25: `RuntimeException extends Exception`, as the original JOP's library and JLS 11.1.1 have it (the JDK class-library port, 309f4518, had changed it); ExceptionHierarchyTest (DoAll's 72nd) was red on probes A-F and is green; NullCheckInlineTest now also catches its NPE as an Exception. DoAll 73/73 twice on the EP4CGX150, Wukong DDR3, A-E115FB and i5, and on the 8-core Wukong with SmpGcTest; every image-linking CI job passes in a fresh worktree. Guard: `ExceptionHierarchyTest` (DoAll, CI jvm-suite-sims)
+- <a id="item-219"></a>**[219](status/item-219.md)** — ~~`throw null` raises no NullPointerException~~ — CLOSED 2026-12-25: `f_athrow` throws `JVMHelp.NPExc`, the microcode's own NullPointerException, for a null reference (JVMS 6.5), one statement and no method added to JVM.java; ThrowNullTest (DoAll's 73rd) was red on probes A-D and is green. DoAll 73/73 twice on four boards and on the 8-core Wukong. Guard: `ThrowNullTest` (DoAll, CI jvm-suite-sims)
 
 ### Records
 
@@ -1035,41 +1033,6 @@ which is unchanged apart from item 213's BCEL 6 edits. Its scope:
    check its UdpIp callees needed, correct on JOP, was added 2026-12-25.
 
 **[Full journal →](status/item-179.md)**
-
-<a id="item-218"></a>
-
-### Item 218 — JOP's `RuntimeException` extends `Throwable`, not `Exception`: `catch (Exception)` misses runtime exceptions
-
-**Raised 2026-12-25,** found while item 179's null check was tested.
-`java/runtime/src/jvm/java/lang/RuntimeException.java` declares
-`RuntimeException extends Throwable`. So `catch (Exception e)` does not catch
-NullPointerException, ArithmeticException, ClassCastException,
-ArrayIndexOutOfBoundsException or any other runtime exception, where Java
-does.
-- **Where it came from:** the original JOP's library had it right
-  (`jop.original/java/target/src/jdk_base/java/lang/RuntimeException.java`:
-  `extends Exception`). The JDK class-library port (309f4518) changed it, and
-  no reason is recorded.
-- **What it affects:** eight `catch (Exception ...)` sites in the repository's
-  Java code, and any program that relies on Java's hierarchy.
-- **A fix:** `extends Exception`, with a JVM test of the hierarchy (red
-  first). It is a runtime change, so all six JopSim/RTL differentials run,
-  and DoAll on a board. Check what `f_instanceof` costs with the deeper
-  chain.
-
-<a id="item-219"></a>
-
-### Item 219 — `throw null` raises no NullPointerException
-
-**Raised 2026-12-25,** found with item 218. The JVM specification has
-`athrow` of a null reference throw NullPointerException. On JOP, `f_athrow`
-matches handlers with `f_instanceof`, which is 0 for null, so only a
-catch-all handler catches it, and the "exception" is null. Item 179's
-general inliner had relied on that path for its null check; it now calls
-`JVMHelp.nullPoint()` instead.
-- **A fix:** test the reference in `f_athrow` (microcode or `JVMHelp`) and
-  throw `JVMHelp.NPExc` for null, with a JVM test first. It is a runtime or
-  microcode change, so all six differentials run.
 
 <a id="item-56"></a>
 
