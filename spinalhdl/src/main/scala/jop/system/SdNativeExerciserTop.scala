@@ -873,10 +873,11 @@ object SdNativeExerciserDesign extends StandaloneDesign {
   val devices    = Map(
     "uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("CP2102N"),
                              params = Map("txOnly" -> true)),
-    // InOutWrapper makes the bidirectional pins `inout [0:0]`, so they are
-    // constrained as sd_cmd[0] and friends.
-    "sd"   -> DeviceInstance(DeviceType.SdNative, devicePart = Some("SD_CARD"),
-                             params = Map("tristateIndexed" -> true)))
+    // InOutWrapper makes the bidirectional pins `inout [0:0]`. They are
+    // constrained bare (sd_cmd), as JopTop's are: Quartus placed `-to sd_cmd`
+    // and `-to sd_cmd[0]` on the same balls, with identical pin reports
+    // (status item 216, 2026-12-25).
+    "sd"   -> DeviceInstance(DeviceType.SdNative, devicePart = Some("SD_CARD")))
   val resetInput = None
   val usesSdr    = false
   val memType    = None

@@ -235,14 +235,34 @@ review at the end.
   - the port snapshots and the normalised RTL, now on 63 tops;
   - the constraint snapshots, except 10 more reorderings (the SD and VGA
     presets and the SD exercisers), each proved a permutation.
-- **A finding, left as it was:**
-  - InOutWrapper makes every tri-state Bool an `inout [0:0]`.
-  - JopTop's constraints name those ports bare (`e_mdio`, `sd_cmd`). The
-    SD exerciser names the bit (`sd_cmd[0]`, `tristateIndexed`), because
-    "Quartus wants" it.
-  - MDIO works on the EP4CGX150, so Quartus seems to accept the bare name
-    for a one-bit vector, and the exerciser's reason may be stale.
-  - Both namings are kept, identical to before (`PortRequest.indexed`).
+- **A finding:** JopTop named its tri-state ports bare (`e_mdio`,
+  `sd_cmd`), and the SD exerciser named the bit (`sd_cmd[0]`). Kept as it
+  was in step 3, then settled the same day (below).
+
+**The tri-state naming, settled 2026-12-25** (the owner's choice: build both
+ways and read Quartus's pin report).
+- **What the exerciser's note rested on.** InOutWrapper makes every
+  tri-state Bool an `inout [0:0]`. `tristateIndexed` (2026-08-25, a043acaf)
+  copied the hand-written project's `sd_cmd[0]` so the generated pins were
+  identical to it. It was never tested as a Quartus requirement.
+- **Existing builds:**
+  - ep4cgx150DbFull (2026-12-19) assigns `-to e_mdio`, `-to sd_cmd` and
+    `-to sd_dat_0`.
+  - ae115fbDdr2Eth (2026-12-24) assigns `-to e_mdio`.
+  - In both pin reports, the `[0]` ports sit on exactly those balls, as user
+    assignments, and neither fit report has Critical Warning 169085.
+- **The SD exerciser built both ways**, Quartus 25.1:
+  - `-to sd_cmd[0]` and `-to sd_cmd` gave identical pin reports: all 11
+    pins on the same balls, every one a user assignment.
+  - The fit summaries were identical, and neither had 169085.
+- **So both forms work, and both tops now name the ports bare**, as JopTop
+  always did. `tristateIndexed` and `PortRequest.indexed` are gone, and the
+  exerciser's snapshot changed in exactly its five tri-state names. The RTL
+  is identical on all 63 tops.
+- **The old project's internal weak pull-ups on SD CMD and DAT**, which the
+  generated one dropped, were redundant: the DB_FPGA pulls CMD, DAT0-3 and
+  CD up with 4.7 kOhm resistors (R68-R74, docs/boards/images/
+  dbfpga-v4-sdcard.png).
 
 ## The litex-boards cross-check is a test (2026-12-24)
 

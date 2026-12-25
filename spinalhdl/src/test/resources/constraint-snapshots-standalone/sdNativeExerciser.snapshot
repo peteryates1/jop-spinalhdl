@@ -55,11 +55,11 @@ set_location_assignment PIN_A25 -to led[0]
 set_location_assignment PIN_A24 -to led[1]
 set_location_assignment PIN_AD20 -to ser_txd
 set_location_assignment PIN_B21 -to sd_clk
-set_location_assignment PIN_A22 -to sd_cmd[0]
-set_location_assignment PIN_A23 -to sd_dat_0[0]
-set_location_assignment PIN_B23 -to sd_dat_1[0]
-set_location_assignment PIN_B19 -to sd_dat_2[0]
-set_location_assignment PIN_C19 -to sd_dat_3[0]
+set_location_assignment PIN_A22 -to sd_cmd
+set_location_assignment PIN_A23 -to sd_dat_0
+set_location_assignment PIN_B23 -to sd_dat_1
+set_location_assignment PIN_B19 -to sd_dat_2
+set_location_assignment PIN_C19 -to sd_dat_3
 set_location_assignment PIN_B22 -to sd_cd
 
 project_close

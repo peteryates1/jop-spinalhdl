@@ -123,12 +123,10 @@ object JopPorts {
       (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_spi_cd", "CD")))
 
   /** An SD card on its native 4-bit bus: CLK, then CMD and DAT0-DAT3 as
-    * tri-states, and the card detect unless `noCardDetect`. With
-    * `tristateIndexed`, the tri-states bind as `sd_cmd[0]`: the design's
-    * InOutWrapper makes each an `inout [0:0]` (the SD exerciser). */
+    * tri-states, and the card detect unless `noCardDetect`. The board pulls
+    * CMD and DAT0-3 up itself (the DB_FPGA's 4.7 kOhm R69-R74). */
   def sdNative(params: Map[String, Any]): Seq[PortRequest] = {
-    val indexed = flag(params, "tristateIndexed")
-    def io(port: String, signal: String) = PortRequest(port, PortDir.InOut, Seq(signal), bus = false, indexed = indexed)
+    def io(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.InOut)
     Seq(out1("sd_clk", "CLK"), io("sd_cmd", "CMD")) ++ (0 to 3).map(i => io(s"sd_dat_$i", s"DAT$i")) ++
       (if (flag(params, "noCardDetect")) Nil else Seq(in1("sd_cd", "CD")))
   }

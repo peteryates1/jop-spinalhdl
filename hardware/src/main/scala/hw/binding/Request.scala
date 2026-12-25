@@ -28,11 +28,12 @@ object PortDir {
  * `port[i]`, even when it is one bit wide: a board with one LED still has a
  * `led` vector. Otherwise the port is a `Bool` carrying one signal.
  *
- * `indexed` binds a `Bool` port as `port[0]`. InOutWrapper makes a tri-state
- * Bool an `inout [0:0]`, and a design whose constraints name that bit says
- * so here; the port itself is the same.
+ * A tri-state Bool binds as `port`, though InOutWrapper makes it an
+ * `inout [0:0]`: Quartus places `-to sd_cmd` and `-to sd_cmd[0]` on the same
+ * ball, and Vivado and nextpnr take the bare name too (status item 216:
+ * identical Quartus pin reports for the SD exerciser both ways, 2026-12-25).
  */
-case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Boolean, indexed: Boolean = false) {
+case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Boolean) {
   require(signals.nonEmpty, s"$port: a port carries at least one signal")
   require(bus || signals.size == 1, s"$port: a port that is not a bus carries one signal, not ${signals.size}")
 
@@ -42,7 +43,6 @@ case class PortRequest(port: String, dir: PortDir, signals: Seq[String], bus: Bo
     * on it: the port itself, or bit i of a bus as `port[i]`. */
   def bits: Seq[(String, String)] =
     if (bus) signals.zipWithIndex.map { case (s, i) => s"$port[$i]" -> s }
-    else if (indexed) Seq(s"$port[0]" -> signals.head)
     else Seq(port -> signals.head)
 }
 

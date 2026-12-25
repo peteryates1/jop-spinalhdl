@@ -107,12 +107,12 @@ object DeviceType {
     val key = "sdnative"
     val addrBits = 4
     val interruptCount = 1
-    /** `tristateIndexed` for a design whose bidirectional pins go through
-      * `InOutWrapper`: it turns each `TriState(Bool)` into `inout wire [0:0]`,
-      * so the port Quartus wants is `sd_cmd[0]`, not `sd_cmd`. That is a
-      * property of how the DESIGN declares its ports, not of the SD card, which
-      * is why it is an instance parameter and not baked in here. See the SdSpi
-      * note for `noCardDetect`. The ports: JopPorts.sdNative. */
+    /** Its tri-states (CMD, DAT0-3) bind bare -- `sd_cmd`, though
+      * InOutWrapper makes each an `inout [0:0]`. Until 2026-12-25 the SD
+      * exerciser bound `sd_cmd[0]` (a `tristateIndexed` parameter), copied
+      * from its hand-written project as "what Quartus wants"; Quartus placed
+      * both forms identically (status item 216). See the SdSpi note for
+      * `noCardDetect`. The ports: JopPorts.sdNative. */
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.SdNative(clkDivInit = p.getOrElse("clkDivInit", 99).asInstanceOf[Int])
   }
