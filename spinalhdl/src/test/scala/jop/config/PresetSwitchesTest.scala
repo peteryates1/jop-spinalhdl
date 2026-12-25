@@ -168,6 +168,30 @@ class PresetSwitchesTest extends AnyFunSuite {
     assert(refused("wukongSmp", "cores=2", "cores=4").contains("cores"))
   }
 
+  // The owner's choice (2026-12-25): a build's directory names its switches
+  // in one order, so `cores=4 mhz=90` and `mhz=90 cores=4` -- one
+  // configuration -- are one build, as `mcache=` and `bc=` were not before.
+  test("a configuration's directory names its switches in one order, whatever order they were typed in") {
+    val l = jop.generate.BuildLayout.default
+    assert(l.configName("wukongSmp", Seq("mhz=90", "cores=4")) == "wukongSmp-cores4-mhz90")
+    assert(l.configName("wukongSmp", Seq("bc=double:java", "cores=4")) == "wukongSmp-cores4-bcdouble_java")
+    assert(l.configName("ep4cgx150Smp", Seq("mcache=14/5", "mhz=36", "cores=12")) ==
+      "ep4cgx150Smp-cores12-mhz36-mcache14_5")
+    assert(l.configName("ep4cgx150Smp", Seq("stack=512", "cmpsync", "baud=1000000", "uart=CP2102N")) ==
+      "ep4cgx150Smp-cmpsync-uartCP2102N-baud1000000-stack512")
+    // Typed in that order, a name is as it was.
+    assert(l.configName("ep4cgx150Smp", Seq("cores=12", "mhz=36", "mcache=14/5")) ==
+      "ep4cgx150Smp-cores12-mhz36-mcache14_5")
+    assert(l.configName("ae115fbDdr2", Seq("stack=512")) == "ae115fbDdr2-stack512")
+  }
+
+  test("every switch the resolver takes has its place in that order") {
+    for (a <- Seq("cores=2", "mhz=80", "mig=Ddr3_400", "mshrs=4", "mem=65536", "cmpsync", "perf", "uart=CP2102N",
+                  "mcache=14/5", "l2sets=256", "bc=double:java", "methodmax=1024", "baud=1000000", "stack=512"))
+      assert(PresetSwitches.rank(a) < PresetSwitches.order.size, a)
+    assert(PresetSwitches.rank("ep4cgx150Smp") == PresetSwitches.order.size)
+  }
+
   // A switch changes a field; it does not rename the system. So a name that
   // carried an argument (`smp$n`, printed in constraint headers as
   // `System: smp2`) would go stale under `cores=4`.

@@ -41,12 +41,7 @@ object JopTopVerilog {
     // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
     // profile), and these had to be stripped first or `wukongDualIndependent
     // perf` died in Integer.parseInt; every argument is a switch now.
-    val otherSwitch = (a: String) =>
-      a.equalsIgnoreCase("perf") || a.toLowerCase.startsWith("uart=") ||
-      a.toLowerCase.startsWith("mcache=") || a.toLowerCase.startsWith("l2sets=") ||
-      a.toLowerCase.startsWith("bc=") || a.toLowerCase.startsWith("methodmax=") ||
-      a.toLowerCase.startsWith("baud=") || a.toLowerCase.startsWith("stack=") ||
-      a.equalsIgnoreCase("buildtree")
+    val otherSwitch = (a: String) => PresetSwitches.isBuildSwitch(a) || a.equalsIgnoreCase("buildtree")
     // A preset's own arguments are named switches (status item 220, step
     // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync. Anything else after
     // the preset's name is refused -- the old positional form translated into

@@ -45,6 +45,27 @@ object PresetSwitches {
   /** The valued switches, in the order they apply; `cmpsync` is bare. */
   val valued: Seq[String] = Seq("cores", "mhz", "mig", "mshrs", "mem")
 
+  /** The build's own switches, which JopTopVerilog.resolvePreset applies
+    * after these: `perf` is bare, the rest take a value. */
+  val buildSwitches: Seq[String] = Seq("perf", "uart", "mcache", "l2sets", "bc", "methodmax", "baud", "stack")
+
+  /** Whether `arg` is one of the build's own switches. */
+  def isBuildSwitch(arg: String): Boolean =
+    arg.equalsIgnoreCase("perf") || buildSwitches.drop(1).exists(n => arg.toLowerCase.startsWith(n + "="))
+
+  /** Every switch, in the order a configuration's directory names them
+    * (BuildLayout.configName; the owner's choice, 2026-12-25): the preset's
+    * own, then the build's. So one configuration typed in two orders is one
+    * build. */
+  val order: Seq[String] = valued ++ Seq("cmpsync") ++ buildSwitches
+
+  /** Where `arg` sorts in `order`; an argument that is no switch sorts after
+    * every switch, keeping the order it was given in. */
+  def rank(arg: String): Int = {
+    val a = arg.toLowerCase
+    order.indexWhere(n => a == n || a.startsWith(n + "=")) match { case -1 => order.size; case i => i }
+  }
+
   /** Whether `arg` is one of these switches. */
   def isSwitch(arg: String): Boolean =
     arg.equalsIgnoreCase("cmpsync") || valued.exists(n => arg.toLowerCase.startsWith(n + "="))

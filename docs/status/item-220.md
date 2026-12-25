@@ -443,3 +443,24 @@ until its callers move.
 for `mcache=` or `bc=`. So `cores=4 mhz=60` and `mhz=60 cores=4` build in
 two directories. A canonical order in `BuildLayout.configName` would merge
 them.
+
+### Step 3.2.1, follow-up: switches named in one order (2026-12-25)
+
+The owner chose a canonical order for directory names.
+`BuildLayout.configName` now sorts the switches by `PresetSwitches.order`:
+- first the preset's own (`cores`, `mhz`, `mig`, `mshrs`, `mem`, `cmpsync`);
+- then the build's (`perf`, `uart`, `mcache`, `l2sets`, `bc`, `methodmax`,
+  `baud`, `stack`);
+- the sort is stable, and anything that is no switch keeps its place after
+  them.
+
+So `wukongSmp mhz=90 cores=4` builds in `build/wukongSmp-cores4-mhz90`,
+the directory of `cores=4 mhz=90`.
+
+- The resolver now takes its list of build switches from the same place
+  (`PresetSwitches.isBuildSwitch`).
+- Red first: "wukongSmp-[mhz90-cores4]" did not equal
+  "wukongSmp-[cores4-mhz90]".
+- No caller changed name: every Makefile, script and CI step already
+  passes switches in this order.
+- CI's unit job passed with 42 + 1,364 tests, and the build guards passed.

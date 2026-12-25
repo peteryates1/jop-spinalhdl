@@ -56,9 +56,15 @@ case class BuildLayout(
   standalone: String = "standalone"
 ) {
 
-  /** Directory name for one invocation. */
+  /** Directory name for one invocation. Its switches are named in one order
+    * (jop.config.PresetSwitches.order: the preset's own, then the build's),
+    * so one configuration typed in two orders is one build -- the owner's
+    * choice, 2026-12-25 (status item 220). Until then the order typed named
+    * the directory, and `mcache=14/5 cores=12` and `cores=12 mcache=14/5`
+    * built twice. The sort is stable: what is no switch keeps its place
+    * after them. */
   def configName(preset: String, args: Seq[String]): String = {
-    val parts = preset +: args.filterNot(_ == preset)
+    val parts = preset +: args.filterNot(_ == preset).sortBy(jop.config.PresetSwitches.rank)
     parts.map(BuildLayout.sanitise).filter(_.nonEmpty).mkString("-")
   }
 
