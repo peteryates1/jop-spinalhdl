@@ -57,17 +57,6 @@ class GeneratedConstraintsTest extends AnyFunSuite {
   private def cfgOf(name: String): JopConfig =
     JopTopVerilog.resolvePreset(name, Array(name))
 
-  /** The Verilog port names a set of top pins becomes, one per bit of a bus. */
-  private def portNames(pins: Seq[jop.io.TopPin]): Set[String] = {
-    import jop.io.TopPinType
-    pins.flatMap { p =>
-      p.pinType match {
-        case TopPinType.Out(w) if w > 1 => (0 until w).map(i => s"${p.name}[$i]")
-        case TopPinType.In(w) if w > 1  => (0 until w).map(i => s"${p.name}[$i]")
-        case _                          => Seq(p.name)
-      }
-    }.toSet
-  }
 
   test("every board preset emits a clock constraint at its declared period") {
     for ((name, board) <- boardPresets) {
@@ -322,27 +311,31 @@ class GeneratedConstraintsTest extends AnyFunSuite {
   // build declared GMII's e_gtxc, which only GMII constrains; Quartus put it on
   // C12 -- the DB_FPGA's J3:31, the RTL8211EG's COL/Mode -- and drove it low
   // (Critical Warning 169085, "No exact pin location assignment(s) for 1 pins").
-  // The ports a design declares and the pins its board constrains come from two
-  // places, EthernetTopWiring.topPins and DeviceType.Ethernet.verilogPins; hold
-  // them together for every mode.
-  test("every port an Ethernet design declares is a pin its board constrains") {
-    import jop.io.EthernetTopWiring
+  // Two tables named an Ethernet design's ports and pins until status item 216
+  // made them one request list, JopPorts.ethernet, which JopTop makes and the
+  // constraints bind. Hold that list to each mode's ports, written out here:
+  // these are the sets the two tables agreed on.
+  test("each Ethernet mode requests exactly its ports") {
+    def bus(p: String, n: Int) = (0 until n).map(i => s"$p[$i]")
+    val gmii = bus("e_txd", 8) ++ bus("e_rxd", 8) ++
+      Seq("e_txen", "e_txer", "e_rxdv", "e_rxer", "e_rxc", "e_mdc", "e_mdio", "e_resetn", "e_gtxc")
+    val mii = bus("e_txd", 4) ++ bus("e_rxd", 4) ++
+      Seq("e_txen", "e_txer", "e_rxdv", "e_rxer", "e_rxc", "e_mdc", "e_mdio", "e_resetn", "e_txc")
+    val rgmii = bus("e_txd", 4) ++ bus("e_rxd", 4) ++ Seq("e_txc", "e_txctl", "e_rxc", "e_rxctl", "e_mdc", "e_mdio")
     val modes = Seq(
-      "GMII" -> Map[String, Any]("gmii" -> true, "phyDataWidth" -> 8),
-      "MII" -> Map[String, Any]("phyDataWidth" -> 4),
-      "RGMII" -> Map[String, Any]("rgmii" -> true, "noPhyReset" -> true),
-      "MII, no PHY reset" -> Map[String, Any]("noPhyReset" -> true),
-      "GMII, no error pins" -> Map[String, Any]("gmii" -> true, "phyDataWidth" -> 8, "noErPins" -> true))
-    for ((mode, params) <- modes) {
-      val inst = DeviceInstance(DeviceType.Ethernet, params = params)
-      val declared = portNames(EthernetTopWiring.topPins(inst, Manufacturer.Altera))
-      val constrained = DeviceType.Ethernet.verilogPins(params).keySet
-      assert(declared == constrained,
-        s"$mode: declared but unconstrained ${(declared -- constrained).toSeq.sorted}, " +
-        s"constrained but undeclared ${(constrained -- declared).toSeq.sorted}")
+      ("GMII", Map[String, Any]("gmii" -> true, "phyDataWidth" -> 8), gmii),
+      ("MII", Map[String, Any]("phyDataWidth" -> 4), mii),
+      ("RGMII", Map[String, Any]("rgmii" -> true, "noPhyReset" -> true), rgmii),
+      ("MII, no PHY reset", Map[String, Any]("noPhyReset" -> true), mii.filterNot(_ == "e_resetn")),
       // A connector without RX_ER and TX_ER (the A-E115FB's) has neither port.
-      if (params.contains("noErPins"))
-        assert(!declared("e_rxer") && !declared("e_txer"), s"$mode: $declared")
+      ("GMII, no error pins", Map[String, Any]("gmii" -> true, "phyDataWidth" -> 8, "noErPins" -> true),
+        gmii.filterNot(Set("e_rxer", "e_txer"))))
+    for ((mode, params, want) <- modes) {
+      val requested = JopPorts.ethernet(params).flatMap(_.bits.map(_._1))
+      assert(requested.distinct.size == requested.size, s"$mode requests a port bit twice: $requested")
+      assert(requested.toSet == want.toSet,
+        s"$mode: requested but not its ${(requested.toSet -- want).toSeq.sorted}, " +
+        s"its but not requested ${(want.toSet -- requested).toSeq.sorted}")
     }
   }
 
@@ -353,13 +346,12 @@ class GeneratedConstraintsTest extends AnyFunSuite {
   // wherever it likes. The A-E115FB's connector carries no RX_ER or TX_ER:
   // a plain GMII preset there would declare both and leave them floating.
   test("every Ethernet port a board preset declares lands on a pin") {
-    import jop.io.EthernetTopWiring
     for ((name, board) <- boardPresets) {
       val cfg = cfgOf(name)
       if (cfg.fpgaFamily.manufacturer == Manufacturer.Altera) {
         val pinned = QsfGenerator.pinAssignments(cfg).map(_.verilogPort).toSet
         for (inst <- cfg.devices.values if inst.deviceType == DeviceType.Ethernet) {
-          val declared = portNames(EthernetTopWiring.topPins(inst, Manufacturer.Altera))
+          val declared = JopPorts.ethernet(inst.params).flatMap(_.bits.map(_._1)).toSet
           assert((declared -- pinned).isEmpty,
             s"$name ($board): declared without a pin ${(declared -- pinned).toSeq.sorted}")
         }

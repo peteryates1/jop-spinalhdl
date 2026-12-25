@@ -53,28 +53,18 @@ object DeviceType {
       * With `gigabit` too (jop.io.Rgmii1000): RGMII at 1000, the MAC 8 bits
       * wide, its RX delayed `rxDelayTaps` IDELAYE2 taps.
       * `noPhyReset`: the design leaves the PHY's reset alone, so there is no
-      * e_resetn port to constrain (EthernetTopWiring.topPins drops it too).
+      * e_resetn port.
       * `noErPins`: the board routes neither RX_ER nor TX_ER (the A-E115FB's
       * connector), so there is no e_rxer or e_txer port; the MAC sees no
       * receive errors and transmits none.
+      * Its ports are requested (JopPorts.ethernet; status item 216, step 3),
+      * which JopTop makes and PinResolver binds.
       * `rxCapture`: the MAC's RX capture, a diagnostic (jop.io.Mac).
       * `rxBufferBytes`: the MAC's receive buffer, a power of two (default
       * Mac.RxBufferBytes, 16 KB; 2 KB, one full-size frame, lost the second
       * of two that arrived back to back).
       * `udpEcho`: the MAC's hardware UDP echo, at line rate (jop.io.UdpEcho;
       * an 8-bit MAC). JOP turns it on: EthDriver.udpEcho. */
-    override def verilogPins(p: Map[String, Any]) = {
-      val gmii = p.getOrElse("gmii", false).asInstanceOf[Boolean]
-      val rgmii = p.getOrElse("rgmii", false).asInstanceOf[Boolean]
-      val pins =
-        if (rgmii) ethRgmiiPins
-        else ethBasePins ++ (if (gmii) ethGmiiExtra else ethMiiExtra)
-      val withEr =
-        if (p.getOrElse("noErPins", false).asInstanceOf[Boolean]) pins - "e_rxer" - "e_txer"
-        else pins
-      if (p.getOrElse("noPhyReset", false).asInstanceOf[Boolean]) withEr - "e_resetn"
-      else withEr + ("e_resetn" -> "RESET")
-    }
     /** The MAC's PHY width. RGMII's follows its speed -- a nibble at 100 Mb/s,
       * a byte at 1000 -- so a preset cannot pair the wrong one with it. */
     def macWidth(p: Map[String, Any]): Int =
@@ -192,7 +182,7 @@ object DeviceType {
 
   def byKey(key: String): Option[DeviceType] = all.find(_.key == key)
 
-  // --- Shared pin maps (used by Ethernet and VGA case objects) ---
+  // --- Shared pin maps (used by the VGA case objects) ---
 
   private val vgaVerilogPins = Map(
     "vga_hs" -> "HS", "vga_vs" -> "VS",
@@ -202,33 +192,6 @@ object DeviceType {
     "vga_g[3]" -> "G3", "vga_g[4]" -> "G4", "vga_g[5]" -> "G5",
     "vga_b[0]" -> "B0", "vga_b[1]" -> "B1", "vga_b[2]" -> "B2",
     "vga_b[3]" -> "B3", "vga_b[4]" -> "B4")
-
-  private val ethRgmiiPins = Map(
-    "e_mdc" -> "MDC", "e_mdio" -> "MDIO",
-    "e_txc" -> "TXC", "e_txctl" -> "TX_CTL",
-    "e_txd[0]" -> "TXD0", "e_txd[1]" -> "TXD1",
-    "e_txd[2]" -> "TXD2", "e_txd[3]" -> "TXD3",
-    "e_rxc" -> "RXC", "e_rxctl" -> "RX_CTL",
-    "e_rxd[0]" -> "RXD0", "e_rxd[1]" -> "RXD1",
-    "e_rxd[2]" -> "RXD2", "e_rxd[3]" -> "RXD3")
-
-  private val ethBasePins = Map(
-    "e_mdc" -> "MDC", "e_mdio" -> "MDIO",
-    "e_txen" -> "TX_EN", "e_txer" -> "TX_ER",
-    "e_txd[0]" -> "TXD0", "e_txd[1]" -> "TXD1",
-    "e_txd[2]" -> "TXD2", "e_txd[3]" -> "TXD3",
-    "e_rxc" -> "RX_CLK", "e_rxdv" -> "RX_DV", "e_rxer" -> "RX_ER",
-    "e_rxd[0]" -> "RXD0", "e_rxd[1]" -> "RXD1",
-    "e_rxd[2]" -> "RXD2", "e_rxd[3]" -> "RXD3")
-
-  private val ethMiiExtra = Map("e_txc" -> "TX_CLK")
-
-  private val ethGmiiExtra = Map(
-    "e_gtxc" -> "GTX_CLK",
-    "e_txd[4]" -> "TXD4", "e_txd[5]" -> "TXD5",
-    "e_txd[6]" -> "TXD6", "e_txd[7]" -> "TXD7",
-    "e_rxd[4]" -> "RXD4", "e_rxd[5]" -> "RXD5",
-    "e_rxd[6]" -> "RXD6", "e_rxd[7]" -> "RXD7")
 }
 
 /**

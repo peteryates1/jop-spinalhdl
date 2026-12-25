@@ -64,10 +64,45 @@ object JopPorts {
       one("CASn", "CAS_n"), one("CKE", "CKE"), one("CSn", "CS_n"), one("RASn", "RAS_n"), one("WEn", "WE_n"))
   }
 
+  /** The Ethernet PHY's ports, `e_*`, as each mode has them (the parameters
+    * are DeviceType.Ethernet's). Only the ports a mode uses are requested:
+    * a declared port without a pin is placed by the fitter wherever it likes.
+    *  - RGMII: TXC driven by the FPGA, TXD 4 wide, TX_CTL; RXC, RXD 4 wide,
+    *    RX_CTL. At 1000 Mb/s too: RGMII moves a byte per cycle on 4 lines.
+    *  - GMII or MII: TXD and RXD `phyDataWidth` wide (8 with GMII, else 4),
+    *    TX_EN, RX_DV, RX_CLK, and the error pins unless `noErPins` (the
+    *    A-E115FB's connector routes neither). GMII drives GTX_CLK; MII takes
+    *    TX_CLK from the PHY.
+    *  - Every mode: MDC, MDIO (tri-state), and the PHY's RESET unless
+    *    `noPhyReset`.
+    * The order is the order JopTop makes them in. */
+  def ethernet(params: Map[String, Any]): Seq[PortRequest] = {
+    def flag(k: String) = params.getOrElse(k, false).asInstanceOf[Boolean]
+    val gmii = flag("gmii")
+    val dataWidth = params.getOrElse("phyDataWidth", if (gmii) 8 else 4).asInstanceOf[Int]
+    def out1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.Out)
+    def in1(port: String, signal: String) = PortRequest.bool(signal, port, PortDir.In)
+    def bus(port: String, dir: PortDir, prefix: String, n: Int) =
+      PortRequest.bus(port, dir, (0 until n).map(i => s"$prefix$i"))
+    val reset = if (flag("noPhyReset")) Nil else Seq(out1("e_resetn", "RESET"))
+    val mdio = Seq(out1("e_mdc", "MDC"), PortRequest.bool("MDIO", "e_mdio", PortDir.InOut))
+    val er = !flag("noErPins")
+    if (flag("rgmii")) Seq(
+      out1("e_txc", "TXC"), bus("e_txd", PortDir.Out, "TXD", 4), out1("e_txctl", "TX_CTL"),
+      in1("e_rxc", "RXC"), bus("e_rxd", PortDir.In, "RXD", 4), in1("e_rxctl", "RX_CTL")) ++ mdio ++ reset
+    else Seq(bus("e_txd", PortDir.Out, "TXD", dataWidth), out1("e_txen", "TX_EN")) ++
+      (if (er) Seq(out1("e_txer", "TX_ER")) else Nil) ++
+      Seq(bus("e_rxd", PortDir.In, "RXD", dataWidth), in1("e_rxdv", "RX_DV")) ++
+      (if (er) Seq(in1("e_rxer", "RX_ER")) else Nil) ++
+      Seq(in1("e_rxc", "RX_CLK")) ++ mdio ++ reset ++
+      (if (gmii) Seq(out1("e_gtxc", "GTX_CLK")) else Seq(in1("e_txc", "TX_CLK")))
+  }
+
   /** The requests for a device, if its type is requested this way; None for
     * the types that still name their ports in DeviceType.verilogPins. */
   def of(device: DeviceInstance): Option[Seq[PortRequest]] = device.deviceType match {
-    case DeviceType.Uart => Some(uart(device.params))
-    case _               => None
+    case DeviceType.Uart     => Some(uart(device.params))
+    case DeviceType.Ethernet => Some(ethernet(device.params))
+    case _                   => None
   }
 }

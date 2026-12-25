@@ -204,18 +204,26 @@ case class JopTop(
     }
     for ((_, inst) <- allDevices) {
       DeviceTopWirings.forInstance(inst).foreach { wiring =>
-        for (pin <- wiring.topPins(inst, manufacturer)) {
-          if (!ports.contains(pin.name)) {
-            val signal: Data = pin.pinType match {
-              case TopPinType.Out(1) => out(Bool())
-              case TopPinType.Out(w) => out(Bits(w bits))
-              case TopPinType.In(1)  => in(Bool())
-              case TopPinType.In(w)  => in(Bits(w bits))
-              case TopPinType.TriStateBool => master(TriState(Bool()))
+        JopPorts.of(inst) match {
+          // A requested device (status item 216, step 3): the ports the
+          // constraints bind (PinResolver.devicePins), made in request order.
+          case Some(requests) =>
+            for ((name, signal) <- Request.make(requests.filterNot(r => ports.contains(r.port))).ordered)
+              ports(name) = signal
+          case None =>
+            for (pin <- wiring.topPins(inst, manufacturer)) {
+              if (!ports.contains(pin.name)) {
+                val signal: Data = pin.pinType match {
+                  case TopPinType.Out(1) => out(Bool())
+                  case TopPinType.Out(w) => out(Bits(w bits))
+                  case TopPinType.In(1)  => in(Bool())
+                  case TopPinType.In(w)  => in(Bits(w bits))
+                  case TopPinType.TriStateBool => master(TriState(Bool()))
+                }
+                signal.setName(pin.name)
+                ports(pin.name) = signal
+              }
             }
-            signal.setName(pin.name)
-            ports(pin.name) = signal
-          }
         }
       }
     }

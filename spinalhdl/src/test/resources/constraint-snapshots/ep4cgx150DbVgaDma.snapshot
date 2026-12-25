@@ -96,23 +96,23 @@ set_location_assignment PIN_H25 -to sdram_RASn
 set_location_assignment PIN_G25 -to sdram_WEn
 set_location_assignment PIN_AD20 -to ser_txd
 set_location_assignment PIN_AE21 -to ser_rxd
-set_location_assignment PIN_C11 -to e_rxer
-set_location_assignment PIN_A16 -to e_txd[2]
-set_location_assignment PIN_A15 -to e_resetn
 set_location_assignment PIN_C15 -to e_txd[0]
-set_location_assignment PIN_C10 -to e_rxd[2]
 set_location_assignment PIN_B15 -to e_txd[1]
-set_location_assignment PIN_A21 -to e_mdio
-set_location_assignment PIN_A19 -to e_txer
-set_location_assignment PIN_B9 -to e_rxd[1]
-set_location_assignment PIN_A10 -to e_rxd[3]
-set_location_assignment PIN_B10 -to e_rxc
-set_location_assignment PIN_A8 -to e_rxdv
-set_location_assignment PIN_B17 -to e_txc
-set_location_assignment PIN_A20 -to e_mdc
-set_location_assignment PIN_C14 -to e_txen
-set_location_assignment PIN_A9 -to e_rxd[0]
+set_location_assignment PIN_A16 -to e_txd[2]
 set_location_assignment PIN_A17 -to e_txd[3]
+set_location_assignment PIN_C14 -to e_txen
+set_location_assignment PIN_A19 -to e_txer
+set_location_assignment PIN_A9 -to e_rxd[0]
+set_location_assignment PIN_B9 -to e_rxd[1]
+set_location_assignment PIN_C10 -to e_rxd[2]
+set_location_assignment PIN_A10 -to e_rxd[3]
+set_location_assignment PIN_A8 -to e_rxdv
+set_location_assignment PIN_C11 -to e_rxer
+set_location_assignment PIN_B10 -to e_rxc
+set_location_assignment PIN_A20 -to e_mdc
+set_location_assignment PIN_A21 -to e_mdio
+set_location_assignment PIN_A15 -to e_resetn
+set_location_assignment PIN_B17 -to e_txc
 set_location_assignment PIN_C19 -to sd_dat_3
 set_location_assignment PIN_B19 -to sd_dat_2
 set_location_assignment PIN_B21 -to sd_clk
@@ -141,12 +141,12 @@ set_location_assignment PIN_B7 -to vga_b[3]
 set_location_assignment PIN_AD24 -to reset_n
 
 # GMII receive capture in the I/O element (QsfGenerator.ethRxCapture)
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxer
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[2]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[0]
 set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[1]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[2]
 set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[3]
 set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxdv
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[0]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxer
 
 project_close
 ==== jop.sdc ====

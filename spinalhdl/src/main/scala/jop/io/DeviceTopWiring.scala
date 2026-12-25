@@ -82,7 +82,9 @@ trait DeviceTopWiring {
   def deviceType: String
 
   /**
-   * Top-level FPGA ports this device requires.
+   * Top-level FPGA ports this device requires, for the device types whose
+   * ports are not requested yet (JopPorts.of; status item 216): JopTop makes
+   * a requested type's ports from its requests instead.
    * Used by JopTop to auto-generate ports — no hardcoded per-device declarations needed.
    *
    * @param inst         Device instance (params for width/mode selection)
@@ -125,42 +127,8 @@ trait DeviceTopWiring {
 object EthernetTopWiring extends DeviceTopWiring {
   val deviceType = "ethernet"
 
-  override def topPins(inst: DeviceInstance, manufacturer: Manufacturer): Seq[TopPin] = {
-    val gmii = inst.params.getOrElse("gmii", false).asInstanceOf[Boolean]
-    val rgmii = inst.params.getOrElse("rgmii", false).asInstanceOf[Boolean]
-    val dataWidth = inst.params.getOrElse("phyDataWidth", if (gmii) 8 else 4).asInstanceOf[Int]
-    // A design that leaves the PHY's reset alone has no port for it -- a
-    // declared but unconstrained port would float (see DeviceType.Ethernet).
-    val reset =
-      if (inst.params.getOrElse("noPhyReset", false).asInstanceOf[Boolean]) Nil
-      else Seq(TopPin("e_resetn", TopPinType.Out()))
-    val mdio = Seq(
-      TopPin("e_mdc", TopPinType.Out()),
-      TopPin("e_mdio", TopPinType.TriStateBool))
-    // A board that routes neither RX_ER nor TX_ER has neither port (noErPins).
-    val er = !inst.params.getOrElse("noErPins", false).asInstanceOf[Boolean]
-    if (rgmii) Seq(
-      TopPin("e_txc", TopPinType.Out()),
-      TopPin("e_txd", TopPinType.Out(4)),
-      TopPin("e_txctl", TopPinType.Out()),
-      TopPin("e_rxc", TopPinType.In()),
-      TopPin("e_rxd", TopPinType.In(4)),
-      TopPin("e_rxctl", TopPinType.In())
-    ) ++ mdio ++ reset
-    // The TX clock: GMII drives GTX_CLK, MII takes TX_CLK from the PHY. Only the
-    // one the mode uses is a port -- the board constrains only that one, and a
-    // declared port without a pin is placed by the fitter wherever it likes.
-    else Seq(
-      TopPin("e_txd", TopPinType.Out(dataWidth)),
-      TopPin("e_txen", TopPinType.Out())) ++
-    (if (er) Seq(TopPin("e_txer", TopPinType.Out())) else Nil) ++ Seq(
-      TopPin("e_rxd", TopPinType.In(dataWidth)),
-      TopPin("e_rxdv", TopPinType.In())) ++
-    (if (er) Seq(TopPin("e_rxer", TopPinType.In())) else Nil) ++ Seq(
-      TopPin("e_rxc", TopPinType.In())
-    ) ++ mdio ++ reset ++
-      (if (gmii) Seq(TopPin("e_gtxc", TopPinType.Out())) else Seq(TopPin("e_txc", TopPinType.In())))
-  }
+  // Its ports are requested, not listed here: JopPorts.ethernet names them,
+  // JopTop makes them and PinResolver binds them (status item 216, step 3).
 
   override def createClockDomains(
     ctx: TopWiringContext,

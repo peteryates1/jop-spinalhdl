@@ -60,29 +60,29 @@ set_location_assignment PIN_C4 -to led[2]
 set_location_assignment PIN_C3 -to led[3]
 set_location_assignment PIN_H5 -to ser_txd
 set_location_assignment PIN_N1 -to ser_rxd
-set_location_assignment PIN_D6 -to e_rxd[7]
-set_location_assignment PIN_R2 -to e_rxd[4]
-set_location_assignment PIN_P4 -to e_txd[2]
-set_location_assignment PIN_T5 -to e_txd[5]
-set_location_assignment PIN_Y2 -to e_resetn
-set_location_assignment PIN_V4 -to e_mdio
 set_location_assignment PIN_W2 -to e_txd[0]
-set_location_assignment PIN_U2 -to e_rxd[2]
-set_location_assignment PIN_T3 -to e_txd[7]
-set_location_assignment PIN_V2 -to e_gtxc
-set_location_assignment PIN_R4 -to e_txd[4]
-set_location_assignment PIN_R5 -to e_rxd[6]
 set_location_assignment PIN_P3 -to e_txd[1]
-set_location_assignment PIN_M5 -to e_rxd[1]
-set_location_assignment PIN_U1 -to e_rxd[3]
-set_location_assignment PIN_P5 -to e_rxc
-set_location_assignment PIN_R1 -to e_rxd[5]
-set_location_assignment PIN_N6 -to e_rxdv
+set_location_assignment PIN_P4 -to e_txd[2]
+set_location_assignment PIN_R3 -to e_txd[3]
+set_location_assignment PIN_R4 -to e_txd[4]
+set_location_assignment PIN_T5 -to e_txd[5]
 set_location_assignment PIN_T4 -to e_txd[6]
-set_location_assignment PIN_Y1 -to e_mdc
+set_location_assignment PIN_T3 -to e_txd[7]
 set_location_assignment PIN_W1 -to e_txen
 set_location_assignment PIN_N5 -to e_rxd[0]
-set_location_assignment PIN_R3 -to e_txd[3]
+set_location_assignment PIN_M5 -to e_rxd[1]
+set_location_assignment PIN_U2 -to e_rxd[2]
+set_location_assignment PIN_U1 -to e_rxd[3]
+set_location_assignment PIN_R2 -to e_rxd[4]
+set_location_assignment PIN_R1 -to e_rxd[5]
+set_location_assignment PIN_R5 -to e_rxd[6]
+set_location_assignment PIN_D6 -to e_rxd[7]
+set_location_assignment PIN_N6 -to e_rxdv
+set_location_assignment PIN_P5 -to e_rxc
+set_location_assignment PIN_Y1 -to e_mdc
+set_location_assignment PIN_V4 -to e_mdio
+set_location_assignment PIN_Y2 -to e_resetn
+set_location_assignment PIN_V2 -to e_gtxc
 set_location_assignment PIN_N21 -to reset
 
 set_instance_assignment -name IO_STANDARD "1.8 V" -to clk_in
@@ -92,41 +92,41 @@ set_instance_assignment -name IO_STANDARD "2.5 V" -to led[2]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to led[3]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to ser_txd
 set_instance_assignment -name IO_STANDARD "2.5 V" -to ser_rxd
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[7]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[4]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[2]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[5]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_resetn
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_mdio
 set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[0]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[2]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[7]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_gtxc
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[4]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[6]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[1]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[1]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[3]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxc
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[5]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxdv
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[2]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[3]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[4]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[5]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[6]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_mdc
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[7]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txen
 set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[0]
-set_instance_assignment -name IO_STANDARD "2.5 V" -to e_txd[3]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[1]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[2]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[3]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[4]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[5]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[6]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxd[7]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxdv
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_rxc
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_mdc
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_mdio
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_resetn
+set_instance_assignment -name IO_STANDARD "2.5 V" -to e_gtxc
 set_instance_assignment -name IO_STANDARD "1.8 V" -to reset
 
 # GMII receive capture in the I/O element (QsfGenerator.ethRxCapture)
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[7]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[4]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[2]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[6]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[1]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[3]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[5]
-set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxdv
 set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[0]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[1]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[2]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[3]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[4]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[5]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[6]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxd[7]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to e_rxdv
 
 project_close
 ==== jop.sdc ====

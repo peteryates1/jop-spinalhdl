@@ -178,5 +178,8 @@ final class Ports private[binding] (made: Seq[(PortRequest, Data)]) {
       throw new NoSuchElementException(s"no bus port $port was requested; requested: ${made.map(_._1.port).mkString(", ")}"))
 
   /** Every port, by its name: for a top that wires ports by name. */
-  def byPort: Map[String, Data] = made.map { case (r, d) => r.port -> d }.toMap
+  def byPort: Map[String, Data] = ordered.toMap
+
+  /** Every port with its name, in request order. */
+  def ordered: Seq[(String, Data)] = made.map { case (r, d) => r.port -> d }
 }
