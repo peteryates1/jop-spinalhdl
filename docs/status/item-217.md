@@ -193,3 +193,14 @@ what clears the switch port's state is not established.
 - **A TCP connection across a drop** was not tried on a board. Its
   address goes and comes back with the lease; its own retransmissions
   carry it or abort it.
+
+## On every Ethernet preset, with item 179's null check (2026-12-25)
+
+Main at 3a3d8cf1, the link watch and the general inliner's null check both
+merged. The production NetTest got a lease on every Ethernet preset, the
+time counted from the stack's `Link UP`:
+- EP4CGX150: 100M, 26 ms;
+- Wukong: 1000M, 17 ms;
+- A-E115FB: 1000M, 25 ms;
+- i9+: 100M, 28 ms; its gigabit preset 1000M, 29 ms;
+- i5: 100M, 38 ms.

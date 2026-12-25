@@ -965,7 +965,9 @@ two (below) are RTL work, not begun.
     null catches nothing typed on JOP. Over the general inliner without it:
     UdpIp +7.6 %, Kfl +0.2 %, Lift +0.5 %, image +2.4 % (EP4CGX150).
     NullCheckInlineTest, DoAll's 71st, is red under nine planted defects;
-    `check-inline-nullcheck.sh` keeps its callees inlined.
+    `check-inline-nullcheck.sh` keeps its callees inlined. With item 217's
+    link watch, on every primary board and `wukongDdr3Smp 8`: DoAll 71 of 71
+    twice, SmpGcTest twice, and a NetTest lease on all six Ethernet presets.
 - **Default on:** `INLINE ?= general` in `java/config.mk` since 2026-12-24
   (simple from earlier the same day). `CallCost` and `jbe.micro` are excluded
   from both inliners (`NO_INLINE`), held so by `check-inline-exclusions.sh`. A line-number nondeterminism the inliner

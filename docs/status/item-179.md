@@ -154,6 +154,26 @@ DoApp +393 and LoopKfl +371 (+2.4 %, +2.5 %); the other 28 apps +340-362
   - NetTest twice: link 100M, DHCP lease 192.168.0.228; 874 general sites, 247
     with a check, the image 21,290 -> 24,451 words (+14.8 %).
 
+### On every primary board, with item 217's link watch (2026-12-25)
+
+Main at 3a3d8cf1: the null check and item 217 merged, every image relinked.
+Bitstreams as built since the RTL last changed (2026-12-20); timing met on
+every run.
+
+| board / build | DoAll (twice) | NetTest |
+|---|---|---|
+| EP4CGX150 (`ep4cgx150DbFull`) | 71 of 71 | lease at 100M, 26 ms after `Link UP` |
+| Wukong DDR3 (`wukongFull`) | 71 of 71 | lease at 1000M, 17 ms |
+| Wukong SDR (`wukongSdram`) | 71 of 71 | -- (no Ethernet) |
+| A-E115FB (`ae115fbDdr2Eth`) | 71 of 71 | lease at 1000M, 25 ms |
+| Colorlight i9+ (`colorlightDbI9PlusEth`) | 71 of 71 | lease at 100M, 28 ms |
+| Colorlight i9+ (`colorlightDbI9PlusEth1000`) | -- | lease at 1000M, 29 ms |
+| Colorlight i5 (`colorlightDbI5Eth`) | 71 of 71 | lease at 100M, 38 ms |
+| Wukong DDR3, 8 cores (`wukongDdr3Smp 8`) | 71 of 71; SmpGcTest `SMPGC OK` twice | -- |
+
+Every image-linking `ci.yml` job also passed locally, in a fresh worktree of
+3a3d8cf1.
+
 ## The general inliner on by default (2026-12-24)
 
 **The owner's decision, 2026-12-24:** the general inliner becomes the
