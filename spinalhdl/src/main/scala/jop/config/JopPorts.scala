@@ -28,15 +28,20 @@ object JopPorts {
     * are `ser_txd` and `ser_rxd`; system n's carry `_n`. */
   def uart(params: Map[String, Any], system: Int = 0): Seq[PortRequest] = {
     val suffix = if (system == 0) "" else s"_$system"
-    val tx = PortRequest("TXD", s"ser_txd$suffix", PortDir.Out)
-    if (txOnly(params)) Seq(tx) else Seq(tx, PortRequest("RXD", s"ser_rxd$suffix", PortDir.In))
+    val tx = PortRequest.bool("TXD", s"ser_txd$suffix", PortDir.Out)
+    if (txOnly(params)) Seq(tx) else Seq(tx, PortRequest.bool("RXD", s"ser_rxd$suffix", PortDir.In))
   }
 
   /** The reset button's port: the board's SWITCH `reset` signal, on the port
     * JopConfig.resetInput names. Only the Altera and Lattice tops without
     * DRAM make it; the Xilinx `resetn` and the DDR2 top's `reset` are the
     * default clock domain's, which SpinalHDL makes and names. */
-  def reset(input: ResetInput): PortRequest = PortRequest("reset", input.port, PortDir.In)
+  def reset(input: ResetInput): PortRequest = PortRequest.bool("reset", input.port, PortDir.In)
+
+  /** The status LEDs: the `led` bus, bit i on the board's `led<i>`. Its width
+    * is the assembly's LED count (`SystemAssembly.ledCount`), and the board
+    * must offer led0 to led<n-1>. */
+  def leds(count: Int): PortRequest = PortRequest.bus("led", PortDir.Out, (0 until count).map(i => s"led$i"))
 
   /** The requests for a device, if its type is requested this way; None for
     * the types that still name their ports in DeviceType.verilogPins. */

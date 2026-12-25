@@ -138,8 +138,8 @@ case class JopTop(
       * "reset" pin -- see hasResetButton. */
     val reset_n = hasResetButton generate Request.make(Seq(JopPorts.reset(resetButton.get)))("reset")
 
-    // LEDs
-    val led = out Bits(ledCount bits)
+    // LEDs: the `led` bus JopPorts.leds asks of the board's LEDs.
+    val led = Request.makeBits(JopPorts.leds(ledCount))
 
     // SDR SDRAM (conditional)
     val sdram_clk = anySdr generate (out Bool())

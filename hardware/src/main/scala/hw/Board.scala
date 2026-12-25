@@ -1301,6 +1301,19 @@ case class SystemAssembly(
   def ledSourceBoard: Board =
     ledBoard.flatMap(n => boards.find(_.name == n)).getOrElse(fpgaBoard)
 
+  /** The status LEDs a design drives, signal (`led0`) -> FPGA ball. With
+    * `ledBoard` set, ONLY that board's LEDs: a module's own LED and a base
+    * board's both call theirs led0, and merging by name would let whichever
+    * came last win. Unset, every board's LEDs merged by name -- the original
+    * merge, where a later board's entry wins. */
+  def ledMapping: Map[String, String] = ledBoard match {
+    case Some(_) =>
+      ledSourceBoard.devices.filter(_.part == "LED").flatMap(_.mapping.flatMap {
+        case (signal, ref) => resolvePin(ref).map(signal -> _)
+      }).toMap
+    case None => allPinMappings("LED")
+  }
+
   /** LED active-high vs active-low */
   def ledActiveHigh: Boolean = ledSourceBoard.ledActiveHigh
 

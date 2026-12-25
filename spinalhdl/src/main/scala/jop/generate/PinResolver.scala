@@ -102,24 +102,12 @@ object PinResolver {
       .headOption
       .flatMap { case (_, md) => assembly.pinMapping(md.name).get("CLK") }
 
-  /** Resolve LED pins, sorted by index */
-  def ledPins(assembly: SystemAssembly): Seq[PinAssignment] = {
-    // With SystemAssembly.ledBoard set, ONLY that board's LEDs: a module's own
-    // LED and a base board's both call theirs led0, and merging by name would
-    // let whichever came last win. Unset, the original merge.
-    val ledMappings = assembly.ledBoard match {
-      case Some(_) =>
-        assembly.ledSourceBoard.devices.filter(_.part == "LED").flatMap(_.mapping.flatMap {
-          case (signal, ref) => assembly.resolvePin(ref).map(signal -> _)
-        }).toMap
-      case None => assembly.allPinMappings("LED")
-    }
-    ledMappings.toSeq
-      .sortBy { case (signal, _) => signal.stripPrefix("led").toInt }
-      .map { case (signal, fpgaPin) =>
-        PinAssignment(fpgaPin, s"led[${signal.stripPrefix("led")}]")
-      }
-  }
+  /** Resolve LED pins, sorted by index: the LED request's bindings, as
+    * PinAssignments (status item 216, step 3). */
+  def ledPins(assembly: SystemAssembly): Seq[PinAssignment] =
+    hw.binding.Request.bind(assembly, hw.binding.Resource("LED", assembly.ledMapping),
+      Seq(JopPorts.leds(assembly.ledCount)), hw.binding.PinKind.Led)
+      .map(b => PinAssignment(b.ball, b.port))
 
   /** Resolve SDR SDRAM pins from memory device mapping */
   def sdramPins(assembly: SystemAssembly): Seq[PinAssignment] = {
@@ -160,7 +148,9 @@ object PinResolver {
     val sdramClk =
       if (design.usesSdr) sdramClockFpgaPin(assembly).map(p => bind(PinAssignment(p, "sdram_clk"), PinKind.SdramClock)).toSeq
       else Seq.empty
-    val leds = ledPins(assembly).take(design.ledCount).map(bind(_, PinKind.Led))
+    // The LED request (JopPorts.leds) JopTop makes its `led` port from.
+    val leds = hw.binding.Request.bind(assembly, hw.binding.Resource("LED", assembly.ledMapping),
+      Seq(JopPorts.leds(design.ledCount)), PinKind.Led).map(b => bind(PinAssignment(b.ball, b.port), PinKind.Led))
     val sdram = if (design.usesSdr) sdramPins(assembly).map(bind(_, PinKind.Sdram)) else Seq.empty
     val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device))
     val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset(r.activeLow))).toSeq
