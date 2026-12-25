@@ -540,7 +540,15 @@ case class ConfigFlashExerciserTop() extends Component {
   * than hand-written. Both flash tops already used the JOP port convention
   * (clk_in, ser_txd); only the EPCS ports needed renaming, flash_* -> cf_*,
   * to match DeviceType.CfgFlash. */
-object ConfigFlashExerciserDesign extends jop.config.BoardDesign {
+object ConfigFlashExerciserDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
+    ).generate(ConfigFlashExerciserTop())
+
   // Its PLL (status item 173): only a system clock, built by the board's
   // FPGA family. Declared so the generators write and list it.
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))
@@ -571,11 +579,7 @@ object ConfigFlashExerciserBuild extends App {
   val layout   = BuildLayout.default
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(design.clkMhz * 1000000L))
-  ).generate(ConfigFlashExerciserTop())
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   jop.generate.DesignPlls.emit(design, layout.ipDir(cfgName, Seq.empty))
 

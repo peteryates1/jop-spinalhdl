@@ -22,6 +22,10 @@ import spinal.core._
  * designs included. The top is elaborated as the build does it
  * (`TopElaboration`).
  *
+ * The standalone designs -- the exercisers and the UART test, whose tops are
+ * not JopTop -- are frozen too, as `standalone-<config>.ports`: each top is
+ * the one its build makes (`StandaloneDesign.elaborate`).
+ *
  * It catches CHANGE, not error: that every port has a pin is TopPortPinTest's.
  *
  * Taken 2026-12-25 at 8acfa3e1: 56 presets. Every fixture equals its generated
@@ -44,29 +48,44 @@ import spinal.core._
 class TopPortSnapshotTest extends AnyFunSuite {
   import TopPortSnapshotTest._
 
-  test("every snapshot names a preset resolveBase still accepts") {
-    val stale = fixtureNames -- ConstraintSnapshots.presetNames
+  test("every snapshot names a preset resolveBase still accepts, or a standalone build") {
+    val stale = fixtureNames -- ConstraintSnapshots.presetNames -- standaloneNames
     assert(stale.isEmpty || updating,
       s"snapshot(s) for preset(s) resolveBase no longer accepts: ${stale.toSeq.sorted.mkString(", ")} -- delete them")
   }
 
   for (name <- ConstraintSnapshots.presetNames) {
     test(s"$name: the top's ports match the snapshot") {
-      val got = describe(TopElaboration.elaborate(name, ConstraintSnapshots.resolve(name), "TopPortSnapshotTest"))
-      if (updating) {
-        write(name, got)
-        fail(s"$name: snapshot REWRITTEN ($updateEnv is set). Review `git diff $fixtureDir`, then run again without it.")
+      check(name, describe(TopElaboration.elaborate(name, ConstraintSnapshots.resolve(name), "TopPortSnapshotTest")))
+    }
+  }
+
+  for (b <- StandaloneConstraintSnapshots.builds) {
+    test(s"standalone ${b.cfgName}: the top's ports match the snapshot") {
+      val design = StandaloneConstraintSnapshots.design(b) match {
+        case d: jop.system.StandaloneDesign => d
+        case other => fail(s"${b.design} builds a Quartus project but is no StandaloneDesign, so its top is unreachable")
       }
-      val want = read(name).getOrElse(
-        fail(s"$name has no port snapshot ($fixtureDir/$name.ports). Take one on purpose:\n  $regenerateCommand"))
-      if (got != want) {
-        val removed = want.diff(got)
-        val added = got.diff(want)
-        fail(s"$name: the top's ports DRIFTED from $fixtureDir/$name.ports\n" +
-          (if (removed.isEmpty && added.isEmpty) "  the same ports, in another order\n"
-           else (removed.map("  - " + _) ++ added.map("  + " + _)).mkString("", "\n", "\n")) +
-          "If the change is intended, regenerate the snapshots and say why in the commit:\n  " + regenerateCommand)
-      }
+      val name = s"standalone-${b.cfgName}"
+      val dir = jop.generate.BuildLayout.default.standaloneDir(s"TopPortSnapshotTest-$name")
+      check(name, describe(design.elaborate(dir.toString).toplevel))
+    }
+  }
+
+  private def check(name: String, got: Seq[String]): Unit = {
+    if (updating) {
+      write(name, got)
+      fail(s"$name: snapshot REWRITTEN ($updateEnv is set). Review `git diff $fixtureDir`, then run again without it.")
+    }
+    val want = read(name).getOrElse(
+      fail(s"$name has no port snapshot ($fixtureDir/$name.ports). Take one on purpose:\n  $regenerateCommand"))
+    if (got != want) {
+      val removed = want.diff(got)
+      val added = got.diff(want)
+      fail(s"$name: the top's ports DRIFTED from $fixtureDir/$name.ports\n" +
+        (if (removed.isEmpty && added.isEmpty) "  the same ports, in another order\n"
+         else (removed.map("  - " + _) ++ added.map("  + " + _)).mkString("", "\n", "\n")) +
+        "If the change is intended, regenerate the snapshots and say why in the commit:\n  " + regenerateCommand)
     }
   }
 }
@@ -88,6 +107,9 @@ object TopPortSnapshotTest {
     }
 
   def path(name: String): Path = fixtureDir.resolve(s"$name.ports")
+
+  /** The standalone builds' fixture names. */
+  def standaloneNames: Set[String] = StandaloneConstraintSnapshots.builds.map(b => s"standalone-${b.cfgName}").toSet
 
   def write(name: String, lines: Seq[String]): Unit = {
     Files.createDirectories(fixtureDir)

@@ -28,11 +28,7 @@ object SdNativeExerciserBuild extends App {
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
   val board    = design.assembly.fpgaBoard
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
-  ).generate(InOutWrapper(SdNativeExerciserTop(board, clkMhz)))
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   DesignPlls.emit(design, layout.ipDir(cfgName, Seq.empty))
 

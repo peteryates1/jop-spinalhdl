@@ -343,7 +343,16 @@ case class Ddr2ExerciserTop(
   * SpinalHDL's implicit reset wire, and BoardDesign lets a design name its own
   * rather than forcing the JopConfig spelling.
   */
-object Ddr2ExerciserDesign extends jop.config.BoardDesign {
+object Ddr2ExerciserDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L)),
+      defaultConfigForClockDomains = ClockDomainConfig(resetKind = ASYNC, resetActiveLevel = LOW)
+    ).generate(InOutWrapper(Ddr2ExerciserTop()))
+
   import jop.config._
   import hw._
   val assembly   = SystemAssembly.ae115fb
@@ -374,12 +383,7 @@ object Ddr2ExerciserBuild extends App {
   val layout   = BuildLayout.default
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(design.clkMhz * 1000000L)),
-    defaultConfigForClockDomains = ClockDomainConfig(resetKind = ASYNC, resetActiveLevel = LOW)
-  ).generate(InOutWrapper(Ddr2ExerciserTop()))
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   StandaloneBuild.summary(cfgName, design.entityName,
     board = design.assembly.fpgaBoard.name, fpga = design.fpga.name,

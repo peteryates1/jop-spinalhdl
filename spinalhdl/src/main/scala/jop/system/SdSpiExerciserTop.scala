@@ -959,7 +959,15 @@ case class SdSpiExerciserTop(
  * from `Board.pllType` via `Pll.create` made this design cross-family; since
  * status item 173 it defines its own (`plls` below), built by the family.
  */
-object SdSpiExerciserDesign extends jop.config.BoardDesign {
+object SdSpiExerciserDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
+    ).generate(SdSpiExerciserTop(assembly.fpgaBoard, clkMhz))
+
   // Its PLL (status item 173): only a system clock, built by the board's
   // FPGA family. Declared so the generators write and list it.
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))

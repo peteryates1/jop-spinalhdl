@@ -21,11 +21,7 @@ object SdramExerciserBuild extends App {
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
   val board    = design.assembly.fpgaBoard
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(design.clkMhz * 1000000L))
-  ).generate(InOutWrapper(SdramExerciserTop(design.memoryDevice, board, design.clkMhz, pll = design.plls.headOption)))
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   DesignPlls.emit(design, layout.ipDir(cfgName, Seq.empty))
 

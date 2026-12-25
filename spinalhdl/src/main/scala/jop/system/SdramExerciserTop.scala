@@ -580,7 +580,15 @@ case class SdramExerciserTop(
   * generators emit the sdram_* pins and the phase-shifted memory clock that the
   * SD exercisers correctly do not get. That flag is what tells them apart -- the
   * board carries the SDRAM either way. */
-object SdramExerciserDesign extends jop.config.BoardDesign {
+object SdramExerciserDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
+    ).generate(InOutWrapper(SdramExerciserTop(memoryDevice, assembly.fpgaBoard, clkMhz, pll = plls.headOption)))
+
   import jop.config._
   import hw._
   val assembly   = SystemAssembly.qmtechWithDb

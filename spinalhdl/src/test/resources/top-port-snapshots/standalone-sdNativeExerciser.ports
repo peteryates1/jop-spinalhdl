@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'standalone-sdNativeExerciser' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module SdNativeExerciserTop
+in clk_in 1
+out ser_txd 1
+out led 2
+out sd_clk 1
+in sd_cd 1
+inout sd_cmd 1
+inout sd_dat_0 1
+inout sd_dat_1 1
+inout sd_dat_2 1
+inout sd_dat_3 1

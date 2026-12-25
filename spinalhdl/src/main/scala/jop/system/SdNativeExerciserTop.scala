@@ -849,7 +849,15 @@ case class SdNativeExerciserTop(
  */
 /** Which board this design is on, and what it drives. See
   * SdSpiExerciserDesign; this is the 4-bit native mode of the same card. */
-object SdNativeExerciserDesign extends jop.config.BoardDesign {
+object SdNativeExerciserDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
+    ).generate(spinal.lib.io.InOutWrapper(SdNativeExerciserTop(assembly.fpgaBoard, clkMhz)))
+
   // Its PLL (status item 173): only a system clock, built by the board's
   // FPGA family. Declared so the generators write and list it.
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))

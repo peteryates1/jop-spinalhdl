@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'standalone-configFlashExerciser' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module ConfigFlashExerciserTop
+in clk_in 1
+out ser_txd 1
+out led 2
+out cf_dclk 1
+out cf_ncs 1
+out cf_asdo 1
+in cf_data0 1

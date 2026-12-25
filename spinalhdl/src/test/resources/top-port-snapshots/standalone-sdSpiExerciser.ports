@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# FROZEN top-level ports of preset 'standalone-sdSpiExerciser' -- a drift guard, not an oracle.
+# Written by TopPortSnapshotTest; never hand-edit. To regenerate:
+#   JOP_UPDATE_TOP_PORT_SNAPSHOTS=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.TopPortSnapshotTest"
+module SdSpiExerciserTop
+in clk_in 1
+out ser_txd 1
+out led 2
+out sd_spi_clk 1
+out sd_spi_mosi 1
+in sd_spi_miso 1
+out sd_spi_cs 1
+in sd_spi_cd 1

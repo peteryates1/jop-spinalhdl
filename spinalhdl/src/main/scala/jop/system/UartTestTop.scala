@@ -103,7 +103,15 @@ case class UartTestTop() extends Component {
   * Converted and given a target rather than deleted: it is the smallest thing
   * on this board that proves a console end to end, which is worth having when
   * a board looks dead. */
-object UartTestDesign extends jop.config.BoardDesign {
+object UartTestDesign extends StandaloneDesign {
+  /** The design's top, generated as its build does (StandaloneDesign). */
+  def elaborate(targetDirectory: String): SpinalReport[Component] =
+    SpinalConfig(
+      mode = Verilog,
+      targetDirectory = targetDirectory,
+      defaultClockDomainFrequency = FixedFrequency(HertzNumber(clkMhz * 1000000L))
+    ).generate(UartTestTop())
+
   // Its PLL (status item 173): only a system clock, built by the board's
   // FPGA family. Declared so the generators write and list it.
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))
@@ -133,11 +141,7 @@ object UartTestBuild extends App {
   val layout   = BuildLayout.default
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(design.clkMhz * 1000000L))
-  ).generate(UartTestTop())
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   jop.generate.DesignPlls.emit(design, layout.ipDir(cfgName, Seq.empty))
 

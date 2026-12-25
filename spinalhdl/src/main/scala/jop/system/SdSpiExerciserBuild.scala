@@ -26,11 +26,7 @@ object SdSpiExerciserBuild extends App {
   val cfgDir   = layout.configDir(cfgName, Seq.empty)
   val board    = design.assembly.fpgaBoard
 
-  SpinalConfig(
-    mode = Verilog,
-    targetDirectory = layout.rtlDir(cfgName, Seq.empty),
-    defaultClockDomainFrequency = FixedFrequency(HertzNumber(design.clkMhz * 1000000L))
-  ).generate(SdSpiExerciserTop(board, design.clkMhz))
+  design.elaborate(layout.rtlDir(cfgName, Seq.empty))
 
   // The PLL is generated for THIS configuration's clock, so the netlist, the
   // constraints and the silicon agree on one frequency -- the thing that was
