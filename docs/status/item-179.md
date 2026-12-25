@@ -5,6 +5,155 @@ Summary and current state: [item 179](../current-status.md#item-179).
 
 ---
 
+## A null check that is correct on JOP (2026-12-25)
+
+**What was refused.** The general inliner refused every instance callee that
+does not dereference `this` before its first side effect, because such a
+callee needs a null check and jcopter's is `dup; ifnonnull S; athrow`. On JOP
+`athrow` of null is not a NullPointerException: f_athrow matches each handler
+by f_instanceof, which is 0 for null, so only a catch-all handler catches it.
+DoAll had 748 such sites, DoApp 45.
+
+**How JOP raises its own.** A null invoke (the microcode's `null_pointer`,
+`jvm_call.inc`) and a null field or array access (`BmbMemoryController`)
+both write EXC_NP to IO_EXCPT. Sys then calls `JVMHelp.except()`, whose
+`handleException()` throws `NPExc`, the NullPointerException
+`JVMHelp.init()` allocates. `JVMHelp.nullPoint()` is `throw NPExc`; it was
+linked into every image and called by nothing.
+
+**The check** (`GeneralInliner`, marked `port:`). In place of the call,
+after the arguments are stored, with the receiver on top of the stack:
+
+    dup; ifnonnull S; invokestatic JVMHelp.nullPoint()V; S: astore <this>
+
+A callee that never reads local 0 gets `ifnonnull B; invokestatic
+JVMHelp.nullPoint()V; B:` and no store. A non-null receiver costs 5
+microinstructions (dup 1, ifnonnull 4), against ~150 cycles for the call.
+
+**Why it is right on JOP:**
+- **The same exception:** `NPExc`, the object the microcode's path throws,
+  caught by type like it (NullPointerException, RuntimeException, Throwable).
+- **The same point:** the arguments were evaluated before the call, and
+  nothing of the callee has run. Their stores go to fresh locals that nothing
+  reads: the inliner copies no handler, so every handler in the method is the
+  caller's own.
+- **The same handlers:** nullPoint throws from its own frame, so f_athrow
+  looks the caller up at the invokestatic's pc, inside what replaced the call.
+  The ranges that covered the call cover it; a range that ended at the call
+  is re-ended at the last instruction that replaced it.
+- **Interrupts:** f_athrow sets and releases the hold as for any throw (on
+  the microcode's path Sys has set it already).
+- **Before `JVMHelp.init()`** (class initializers) `NPExc` is still null, so a
+  null receiver throws null there -- as on the microcode's path.
+- `JVM.java`, `JVMHelp.java` and the microcode are unchanged. Without
+  `JVMHelp.nullPoint` in the image, such callees are refused, as before.
+
+**Tests: NullCheckInlineTest, DoAll's 71st.** Each callee but one is taken
+with the check:
+- virtual, calling a static before touching `this` (UdpIpNet.loop's shape);
+  empty (UdpIpUdpHandler.loop's); a receiver under a long and a reference
+  argument; a value whose assignment must not happen;
+- private (invokespecial) and interface callees; a static callee whose
+  virtual call on its argument needs the check; one that calls on `this`
+  first (no check of its own; its inner calls' checks throw);
+- nested: the inner receiver null after the outer's first side effect, with
+  the outer callee whole when copied, and already holding its inner check;
+- an empty callee as a try range's last instruction; the exception caught as
+  each supertype, and passing out through a handler that does not match and
+  out of a synchronized method; a loop that meets a null on its third pass.
+
+Each probe returns OK, LATE, NO_THROW or ESCAPED. Its catch-all `finally`
+returns ESCAPED for a thrown null, which on JOP only a catch-all catches, so
+one failure does not end the suite. The test passes with the inliners off,
+with the simple one alone, and with the general one before the change, which
+refused all of it.
+
+**Proved red** by nine defects planted in GeneralInliner, the test run alone
+(OneTest) in JopSim:
+
+| planted defect | NullCheckInlineTest |
+|---|---|
+| jcopter's `athrow` check | A-P failed, each ESCAPED; DoAll stops at NullPointer, 35 of 71 |
+| no check | A-L and N-Q failed |
+| `nullPoint` replaced by `arrayBound` | A-P failed |
+| `ifnull` for `ifnonnull` | uncaught exception |
+| the top argument checked, before the stores | uncaught exception |
+| the check after the callee's body | A-K and N-Q failed |
+| ranges ending at the call not re-ended | L and M failed |
+| `this` never stored | JopSim stopped |
+| the branch past the callee's first instruction | JopSim stopped |
+
+**Guard: `check-inline-nullcheck.sh`** (CI: the jvm-suite-sims baseline
+entry, 22 s). The test passes with the inliners off, so it proves the check
+only while the inliner takes those callees. The guard links DoAll and reads
+PreLinker's classes: each of 16 probe methods must call `JVMHelp.nullPoint`
+and make no instance call. Proved red against cd5079b9 (the refusal) and with
+`arrayBound` in place of `nullPoint`.
+
+**Found writing the test, not a fault of the check:** in JOP's class library
+`RuntimeException` extends `Throwable`, not `Exception`, so `catch (Exception
+e)` misses every NullPointerException, the microcode's too.
+
+**Measured on the EP4CGX150** (`ep4cgx150DbFull`, SDR, 80 MHz, one
+bitstream; `jbe.DoApp` through `run_bench`, the two images alternated, three
+rounds each; 1/s):
+
+| | general, before | with the check | gain | over simple | over off |
+|---|---|---|---|---|---|
+| Kfl | 12,850, 12,840, 12,840 | 12,870, 12,870, 12,860 | +0.2 % | +10.7 % | +16.8 % |
+| UdpIp | 4,810, 4,810, 4,813 | 5,178, 5,178, 5,181 | **+7.6 %** | +9.3 % | +11.3 % |
+| Lift | 14,800 (3x) | 14,881 (3x) | +0.5 % | +2.7 % | +20.3 % |
+| image (words) | 16,710 | 17,103 (+393, +2.4 %) | | +9.7 % | |
+| general sites | 273 | 347, 57 with a check | | | |
+
+- The before figures repeat step 4's (12,840 / 4,810-4,813 / 14,800), so its
+  simple and off figures compare. A first series, stopped after five of its
+  six runs, agreed to within 0.1 %.
+- **UdpIp:** 6.0 fewer calls per iteration (JopSim `-Dcallstat`, LoopUdpIp:
+  350,636 -> 290,631 in 10,000): `UdpIpNet.loop`, `UdpIpLoopback.loop` and
+  `UdpIpLoopback.getIpAddress`, two each, all virtual. (`UdpIpUdpHandler.loop`,
+  named in step 4, is not called in that loop.) The board saves 1,182 cycles
+  per iteration, 197 per call removed, where stage 3 measured 156-167: about
+  200 cycles per iteration more than the calls alone. Not investigated.
+- **Kfl and Lift** lose 6 calls in a whole run (LoopKfl 160,911, LoopLift
+  50,600), none in their loops, so their +0.2 and +0.5 % are not fewer calls.
+  Lift's 14,881 is step 4's figure at 64 bytes. Not investigated.
+
+**Image growth, every A/B input** (the same classes, e847990d's linker and
+this one): 34 of 34 differ, as they must -- the runtime library has callees
+that need a check. DoAll 85,028 -> 90,725 words (+6.7 %); NetTest and
+DhcpTest +3,161 (+14.8 %, +14.6 %), HttpServer +4,277 (+15.5 %); JbeBench's
+DoApp +393 and LoopKfl +371 (+2.4 %, +2.5 %); the other 28 apps +340-362
+(+2.1-2.7 %).
+
+**Checks:**
+- **The A/B with the check forced off** (`nullPoint = null`): all 34 inputs
+  (2,633 files) identical to e847990d's linker, each repeatable under
+  `-XX:hashCode=2`. So the change alters nothing but the sites that get a
+  check.
+- **`HASH_ONLY=1`, all 34 inputs** with the check: each repeats under
+  `-XX:hashCode=2` (2,633 files).
+- **`check-inline-exclusions.sh`:** CallCost and jbe.micro link as with the
+  inliners off.
+- **Every `ci.yml` job that links or runs an image, run locally**, all
+  passing:
+  - build-microcode and the build-graph guards;
+  - the four jvm-suite-sims entries: DoAll on the RTL three ways, DeepAll,
+    SpOvAll, SpOvWrap, SmpGcTest's STACKROOT, the relink under another hash
+    mode, DoAll in JopSim with the inliners off and with the simple one
+    alone, the exclusions check and the new guard;
+  - the three card-table groups, the six JopSim/RTL differentials among them;
+  - the README walk-through, the unit suites (12 + 1,117) and
+    compile-and-generate.
+
+  Not run: the formal jobs (RTL) and check-recent-commits (GitHub's
+  scheduling gate).
+- **On the EP4CGX150**, timing met (worst slack +0.063 ns, hold, `e_rxc`, fast
+  -40C; the CPU clock's worst setup slack +0.607 ns; no unconstrained clocks):
+  - DoAll 71 of 71 twice (hw_verify): 2,367 general sites, 784 with a check;
+  - NetTest twice: link 100M, DHCP lease 192.168.0.228; 874 general sites, 247
+    with a check, the image 21,290 -> 24,451 words (+14.8 %).
+
 ## The general inliner on by default (2026-12-24)
 
 **The owner's decision, 2026-12-24:** the general inliner becomes the
