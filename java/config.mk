@@ -172,16 +172,18 @@ LINKER_PROPS := $(abspath $(GEN_SRC)/jop-linker.properties)
 # LINK-TIME INLINING (status item 179): ON by default since 2026-12-24.
 # INLINE=general, the default (owner's decision, 2026-12-24): PreLinker's port
 # of jcopter's SimpleInliner, then its InlineOptimizer transformation, which
-# also takes callees with branches, locals and several calls. On the EP4CGX150,
-# over no inlining: Kfl +16.5 %, UdpIp +3.4 %, Lift +19.7 %, for an image 7 %
-# larger than the simple inliner's. INLINE=simple runs the first alone (Kfl
-# +5.5 %, UdpIp +1.8 %, Lift +17.2 %); INLINE= turns both off.
+# also takes callees with branches, locals and several calls, and instance
+# callees that need a null check (JOP's check, JVMHelp.nullPoint). On the
+# EP4CGX150, over no inlining: Kfl +16.8 %, UdpIp +11.3 %, Lift +20.3 %, for
+# an image 9.7 % larger than the simple inliner's. INLINE=simple runs the
+# first alone (Kfl +5.5 %, UdpIp +1.8 %, Lift +17.2 %); INLINE= turns both off.
 #   INLINE_SLACK    bytes a caller may grow by per site the simple inliner
 #                   takes. With jcopter's 0 nothing hot is inlined; past 16
 #                   nothing more is.
 #   INLINE_MAXSIZE  the largest callee the general inliner copies, in bytes.
-#                   48: Kfl +10.4 % over the simple inliner for a 7 % larger
-#                   image; 32 gives +4.7 % for 3.5 %, 64 gives +13 % for 17 %.
+#                   48: Kfl +10.7 % over the simple inliner for a 9.7 % larger
+#                   image. Measured before the null check: 32 gave Kfl +4.7 %
+#                   for 3.5 %, 48 +10.4 % for 7 %, 64 +13 % for 17 %.
 #   NO_INLINE       set by an app's Makefile BEFORE including this file: its
 #                   classes or packages that measure calls, so are neither
 #                   inlined into nor inlined from (Small: test.CallCost;
