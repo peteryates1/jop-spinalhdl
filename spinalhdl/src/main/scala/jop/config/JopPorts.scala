@@ -32,6 +32,12 @@ object JopPorts {
     if (txOnly(params)) Seq(tx) else Seq(tx, PortRequest("RXD", s"ser_rxd$suffix", PortDir.In))
   }
 
+  /** The reset button's port: the board's SWITCH `reset` signal, on the port
+    * JopConfig.resetInput names. Only the Altera and Lattice tops without
+    * DRAM make it; the Xilinx `resetn` and the DDR2 top's `reset` are the
+    * default clock domain's, which SpinalHDL makes and names. */
+  def reset(input: ResetInput): PortRequest = PortRequest("reset", input.port, PortDir.In)
+
   /** The requests for a device, if its type is requested this way; None for
     * the types that still name their ports in DeviceType.verilogPins. */
   def of(device: DeviceInstance): Option[Seq[PortRequest]] = device.deviceType match {

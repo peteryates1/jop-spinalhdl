@@ -136,7 +136,7 @@ case class JopTop(
 
     /** Active-low reset button. Present only on boards that map a SWITCH
       * "reset" pin -- see hasResetButton. */
-    val reset_n = hasResetButton generate (in Bool())
+    val reset_n = hasResetButton generate Request.make(Seq(JopPorts.reset(resetButton.get)))("reset")
 
     // LEDs
     val led = out Bits(ledCount bits)
