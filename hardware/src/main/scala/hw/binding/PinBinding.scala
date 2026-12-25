@@ -5,7 +5,7 @@
 
 package hw.binding
 
-import hw.IoStandard
+import hw.{IoStandard, PortPull}
 
 /**
  * One top-level port bit bound to one FPGA ball: the record between a board's
@@ -21,24 +21,38 @@ import hw.IoStandard
  *                   `ser_txd`, `led[0]`, `sdram_DQ[15]`
  * @param ball       the FPGA ball, as the board data writes it (`PIN_B14` or
  *                   `M21`); a generator normalises it for its tool
- * @param ioStandard the standard the board states for this port, if any; a
- *                   generator otherwise uses its bank's default
  * @param kind       what the port is, for the generators that treat kinds
  *                   differently (timing, I/O registers)
+ * @param ioStandard the standard the board states for this port, if any; a
+ *                   generator otherwise uses the FPGA board's default
+ * @param pull       the internal pull the board asks for on this port, if any
+ *                   (`Board.portPulls`)
  */
 case class PinBinding(
   port: String,
   ball: String,
   kind: PinKind,
-  ioStandard: Option[IoStandard] = None)
+  ioStandard: Option[IoStandard] = None,
+  pull: Option[PortPull] = None)
+
+object PinBinding {
+  /** The one binding of `kind` among `pins`. A design has one clock input: a
+    * generator that took the first of several would pin one and leave the
+    * rest for the tool to place. `design` names the design in the refusal. */
+  def one(pins: Seq[PinBinding], kind: PinKind, design: String): PinBinding =
+    pins.filter(_.kind == kind) match {
+      case Seq(b) => b
+      case bs => throw new IllegalArgumentException(s"$design: ${bs.size} bindings of kind $kind, not one")
+    }
+}
 
 /** What a bound port is. */
 sealed trait PinKind
 object PinKind {
   /** The board clock the design takes in. */
   case object Clock extends PinKind
-  /** The design's reset input. */
-  case object Reset extends PinKind
+  /** The design's reset input, and whether it is active low. */
+  case class Reset(activeLow: Boolean) extends PinKind
   /** A status LED. */
   case object Led extends PinKind
   /** The SDR SDRAM's clock output. */

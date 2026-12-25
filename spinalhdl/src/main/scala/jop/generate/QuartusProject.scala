@@ -7,6 +7,7 @@ package jop.generate
 
 import jop.config._
 import hw._
+import hw.binding.PinBinding
 
 /**
  * Emit a Tcl script that CREATES the Quartus project, rather than a .qsf.
@@ -42,7 +43,15 @@ object QuartusProject {
     * directory layout. */
   def generate(config: BoardDesign, revision: String,
                preset: String, buildArgs: Seq[String],
-               layout: BuildLayout = BuildLayout.default): String = {
+               layout: BuildLayout = BuildLayout.default): String =
+    generate(config, revision, preset, buildArgs, layout, PinResolver.bindings(config))
+
+  /** The project, its pins from `pins` (status item 216, the binding, step 2):
+    * PinBindingTest hands it records the board does not give and holds the
+    * assignments to them. */
+  def generate(config: BoardDesign, revision: String, preset: String, buildArgs: Seq[String],
+               layout: BuildLayout, pins: Seq[PinBinding]): String = {
+    QsfGenerator.requireAltera(config)
     val sb = new StringBuilder
     val fpga = config.fpga
         val memType = config.memType
@@ -226,9 +235,8 @@ object QuartusProject {
     sb.append("\n")
 
     sb.append("# Pin assignments, from the board definition in Board.scala\n")
-    val pins = QsfGenerator.pinAssignments(config)
     sb.append(QsfGenerator.toQsf(pins)).append("\n\n")
-    val ioStds = QsfGenerator.toIoStandards(config, pins)
+    val ioStds = QsfGenerator.toIoStandards(pins)
     if (ioStds.nonEmpty) sb.append(ioStds).append("\n\n")
     val rxCapture = QsfGenerator.ethRxCapture(config, pins)
     if (rxCapture.nonEmpty) {

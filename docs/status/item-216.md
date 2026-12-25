@@ -69,6 +69,43 @@ review before step 2.
   unit suites (28 hardware tests and 1,255 others) and the build guards
   pass.
 
+**Step 2, done 2026-12-25: the generators render the records.**
+- **The entry points that take records:**
+  - `XdcGenerator.generate(design, pins)` and `LpfGenerator.generate(design, pins)`;
+  - `QuartusProject.generate(..., layout, pins)`, through
+    `QsfGenerator.toQsf`, `toIoStandards` and `ethRxCapture`.
+
+  Each `generate(design)` is now an adapter over `PinResolver.bindings`.
+  No generator calls PinResolver's per-kind functions, and
+  `PinResolver.ioStandard` is gone.
+- **The record carries two facts the generators used to read elsewhere:**
+  - the pull. `Board.portPulls` is now typed `hw.PortPull`, where it
+    held Vivado's strings. It is not called `Pull` because `spinal.core`
+    has one.
+  - the reset's polarity, `PinKind.Reset(activeLow)`, which the XDC and
+    LPF print.
+- **Rules now written once:**
+  - `bindings` gates the SDRAM and parked records on the design.
+  - A design has one clock binding, on the port its timing names
+    (`PinBinding.one`); the XDC and LPF refuse anything else.
+  - QsfGenerator refuses a record with a pull: no Altera board asks for
+    one, and it renders none.
+  - The LPF applies a record's pull on every port. Before, only reset and
+    device ports took a board's pull; no board asks for one anywhere else.
+- **The tests:** three more in PinBindingTest. Each generator gets records
+  the board does not give: every ball moved one record on, every port on
+  another I/O standard, every port pulled. Its output must follow them, and
+  Quartus must refuse the pull.
+  - Red with the record-taking entry points ignoring their records: all
+    three failed.
+- **A guard it tripped:** GeneratedConstraintsTest's vendor refusal.
+  - `QsfGenerator.generate` had reached its Altera check only through
+    `pinAssignments`. The Quartus project script had too, and no test
+    covered it.
+  - `QsfGenerator.requireAltera` is now called by every Quartus entry point.
+  - The test covers the project script as well: red, then green.
+- **No generated file changed:** all 54 + 7 snapshots are byte-identical.
+
 ## The litex-boards cross-check is a test (2026-12-24)
 
 **What it does.** `hw.LitexBoardsTest` compares the board layer with

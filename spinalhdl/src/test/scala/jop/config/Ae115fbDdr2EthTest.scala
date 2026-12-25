@@ -44,7 +44,7 @@ class Ae115fbDdr2EthTest extends AnyFunSuite {
   // the LEDs, which used to say 1.8 V, and RX_CLK bank 2 with the console's
   // receive line, which used to say 3.3-V LVTTL.
   test("the console, the PHY and the LEDs all say 2.5 V, as jumpers J1 and J2 do") {
-    val io = QsfGenerator.toIoStandards(cfg, assignments)
+    val io = QsfGenerator.toIoStandards(jop.generate.PinResolver.bindings(cfg))
     val jumpered = pins.keys.filter(p =>
       p.startsWith("e_") || p.startsWith("ser_") || p.startsWith("led"))
     assert(jumpered.size == documented.size + 2 + 4, jumpered.toSeq.sorted)

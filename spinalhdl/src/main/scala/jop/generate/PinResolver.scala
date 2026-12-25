@@ -71,11 +71,21 @@ object PinResolver {
     stds.get(port).orElse(stds.get(bus)).orElse(viaReset)
   }
 
-  /** The I/O standard of top-level `port`: the one a board states for it, else
-    * the FPGA board's default (status item 104). The FPGA's board, not the
-    * first board: on a module + base board the banks are the module's. */
-  def ioStandard(design: BoardDesign, port: String): IoStandard =
-    explicitIoStandard(design, port).getOrElse(design.assembly.fpgaBoard.ioStandard)
+  /** The I/O standard of a port no board states one for: the FPGA board's
+    * default (status item 104). The FPGA's board, not the first board: on a
+    * module + base board the banks are the module's. A generator uses it where
+    * a binding carries no standard of its own. */
+  def defaultIoStandard(design: BoardDesign): IoStandard = design.assembly.fpgaBoard.ioStandard
+
+  /** The internal pull the boards ask for on top-level `port`, if any
+    * (`Board.portPulls`). Two boards that disagree are refused, as for an I/O
+    * standard, rather than resolved by board order. */
+  def pull(design: BoardDesign, port: String): Option[PortPull] = {
+    val asked = design.assembly.boards.flatMap(_.portPulls.get(port)).distinct
+    require(asked.size <= 1,
+      s"${design.assembly.name}: its boards ask for different pulls on port $port (${asked.mkString(", ")})")
+    asked.headOption
+  }
 
   /** Resolve reset FPGA pin from SWITCH device's "reset" mapping */
   def resetFpgaPin(assembly: SystemAssembly): Option[String] =
@@ -125,17 +135,27 @@ object PinResolver {
   }
 
   /** The design's pins as records: every port bit a generator pins, with its
-    * ball, its kind and the I/O standard the board states for it (status
-    * item 216, the binding, step 1). The same set every generator assembles
-    * from the functions above -- the board clock on the design's clock port,
-    * the SDRAM clock and signals with SDR, the LEDs the design drives, each
-    * device's pins and the reset -- and PinBindingTest holds it equal to the
-    * pins each one writes, for every preset and standalone design. */
+    * ball, its kind, and the I/O standard and pull the boards state for it
+    * (status item 216, the binding). The board clock on the design's clock
+    * port, the SDRAM clock and signals with SDR, the LEDs the design drives,
+    * each device's pins, the reset and the parked ports: the set every
+    * generator renders (step 2), and PinBindingTest holds each generator's
+    * pins equal to it, for every preset and standalone design.
+    *
+    * LEDs and SDRAM follow the DESIGN, not the assembly: a board offering
+    * seven LEDs and an SDRAM chip does not mean the design has seven LED ports
+    * or any sdram_* ports. The reset comes from the same predicate JopTop
+    * uses to decide whether the port exists (resetInput): omitting it left
+    * the EP4CGX150's SW1 for Quartus to place wherever it liked (item 57),
+    * and emitting it unconditionally would assign a port that does not exist
+    * on the DDR2/DDR3 tops. (These were QsfGenerator's comments until it
+    * rendered from the bindings, item 216.) */
   def bindings(design: BoardDesign): Seq[hw.binding.PinBinding] = {
     import hw.binding.{PinBinding, PinKind}
     val assembly = design.assembly
     def bind(a: PinAssignment, kind: PinKind) =
-      PinBinding(a.verilogPort, a.fpgaPin, kind, explicitIoStandard(design, a.verilogPort))
+      PinBinding(a.verilogPort, a.fpgaPin, kind, explicitIoStandard(design, a.verilogPort),
+        pull(design, a.verilogPort))
     val clock = Seq(bind(PinAssignment(clockFpgaPin(design), design.clockPort), PinKind.Clock))
     val sdramClk =
       if (design.usesSdr) sdramClockFpgaPin(assembly).map(p => bind(PinAssignment(p, "sdram_clk"), PinKind.SdramClock)).toSeq
@@ -143,10 +163,10 @@ object PinResolver {
     val leds = ledPins(assembly).take(design.ledCount).map(bind(_, PinKind.Led))
     val sdram = if (design.usesSdr) sdramPins(assembly).map(bind(_, PinKind.Sdram)) else Seq.empty
     val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device))
-    val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset)).toSeq
-    // Ports the design has but the board does not wire (Board.parkedPins),
-    // gated as XdcGenerator and LpfGenerator gate them: an sdram_* port
-    // exists only when the design uses SDR.
+    val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset(r.activeLow))).toSeq
+    // Ports the design has but the board does not wire (Board.parkedPins).
+    // Gated on the interface, not merely on the board declaring them: an
+    // sdram_* port exists only when the design uses SDR.
     val parked = assembly.boards.flatMap(_.parkedPins).filterNot {
       case (port, _) => port.startsWith("sdram_") && !design.usesSdr
     }.map { case (port, ref) =>

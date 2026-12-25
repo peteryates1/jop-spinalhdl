@@ -438,6 +438,9 @@ class GeneratedConstraintsTest extends AnyFunSuite {
     for (d <- Seq(altera, lattice)) refused("XdcGenerator", d)(XdcGenerator.generate(d))
     for (d <- Seq(xilinx, lattice)) refused("QsfGenerator", d)(QsfGenerator.generate(d))
     for (d <- Seq(xilinx, lattice)) refused("QsfGenerator", d)(QsfGenerator.pinAssignments(d))
+    // The project script renders the same assignments: it reached this check
+    // only through pinAssignments until the generators took records (item 216).
+    for (d <- Seq(xilinx, lattice)) refused("QsfGenerator", d)(QuartusProject.generate(d, "jop", "x", Seq.empty))
     for (d <- Seq(altera, xilinx))  refused("LpfGenerator", d)(LpfGenerator.generate(d))
     // and each still writes its own
     assert(XdcGenerator.generate(xilinx).nonEmpty)

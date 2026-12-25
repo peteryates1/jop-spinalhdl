@@ -122,8 +122,9 @@ case class Board(
     * DDR2 interface while its CH340 is 3.3 V, so the board has no single
     * answer. Keyed by top-level port name; a bare name covers a bus, so `led`
     * applies to `led[0]`..`led[3]`, and `reset` covers the design's reset
-    * port, whatever the design calls it. Read by every pin generator, QSF,
-    * XDC and LPF alike (`PinResolver.ioStandard`). */
+    * port, whatever the design calls it. Every pin generator, QSF, XDC and
+    * LPF alike, reads it from the design's bindings (`PinBinding.ioStandard`,
+    * from `PinResolver.explicitIoStandard`). */
   portIoStandards: Map[String, IoStandard] = Map.empty,
   /** Vendor IP this board always needs, beyond the system PLL, as
     * repo-relative paths. The Quartus assignment is inferred from the
@@ -170,12 +171,12 @@ case class Board(
     * design may not use -- the Colorlight base board's RP2040 lands sixteen
     * GPIOs on the module -- a default pull fights that chip. */
   unusedPinsFloat: Boolean = false,
-  /** Internal pull per top-level PORT (Vivado PULLTYPE: PULLUP / PULLDOWN /
-    * KEEPER), for an input the board leaves floating. The Colorlight base
+  /** Internal pull per top-level PORT (`PortPull`: up, down or keeper), for an
+    * input the board leaves floating. The Colorlight base
     * board's buttons pull to GND with no resistor on the board, so `resetn`
     * needs PULLUP or it resets JOP whenever the pin drifts. Applied only to
     * ports the generated constraints actually place. */
-  portPulls: Map[String, String] = Map.empty,
+  portPulls: Map[String, PortPull] = Map.empty,
   /** Every clock this board offers the FPGA -- see `BoardClock`. */
   clocks: Seq[BoardClock] = Seq.empty
 ) {
@@ -370,7 +371,7 @@ object Board {
     // family builds it (JopConfig.colorlightI5Pll; status item 173).
     fpga = Some(FpgaDevice.LFE5U25F),
     connectors = Map("SODIMM" -> ColorlightSodimm.SodimmI5),
-    portPulls = Map("e_mdio" -> "PULLUP"),
+    portPulls = Map("e_mdio" -> PortPull.Up),
     clocks = Seq(BoardClock("CLK25M", 25 MHz, "P3")),
     devices = Seq(
       BoardDevice("LED", mapping = Map("led0" -> "U16")),
@@ -454,7 +455,7 @@ object Board {
     // The designs on it define their PLL from CLK25M, and clk_wiz
     // builds it (JopConfig.xilinxSdrPll, status item 173).
     connectors = Map("SODIMM" -> ColorlightSodimm.SodimmI9Plus),
-    portPulls = Map("e_mdio" -> "PULLUP"),
+    portPulls = Map("e_mdio" -> PortPull.Up),
     clocks = Seq(BoardClock("CLK25M", 25 MHz, "K4")),
     devices = Seq(
       BoardDevice("B50612D_U9", mapping = Map(
@@ -535,7 +536,7 @@ object Board {
   // Xilinx top and `reset_n` on the others (JopConfig.resetInput), so both are
   // listed; each generator applies only the pulls for ports it places. Until
   // 2026-10-27 only `resetn` was, which no ECP5 build could match.
-  private def atari800BaseV1Pulls = Map("resetn" -> "PULLUP", "reset_n" -> "PULLUP")
+  private def atari800BaseV1Pulls = Map("resetn" -> PortPull.Up, "reset_n" -> PortPull.Up)
   private def atari800BaseV1Parked = Map(
     "sdram_CKE" -> "SODIMM:57", "sdram_CSn" -> "SODIMM:59",
     "sdram_DQM[0]" -> "SODIMM:61", "sdram_DQM[1]" -> "SODIMM:63",

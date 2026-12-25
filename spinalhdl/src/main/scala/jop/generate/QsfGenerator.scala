@@ -7,43 +7,37 @@ package jop.generate
 
 import jop.config._
 import hw._
+import hw.binding.PinBinding
 
 /**
  * Quartus .qsf Pin Assignment Generator
  *
  * Generates set_location_assignment and set_global_assignment lines
- * from JopConfig. Uses PinResolver for shared pin resolution.
+ * from JopConfig. Every pin and its I/O standard come from the design's
+ * bindings (hw.binding.PinBinding, PinResolver.bindings; status item 216).
  */
 object QsfGenerator {
 
-  /** Generate all pin assignments for a JopConfig */
-  def pinAssignments(config: BoardDesign): Seq[PinAssignment] = {
+  /** Refuses a design on another vendor's part: given the A-E115FB, the XDC
+    * generator once wrote Vivado constraints for a Cyclone IV E (status item
+    * 173). Every entry point that renders a design's pins calls it -- the
+    * Quartus project too, which reached it only through `pinAssignments`
+    * until the generators took records (status item 216, step 2). */
+  def requireAltera(config: BoardDesign): Unit =
     require(config.fpgaFamily.manufacturer == Manufacturer.Altera,
       s"QsfGenerator writes Quartus assignments, for Altera parts; ${config.designName} is on " +
         s"${config.fpga.name} (${config.fpgaFamily.manufacturer})")
-    val assembly = config.assembly
-    
-    val clock = Seq(PinAssignment(PinResolver.clockFpgaPin(config), config.clockPort))
-    val sdramClk =
-      if (config.usesSdr)
-        PinResolver.sdramClockFpgaPin(assembly).map(PinAssignment(_, "sdram_clk")).toSeq
-      else Seq.empty
-    // Both of these must follow the DESIGN, not the assembly -- the same rule
-    // the reset comment below states, which had only ever been applied to
-    // reset. A board offering seven LEDs and an SDRAM chip does not mean this
-    // design has seven LED ports or any sdram_* ports at all.
-    val leds = PinResolver.ledPins(assembly).take(config.ledCount)
-    val sdram =
-      if (config.usesSdr) PinResolver.sdramPins(assembly) else Seq.empty
-    val drivers = PinResolver.devicePins(assembly, config.devices)
 
-    // The reset button, from the SAME predicate JopTop uses to decide whether
-    // the port exists. Omitting it left the EP4CGX150's SW1 for Quartus to
-    // place wherever it liked (item 57); emitting it unconditionally would
-    // assign a port that does not exist on the DDR2/DDR3 tops.
-    val reset = config.resetInput.map(r => PinAssignment(r.pin, r.port)).toSeq
-
-    clock ++ sdramClk ++ leds ++ sdram ++ drivers ++ reset
+  /** The design's pins as PinAssignments, for the tests that read them; the
+    * generators render the records themselves. */
+  def pinAssignments(config: BoardDesign): Seq[PinAssignment] = {
+    requireAltera(config)
+    // The design's bindings, in their order: clock, SDRAM clock, LEDs, SDRAM,
+    // devices, reset (status item 216). The rules they follow -- LEDs and
+    // SDRAM from the design, the reset from JopTop's own predicate (item 57)
+    // -- are PinResolver.bindings'. A parked pin, which no Altera board has,
+    // would be assigned as the XDC and LPF assign theirs.
+    PinResolver.bindings(config).map(b => PinAssignment(b.ball, b.port))
   }
 
   /** Quartus wants `PIN_A5`; board data does not always say so.
@@ -58,11 +52,18 @@ object QsfGenerator {
   private def pinName(p: String): String =
     if (p.startsWith("PIN_")) p else s"PIN_$p"
 
-  /** Format pin assignments as Quartus TCL */
-  def toQsf(assignments: Seq[PinAssignment]): String =
-    assignments.map { a =>
-      s"set_location_assignment ${pinName(a.fpgaPin)} -to ${a.verilogPort}"
-    }.mkString("\n")
+  /** Format pin assignments as Quartus TCL.
+    *
+    * Refuses a record with a pull: no Altera board asks for one and this
+    * renders none (hw.PortPull), so dropping it would leave floating the
+    * input a board asked to pull. */
+  def toQsf(pins: Seq[PinBinding]): String = {
+    pins.find(_.pull.isDefined).foreach { b =>
+      throw new IllegalArgumentException(
+        s"${b.port} asks for a ${b.pull.get} pull, and QsfGenerator renders no pull")
+    }
+    pins.map(b => s"set_location_assignment ${pinName(b.ball)} -to ${b.port}").mkString("\n")
+  }
 
   /** Per-port I/O standards, for boards where one default is wrong.
     *
@@ -70,15 +71,15 @@ object QsfGenerator {
     * banks shared with the 1.8 V DDR2 interface while the CH340 is 3.3 V, so a
     * single board-wide default cannot describe it. Keyed by port name; a bare
     * name covers a bus, so `led` applies to `led[0]`..`led[3]`. */
-  def toIoStandards(config: BoardDesign, assignments: Seq[PinAssignment]): String = {
+  def toIoStandards(pins: Seq[PinBinding]): String = {
     // Only the ports a board states a standard for: the rest take the
     // device-wide one (globalAssignments, QuartusProject), which is the FPGA
-    // board's default. The lookup is the one the XDC and LPF use, including
-    // the fallback that gives a reset port the board's "reset" entry whatever
-    // the design calls it (PinResolver.explicitIoStandard).
-    assignments.flatMap { a =>
-      PinResolver.explicitIoStandard(config, a.verilogPort).map { std =>
-        s"""set_instance_assignment -name IO_STANDARD "${std.quartusName}" -to ${a.verilogPort}"""
+    // board's default. The record's standard is the lookup the XDC and LPF
+    // use too, including the fallback that gives a reset port the board's
+    // "reset" entry whatever the design calls it (PinResolver.explicitIoStandard).
+    pins.flatMap { b =>
+      b.ioStandard.map { std =>
+        s"""set_instance_assignment -name IO_STANDARD "${std.quartusName}" -to ${b.port}"""
       }
     }.mkString("\n")
   }
@@ -99,11 +100,11 @@ object QsfGenerator {
     * GMII and MII only: RGMII is captured on both edges, in DDIO registers,
     * which this assignment does not describe. Keyed off the pin assignments,
     * so it names only ports the design has. */
-  def ethRxCapture(config: BoardDesign, assignments: Seq[PinAssignment]): String = {
+  def ethRxCapture(config: BoardDesign, pins: Seq[PinBinding]): String = {
     val singleEdgeRx = config.devices.values.exists(d =>
       d.deviceType == DeviceType.Ethernet && d.params.getOrElse("rgmii", false) != true)
     if (!singleEdgeRx) ""
-    else assignments.map(_.verilogPort)
+    else pins.map(_.port)
       .filter(p => p.startsWith("e_rxd[") || p == "e_rxdv" || p == "e_rxer")
       .map(p => s"set_instance_assignment -name FAST_INPUT_REGISTER ON -to $p")
       .mkString("\n")
@@ -125,9 +126,12 @@ object QsfGenerator {
     * per-port standard overrides (status item 104). */
   def deviceIoStandard(config: BoardDesign): IoStandard = config.assembly.fpgaBoard.ioStandard
 
-  /** Generate complete QSF pin assignment file */
-  def generate(config: BoardDesign): String = {
-    val assignments = pinAssignments(config)
+  /** Generate complete QSF pin assignment file, from the design's bindings. */
+  def generate(config: BoardDesign): String = generate(config, PinResolver.bindings(config))
+
+  /** Generate complete QSF pin assignment file, its pins from `pins`. */
+  def generate(config: BoardDesign, pins: Seq[PinBinding]): String = {
+    requireAltera(config)
     val globals = globalAssignments(config)
 
     val sb = new StringBuilder
@@ -139,7 +143,7 @@ object QsfGenerator {
     sb.append(globals).append("\n\n")
 
     sb.append("# Pin assignments\n")
-    sb.append(toQsf(assignments)).append("\n")
+    sb.append(toQsf(pins)).append("\n")
 
     sb.toString
   }
@@ -211,7 +215,7 @@ object QsfGeneratorMain extends App {
       "# Generated by JOP QsfGenerator (--pins-only). Included from the .qsf via\n" +
       "# set_global_assignment -name SOURCE_TCL_SCRIPT_FILE. Do not hand-edit.\n" +
       s"# Assembly: ${config.assembly.name}  System: ${config.designName}\n\n" +
-      QsfGenerator.toQsf(QsfGenerator.pinAssignments(config)) + "\n"
+      QsfGenerator.toQsf(PinResolver.bindings(config)) + "\n"
     else QsfGenerator.generate(config)
 
   outPath match {
