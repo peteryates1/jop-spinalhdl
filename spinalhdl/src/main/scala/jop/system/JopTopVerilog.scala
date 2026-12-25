@@ -46,8 +46,10 @@ object JopTopVerilog {
       a.toLowerCase.startsWith("mcache=") || a.toLowerCase.startsWith("l2sets=") ||
       a.toLowerCase.startsWith("bc=") || a.toLowerCase.startsWith("methodmax=") ||
       a.toLowerCase.startsWith("baud=") || a.toLowerCase.startsWith("stack=") ||
-      a.equalsIgnoreCase("buildtree"))
-    val base = resolveBase(name, positional)
+      a.equalsIgnoreCase("buildtree") || PresetSwitches.isSwitch(a))
+    // The preset's own arguments, as named switches (status item 220, step
+    // 3.2.1): cores=, mhz=, mig=, mshrs=, mem=, cmpsync.
+    val base = PresetSwitches(resolveBase(name, positional), args.toSeq)
     val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
     val withUart = args.find(_.toLowerCase.startsWith("uart="))
       .map(a => UartPartOverride(withPerf, a.substring(5)))

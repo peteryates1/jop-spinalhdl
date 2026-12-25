@@ -355,3 +355,46 @@ The plan:
 - **What did change.** The constraint snapshots changed in 13 lines, one
   per affected file, each a header naming the system (`# System: smp2`
   became `# System: smp`). The snapshots were regenerated and reviewed.
+
+### Step 3.2.1, part 2: the switches (2026-12-25)
+
+`PresetSwitches`, on any preset, applied after the preset's base and before
+the older switches:
+- `cores=` sets every system's core count. Where a preset gives its cores
+  their own configurations, core 0 keeps its own and the rest take core
+  1's; it is refused if cores 1 and up differ.
+- `mhz=` uses `atClock` on every system whose own PLL makes its clock. It
+  is refused when no system does: DDR3 runs on its MIG profile's clock, and
+  the A-E115FB's DDR2 PHY makes its own.
+- `mig=` sets the MIG profile, and each DDR3 system's clock and PLL input.
+  It is refused on a design with no MIG.
+- `mshrs=`, `mem=` and `cmpsync` set their fields on every core
+  configuration.
+
+`PresetSwitches.positional` records what each of the 17 presets' positions
+meant.
+
+**The guard (`PresetSwitchesTest`):**
+- It covers 75 points over the 17 presets, from every MIG profile to
+  `cmpsync`. At each, the positional form and the switches give the same
+  configuration as built.
+- "As built" means systems resolved. The positional functions derived from
+  `base.system`, which is resolved, so they carried sync RAM and the memory
+  style already filled in; a switch changes the raw system. That was the
+  first failure (`wukongSdram 80` against `mhz=80`), and it is not a
+  difference in the design. Resolution is idempotent, so the guard compares
+  resolved forms.
+- It failed to compile before the switches existed.
+- PROVED RED by three perturbations, each reverted:
+  - `cores=` dropping the per-core pattern: "cyc5000Smp 2 differs from
+    cyc5000Smp cores=2";
+  - `mig=` leaving the PLL alone, which the config's own check refused ("its
+    PLL ddr3_clk feeds MIG 100.0 MHz, but MIG profile Ddr3_366 demands
+    97.787 MHz");
+  - `mhz=` retuning MIG-clocked systems too: "wukongDualSmp 1 80 differs".
+- Refusals are tested too: `mhz=` on DDR3 or DDR2, `mig=` without a MIG, an
+  unknown profile (which `wukongDualIndependent`'s positional form silently
+  took as Ddr3_400), and `cores=0`, `cores=two` or `cores=` given twice.
+
+The `jop.config` suites passed: 657 tests. The positional form still works
+until its callers move.
