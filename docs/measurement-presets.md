@@ -64,7 +64,7 @@ flow builds one when `CFG=` names it, or a sim links against it.
 | `wukongSdrSmpSim` | simulation | `wukongSdrSmp` with a 256 KB heap, for the `JopSmpStack*Sim` sims; `make -C java JOP_PRESET="wukongSdrSmpSim cores=2"` links their image |
 
 **Adding a preset is a choice.** `jop.config.PresetSelectionTest` reads both
-tables on this page. It fails when a preset (`presets/<name>.toml`) is one no
+tables on this page. It fails when a preset (`presets/<assembly>/<name>.toml`) is one no
 flow selects and no row lists. A flow is a Makefile, a `.mk`, the CI workflow, a CI
 guard script, or a script under `fpga/scripts` or `tools/`, and a comment in one
 does not count. So a new preset gets a flow, or a row here saying why it has

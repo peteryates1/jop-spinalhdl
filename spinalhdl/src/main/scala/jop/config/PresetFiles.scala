@@ -11,36 +11,53 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
 
 /**
- * The presets that are data files (status item 220, step 3.2.3):
- * `<dir>/<name>.toml`, each a whole configuration as ConfigToml reads it. The
- * resolver (JopTopVerilog.resolvePreset) takes a preset from here before its
- * Scala definitions, and its switches vary either alike.
+ * The presets, as data files (status item 220, steps 3.2.3-3.2.4):
+ * `<dir>/<assembly>/<name>.toml`, each a whole configuration as ConfigToml
+ * reads it, grouped in a folder per assembly (the owner's choice,
+ * 2026-12-25). A preset's name stays flat: `wukongSdram` is found in
+ * whichever folder holds it, and a name in two folders is refused. The
+ * resolver (Presets.resolve) reads them, and the switches vary them.
  *
  * `default` is `presets/` at the repository's root, read relative to the
  * working directory as `setup/` is: every build and test runs sbt from there.
  */
 case class PresetFiles(dir: Path) {
 
-  /** The file preset `name` would be. */
-  def file(name: String): Path = dir.resolve(s"$name.toml")
+  private def list(d: Path): Seq[Path] =
+    if (!Files.isDirectory(d)) Nil
+    else { val s = Files.list(d); try s.iterator.asScala.toSeq.sorted finally s.close() }
+
+  /** Every preset file, `<dir>/<assembly>/<name>.toml`. */
+  private def files: Seq[Path] =
+    list(dir).filter(Files.isDirectory(_)).flatMap(list).filter(p => Files.isRegularFile(p) && p.toString.endsWith(".toml"))
+
+  private def nameOf(p: Path): String = p.getFileName.toString.stripSuffix(".toml")
 
   /** The presets here, by name. */
-  def names: Seq[String] =
-    if (!Files.isDirectory(dir)) Nil
-    else {
-      val s = Files.list(dir)
-      try s.iterator.asScala.map(_.getFileName.toString).filter(_.endsWith(".toml")).map(_.stripSuffix(".toml"))
-        .toSeq.sorted
-      finally s.close()
-    }
+  def names: Seq[String] = files.map(nameOf).distinct.sorted
+
+  /** Preset `name`'s file, if it is one here; a name in two folders is
+    * refused, naming both. */
+  def find(name: String): Option[Path] = files.filter(nameOf(_) == name) match {
+    case Seq()  => None
+    case Seq(f) => Some(f)
+    case many   => throw new IllegalArgumentException(
+      s"preset $name is in ${many.size} folders: ${many.map(_.getParent.getFileName).mkString(", ")}")
+  }
+
+  /** Preset `name`'s file; refused if there is none. */
+  def file(name: String): Path = find(name).getOrElse(throw new IllegalArgumentException(s"no preset $name in $dir"))
 
   /** Preset `name`, if it is a file here; a file that does not read is
     * refused, naming it. */
   def read(name: String, registry: DeviceRegistry = DeviceRegistry.builtin): Option[JopConfig] = {
-    val f = file(name)
-    if (!Files.isRegularFile(f)) None
-    else Some(try ConfigToml.read(new String(Files.readAllBytes(f), StandardCharsets.UTF_8), registry)
-      catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"$f: ${e.getMessage}", e) })
+    val found = find(name)
+    if (found.isEmpty) None
+    else {
+      val f = found.get
+      Some(try ConfigToml.read(new String(Files.readAllBytes(f), StandardCharsets.UTF_8), registry)
+        catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"$f: ${e.getMessage}", e) })
+    }
   }
 }
 

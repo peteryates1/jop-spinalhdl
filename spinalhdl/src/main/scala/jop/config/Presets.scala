@@ -7,7 +7,7 @@ package jop.config
 
 /**
  * The presets (status item 220, step 3.2.4): each a data file,
- * presets/<name>.toml, which PresetFiles reads, resolved with its switches
+ * presets/<assembly>/<name>.toml, which PresetFiles reads, resolved with its switches
  * as every build resolves it. Until 2026-12-25 they were Scala definitions in
  * JopConfig, and this resolver was JopTopVerilog.resolvePreset's.
  */

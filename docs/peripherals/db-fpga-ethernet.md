@@ -189,16 +189,16 @@ is why the EP4CGX150 presets run MII.
 
 ## Configuration
 
-The Ethernet device is part of the preset, in its file (`presets/<name>.toml`):
+The Ethernet device is part of the preset, in its file (`presets/<assembly>/<name>.toml`):
 
 ```toml
-# presets/ep4cgx150DbFull.toml -- the DB_FPGA V4, MII at 100 Mb/s
+# presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml -- the DB_FPGA V4, MII at 100 Mb/s
 [systems.devices.eth]
 type = "ethernet"
 part = "RTL8211EG"
 phyDataWidth = 4
 
-# presets/ep4cgx150DbV5Eth.toml -- the V5, GMII at 1 Gb/s, kept to reproduce item 166
+# presets/qmtech-ep4cgx150-db-v5/ep4cgx150DbV5Eth.toml -- the V5, GMII at 1 Gb/s, kept to reproduce item 166
 [systems.devices.eth]
 type = "ethernet"
 part = "RTL8211EG"
@@ -211,7 +211,7 @@ rxCapture = true
 found the extra RX_CLK edges (`Mac.scala`; read out by the `EthCapDiag` app).
 
 Key files, under `spinalhdl/src/main/scala/jop/`:
-- `presets/ep4cgx150DbFull.toml` and the V5 presets, at the repository's root -- the presets above
+- `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` and the V5 presets, at the repository's root -- the presets above
 - `hardware/src/main/scala/hw/Board.scala` — the DB_FPGA's J3 pins (`QmtechFpgaDbV4`, `QmtechFpgaDbV5`)
 - `io/DeviceTopWiring.scala` — the PHY clock domains, the 125 MHz PLL for GMII, the TX/RX adapters
 - `io/Eth.scala` — the device: `Mac` (TX/RX buffers around SpinalHDL's `MacEth`) plus `Mdio`

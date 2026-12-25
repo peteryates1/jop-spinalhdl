@@ -403,7 +403,7 @@ RISC-V repository at its turn.
     class is described field by field, held to its class by a test. Scala
     reflection fails on `spinal.core`.
   - **3.2.3 done (2026-12-25), and with it the first "done when":
-    `presets/wukongSdram.toml` gives the same design.** The resolver reads
+    `presets/wukong-xc7a100t/wukongSdram.toml` gives the same design.** The resolver reads
     it as written. RTL and generated sources are identical on every top,
     and the cold-check builds the Wukong SDR flow from the file. Every
     elaboration and `Const.java` depend on the preset files, and the guard
@@ -412,8 +412,10 @@ RISC-V repository at its turn.
     presets are gone.** The 56 files leave out what resolution derives and
     keep their definitions' comments. Tests use `Presets(name, switches)`.
     RTL and generated sources are identical on every top to before step 3.1.
-  - **Next:** the preset files grouped by assembly (owner, 2026-12-25), then
-    3.3, RegIf on JOP's I/O bus.
+  - **The preset files are grouped by assembly** (owner, 2026-12-25):
+    `presets/<assembly>/<name>.toml`, names flat. A test holds each file to
+    its own assembly's folder.
+  - **Next:** 3.3, RegIf on JOP's I/O bus.
 
 **[Full journal →](status/item-220.md)**
 

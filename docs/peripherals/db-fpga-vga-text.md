@@ -281,13 +281,13 @@ Key source files:
 | File | Description |
 |------|-------------|
 | `spinalhdl/src/main/scala/jop/io/VgaText.scala` | VGA text controller (register map, pixel pipeline, font ROM) |
-| `presets/ep4cgx150DbFull.toml` | The `ep4cgx150DbFull` preset that includes it |
+| `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` | The `ep4cgx150DbFull` preset that includes it |
 | `spinalhdl/src/main/scala/jop/io/DeviceTopWiring.scala` | Pixel clock domain and pin wiring |
 | `spinalhdl/src/main/scala/jop/io/IoAddressAllocator.scala` | I/O address allocation |
 | `build/<config>/java/gen/com/jopdesign/sys/Const.java` | Generated per preset: `IO_VGA = IO_BASE + 0x40` on `ep4cgx150DbFull` |
 | `java/apps/Small/src/test/VgaTest.java` | Hardware test app |
 | `build/<config>/quartus/*.qsf` | VGA pin assignments, generated from `Board.scala` |
-| `presets/ep4cgx150DbFull.toml` | Its `[[systems.plls]]`: the design's PLL, with the 25 MHz VGA output |
+| `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` | Its `[[systems.plls]]`: the design's PLL, with the 25 MHz VGA output |
 
 ## Troubleshooting
 

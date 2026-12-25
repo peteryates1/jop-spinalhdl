@@ -746,3 +746,35 @@ All passed. `make cold-check` was clean: 13 flows in 4m0s.
 **Step 3.2 is done:** the presets are data files, `presets/`, and nothing
 else defines one. The owner has asked that the files be grouped by assembly,
 names staying flat; that comes next, as its own change.
+
+### The presets grouped by assembly (2026-12-25)
+
+The owner's choice: `presets/<assembly>/<name>.toml`, one folder per
+assembly, twelve in all. The folder is named by the file's own `assembly`.
+A preset's name stays flat:
+- `JOP_PRESET=wukongSdram` finds it in whichever folder holds it;
+- the build directories, Makefiles, snapshots and CI are unchanged.
+
+**What changed:**
+- `PresetFiles` lists `<dir>/*/<name>.toml`, and refuses a name found in
+  two folders, naming both.
+- The 56 files moved with `git mv`, their content unchanged.
+- The Makefile wildcards (`fpga/scala.mk`, `fpga/unit.mk`, `java/Makefile`)
+  look one folder down.
+- The comments and docs that give a path name the folder. One stray
+  comment went: `wukongSdrAllCu`'s file had carried a note about
+  `wukongSdram`'s case, which sat above its own in `resolveBase`.
+
+**Red first:**
+- `PresetFilesTest`'s new tests failed on the flat layout: "presets/
+  ae115fbDdr2.toml is in presets, and its assembly is a-e115fb". They hold
+  each file to its assembly's folder, refuse a name in two folders, and
+  allow nothing loose at the top.
+- `check-generated-deps.sh` takes its list from git, so it turned red once
+  the files moved and before the wildcards followed: "Const.java does not
+  depend on presets/a-e115fb/ae115fbDdr2.toml".
+
+**Held identical** against the capture taken before step 3.1: the
+normalised RTL of all 63 tops and the generated sources of 63 designs. The
+`jop.config` suites passed (675 tests). CI's unit job (42 + 1,379) and the
+build guards passed. `make cold-check` was clean: 13 flows in 3m40s.

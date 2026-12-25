@@ -799,7 +799,7 @@ case class JopConfig(
 object JopConfig {
 
   // ========================================================================
-  // The presets are data files, presets/<name>.toml (status item 220, step
+  // The presets are data files, presets/<assembly>/<name>.toml (status item 220, step
   // 3.2.4); until 2026-12-25 they were defined here. What stays: the PLL
   // builders tests and sims use, and the configurations that are not presets
   // -- simulation, auMinimal, wukongDual, wukongBramFull -- which tests and

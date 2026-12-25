@@ -26,7 +26,7 @@ import jop.system.JopTopVerilog
  *
  * Each preset is resolved exactly as `make` resolves it: by name through
  * `JopTopVerilog.resolvePreset`, with the arguments' defaults. The names are
- * the preset files' (presets/<name>.toml), so a preset added there has no
+ * the preset files' (presets/<assembly>/<name>.toml), so a preset added there has no
  * snapshot until one is made deliberately, and the snapshot test says so.
  *
  * A snapshot is NOT an independent oracle. It records what the generators
@@ -52,7 +52,7 @@ object ConstraintSnapshots {
   val regenerateCommand: String =
     s"""$updateEnv=1 sbt -Dsbt.log.noformat=true "testOnly jop.config.ConstraintSnapshotTest""""
 
-  /** Every preset: the data files, presets/<name>.toml (status item 220,
+  /** Every preset: the data files, presets/<assembly>/<name>.toml (status item 220,
     * step 3.2.4), by name. Until then the presets were resolveBase's Scala
     * cases, which this read from JopTopVerilog.scala's source. */
   lazy val presetNames: Seq[String] = PresetFiles.default.names

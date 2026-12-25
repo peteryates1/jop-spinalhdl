@@ -8,7 +8,7 @@ package jop.config
 /**
  * Every configuration, by name, for the tests that must hold for each
  * (status item 220, step 3.2.4):
- *  - the presets: the data files, presets/<name>.toml, each as the build
+ *  - the presets: the data files, presets/<assembly>/<name>.toml, each as the build
  *    resolves it;
  *  - the Scala configurations that are not presets -- JopConfig's zero-argument
  *    members (simulation, auMinimal, wukongDual, wukongBramFull) -- found by

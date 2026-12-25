@@ -20,7 +20,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * rebuilt `coreConfig` from a bare `JopCoreConfig()`, dropping it
  * (`wukongSdrAllCu`, `wukongSmpMinimal`).
  *
- * So every preset (presets/<name>.toml) -- resolved as `make`
+ * So every preset (presets/<assembly>/<name>.toml) -- resolved as `make`
  * resolves it, every system of a two-system design, AS BUILT
  * (`builtCoreConfig`) -- must have a card table, or be listed in `exempt` with
  * the reason it does not. An exemption is checked too: it must name a preset

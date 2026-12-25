@@ -55,7 +55,7 @@ generate-const: $(CONST_JAVA)
 # with no setup has no units, and its images keep the shared MAC.
 #
 # The presets that are data files too (status item 220, step 3.2.3):
-# presets/<name>.toml decides Const.java as JopConfig.scala does, through
+# presets/<assembly>/<name>.toml decides Const.java as JopConfig.scala does, through
 # ConfigToml and PresetFiles, and PresetSwitches varies it.
 #
 # Same defect as fpga/quartus.mk's .sdc, one directory over: a generated
@@ -72,7 +72,7 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/ConfigToml.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/PresetFiles.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/PresetSwitches.scala \
-               $(wildcard $(PROJECT_ROOT)/presets/*.toml) \
+               $(wildcard $(PROJECT_ROOT)/presets/*/*.toml) \
                $(wildcard $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup/*.scala) \
                $(wildcard $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)/units.toml)
 	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.ConstGeneratorMain $(CONST_ARGS)"

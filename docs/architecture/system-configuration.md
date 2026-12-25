@@ -442,7 +442,7 @@ System I/O device at base address `0xFFFFFF80` (`Const.IO_BASE`).
 
 ## Board Configurations (JopConfig Presets)
 
-All board configurations are presets: data files, `presets/<name>.toml`, each a whole `JopConfig` as `ConfigToml` reads it (status item 220).
+All board configurations are presets: data files, `presets/<assembly>/<name>.toml`, each a whole `JopConfig` as `ConfigToml` reads it (status item 220).
 The unified `JopTop(config)` component handles all boards — no per-board top files needed.
 
 ### QMTECH EP4CGX150 — SDR SDRAM (Primary)

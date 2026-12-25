@@ -15,7 +15,7 @@ import org.scalatest.funsuite.AnyFunSuite
 /**
  * EVERY PRESET IS SELECTED BY A FLOW, OR LISTED AS HAND-DRIVEN -- status item 117.
  *
- * A preset (presets/<name>.toml; until 2026-12-25 a case of
+ * A preset (presets/<assembly>/<name>.toml; until 2026-12-25 a case of
  * JopTopVerilog.resolveBase) that nothing builds is reachable
  * only by typing its name. Seven were found that way in an audit on
  * 2026-08-31 -- after months -- and recorded in `docs/measurement-presets.md`.

@@ -14,11 +14,11 @@
 # stops with an error, at its first line or its last; green on an untracked
 # third project, which scala.mk finds.
 # EXTENDED 2026-12-25 (status item 220, step 3.2.3): a preset that is a data
-# file (presets/<name>.toml) is an input wherever the Scala sources are --
+# file (presets/<assembly>/<name>.toml) is an input wherever the Scala sources are --
 # Const.java, with ConfigToml, PresetFiles and PresetSwitches, and every rule
 # that elaborates, the unit descriptor's too. PROVED RED on the first preset
-# file, presets/wukongSdram.toml: "Const.java does not depend on
-# presets/wukongSdram.toml" with java/Makefile unchanged; then, with
+# file, presets/wukong-xc7a100t/wukongSdram.toml: "Const.java does not depend on
+# presets/wukong-xc7a100t/wukongSdram.toml" with java/Makefile unchanged; then, with
 # fpga/scala.mk's PRESET_SRC dropped, the 14 generate stamps ("misses 1 of 1
 # preset files") and, with unit.mk's dropped, the 14 unit descriptors.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
@@ -458,7 +458,7 @@ if [ -n "$const_rule" ]; then
   fi
   echo "  Const.java depends on the board instances that give a unit its MAC"
   # A PRESET THAT IS A DATA FILE (status item 220, step 3.2.3) decides
-  # Const.java as JopConfig.scala did: presets/<name>.toml, and what reads it
+  # Const.java as JopConfig.scala did: presets/<assembly>/<name>.toml, and what reads it
   # (ConfigToml, PresetFiles) and varies it (PresetSwitches).
   for f in $(git ls-files --cached --others --exclude-standard -- 'presets/*.toml') \
            jop/config/ConfigToml.scala jop/config/PresetFiles.scala jop/config/PresetSwitches.scala; do
@@ -582,7 +582,7 @@ expected = set(subprocess.run(
     ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
      '*/src/main/scala/*.scala'], capture_output=True, text=True, check=True).stdout.split())
 hw = {p for p in expected if p.startswith('hardware/src/main/scala/')}
-# PRESETS AS DATA (status item 220, step 3.2.3): presets/<name>.toml is a
+# PRESETS AS DATA (status item 220, step 3.2.3): presets/<assembly>/<name>.toml is a
 # preset as the resolver reads it, so every rule that elaborates from Scala --
 # the unit descriptor's too, which resolves the preset -- depends on each.
 presets = set(subprocess.run(

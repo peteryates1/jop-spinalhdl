@@ -6,11 +6,6 @@
 # Keeps the base's memory config, card table included: a bare
 # `JopCoreConfig(...)` here dropped it, and this ran classic GC (item 3).
 #
-# From its case in JopTopVerilog.resolveBase:
-# wukongSdram is a data file, presets/wukongSdram.toml (status item 220,
-# step 3.2.3); JopConfig.wukongSdram stays the base its SMP and SDR
-# variants are built from, and PresetFilesTest holds the two equal.
-#
 # A preset as data (status item 220, step 3.2.4): the build reads it as
 # written, and the switches vary it (cores=, mhz=, ...). Each field is named
 # as in its configuration class; one left out has its class's default.
