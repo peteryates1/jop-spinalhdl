@@ -209,7 +209,12 @@ inline_empty   :=
 inline_space   := $(inline_empty) $(inline_empty)
 inline_exclude := $(subst $(inline_space),$(inline_comma),$(strip $(NO_INLINE) $(INLINE_EXCLUDE)))
 INLINE_MAXSIZE ?= 48
-LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude))$(if $(filter general,$(INLINE)), -Djop.inline.maxsize=$(INLINE_MAXSIZE)))
+# UNUSED=remove, the default: JOPizer leaves out the methods and classes the program
+# cannot reach (com.jopdesign.build.UnusedCode, status item 224), half of HelloWorld.
+# UNUSED=keep keeps them. UNUSED=trap keeps them too, but each says so and stops if it
+# is called, which proves the analysis wrong: check-unused.sh runs the suite that way.
+UNUSED         ?= remove
+LINKER_FLAG    := -Djop.linker.config=$(LINKER_PROPS)$(if $(filter-out remove,$(UNUSED)), -Djop.unused=$(UNUSED))$(if $(INLINE), -Djop.inline=$(INLINE) -Djop.inline.slack=$(INLINE_SLACK)$(if $(inline_exclude), -Djop.inline.exclude=$(inline_exclude))$(if $(filter general,$(INLINE)), -Djop.inline.maxsize=$(INLINE_MAXSIZE)))
 JOPSIM_JAR  := $(TOOLS_OUT)/jopsim.jar
 JOPA_JAR    := $(COMMON_TOOLS_OUT)/jopa.jar
 

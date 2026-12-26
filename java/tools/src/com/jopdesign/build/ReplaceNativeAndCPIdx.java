@@ -338,24 +338,16 @@ public class ReplaceNativeAndCPIdx extends JOPizerVisitor {
 				.getConstant(sigidx);
 		String sigstr = signt.getName(cp) + signt.getSignature(cp);
 		JopClassInfo clinf = (JopClassInfo) ai.cliMap.get(fclname);
-		int j;
-		boolean found = false;
-		while (!found) {
-			for (j = 0; j < clinf.clft.len; ++j) {
-				if (clinf.clft.key[j].equals(sigstr)) {
-					found = true;
-					return clinf.clft.idx[j];
-				}
-			}
-			if (!found) {
-				clinf = (JopClassInfo) clinf.superClass;
-				if (clinf == null) {
-					System.out.println("Error: field " + fclname + "." + sigstr
-							+ " not found!");
-					break;
-				}
+		// Its own, an interface's or a superclass's. The interfaces were not looked at
+		// until 2026-12-26, and a class that used a constant array of its interface did
+		// not link (status item 224).
+		clinf = (JopClassInfo) clinf.withField(signt.getName(cp), signt.getSignature(cp));
+		if (clinf != null) {
+			for (int j = 0; j < clinf.clft.len; ++j) {
+				if (clinf.clft.key[j].equals(sigstr)) return clinf.clft.idx[j];
 			}
 		}
+		System.out.println("Error: field " + fclname + "." + sigstr + " not found!");
 		System.out.println("Error in getFieldOffset()");
 		System.exit(-1);
 		return 0;

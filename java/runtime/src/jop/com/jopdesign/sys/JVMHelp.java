@@ -832,6 +832,13 @@ wr(' ');
 		return Native.rdMem(Native.toInt(o) + GC.OFF_MTAB_ALEN) - Const.CLASS_HEADR;
 	}
 
+	/** The body of a method that the linker found unreachable, with -Djop.unused=trap. */
+	static void unreached() {
+		wr("UNREACHED METHOD CALLED\n");
+		trace(Native.getSP());
+		System.exit(1);
+	}
+
 	/** instanceof, for a class struct or an array descriptor known only at run time. */
 	public static boolean instanceOf(Object o, int type) {
 		return JVM.f_instanceof(Native.toInt(o), type) != 0;

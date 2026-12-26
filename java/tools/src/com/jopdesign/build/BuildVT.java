@@ -26,8 +26,6 @@
  */
 package com.jopdesign.build;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
 import java.util.*;
 import org.apache.bcel.classfile.*;
 import org.apache.bcel.generic.*;
@@ -62,48 +60,27 @@ public class BuildVT extends JOPizerVisitor {
 	}
 
 	
-	/** Every interface of the class: its own, theirs, and its superclasses'. */
-	private Set<OldClassInfo> superInterfaces(OldClassInfo cli, Set<OldClassInfo> all) {
-		for (String name : cli.clazz.getInterfaceNames()) {
-			OldClassInfo i = (OldClassInfo) ai.cliMap.get(name);
-			if (i != null && all.add(i)) superInterfaces(i, all);
-		}
-		String above = cli.clazz.getSuperclassName();
-		if (!above.equals(cli.clazz.getClassName())) {
-			superInterfaces((OldClassInfo) ai.cliMap.get(above), all);
-		}
-		return all;
-	}
-
 	/**
-	 * Gives the class each default method it has no other for: Java 8's methods with a
-	 * body in an interface (status item 224). A method of the class or of a superclass
-	 * stands; else it is the most specific interface's (JVMS 5.4.3.3), wherever that is
-	 * above the class. Until 2026-12-26 it was the first one's of those the class names
-	 * itself: the wrong one, or none.
+	 * Gives the class each method of an interface above it that it has no other for: Java
+	 * 8's default methods, and what an abstract class leaves to those below it (status
+	 * item 224). A method of the class or of a superclass stands; else it is the one of
+	 * OldClassInfo.lookup. Until 2026-12-26 it was the first one's of those the class
+	 * names itself: the wrong one, or none.
 	 */
-	private void addDefaults(JopClassInfo cli, JopClassInfo.ClVT clvt, Set<OldClassInfo> interfaces) {
-		for (OldClassInfo icli : interfaces) {
+	private void addInterfaceMethods(JopClassInfo cli, JopClassInfo.ClVT clvt) {
+		for (OldClassInfo icli : cli.allInterfaces()) {
 			for (Object o : icli.methods.keySet()) {
 				String methodId = (String) o;
-				JopMethodInfo m = (JopMethodInfo) icli.methods.get(methodId);
-				Method meth = m.getMethod();
-				if (meth.isAbstract() || meth.isStatic() || meth.isPrivate()) continue;
-				boolean replaced = false;
-				for (OldClassInfo other : interfaces) {
-					replaced |= other != icli && other.methods.containsKey(methodId)
-						&& superInterfaces(other, new LinkedHashSet<OldClassInfo>()).contains(icli);
-				}
-				if (replaced) continue;
+				Method meth = icli.methods.get(methodId).getMethod();
+				if (meth.isStatic() || meth.isPrivate()) continue;
+				JopMethodInfo m = (JopMethodInfo) cli.lookup(methodId);
 				int j = 0;
 				while (j < clvt.len && !clvt.key[j].equals(methodId)) ++j;
 				if (j == clvt.len) {
 					clvt.key[j] = methodId;
-					clvt.mi[j] = m;
 					++clvt.len;
-				} else if (clvt.mi[j].getCli() != cli && clvt.mi[j].getCli().clazz.isInterface()) {
-					clvt.mi[j] = m;
 				}
+				clvt.mi[j] = m;
 			}
 		}
 	}
@@ -169,17 +146,7 @@ System.err.println("build VT on class: "+cli.clazz);
 
 		int maxLen = methodCount;
 		if (supVt!=null) maxLen += supVt.len;
-		Set<OldClassInfo> interfaces = superInterfaces(cli, new LinkedHashSet<OldClassInfo>());
-		for (OldClassInfo icli : interfaces) maxLen += icli.methods.size();
-		try {
-			for (JavaClass cl : clazz.getInterfaces()) {
-				maxLen += cl.getMethods().length;
-			}
-		} catch (ClassNotFoundException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-			throw new Error();
-		}
+		for (OldClassInfo icli : cli.allInterfaces()) maxLen += icli.methods.size();
 
 		clvt.len = 0;
 		clvt.key = new String[maxLen];
@@ -244,29 +211,7 @@ System.err.println("build VT on class: "+cli.clazz);
 			}
 		}
 
-		// add interface methods that are not actually implemented here
-		try {
-			for (i = 0; i < clazz.getInterfaces().length; i++) {
-				OldClassInfo icli = ai.cliMap.get(clazz.getInterfaces()[i].getClassName());
-				for (String methodId : icli.methods.keySet()) {
-					for (j=0; j<clvt.len; ++j) {
-						if (clvt.key[j].equals(methodId)) { // ok, we have the method
-							break;
-						}
-					}
-					if (j==clvt.len) { // method not found
-						clvt.key[clvt.len] = methodId;
-						clvt.mi[clvt.len] = (JopMethodInfo)icli.methods.get(methodId);
-						++clvt.len;
-					}				
-				}
-			}
-		} catch (ClassNotFoundException e) {
-			e.printStackTrace();
-			throw new Error();
-		}
-
-		addDefaults(cli, clvt, interfaces);
+		addInterfaceMethods(cli, clvt);
 
 //System.out.println("The VT of "+clazzName);
 //for (i=0; i<clvt.len; i++) { 

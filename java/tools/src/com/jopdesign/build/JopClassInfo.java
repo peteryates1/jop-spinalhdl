@@ -91,10 +91,6 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             }
         }
 
-        public void visitConstantString(ConstantString S) {
-            // identifying constant strings
-            StringInfo.addString(S.getBytes(cpool));
-        }
     }
 
     private static final long serialVersionUID = 1L;
@@ -243,6 +239,20 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                 nrObjMethods = clazz.getMethods().length;
             }
         }
+    }
+
+    /** Numbers the interfaces, and counts Object's methods, again: UnusedCode has left
+     *  some out. */
+    static void recount(OldAppInfo ai) {
+        interfaceCnt = 0;
+        interfaceList.clear();
+        for (OldClassInfo c : ai.cliMap.values()) {
+            if (c.clazz.isInterface()) {
+                ((JopClassInfo) c).interfaceID = ++interfaceCnt;
+                interfaceList.add(c.clazz.getClassName());
+            }
+        }
+        nrObjMethods = ai.cliMap.get(JOPizer.objectClass).clazz.getMethods().length;
     }
 
     public JopMethodInfo getVTMethodInfo(String mid) {
@@ -653,10 +663,8 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         int elem = 0;
                         String rest = clname.substring(dim);
                         if (dim == 0) {
-                            // Not an array and not a known class: a genuinely
-                            // unresolvable reference. Leave 0, as before.
-                            cpoolComments[pos] = "Problem with class: " + clname;
-                            continue;
+                            // Until 2026-12-26 this left a 0 (status item 224).
+                            throw new Error(clazz.getClassName() + " uses " + clname + ", which is not in the image");
                         }
                         if (rest.length() == 1) {
                             switch (rest.charAt(0)) {
@@ -726,10 +734,13 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     // now find the address of the method struct!
                     JopClassInfo clinf = (JopClassInfo) appInfo.cliMap.get(mclname);
                     if (clinf == null) {
-                        // probably a reference to Native - a class that
-                        // is NOT present in the application.
-                        // we could avoid this by not adding method refs to
-                        // Native in our reduced cpool.
+                        // Native is not in the application: its methods are
+                        // instructions. Any other class has to be, and a 0 here
+                        // was a call to a wild address (status item 224).
+                        if (!mclname.equals(JOPizer.nativeClass)) {
+                            throw new Error(clazz.getClassName() + " calls " + mclname + "." + sigstr
+                                    + ", and that class is not in the image");
+                        }
                         cpoolArry[pos] = 0;
                         cpoolComments[pos] = "static " + mclname + "." + sigstr;
                         break;

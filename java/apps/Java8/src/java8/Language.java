@@ -81,6 +81,48 @@ public class Language {
 		return next() * 10;
 	}
 
+	/** Two methods that call each other, used by the class's own initialiser. */
+	private static final boolean EVEN = even(6);
+
+	private static boolean even(int n) {
+		return n == 0 || odd(n - 1);
+	}
+
+	private static boolean odd(int n) {
+		return n != 0 && even(n - 1);
+	}
+
+	interface Primes {
+		int[] PRIMES = { 2, 3, 5 };
+	}
+
+	/** Names the array as its own, so only this class's use leads to the interface. */
+	static class Prime implements Primes {
+		int last() {
+			return PRIMES[PRIMES.length - 1];
+		}
+	}
+
+	/** Needs the interface's array while this class is being initialised. */
+	private static final int EARLY = new Prime().last();
+
+	static class Above {
+		static int[] cells = { 7 };
+
+		static int cell() {
+			return cells[0];
+		}
+	}
+
+	static class Under extends Above {
+	}
+
+	/** Under has no method of that name: Above must be initialised before this, which has
+	 *  no other need, and a name that JOP's linker would otherwise put first. */
+	static class A0 {
+		static final int CELL = Under.cell();
+	}
+
 	private static int count(int... all) {
 		return all.length;
 	}
@@ -178,6 +220,7 @@ public class Language {
 			default: p("switch on a string", 3);
 		}
 
+		p("an initialiser that recurses", EVEN);
 		p("static synchronized", next() + " " + next() + " " + nested(3));
 		try {
 			fails();
@@ -235,6 +278,8 @@ public class Language {
 		}
 		p("a local class", new Local().twice());
 		p("initialisers", new Order().log);
+		p("an inherited static method", A0.CELL);
+		p("an interface's array", new Prime().last() + " " + EARLY);
 
 		int seen = 0;
 		out:

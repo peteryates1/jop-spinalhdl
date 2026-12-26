@@ -230,6 +230,10 @@ board; it even shares that directory's IP. Directory count is not board count.
   `INLINE=simple` links with the simple one alone. `INLINE=` links with
   neither, for a like-for-like comparison or to rule them out. An app that
   times calls names its measuring classes in `NO_INLINE`.
+- **An image is half the size of one linked before 2026-12-27** — the linker leaves
+  out what the program cannot reach (item 224). `UNUSED=keep` keeps it, for a
+  comparison; `UNUSED=trap` keeps it and stops at the first call of any of it, which
+  would prove the linker wrong (`check-unused.sh`).
 - **Fit or timing moved a lot and you cannot say why** — do not reason about
   it. Rebuild the previous version on identical RTL and diff the fit summaries.
   That is how a 43 % area drop was shown to be real RTL improvement rather than

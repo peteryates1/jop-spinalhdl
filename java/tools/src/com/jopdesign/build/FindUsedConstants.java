@@ -31,6 +31,7 @@ import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantInterfaceMethodref;
+import org.apache.bcel.classfile.ConstantString;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.CPInstruction;
@@ -153,6 +154,8 @@ public class FindUsedConstants extends JOPizerVisitor {
 				}
 			}
 			if (ii instanceof INVOKESTATIC && asksForClass((INVOKESTATIC) ii)) JopClassInfo.everyObject = true;
+			// Only the strings that code uses go into the image.
+			if (co instanceof ConstantString) StringInfo.addString(((ConstantString) co).getBytes(cpool.getConstantPool()));
 			int len = 1;
 			switch(co.getTag()) {
 				case Const.CONSTANT_Long:

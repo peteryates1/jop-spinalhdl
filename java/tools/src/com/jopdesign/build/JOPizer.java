@@ -140,6 +140,8 @@ public class JOPizer extends OldAppInfo implements Serializable {
 				jz.iterate(new ReplaceAtomicAnnotation(jz));
 			}
 			
+			UnusedCode.remove(jz);
+
 			// Reduce constant pool
 			// TODO: remove unused field and static field entries
 			// and remove the code from resolveCPool(cp).

@@ -67,8 +67,8 @@ Threads are JOP's own (`RtThread`), not `java.lang.Thread`; not in this item.
    microcode, no other tool.
 4. **5.4, the library:** what part 3 lists and Java 8's functional interfaces, from
    OpenJDK 8 as the collections here already are. Streams stay for later. Its size
-   matters on a small board; the linker leaves out a class nothing uses, not a method.
-   Before it grows, the linker must leave out methods too; see the end of 5.2.
+   matters on a small board.
+   The linker leaves out what nothing calls; see the end of 5.2.
 5. **5.5, debugging in JopSim:** `jop debug`, a program that speaks Java's own debugger
    protocol (JDWP) on one side and JOP's debug protocol on the other. `jdb`, which every
    JDK has, is then the test, in CI, with no board and no Eclipse.
@@ -232,7 +232,8 @@ EP4CGX150 with the inliner on and off.
 
 **What it costs:** `HelloWorld` was 51 KB on the morning of 2026-12-26 and is 63 KB. The
 number printer is 5 KB of that, `Class` and its strings 6. The linker leaves out a class
-that nothing uses, but keeps every method of one that something does.
+that nothing uses, but keeps every method of one that something does. (Not any more:
+see below.)
 
 ### Left in 5.2: `Math` (found 2026-12-26)
 
@@ -254,10 +255,47 @@ the rest are missing. There are versions for `float` that Java does not have, so
 
 **The answer** is `fdlibm`, which every JDK has for `StrictMath`: Java's in JDK 17 for four
 functions, C for the others, under the licence the library's other OpenJDK files have. It
-is large, and the linker keeps every method of a class it links. So first:
+is large, and the linker kept every method of a class it links; so that came first, below.
 
-**Leave out the methods nothing calls.** Measured with jcopter's `UsedCodeFinder`, which
-nothing runs today: of `HelloWorld`'s 897 methods, 353 are never reached, 12 KB of its 36
-KB of code. The original JOP has the pass that removes them, `UnusedCodeRemover`. The
-methods the microcode calls by position (`JVM`, `JVMHelp`) stay. 5.4, the library, needs
-it as much.
+### What nothing calls is left out (2026-12-26)
+
+**It could not wait:** CI's own jobs failed on a program for a 16,384-word memory that had
+grown to 16,450. A board that runs from its block RAM has the same limit.
+
+`UnusedCode` in JOPizer starts from boot, `main` and what the microcode calls, and follows
+the calls. A virtual call reaches a class's method only if code reached so far makes an
+object of that class or one below it. The rest goes: methods, classes, and the strings
+only they use.
+
+| Image, in KB | 26 December, morning | With 5.2 | Without the unused |
+|---|---|---|---|
+| `HelloWorld` | 51 | 63 | 31 |
+| `DoAll` | | 400 | 216 |
+
+- **The danger is a wrong answer, not a crash:** with an override gone, the superclass's
+  method answers in its place. So `UNUSED=trap` links everything, and gives what would
+  have gone a body that says so and stops. `check-unused.sh` runs DoAll and the Java 8
+  programs that way at each level of the inliner; ten programs with threads, interrupts
+  and two and four cores were run so by hand. No trap has sprung.
+- **It differs from jcopter's own** (`UsedCodeFinder`), which takes a virtual call to reach
+  every subclass there is, made or not.
+- **`UNUSED=keep`** keeps everything, for a comparison.
+
+**Six older faults came out of it,** all in the linker, each now a line in `Language` or
+`InterfaceMethodTest`:
+
+- An abstract class could not call an abstract method declared two interfaces up.
+- `x.equals(y)` on an interface, as javac writes it since JDK 18, linked only if some
+  other interface in the image declared `equals` too.
+- Two methods that call each other, used by an initialiser, ran the linker out of stack.
+- A class could not use a constant array of its interface by its plain name.
+- An initialiser that needs such an array, or an inherited static method, could run before
+  the class it needs.
+- A call of a class that is not in the image was linked as a call to address 0. It is an
+  error now.
+
+**Guard:** `check-unused.sh`, in CI's job `java8`. **Proved red** five ways; three first
+proofs were void, for they ran a program that failed anyway, and were done again.
+
+**Checked:** the five programs, 284 lines, and DoAll, 75 of 75, on the EP4CGX150 with the
+inliner on and off. Speed is unchanged.

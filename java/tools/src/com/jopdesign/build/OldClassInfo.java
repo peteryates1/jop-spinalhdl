@@ -27,6 +27,7 @@ package com.jopdesign.build;
 import org.apache.bcel.classfile.DescendingVisitor;
 import org.apache.bcel.classfile.EmptyVisitor;
 import org.apache.bcel.classfile.JavaClass;
+import org.apache.bcel.classfile.Field;
 import org.apache.bcel.classfile.Method;
 
 import java.io.BufferedOutputStream;
@@ -38,6 +39,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -212,6 +214,75 @@ public class OldClassInfo implements Serializable {
 	 */
 	public List<OldMethodInfo> getMethods() {
 		return list;
+	}
+
+	void dropMethod(OldMethodInfo m) {
+		methods.remove(m.methodId);
+		list.remove(m);
+	}
+
+	private Set<OldClassInfo> allInterfaces;
+
+	/** Every interface of the class: its own, theirs, and its superclasses'. */
+	Set<OldClassInfo> allInterfaces() {
+		if (allInterfaces == null) {
+			Set<OldClassInfo> all = new LinkedHashSet<OldClassInfo>();
+			for (String name : clazz.getInterfaceNames()) {
+				OldClassInfo i = appInfo.cliMap.get(name);
+				if (i == null) continue;
+				all.add(i);
+				all.addAll(i.allInterfaces());
+			}
+			if (superClass != null) all.addAll(superClass.allInterfaces());
+			allInterfaces = all;
+		}
+		return allInterfaces;
+	}
+
+	/** Whether it is this class or interface, or below it. */
+	boolean isA(OldClassInfo other) {
+		if (other.superClass == null) return true;		// Object
+		for (OldClassInfo c = this; c != null; c = c.superClass) {
+			if (c == other) return true;
+		}
+		return allInterfaces().contains(other);
+	}
+
+	/** The class or interface that has the field a reference to this class gets (JVMS
+	 *  5.4.3.2): this one, an interface of it, or its superclass's. Null if none has. */
+	OldClassInfo withField(String name, String signature) {
+		for (Field f : clazz.getFields()) {
+			if (f.getName().equals(name) && f.getSignature().equals(signature)) return this;
+		}
+		for (String i : clazz.getInterfaceNames()) {
+			OldClassInfo c = appInfo.cliMap.get(i);
+			OldClassInfo has = c == null ? null : c.withField(name, signature);
+			if (has != null) return has;
+		}
+		return superClass == null ? null : superClass.withField(name, signature);
+	}
+
+	/**
+	 * The method that a call on this class gets (JVMS 5.4.3.3): its own or a
+	 * superclass's, else the most specific interface's, with a body if one has it. Null
+	 * if there is none.
+	 */
+	OldMethodInfo lookup(String methodId) {
+		for (OldClassInfo c = this; c != null; c = c.superClass) {
+			OldMethodInfo m = c.methods.get(methodId);
+			if (m != null) return m;
+		}
+		OldMethodInfo best = null;
+		for (OldClassInfo i : allInterfaces()) {
+			OldMethodInfo m = i.methods.get(methodId);
+			if (m == null || m.getMethod().isStatic() || m.getMethod().isPrivate()) continue;
+			boolean replaced = false;
+			for (OldClassInfo other : allInterfaces()) {
+				replaced |= other != i && other.methods.containsKey(methodId) && other.allInterfaces().contains(i);
+			}
+			if (!replaced && (best == null || best.getMethod().isAbstract() && !m.getMethod().isAbstract())) best = m;
+		}
+		return best;
 	}
 
 	/**

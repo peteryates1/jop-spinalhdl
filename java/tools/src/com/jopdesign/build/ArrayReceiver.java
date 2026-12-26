@@ -11,11 +11,13 @@ import com.jopdesign.common.graphutils.ClassVisitor;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.generic.ArrayType;
 import org.apache.bcel.generic.ConstantPoolGen;
+import org.apache.bcel.generic.INVOKEINTERFACE;
 import org.apache.bcel.generic.INVOKESTATIC;
 import org.apache.bcel.generic.INVOKEVIRTUAL;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.InvokeInstruction;
 import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.ReferenceType;
 
@@ -27,7 +29,10 @@ import java.util.Map;
  * has no method table on JOP (status item 224). They are few in kind: a call that names
  * Object, for what is declared as an Object may be an array; and clone, the one method
  * of an array type itself. javac names Object in every call of a method that an array
- * has from it, and in no call on another class.
+ * has from it, and in no call on another class. On an interface, javac names Object too
+ * up to JDK 17, and the interface since; so calls of Object's methods on an interface
+ * go the same way. Serializable is one that an array has. And no other interface need
+ * declare the method, so it might have no place in the interface table.
  * <p>
  * And it completes the class literal of an array, String[].class: the constant is the
  * array's descriptor, a number, for an array has no class structure to have an object
@@ -79,10 +84,11 @@ public class ArrayReceiver implements ClassVisitor {
                 changed = true;
                 continue;
             }
-            if (!(i instanceof INVOKEVIRTUAL)) continue;
-            INVOKEVIRTUAL call = (INVOKEVIRTUAL) i;
+            boolean ofInterface = i instanceof INVOKEINTERFACE;
+            if (!(i instanceof INVOKEVIRTUAL) && !ofInterface) continue;
+            InvokeInstruction call = (InvokeInstruction) i;
             ReferenceType on = call.getReferenceType(cpg);
-            String to = on.toString().equals(OBJECT) ? OBJECTS.get(call.getMethodName(cpg) + call.getSignature(cpg))
+            String to = ofInterface || on.toString().equals(OBJECT) ? OBJECTS.get(call.getMethodName(cpg) + call.getSignature(cpg))
                     : on instanceof ArrayType && call.getMethodName(cpg).equals("clone") ? CLONE : null;
             if (to == null) continue;
             ih.setInstruction(new INVOKESTATIC(cpg.addMethodref(CALLS, call.getMethodName(cpg), to)));

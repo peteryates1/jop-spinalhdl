@@ -75,7 +75,10 @@ public class OldClinitOrder extends AppVisitor {
 		super.visitJavaClass(clazz);
 		OldMethodInfo mi = getCli().getMethodInfo(OldAppInfo.clinitSig);
 		if (mi!=null) {
-			Set depends = findDependencies(getCli(), mi, false);
+			visited.clear();
+			// A trap for a method nothing calls (UnusedCode) is no use of what it prints with.
+			visited.add(ai.cliMap.get(JOPizer.helpClass).getMethodInfo(UnusedCode.TRAP + "()V"));
+			Set depends = findDependencies(getCli(), mi);
 			// A SUPERCLASS IS INITIALISED FIRST (JLS 12.4.2, step 7). The
 			// analysis above sees only what the <clinit> itself references,
 			// and a subclass initialiser need not mention its superclass at
@@ -91,12 +94,17 @@ public class OldClinitOrder extends AppVisitor {
 	}	
 	
 	
-	private Set findDependencies(OldClassInfo cli, OldMethodInfo mi, boolean inRec) {
+	/** The methods looked into for this <clinit>. Once is enough, for what each needs is
+	 *  added to its caller's; and until 2026-12-26 two methods that call each other were
+	 *  followed until the linker's own stack was gone (status item 224). */
+	private final Set<OldMethodInfo> visited = new HashSet<OldMethodInfo>();
+
+	private Set findDependencies(OldClassInfo cli, OldMethodInfo mi) {
 
 //		System.out.println("find dep. in "+cli.clazz.getClassName()+":"+mi.getMethod().getName());
 		Method method = mi.getMethod();
 		Set depends = new HashSet();
-		if (method.isNative() || method.isAbstract()) {
+		if (method.isNative() || method.isAbstract() || !visited.add(mi)) {
 			// nothing to do
 			// or should we look for all possible subclasses on
 			// abstract.... or in general also all possible
@@ -135,7 +143,7 @@ public class OldClinitOrder extends AppVisitor {
 				if (clinfo!=null) {
 					minfo = clinfo.getMethodInfo("<init>()V");
 					if (minfo!=null) {
-						addDepends = findDependencies(clinfo, minfo, true);
+						addDepends = findDependencies(clinfo, minfo);
 					}
 				}
 				// check for all sub classes when no going up the hierarchy
@@ -163,9 +171,12 @@ public class OldClinitOrder extends AppVisitor {
 				ConstantNameAndType signt = (ConstantNameAndType) cpool.getConstant(sigidx);
 				String sigstr = signt.getName(cpool)+signt.getSignature(cpool);
 				if (clinfo!=null) {
-					minfo = clinfo.getMethodInfo(sigstr);
+					// also one that the class inherits (status item 224)
+					minfo = clinfo.lookup(sigstr);
 					if (minfo!=null) {
-						addDepends = findDependencies(clinfo, minfo, true);					
+						addDepends = findDependencies(minfo.getCli(), minfo);
+						if (minfo.getCli()!=clinfo && minfo.getMethod().isStatic()
+								&& minfo.getCli().getMethodInfo(OldAppInfo.clinitSig)!=null) addDepends.add(minfo.getCli());
 					}
 				}
 				// check for all sub classes when no going up the hierarchy
@@ -186,6 +197,13 @@ public class OldClinitOrder extends AppVisitor {
 				// A class literal's: naming a class does not initialise it.
 				if (ii instanceof LDC) break;
 				cocl = (ConstantClass) cpool.getConstant(((ConstantFieldref) co).getClassIndex());
+				// The field can be an interface's or a superclass's (status item 224).
+				clinfo = (OldClassInfo) ai.cliMap.get(cocl.getBytes(cpool).replace('/','.'));
+				if (clinfo!=null) {
+					ConstantNameAndType fnt = (ConstantNameAndType) cpool.getConstant(((ConstantFieldref) co).getNameAndTypeIndex());
+					clinfo = clinfo.withField(fnt.getName(cpool), fnt.getSignature(cpool));
+					if (clinfo!=null && clinfo!=cli && clinfo.getMethodInfo(OldAppInfo.clinitSig)!=null) depends.add(clinfo);
+				}
 				break;
 			}
 			if (cocl!=null) {

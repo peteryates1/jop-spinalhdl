@@ -162,6 +162,26 @@ public class InterfaceMethodTest extends TestCase {
 		}
 	}
 
+	/** Calls what its interface's own interface declares, and nothing here has. */
+	interface Count {
+		int count();
+	}
+
+	interface Counts extends Count {
+	}
+
+	static abstract class Counter implements Counts {
+		int twice() {
+			return 2 * count();
+		}
+	}
+
+	static class Three extends Counter {
+		public int count() {
+			return 3;
+		}
+	}
+
 	/** Two classes with the same default, at different places in their tables. */
 	static class Early implements Left {
 	}
@@ -237,6 +257,7 @@ public class InterfaceMethodTest extends TestCase {
 		ok &= check(" super, inherited by the interface", new FarSuper().which(), 21);
 		ok &= check(" super of a super", new Deep().which(), 1101);
 		ok &= check(" in an abstract class", new Whole().through(), 64);
+		ok &= check(" abstract, declared two interfaces up", new Three().twice(), 6);
 		Early early = new Early();
 		Late late = new Late();
 		ok &= check(" at two places", 1000 * early.which() + 100 * late.which() + late.a() + late.b(), 1123);
