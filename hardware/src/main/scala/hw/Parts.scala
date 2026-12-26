@@ -99,7 +99,8 @@ case class FpgaDevice(
   suffix: String = "",     // Altera's trailing letters, e.g. MAX 10's "G"
   les: Int = 0,            // logic elements (0 = unknown)
   dspBlocks: Int = 0,      // DSP blocks (0 = unknown)
-  bramKbits: Int = 0       // block RAM in Kbits (0 = unknown)
+  bramKbits: Int = 0,      // block RAM in Kbits (0 = unknown)
+  idcode: Long = 0         // what it answers on JTAG (0 = unknown); see `answersTo`
 ) {
   require(grades.contains(grade),
     s"$die $pkg is not sold in grade $grade (it comes in ${grades.mkString(", ")})")
@@ -109,6 +110,11 @@ case class FpgaDevice(
     case Manufacturer.Altera => s"$die$pkg${grade.temp}${grade.speed}$suffix"
     case _                   => s"$die-${grade.speed}$pkg${grade.temp}$suffix"
   }
+
+  /** Whether an FPGA that answers `id` on JTAG can be this one. The top four bits are
+    * the silicon's revision. Some dies share an ID: an EP4CE115 answers as an
+    * EP3C120 and a 10CL120 do. */
+  def answersTo(id: Long): Boolean = idcode != 0 && (id & 0x0fffffffL) == (idcode & 0x0fffffffL)
 
   /** What Vivado builds and times for: xc7a100tfgg676-2. Xilinx devices only. */
   def vivadoPart: Option[String] =
@@ -132,15 +138,15 @@ object FpgaDevice {
   /** QMTECH EP4CGX150 core board: the board is I7 (`boards/qmtech-ep4cgx150.toml`). */
   def EP4CGX150DF27 = FpgaDevice("EP4CGX150", FpgaFamily.CycloneIV, "DF27",
     g("C7", "C8", "I7"), SpeedGrade(8),
-    les = 149760, dspBlocks = 360, bramKbits = 6480)
+    les = 149760, dspBlocks = 360, bramKbits = 6480, idcode = 0x028040ddL)
 
   def `5CEBA2U15` = FpgaDevice("5CEBA2", FpgaFamily.CycloneV, "U15",
     g("C7", "C8", "I7", "A7"), SpeedGrade(8),
-    les = 25000, dspBlocks = 50, bramKbits = 1760)
+    les = 25000, dspBlocks = 50, bramKbits = 1760, idcode = 0x02b150ddL)
 
   def `10M08SAE144` = FpgaDevice("10M08SA", FpgaFamily.MAX10, "E144",
     g("C7", "C8", "I7", "A7"), SpeedGrade(8), suffix = "G",
-    les = 8000, dspBlocks = 24, bramKbits = 378)
+    les = 8000, dspBlocks = 24, bramKbits = 378, idcode = 0x031820ddL)
 
   /** The MAX1000's part: 169-ball UBGA, NOT the 144-pin EQFP above.
     *
@@ -151,37 +157,37 @@ object FpgaDevice {
     * the hand-written jop_max1000.qsf assigned no pins at all. */
   def `10M08SAU169` = FpgaDevice("10M08SA", FpgaFamily.MAX10, "U169",
     g("C7", "C8", "I7", "A7"), SpeedGrade(8), suffix = "G",
-    les = 8000, dspBlocks = 24, bramKbits = 378)
+    les = 8000, dspBlocks = 24, bramKbits = 378, idcode = 0x031820ddL)
 
   def EP4CE6E22 = FpgaDevice("EP4CE6", FpgaFamily.CycloneIVE, "E22",
     g("C6", "C7", "C8", "I7", "A7"), SpeedGrade(8),
-    les = 6272, dspBlocks = 0, bramKbits = 276)
+    les = 6272, dspBlocks = 0, bramKbits = 276, idcode = 0x020f10ddL)
 
   /** A-E115FB board: EP4CE115 + 1 GB DDR2 SODIMM; the board is I7. See
     * docs/boards/ep4ce115-ddr2-board.md */
   def EP4CE115F23 = FpgaDevice("EP4CE115", FpgaFamily.CycloneIVE, "F23",
     g("C7", "C8", "I7"), SpeedGrade(8),
-    les = 114480, dspBlocks = 266, bramKbits = 3888)
+    les = 114480, dspBlocks = 266, bramKbits = 3888, idcode = 0x020f70ddL)
 
   def XC7A35T = FpgaDevice("XC7A35T", FpgaFamily.Artix7, "FTG256", artix7, SpeedGrade(1),
-    les = 33280, dspBlocks = 90, bramKbits = 1800)
+    les = 33280, dspBlocks = 90, bramKbits = 1800, idcode = 0x0362d093L)
 
   def XC7A100T = FpgaDevice("XC7A100T", FpgaFamily.Artix7, "FGG676", artix7, SpeedGrade(1),
-    les = 101440, dspBlocks = 240, bramKbits = 4860)
+    les = 101440, dspBlocks = 240, bramKbits = 4860, idcode = 0x03631093L)
 
   /** Colorlight i5 v7.0 module. `les` is LUT4 count, not Altera LEs — the two are
     * not comparable, so don't read across to the Cyclone entries above.
     * EBR is 56 x 18 Kbit = 1008 Kbit = 126 KB, which is what bounds a BRAM-only
     * build here (the EP4CGX150 has 6.5x as much). */
   def LFE5U25F = FpgaDevice("LFE5U-25F", FpgaFamily.ECP5, "BG381", ecp5, SpeedGrade(6),
-    les = 24288, dspBlocks = 28, bramKbits = 1008)
+    les = 24288, dspBlocks = 28, bramKbits = 1008, idcode = 0x41111043L)
 
   /** Colorlight i9+ v6.1 module. The SPEED GRADE IS UNKNOWN: the chips sit
     * under heat sinks that are staying on, so the board keeps the default, -1,
     * the conservative grade. A -1 bitstream loads on a -2 (same die), and
     * timing closed at -1 holds on either. `les` is logic cells, as XC7A100T above. */
   def XC7A50T = FpgaDevice("XC7A50T", FpgaFamily.Artix7, "FGG484", artix7, SpeedGrade(1),
-    les = 52160, dspBlocks = 120, bramKbits = 2700)
+    les = 52160, dspBlocks = 120, bramKbits = 2700, idcode = 0x0362c093L)
 
   /** Every device above, at its default grade. Found by reflection, so a new one
     * cannot be left out: a board's file names its FPGA by ordering code. */

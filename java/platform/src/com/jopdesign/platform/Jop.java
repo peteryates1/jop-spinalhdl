@@ -29,20 +29,26 @@ import javax.tools.ToolProvider;
 
 /**
  * The command of a platform folder (status item 223): builds a Java program into an
- * image for this platform's JOP, and runs it in the simulator. It needs the folder
- * and a JDK.
+ * image for this platform's JOP, and runs it in the simulator or on a board. It
+ * needs the folder and a JDK; and openFPGALoader, to load the FPGA.
  */
 public final class Jop {
 
 	private static final String USAGE = String.join("\n",
 		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]...",
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
+		"       jop load [<openFPGALoader options>]",
+		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
 		"       jop info",
 		"",
 		"  build  compiles Main.java, with the classes it uses from its own source folder and",
 		"         any --src, and links them with the runtime into one image",
 		"  sim    runs an image in the simulator; given a source file, builds it first.",
 		"         --max stops it after that many instructions",
+		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
+		"         say which cable, as -c cmsisdap",
+		"  run    sends an image to the board and shows what it prints, until it ends or the",
+		"         time is up; given a source file, builds it first",
 		"  info   what this platform is");
 
 	/** A mistake of the user's, told in one line. */
@@ -70,7 +76,8 @@ public final class Jop {
 		}
 		try {
 			System.exit(new Jop(Paths.get(home)).run(new ArrayList<>(List.of(args))));
-		} catch (Refused e) {
+		} catch (Refused | Board.Trouble e) {
+			System.out.flush();
 			System.err.println("jop: " + e.getMessage());
 			System.exit(1);
 		}
@@ -91,16 +98,14 @@ public final class Jop {
 		}
 		case "sim": {
 			String max = option(args, "--max").orElse("0");
-			List<Path> src = options(args, "--src");
-			List<Path> noInline = options(args, "--no-inline");
-			if (args.size() == 1 && args.get(0).endsWith(".jop")) return simulate(existing(args.get(0)), max);
-			Path image = Files.createTempFile("jop", ".jop");
-			try {
-				build(source(args, src, noInline), image);
-				return simulate(image, max);
-			} finally {
-				Files.deleteIfExists(image);
-			}
+			return withImage(args, image -> simulate(image, max));
+		}
+		case "load":
+			return load(args);
+		case "run": {
+			String port = option(args, "--port").orElseThrow(() -> new Refused("which port is the board's console on? --port <port>" + Board.present()));
+			int seconds = number("--timeout", option(args, "--timeout").orElse("0"));
+			return withImage(args, image -> onBoard(image, port, seconds));
 		}
 		case "info":
 			none(args);
@@ -114,7 +119,33 @@ public final class Jop {
 		}
 	}
 
+	private interface Use {
+		int of(Path image) throws Exception;
+	}
+
+	/** The image named, or one built for the occasion from the source file named. */
+	private int withImage(List<String> args, Use use) throws Exception {
+		List<Path> src = options(args, "--src");
+		List<Path> noInline = options(args, "--no-inline");
+		if (args.size() == 1 && args.get(0).endsWith(".jop")) return use.of(existing(args.get(0)));
+		Path image = Files.createTempFile("jop", ".jop");
+		try {
+			build(source(args, src, noInline), image);
+			return use.of(image);
+		} finally {
+			Files.deleteIfExists(image);
+		}
+	}
+
 	// ---- arguments ----
+
+	private static int number(String option, String value) {
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException e) {
+			throw new Refused(option + " takes a whole number, not '" + value + "'");
+		}
+	}
 
 	private static java.util.Optional<String> option(List<String> args, String name) {
 		int i = args.indexOf(name);
@@ -233,6 +264,76 @@ public final class Jop {
 		command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 		command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString(), max));
 		return new ProcessBuilder(command).inheritIO().start().waitFor();
+	}
+
+	/** The first value platform.toml gives this key. */
+	private String fact(String key) throws IOException {
+		Matcher m = Pattern.compile("(?m)^" + key + " = \"?([^\"\\n]*)\"?$").matcher(
+			new String(Files.readAllBytes(home.resolve("platform.toml")), StandardCharsets.UTF_8));
+		if (!m.find()) throw new Refused("this platform has no " + key);
+		return m.group(1);
+	}
+
+	private int onBoard(Path file, String port, int seconds) throws Exception {
+		int[] image = Board.image(file);
+		int baud = Integer.parseInt(fact("console-baud"));
+		try (Board board = new Board(port, baud)) {
+			board.reset();
+			long began = System.nanoTime();
+			board.load(image);
+			System.err.printf("jop: %d KB in %.1f s%n", image.length / 256, (System.nanoTime() - began) / 1e9);
+			if (board.console(seconds)) return 0;
+			System.err.println("jop: stopped listening after " + seconds + " s");
+			return 0;
+		}
+	}
+
+	private int load(List<String> options) throws Exception {
+		Path fpga = home.resolve("fpga");
+		Path design = null;
+		if (Files.isDirectory(fpga)) {
+			try (DirectoryStream<Path> d = Files.newDirectoryStream(fpga, "design.*")) {
+				for (Path p : d) design = p;
+			}
+		}
+		if (design == null) throw new Refused("this platform was made without its FPGA design: only build and sim work");
+		rightFpga(options);
+		List<String> command = loader(options, design.toString());
+		int rc = new ProcessBuilder(command).inheritIO().start().waitFor();
+		if (rc != 0) throw new Refused("openFPGALoader could not load the FPGA (above)");
+		return 0;
+	}
+
+	private static List<String> loader(List<String> options, String what) {
+		List<String> command = new ArrayList<>(List.of("openFPGALoader"));
+		command.addAll(options);
+		command.add(what);
+		return command;
+	}
+
+	/** Refuses unless the FPGA these options reach is this platform's. openFPGALoader
+	 *  sends a design to whatever answers, and says "Done"; and with two cables of one
+	 *  kind it can take the other one. */
+	private void rightFpga(List<String> options) throws Exception {
+		Process p;
+		try {
+			p = new ProcessBuilder(loader(options, "--detect")).redirectErrorStream(true).start();
+		} catch (IOException e) {
+			throw new Refused("openFPGALoader is not installed: it is what loads the FPGA");
+		}
+		String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		p.waitFor();
+		Matcher m = Pattern.compile("idcode\\s+0x([0-9a-fA-F]+)").matcher(said);
+		if (!m.find()) {
+			throw new Refused("no FPGA answers. Is the board on, and are these the options for its cable? openFPGALoader says:\n" + said.trim());
+		}
+		long found = Long.parseLong(m.group(1), 16);
+		long wanted = Long.parseLong(fact("fpga-idcode"), 16);
+		if ((found & 0x0fffffffL) != (wanted & 0x0fffffffL)) {		// the top four bits are its revision
+			Matcher model = Pattern.compile("model\\s+(\\S+)").matcher(said);
+			throw new Refused("the FPGA on that cable is another one" + (model.find() ? ", " + model.group(1) : "") + String.format(" (it answers %08x). This platform is for %s (%08x)", found, fact("fpga"), wanted)
+				+ ". Nothing was sent to it. With several cables attached, the options must say which.");
+		}
 	}
 
 	// ---- files ----

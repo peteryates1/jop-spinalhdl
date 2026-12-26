@@ -224,15 +224,7 @@ object JopTopVerilog {
     // above, is buildArgs without it.)
     val rtlDir = jop.generate.BuildLayout.default.rtlDir(presetName, cfgArgs)
     println(s"  RTL output:  $rtlDir")
-    val spinalConfig = JopSpinalConfig(jopConfig, rtlDir)
-
-    spinalConfig.generate(InOutWrapper(JopTop(
-      config = jopConfig,
-      romInit = romData,
-      ramInit = ramData,
-      mainMemInit = mainMemInit,
-      mainMemSize = if (isBram) bramSize else 64 * 1024
-    )))
+    elaborate(jopConfig, mainMemInit, rtlDir)
 
     // The summary follows the Verilog. It is not decoration: the Vivado and
     // Quartus fit reports PREPEND it, so a summary left behind in the legacy
@@ -273,6 +265,20 @@ object JopTopVerilog {
         f"  *** so most rates are reachable from any clock; this one is not.%n" +
         f"  *** Download with: python3 fpga/scripts/download.py -e <app>.jop <tty> $eff%n"
     }
+
+  /** The design's Verilog into `dir`, with its main memory's contents if it holds
+    * them. */
+  def elaborate(jopConfig: JopConfig, mainMemInit: Option[Seq[BigInt]], dir: String): Unit = {
+    val sys = jopConfig.resolvedSystems.head
+    val isBram = jopConfig.builtMemType(sys) == MemoryType.BRAM
+    JopSpinalConfig(jopConfig, dir).generate(InOutWrapper(JopTop(
+      config = jopConfig,
+      romInit = JopFileLoader.loadMicrocodeRom(sys.romPath),
+      ramInit = JopFileLoader.loadStackRam(sys.ramPath),
+      mainMemInit = mainMemInit,
+      mainMemSize = if (isBram) sys.coreConfig.memConfig.mainMemSize.toInt else 64 * 1024
+    )))
+  }
 
   /** Whether the bitstream CONTAINS the program: main memory is BRAM preloaded
     * at elaboration. A serial-boot design fills it at run time instead.

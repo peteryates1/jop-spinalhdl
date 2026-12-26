@@ -667,16 +667,20 @@ Gpio leds = Gpio.getInstance(Const.IO_LEDS);    // another, by its address
 
 `make -C java platform JOP_PRESET=<preset>` writes `build/<config>/platform.tar.gz`: a
 folder for someone who writes Java for that design. They need a JDK, 17 or later, and
-nothing else.
+nothing else; for a board, openFPGALoader, and Linux or macOS.
 
 ```bash
 tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
 ./jop build Hello.java      # Hello.jop, the same image this repository makes
 ./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
+./jop load -c cmsisdap      # the design into the FPGA; needs openFPGALoader
+./jop run Hello.jop --port /dev/ttyACM0
 ./jop info                  # what the platform is
 ```
 
-It has the network and FAT32 libraries. It carries the shared MAC address, and
+`jop load` takes openFPGALoader's options for the cable, and sends nothing to an FPGA
+that is not this design's. The design is in the archive if it was built before the
+archive was made. `src.zip` has the library's sources. It has the network and FAT32 libraries. It carries the shared MAC address, and
 `JOP_INSTANCE=<unit>` makes one for a unit of `setup/units.toml`
 ([status item 223](current-status.md#item-223)).
 

@@ -5,9 +5,12 @@
 
 package jop.generate
 
+import java.io.File
+
 import jop.config._
 import jop.io.DeviceTypes
 import jop.memory.JopIoSpace
+import jop.system.JopTopVerilog
 
 /**
  * What a platform says about itself (status item 223): platform.toml, in the folder
@@ -28,6 +31,7 @@ object PlatformManifest {
     entry("board", config.assembly.name)
     line(s"boards = [${config.assembly.boards.map(b => quote(b.name)).mkString(", ")}]")
     entry("fpga", config.fpga.name)
+    entry("fpga-idcode", f"${config.fpga.idcode}%08x")
     for (s <- config.resolvedSystems) {
       val devices = s.effectiveDevices
       line()
@@ -62,12 +66,36 @@ object PlatformManifest {
     val bytes = config.resolveMemory(s).fold(s.coreConfig.memConfig.mainMemSize)(m => BigInt(m.sizeBytes)).min(16 << 20)
     Seq(s"-Dclkfreq=${s.clkFreq.toBigDecimal.toBigInt}", s"-Dcpucnt=${s.cpuCnt}", s"-Dmemwords=${bytes / 4}")
   }
+
+  /** How the Verilog in `was` differs from that in `now`, its memories' contents
+    * included; None if it is the same design. The comments that begin a file have the
+    * commit in them, so they are left out. */
+  def difference(now: File, was: File): Option[String] = {
+    def lines(f: File) = {
+      val s = scala.io.Source.fromFile(f, "UTF-8")
+      try s.getLines().filterNot(_.startsWith("//")).toVector finally s.close()
+    }
+    val made = Option(now.listFiles).toSeq.flatten.filter(_.getName.contains(".v")).sortBy(_.getName)
+    if (made.isEmpty) Some(s"nothing was generated in $now")
+    else made.iterator.flatMap { f =>
+      val old = new File(was, f.getName)
+      if (!old.isFile) Some(s"there is no ${old.getPath}")
+      else {
+        val at = lines(f).zipAll(lines(old), "", "").indexWhere { case (a, b) => a != b }
+        if (at < 0) None else Some(s"${f.getName} differs from line ${at + 1} after its comments")
+      }
+    }.nextOption()
+  }
 }
 
 /**
  * `runMain jop.generate.PlatformMain <preset> [switches] --to <dir> --commit <id>
- * [--instance <unit>]`: the sources a platform's Java is compiled from, and its
- * platform.toml. java/platform.mk makes the folder from them.
+ * [--instance <unit>] [--design <rtl dir>]`: the sources a platform's Java is compiled
+ * from, and its platform.toml. java/platform.mk makes the folder from them.
+ *
+ * `--design` is the Verilog the platform's bitstream was built from. It must be what
+ * the design generates now, since the Java is generated now: with a bitstream from
+ * before a device moved, the constants would address something else.
  *
  * A platform is given to others, so it has the MAC address and name every unit-less
  * build has, NetIdentity.shared, and not this lab's: an ordinary build takes those
@@ -78,7 +106,7 @@ object PlatformMain extends App {
     case -1 => None
     case i  => Some(args.lift(i + 1).getOrElse(sys.error(s"$name needs a value")))
   }
-  private val valued = Seq("--to", "--commit", "--instance")
+  private val valued = Seq("--to", "--commit", "--instance", "--design")
   private val rest = args.zipWithIndex.collect {
     case (a, i) if !valued.contains(a) && !(i > 0 && valued.contains(args(i - 1))) => a }
   private val preset = rest.headOption.getOrElse(sys.error("no preset given"))
@@ -86,6 +114,17 @@ object PlatformMain extends App {
   private val config = Presets.resolve(preset, rest)
   private val identity = option("--instance")
     .flatMap(n => jop.setup.Instances.select(Some(n), config.assembly, preset)).flatMap(_.netIdentity)
+
+  for (built <- option("--design")) {
+    require(!JopTopVerilog.embedsImage(config),
+      s"$preset has its program in the bitstream, so jop run could not give it another")
+    JopTopVerilog.elaborate(config, None, s"$dir/rtl")
+    for (d <- PlatformManifest.difference(new File(s"$dir/rtl"), new File(built))) {
+      System.err.println(s"$preset: the bitstream is not of the design as it is now: $d. " +
+        "Build it again, or leave it out with DESIGN=no.")
+      sys.exit(1)
+    }
+  }
 
   ConstGenerator.writeSources(config, preset, ConstGenerator.generate(config, identity.getOrElse(NetIdentity.shared)), dir)
   for ((name, text) <- Seq(

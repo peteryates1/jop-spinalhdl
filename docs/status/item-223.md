@@ -95,5 +95,49 @@ a JDK, on Linux, Windows and macOS.
 image on the platform"; and the exporter choosing the unit by itself, "names this lab's
 jop-ep4cgx150-1".
 
-**Not in it yet:** the bitstream and `jop run` (4.3), the sources for an editor, and a
-plugged-in component's own Java library.
+## Steps 4.3 and 4.4 — a board, and the Colorlight i5 (2026-12-26)
+
+```
+$ ./jop load -c dirtyJtag
+$ ./jop run Hi.java --port /dev/ttyACM2
+jop: 50 KB in 0.7 s
+Hi from the board, 5050
+```
+
+**The "done when" for an app is met:** on the i5, with a path that held a JDK, `stty` and
+openFPGALoader and nothing else, a program was built, simulated, loaded and run from the
+folder alone.
+
+| Board | Its serial adapter | Result |
+|---|---|---|
+| Colorlight i5, 1 Mbaud | RP2040 | loaded in 0.9 s; DoAll 73 of 73, twice; a small program three times |
+| QMTECH EP4CGX150, 2 Mbaud | CP2102N | loaded in 15.5 s; DoAll 73 of 73; `TwoGpioTest` three times |
+| A-E115FB, 1 Mbaud | CH340 | DoAll 73 of 73, three times |
+
+- **`jop run` resets the board first,** over the serial line, so it runs again without
+  reloading the FPGA. From source to output is 2.3 s on the EP4CGX150.
+- **It says what is wrong:** no JOP there, a damaged transfer after three tries, a port
+  another program has open and which, one that is unplugged, or one that has stalled.
+- **The design goes into the archive if it has been built,** converted to what
+  openFPGALoader reads. It is refused if it misses timing, or if its Verilog is not what
+  the design generates now: the Java is made now, and would address something else. The
+  EP4CGX150's bitstream of 7 December was refused so, and the A-E115FB's and the i5's.
+- **The sources** are in `src.zip`.
+
+**A design went to the wrong board on the way, and that is now refused.** With two
+USB-Blaster cables attached, the installed openFPGALoader opens the first and ignores
+`--busdev-num`, so the EP4CGX150's design went to the A-E115FB's FPGA, and it said "Done".
+`TwoGpioTest` failed on the EP4CGX150, which still held the design before. Nothing lasting:
+the A-E115FB passed DoAll once its own design was back. Now each part has its JTAG ID
+(`FpgaDevice.idcode`), the platform carries it, and `jop load` reads the ID on the cable
+first and sends nothing to another part. It cannot tell two boards with the same FPGA
+apart.
+
+**In CI, a stand-in for a board** (`check-platform-run.py`): the boot loader's side of the
+protocol on a pseudo-terminal, checking every word, and damaging, stalling or keeping
+silent on purpose. It found that a stalled port made `jop run` wait for ever.
+
+**Proved red:** each word sent low byte first; and the resend left out.
+
+**Not in it yet:** a plugged-in component's own Java library; Windows has no `stty`, so
+there `jop run` says so. **Next:** 4.5, the newcomer's guide.

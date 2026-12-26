@@ -14,6 +14,10 @@
 # either: an ordinary build's Const.java has the MAC address and name of the unit it
 # is for.
 #
+# The FPGA design is left out (DESIGN=no): CI has none, and one here may be of an
+# earlier design, which `make platform` refuses. docs/status/item-223.md has the runs
+# with it, on three boards.
+#
 # Usage: .github/scripts/check-platform.sh [preset]      from anywhere
 # It works in new directories under the system's temporary folder, and leaves them.
 #
@@ -35,7 +39,7 @@ unpacked() {   # the archive's path; prints where it is
   to=$(mktemp -d) && tar -C "$to" -xzf "$1" && echo "$to/jop-$preset"
 }
 
-make -C java platform JOP_PRESET="$preset" > /dev/null || fail "no platform for $preset"
+make -C java platform JOP_PRESET="$preset" DESIGN=no > /dev/null || fail "no platform for $preset"
 plain=$(unpacked "build/$preset/platform.tar.gz") || fail "the platform does not unpack"
 [ -s "$plain/platform.toml" ] || fail "the platform does not say what it is"
 
@@ -52,7 +56,7 @@ echo "  names none of this lab's $(wc -w <<<"$units") units"
 # 2. The same images, from the platform made for the unit the build here is for.
 same=$plain
 if [ -n "$unit" ]; then
-  make -C java platform JOP_PRESET="$preset" JOP_INSTANCE="$unit" > /dev/null || fail "no platform for $unit"
+  make -C java platform JOP_PRESET="$preset" JOP_INSTANCE="$unit" DESIGN=no > /dev/null || fail "no platform for $unit"
   same=$(unpacked "build/$preset/platform-$unit.tar.gz") || fail "$unit's platform does not unpack"
 fi
 out=$(mktemp -d)
@@ -71,4 +75,12 @@ compare JvmTests jvm DoAll
 # 3. And it runs there. HelloWorld prints for ever, so it is given an end.
 timeout 120 "$plain/jop" sim java/apps/Smallest/src/test/HelloWorld.java --max 3000000 > "$out/sim.log" 2>&1
 command grep -aq "Hello World" "$out/sim.log" || { cat "$out/sim.log"; fail "jop sim did not run HelloWorld"; }
+
+# 4. Its sources are the ones it was compiled from.
+unzip -qo "$plain/src.zip" -d "$out/src" || fail "src.zip does not open"
+[ -f "$out/src/java/lang/String.java" ] && command grep -q 'ETH_HOSTNAME = ""' "$out/src/com/jopdesign/sys/Const.java" ||
+  fail "src.zip has no String.java, or another build's Const.java"
+
+# 5. And it can load a board: a stand-in for one, where CI has none.
+.github/scripts/check-platform-run.py "$plain" "$out/HelloWorld.jop" || fail "jop run"
 echo "PASS: $preset's platform builds the images this repository builds"

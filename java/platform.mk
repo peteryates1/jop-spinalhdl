@@ -18,6 +18,10 @@
 # handed over must not hold something left from an earlier build. That directory
 # stays in the system's temporary folder, some 12 MB, for the system to clear.
 # Nothing here removes a directory.
+#
+# The bitstream goes in if there is one, but only if its RTL is what the design
+# generates now and it meets timing: else this stops, saying which. DESIGN=no leaves
+# it out. Without one, `jop load` says the platform has none.
 
 PLATFORM_NAME := $(notdir $(JOP_CFG_DIR))
 PLATFORM_TAR  := $(abspath $(PROJECT_ROOT)/$(JOP_CFG_DIR)/platform$(if $(JOP_INSTANCE),-$(JOP_INSTANCE)).tar.gz)
@@ -35,14 +39,17 @@ platform:
 # In PLATFORM_WORK, a new and empty directory: gen/ and gen-sim/ from the design,
 # the classes, and jop-<config>/, which is the platform.
 PLATFORM_DIR = $(PLATFORM_WORK)/jop-$(PLATFORM_NAME)
+comma := ,
+PLATFORM_DESIGN := $(PROJECT_ROOT)/fpga/scripts/platform_design.py
+PLATFORM_BITS = $(if $(filter no,$(DESIGN)),,$(shell python3 $(PLATFORM_DESIGN) find $(PROJECT_ROOT)/$(JOP_CFG_DIR)))
 PLATFORM_SRC = find $(1) -name '*.java' $(CONST_EXCLUDE)
 
 .PHONY: platform-in
 platform-in:
 	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
-	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net sim jop)
+	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net sim jop)
 	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
-	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))"
+	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
 	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
 # The runtime with this design's constants and drivers, then each library.
 	$(call PLATFORM_SRC,$(RUNTIME_SRCS) $(PLATFORM_WORK)/gen) > $(PLATFORM_WORK)/runtime.txt
@@ -51,18 +58,23 @@ platform-in:
 	  $(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -classpath $(PLATFORM_WORK)/classes/runtime:$(PLATFORM_WORK)/classes/fat32 \
 	    -d $(PLATFORM_WORK)/classes/$$l @$(PLATFORM_WORK)/$$l.txt || exit 1; done
 	for l in runtime fat32 net; do jar cf $(PLATFORM_DIR)/lib/jop-$$l.jar -C $(PLATFORM_WORK)/classes/$$l . || exit 1; done
+# Their sources, for an editor to show. gen/ last: its Const.java is the design's.
+	for d in $(RUNTIME_SRCS) fat32/src net/src $(PLATFORM_WORK)/gen; do cp -r $$d/. $(PLATFORM_WORK)/src/ || exit 1; done
+	jar cfM $(PLATFORM_DIR)/src.zip -C $(PLATFORM_WORK)/src .
 # The linker; the simulator, with this design's models; the command.
 	cp $(JOPIZER_JAR) $(addprefix lib/,$(LINKER_JARS)) $(PLATFORM_DIR)/tools/linker/
 	javac --release $(PLATFORM_JAVA) -encoding Latin1 -d $(PLATFORM_WORK)/classes/sim \
 	  -sourcepath tools/src:$(PLATFORM_WORK)/gen-sim:$(PLATFORM_WORK)/gen:runtime/src/jop tools/src/com/jopdesign/tools/JopSim.java
 	jar cf $(PLATFORM_DIR)/tools/jopsim.jar -C $(PLATFORM_WORK)/classes/sim .
 	javac --release $(PLATFORM_JAVA) -encoding UTF-8 -Xlint:all -Werror -d $(PLATFORM_WORK)/classes/jop \
-	  platform/src/com/jopdesign/platform/Jop.java
+	  platform/src/com/jopdesign/platform/*.java
 	jar cf $(PLATFORM_DIR)/tools/jop.jar -C $(PLATFORM_WORK)/classes/jop .
 	cp $(PLATFORM_WORK)/gen/jop-linker.properties $(PLATFORM_WORK)/simulator.flags $(PLATFORM_DIR)/tools/
 	printf '%s\n' $(PLATFORM_FLAGS) > $(PLATFORM_DIR)/tools/linker.flags
 	cp platform/jop platform/jop.bat $(PLATFORM_WORK)/platform.toml $(PROJECT_ROOT)/LICENSE $(PLATFORM_DIR)/
 	if [ -f $(PLATFORM_WORK)/gen/jop.svd ]; then cp $(PLATFORM_WORK)/gen/jop.svd $(PLATFORM_DIR)/; fi
+# The FPGA design, if it has been built.
+	$(if $(PLATFORM_BITS),python3 $(PLATFORM_DESIGN) add $(PROJECT_ROOT)/$(JOP_CFG_DIR) $(PLATFORM_DIR),@echo "=== without an FPGA design$(if $(filter no,$(DESIGN)),$(comma) as DESIGN=no asks,: it has not been built)")
 # Whole or not at all: written beside its place, then moved onto it.
 	tar -C $(PLATFORM_WORK) -czf $(PLATFORM_TAR).new jop-$(PLATFORM_NAME)
 	mv $(PLATFORM_TAR).new $(PLATFORM_TAR)

@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#223](#item-223)** — Platform plan step 4: a platform folder an app developer uses with a JDK alone, on JopSim and on the Colorlight i5, and a newcomer's guide from clone to running program. **An archive with a JDK alone builds and simulates (2026-12-26); running on a board is next.**
+1. **[#223](#item-223)** — Platform plan step 4: a platform folder an app developer uses with a JDK alone, on JopSim and on the Colorlight i5, and a newcomer's guide from clone to running program. **An archive with a JDK alone builds and simulates (2026-12-26); and so does loading and running on the i5. The newcomer's guide is left.**
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -379,8 +379,10 @@ Step 4, [item 223](#item-223), opened the same day.
 - **Done, 4.1 and 4.2 (2026-12-26):** `make -C java platform JOP_PRESET=<preset>`
   writes a 3.3 MB archive; in the folder it unpacks to, `jop build` and `jop sim`
   need a JDK and nothing else. Its images are byte for byte this repository's.
-- **Next:** 4.3, `jop run`, which loads a board; 4.4, the Colorlight i5; 4.5, the
-  newcomer's guide.
+- **Done, 4.3 and 4.4 (2026-12-26):** `jop load` and `jop run`. On the Colorlight
+  i5 a program was built, simulated, loaded and run from the folder alone, with
+  openFPGALoader the only FPGA tool. The same on the EP4CGX150 and the A-E115FB.
+- **Next:** 4.5, the newcomer's guide from clone to running program.
 
 **[Full journal →](status/item-223.md)**
 

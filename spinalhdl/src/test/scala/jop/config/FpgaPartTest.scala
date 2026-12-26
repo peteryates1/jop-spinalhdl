@@ -104,4 +104,18 @@ class FpgaPartTest extends AnyFunSuite {
     intercept[IllegalArgumentException](FpgaDevice.EP4CGX150DF27.withGrade(6))
     intercept[IllegalArgumentException](FpgaDevice.LFE5U25F.withGrade(5))
   }
+
+  test("every part states its JTAG ID, and each probe of the setup expects its board's") {
+    for (d <- FpgaDevice.all) assert(d.idcode != 0, s"${d.name} has no idcode")
+    val t = org.tomlj.Toml.parse(java.nio.file.Paths.get("setup/probes.toml"))
+    assert(!t.hasErrors, t.errors)
+    val checked = for (u <- jop.setup.Instances.all; a <- u.assemblies; p <- u.access.probeAlias.toSeq;
+                       id <- Option(t.getString(java.util.List.of(p, "idcode")))) yield {
+      assert(a.fpga.answersTo(java.lang.Long.parseLong(id, 16)), s"${u.name}: its probe $p expects $id, ${a.fpga.name} answers ${a.fpga.idcode.toHexString}")
+      p
+    }
+    assert(checked.distinct.size >= 5, checked.distinct.mkString(", "))
+    // The revision differs between chips of one part, and nothing else may.
+    assert(FpgaDevice.XC7A100T.answersTo(0x13631093L) && !FpgaDevice.XC7A100T.answersTo(0x0362d093L))
+  }
 }
