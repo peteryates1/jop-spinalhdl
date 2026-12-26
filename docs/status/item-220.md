@@ -75,7 +75,13 @@ does change, DoAll runs on the boards.
 
    It is done when a C program built only from the exported platform runs
    from SDRAM.
-7. **Tested combinations, declared** (items 18-20): free composition makes
+7. **Boards and assemblies as data files** (added 2026-12-26, owner: after
+   the RISC-V system). The 15 boards and 14 assemblies of `hw/Board.scala`
+   become files, as the presets did, and JOP, the Atari 800 and the RISC-V
+   system read the same ones. What computes stays Scala: PLL builders and the
+   rules of an FPGA part. The guard is the same: identical pins,
+   constraints and RTL. `JopTopVerilog`'s two tests of a board's name go.
+8. **Tested combinations, declared** (items 18-20): free composition makes
    their gaps everyone's, so the set a build may choose from is stated and
    each member is checked.
 
@@ -1181,3 +1187,22 @@ came. Each test has a time limit now.
 
 **Held identical:** the normalised RTL of all 63 tops and of
 `ep4cgx150Gpio`. CI's unit job (42 + 1,459) and the build guards passed.
+
+### What the plan was missing (review, 2026-12-26)
+
+The owner asked for boards as data, which no step covered, and then for a
+review of what else is missing. Each of these was checked in the code:
+
+| Gap | Evidence | Proposed |
+|---|---|---|
+| **A component from another repository cannot be built by the ordinary commands.** | `Presets.resolve` reads a preset file with the built-in registry alone, so a file cannot name an outside device type | a step of its own, after boards as data |
+| **Nor can it bring its JopSim model,** which the component package promises | `IOSimMin` names `GpioSim` itself | the same step |
+| **One device of each type.** A second GPIO or UART is refused | `Const.java` has one address per type; and JopTop drops a second device's ports of the same name | the same step |
+| **Only RegIf devices tell Java their interrupt number.** Ethernet, SD, VGA and the UART do not | `INT_` is written for `RegIfDeviceType` alone | small; now |
+| **A device's `mapping` in a preset file is accepted and ignored** | only `ConfigToml` reads the field, to write it back; no preset has one | small; remove it now |
+| **A device that writes memory is unsafe:** the collector moves arrays, and the core's caches do not see the write | the plan says so, and no item holds it; the one DMA device today, the VGA's, only reads | an item, before the first such device |
+| **Nothing checks the other users of the hardware layer** | CI builds JOP alone; the Atari 800's repository was compiled by hand after part 1 | a local script now; CI once the RISC-V repository exists |
+| **SpinalHDL is 1.12.2; 1.15.0 is out** | VexiiRiscv's tree has moved 644 commits past 1.12.2, so the pinned commit will age | an item, after step 3: every design is re-proved |
+
+Looked at and not a gap: the runtime's mixed licences, which the plan still
+lists as "to check", were settled by [item 199](../current-status.md#item-199).

@@ -321,7 +321,8 @@ the peripheral and memory layers would be shaped by JOP alone.
   programs on a desktop JDK 8 and on JopSim, outputs compared.
 - **Earlier plans to build on:** `jdk8-upgrade-plan.md` and
   `jdk-porting-plan.md` (March 2026).
-- **Licensing to check:** the runtime holds 77 files with Oracle/Sun headers
+- **Licensing, settled by [item 199](../current-status.md#item-199)
+  (`THIRD-PARTY.md`):** the runtime holds 77 files with Oracle/Sun headers
   ("GPL v2 with Classpath exception") and about 90 mentioning GNU Classpath, in
   a GPL-3.0-or-later repository. GPLv2-only code is generally considered
   incompatible with GPLv3. A library kept under GPLv2 with the Classpath
