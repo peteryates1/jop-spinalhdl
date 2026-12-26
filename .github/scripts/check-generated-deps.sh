@@ -27,6 +27,11 @@
 # files unchanged: "Const.java does not depend on boards/a-e115fb.toml"; then the
 # 14 generate stamps and the 14 unit descriptors, each "misses 29 of 86 preset and
 # board files".
+# EXTENDED 2026-12-26 (status item 224): so are the layouts that ConstGenerator
+# imports from jop.memory. PROVED RED on java/Makefile as it was: "Const.java does not
+# depend on jop/memory/ClassLayout.scala". And an app whose Makefile includes another
+# app's is checked by that one; PROVED RED with config.mk taken out of Small's: Small
+# and Java8 both FAIL.
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 #
@@ -499,6 +504,23 @@ if [ -n "$const_rule" ]; then
     fi
   done
   echo "  Const.java depends on the register descriptions its drivers are written from"
+  # AND ON THE LAYOUTS IT COPIES (status item 224): the class structures, the handles,
+  # the exception codes and the I/O addresses are objects of jop.memory that
+  # ConstGenerator imports by name. Until 2026-12-26 none of their files was listed: a
+  # change of one left Const.java, and so the runtime and the linker, with the old one.
+  names=$(sed -n 's/^import jop\.memory\.{\(.*\)}$/\1/p' spinalhdl/src/main/scala/jop/generate/ConstGenerator.scala | tr -d ' ' | tr ',' '\n')
+  if [ -z "$names" ]; then
+    echo "  FAIL ConstGenerator.scala has no 'import jop.memory.{...}' line: the scan is blind"
+    exit 1
+  fi
+  for n in $names; do
+    f=$(command grep -rlE "^object $n( |\$|\{)" --include='*.scala' spinalhdl/src/main/scala | sed 's|.*/scala/||')
+    if [ -z "$f" ] || ! grep -qF "$f" <<<"$const_rule"; then
+      echo "  FAIL Const.java does not depend on ${f:-the file of $n}, which $n is in"
+      exit 1
+    fi
+  done
+  echo "  Const.java depends on the layouts it copies: $(echo $names)"
   # A NAMED UNIT GETS ITS OWN JAVA TREE (status item 174, step 4): its image
   # carries its MAC, so two units of one preset must not share one. With
   # JOP_INSTANCE set, Const.java must be written under java/<instance>/ and
@@ -548,6 +570,9 @@ fi
 for mk in java/apps/*/Makefile; do
   app=$(basename "$(dirname "$mk")")
   printf '  %-30s ' "$app"
+  # One that is another app's Makefile with a different package: that one is checked.
+  via=$(sed -n 's|^include \(\.\./[A-Za-z0-9]*/Makefile\)$|\1|p' "$mk")
+  [ -z "$via" ] || mk=$(dirname "$mk")/$via
   if ! grep -qE '^include .*config\.mk' "$mk"; then
     echo "FAIL — does not include config.mk, so gets no tools dependency"; fail=1; continue
   fi

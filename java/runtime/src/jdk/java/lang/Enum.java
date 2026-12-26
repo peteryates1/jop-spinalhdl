@@ -99,7 +99,9 @@ public abstract class Enum<T extends Enum<T>>
     // does not support.  Enum constants are resolved at compile time;
     // this method is only called by generated valueOf(String) in each
     // enum subclass, which the JOP toolchain handles differently.
-    throw new UnsupportedOperationException("Enum.valueOf requires reflection");
+    for (S e : etype.getEnumConstants())
+      if (e.name.equals(s)) return e;
+    throw new IllegalArgumentException("No enum constant " + etype.getName().replace('$', '.') + "." + s);
 //    try
 //      {
 //        // XXX We should not use getDeclaredField, because it does
@@ -191,6 +193,16 @@ public abstract class Enum<T extends Enum<T>>
   }
 
   /**
+   * The enum this constant is of, also when the constant has a body and so a class of
+   * its own.
+   */
+  @SuppressWarnings("unchecked")
+  public final Class<T> getDeclaringClass()
+  {
+    return (Class<T>) Class.ofEnum(this);
+  }
+
+  /**
    * Returns the name of this enumeration constant.
    *
    * @return the name of the constant.
@@ -210,15 +222,6 @@ public abstract class Enum<T extends Enum<T>>
   {
     return ordinal;
   }
-
-  /**
-   * Returns the type of this enumeration constant.  This is the class
-   * corresponding to the declaration of the enumeration.
-   *
-   * @return the type of this enumeration constant.
-   */
-  // getDeclaringClass() requires Object.getClass() which JOP does not
-  // provide.  compareTo() is simplified to not check declaring class.
 
   /**
    * Enumerations can not have finalization methods.

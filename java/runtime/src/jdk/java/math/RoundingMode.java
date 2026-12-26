@@ -5,60 +5,24 @@
 package java.math;
 
 /**
- * Specifies a rounding behavior for numerical operations.
- * JOP version: a plain class and not an enum, for Enum.valueOf needs a Class
- * object to look in (status item 224).
+ * How a result is rounded that has more digits than there is room for.
  */
-public final class RoundingMode {
+public enum RoundingMode {
 
-    // Ordinal value (matches original enum ordinal)
-    private final int ordinal;
+    UP(BigDecimal.ROUND_UP),
+    DOWN(BigDecimal.ROUND_DOWN),
+    CEILING(BigDecimal.ROUND_CEILING),
+    FLOOR(BigDecimal.ROUND_FLOOR),
+    HALF_UP(BigDecimal.ROUND_HALF_UP),
+    HALF_DOWN(BigDecimal.ROUND_HALF_DOWN),
+    HALF_EVEN(BigDecimal.ROUND_HALF_EVEN),
+    UNNECESSARY(BigDecimal.ROUND_UNNECESSARY);
+
     // Corresponding BigDecimal rounding constant
     final int oldMode;
 
-    private RoundingMode(int ordinal, int oldMode) {
-        this.ordinal = ordinal;
+    private RoundingMode(int oldMode) {
         this.oldMode = oldMode;
-    }
-
-    public int ordinal() { return ordinal; }
-
-    public String toString() {
-        switch (ordinal) {
-        case 0: return "UP";
-        case 1: return "DOWN";
-        case 2: return "CEILING";
-        case 3: return "FLOOR";
-        case 4: return "HALF_UP";
-        case 5: return "HALF_DOWN";
-        case 6: return "HALF_EVEN";
-        case 7: return "UNNECESSARY";
-        default: return "UNKNOWN";
-        }
-    }
-
-    public static final RoundingMode UP          = new RoundingMode(0, 0);
-    public static final RoundingMode DOWN        = new RoundingMode(1, 1);
-    public static final RoundingMode CEILING     = new RoundingMode(2, 2);
-    public static final RoundingMode FLOOR       = new RoundingMode(3, 3);
-    public static final RoundingMode HALF_UP     = new RoundingMode(4, 4);
-    public static final RoundingMode HALF_DOWN   = new RoundingMode(5, 5);
-    public static final RoundingMode HALF_EVEN   = new RoundingMode(6, 6);
-    public static final RoundingMode UNNECESSARY = new RoundingMode(7, 7);
-
-    /**
-     * Returns the RoundingMode with the given name.
-     */
-    public static RoundingMode valueOf(String name) {
-        if ("UP".equals(name)) return UP;
-        if ("DOWN".equals(name)) return DOWN;
-        if ("CEILING".equals(name)) return CEILING;
-        if ("FLOOR".equals(name)) return FLOOR;
-        if ("HALF_UP".equals(name)) return HALF_UP;
-        if ("HALF_DOWN".equals(name)) return HALF_DOWN;
-        if ("HALF_EVEN".equals(name)) return HALF_EVEN;
-        if ("UNNECESSARY".equals(name)) return UNNECESSARY;
-        throw new IllegalArgumentException("No enum const RoundingMode." + name);
     }
 
     /**
@@ -66,14 +30,14 @@ public final class RoundingMode {
      */
     public static RoundingMode valueOf(int rm) {
         switch(rm) {
-        case 0: return UP;
-        case 1: return DOWN;
-        case 2: return CEILING;
-        case 3: return FLOOR;
-        case 4: return HALF_UP;
-        case 5: return HALF_DOWN;
-        case 6: return HALF_EVEN;
-        case 7: return UNNECESSARY;
+        case BigDecimal.ROUND_UP: return UP;
+        case BigDecimal.ROUND_DOWN: return DOWN;
+        case BigDecimal.ROUND_CEILING: return CEILING;
+        case BigDecimal.ROUND_FLOOR: return FLOOR;
+        case BigDecimal.ROUND_HALF_UP: return HALF_UP;
+        case BigDecimal.ROUND_HALF_DOWN: return HALF_DOWN;
+        case BigDecimal.ROUND_HALF_EVEN: return HALF_EVEN;
+        case BigDecimal.ROUND_UNNECESSARY: return UNNECESSARY;
         default:
             throw new IllegalArgumentException("argument out of range");
         }

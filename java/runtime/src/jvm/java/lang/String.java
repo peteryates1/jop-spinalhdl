@@ -202,6 +202,12 @@ public class String implements CharSequence, Comparable<String> {
 		return true;
 	}
 
+	public String replace(char from, char to) {
+		char[] c = toCharArray();
+		for (int i = 0; i < c.length; ++i) if (c[i] == from) c[i] = to;
+		return new String(c);
+	}
+
 	public String toUpperCase() {
 		char[] buf = new char[value.length];
 		for (int i = 0; i < value.length; i++) {

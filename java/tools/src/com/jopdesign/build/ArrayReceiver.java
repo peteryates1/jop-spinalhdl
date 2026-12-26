@@ -8,12 +8,15 @@ package com.jopdesign.build;
 import com.jopdesign.common.ClassInfo;
 import com.jopdesign.common.MethodInfo;
 import com.jopdesign.common.graphutils.ClassVisitor;
+import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.generic.ArrayType;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.INVOKESTATIC;
 import org.apache.bcel.generic.INVOKEVIRTUAL;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
+import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.ReferenceType;
 
 import java.util.HashMap;
@@ -26,6 +29,10 @@ import java.util.Map;
  * of an array type itself. javac names Object in every call of a method that an array
  * has from it, and in no call on another class.
  * <p>
+ * And it completes the class literal of an array, String[].class: the constant is the
+ * array's descriptor, a number, for an array has no class structure to have an object
+ * with. Class.ofArray gives the object.
+ * <p>
  * It runs before the inliner, which would otherwise take Object's own method for the
  * only one there is.
  */
@@ -33,6 +40,7 @@ public class ArrayReceiver implements ClassVisitor {
 
     private static final String CALLS = "java.lang.ArrayCalls";
     private static final String OBJECT = "java.lang.Object";
+    private static final String CLASS = "java.lang.Class";
 
     /** ArrayCalls' method of the same name is static and takes the receiver first. */
     private static final Map<String, String> OBJECTS = new HashMap<String, String>();
@@ -40,6 +48,7 @@ public class ArrayReceiver implements ClassVisitor {
         OBJECTS.put("hashCode()I", "(Ljava/lang/Object;)I");
         OBJECTS.put("equals(Ljava/lang/Object;)Z", "(Ljava/lang/Object;Ljava/lang/Object;)Z");
         OBJECTS.put("toString()Ljava/lang/String;", "(Ljava/lang/Object;)Ljava/lang/String;");
+        OBJECTS.put("getClass()Ljava/lang/Class;", "(Ljava/lang/Object;)Ljava/lang/Class;");
     }
     private static final String CLONE = "(Ljava/lang/Object;)Ljava/lang/Object;";
 
@@ -60,9 +69,16 @@ public class ArrayReceiver implements ClassVisitor {
 
     private void redirect(MethodInfo method) {
         ConstantPoolGen cpg = method.getConstantPoolGen();
+        InstructionList il = method.getCode().getInstructionList();
         boolean changed = false;
-        for (InstructionHandle ih = method.getCode().getInstructionList().getStart(); ih != null; ih = ih.getNext()) {
+        for (InstructionHandle ih = il.getStart(); ih != null; ih = ih.getNext()) {
             Instruction i = ih.getInstruction();
+            if (i instanceof LDC && cpg.getConstant(((LDC) i).getIndex()) instanceof ConstantClass
+                    && ((ConstantClass) cpg.getConstant(((LDC) i).getIndex())).getBytes(cpg.getConstantPool()).startsWith("[")) {
+                ih = il.append(ih, new INVOKESTATIC(cpg.addMethodref(CLASS, "ofArray", "(I)Ljava/lang/Class;")));
+                changed = true;
+                continue;
+            }
             if (!(i instanceof INVOKEVIRTUAL)) continue;
             INVOKEVIRTUAL call = (INVOKEVIRTUAL) i;
             ReferenceType on = call.getReferenceType(cpg);

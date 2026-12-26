@@ -52,6 +52,12 @@ object ClassLayout {
   /** Header words: the method table starts CLASS_HEADR words after the class struct. */
   val CLASS_HEADR   = 5
 
+  /** The class's java.lang.Class object, where it has one, from the class struct: a handle
+    * as a string constant has it, four words, then the object's four fields (status item
+    * 224). BEFORE the struct, so that the header, whose size the microcode knows, stays
+    * as every bitstream has it. */
+  val CLASS_OBJECT  = -8
+
   /** Words per method-table entry (the linker pre-scales indices by it). */
   val METH_STR      = 2
   /** A constant pool's word at this offset points to its class struct. */
@@ -102,6 +108,7 @@ object ClassLayout {
     Field("CLASS_SUPER", CLASS_SUPER, "Class struct: super class struct (negative interface ID for an interface)"),
     Field("CLASS_IFTAB", CLASS_IFTAB, "Class struct: interface table pointer"),
     Field("CLASS_HEADR", CLASS_HEADR, "Class header words: method table = class struct + CLASS_HEADR"),
+    Field("CLASS_OBJECT", CLASS_OBJECT, "The class's java.lang.Class object, if it has one, relative to the class struct"),
     Field("METH_STR", METH_STR, "Words per method-table entry"),
     Field("CP_CLASS", CP_CLASS, "Constant pool word pointing to its class struct, relative to the pool"),
     Field("MTAB2CLINFO", MTAB2CLINFO, "Class struct relative to the method table"),

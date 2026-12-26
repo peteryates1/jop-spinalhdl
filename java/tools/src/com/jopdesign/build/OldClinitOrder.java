@@ -39,6 +39,7 @@ import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.util.InstructionFinder;
 
@@ -182,6 +183,8 @@ public class OldClinitOrder extends AppVisitor {
 				
 				break;
 			case Const.CONSTANT_Fieldref:
+				// A class literal's: naming a class does not initialise it.
+				if (ii instanceof LDC) break;
 				cocl = (ConstantClass) cpool.getConstant(((ConstantFieldref) co).getClassIndex());
 				break;
 			}

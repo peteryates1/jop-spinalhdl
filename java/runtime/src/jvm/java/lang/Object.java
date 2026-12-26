@@ -8,6 +8,11 @@ import com.jopdesign.sys.Native;
 
 public class Object {
 
+	/** Every call of it goes to ArrayCalls.getClass, by the linker. */
+	public final Class<?> getClass() {
+		return ArrayCalls.getClass(this);
+	}
+
 	public int hashCode() {
 		return Native.toInt(this);
 	}

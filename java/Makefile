@@ -75,6 +75,8 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/DeviceTypes.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/DeviceInstance.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/memory/JopMemoryConfig.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/memory/ClassLayout.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/memory/HandleLayout.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/UnitFacts.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/ConfigToml.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/PresetFiles.scala \

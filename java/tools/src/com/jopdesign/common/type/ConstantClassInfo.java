@@ -26,7 +26,8 @@ import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.Instruction;
-import org.apache.bcel.generic.NEW;
+import org.apache.bcel.generic.LDC;
+import org.apache.bcel.generic.LDC_W;
 import org.apache.bcel.generic.PushInstruction;
 import org.apache.bcel.generic.ReferenceType;
 
@@ -72,7 +73,11 @@ public class ConstantClassInfo extends ConstantInfo<ClassRef, ReferenceType> {
     @Override
     public Instruction createPushInstruction(ConstantPoolGen cpg) {
         // TODO this is debatable: we could push a new class by creating a new object ..
-        return new NEW(addConstant(cpg));
+        // The class literal. Until 2026-12-26 this was `new`, so a small method that uses
+        // one, as an enum's valueOf does, passed an object nobody had initialised once it
+        // was inlined (status item 224).
+        int index = addConstant(cpg);
+        return index < 256 ? new LDC(index) : new LDC_W(index);
     }
 
     public String getClassName() {

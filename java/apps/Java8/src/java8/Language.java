@@ -261,6 +261,11 @@ public class Language {
 		p("conversions", i + " " + b + " " + c + " " + (int) c + " " + (int) 1e20 + " " + (long) -1.9 + " " + (char) 66);
 		p("shifts", (-17 >> 2) + " " + (-17 >>> 28) + " " + (1 << 33) + " " + (1L << 33));
 		p("remainders", (-7 % 3) + " " + (-7 / 3) + " " + (Integer.MIN_VALUE / -1) + " " + (-7.5 % 2));
+		// This program never calls getClass(), so only the classes named here, and those
+		// above them, are objects in JOP's image. ClassObjects has the rest.
+		p("class literals", Child.class.getSuperclass() + " " + Child.class.getSuperclass().getSuperclass().getSimpleName()
+			+ " " + Inner[].class.getComponentType());
+		assert args.length > 5 : "not reached: assertions are off";
 		p("ternary, boxed", args.length == 0 ? 1 : "none");
 	}
 }

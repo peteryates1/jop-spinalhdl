@@ -346,6 +346,10 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
 
         int i;
         instGCinfo = getGCInfo();
+        if (hasObject || everyObject) {
+            textAddress = addr;
+            addr += 1 + (clazz.getClassName().length() + 1) / 2 - Const.CLASS_OBJECT;
+        }
         classRefAddress = addr;
         String cn = clazz.getClassName();
         if (cn.equals("java.lang.Cloneable")) {
@@ -442,6 +446,59 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     * ClassStructConstants.METH_STR;
         }
         return addr;
+    }
+
+    /** The field name of a constant that is a class's object: no field can have it. */
+    static final String CLASS_LITERAL = "class";
+    /** Every class has a Class object: the program calls getClass(). */
+    static boolean everyObject;
+    /** This one has, for a literal names it or a subclass of it. */
+    private boolean hasObject;
+    private int textAddress;
+
+    /** The program can ask for this class's object, and then for its superclass's. */
+    void needObject() {
+        for (JopClassInfo c = this; c != null; c = (JopClassInfo) c.superClass) c.hasObject = true;
+    }
+
+    /**
+     * Its java.lang.Class object (status item 224), which ends where the class struct
+     * begins: the name; a handle as StringInfo's strings have it; and the object's
+     * fields, by their names.
+     */
+    private void dumpObject(PrintWriter out) {
+        if (!hasObject && !everyObject) return;
+        String name = clazz.getClassName();
+        JopClassInfo cls = (JopClassInfo) appInfo.cliMap.get("java.lang.Class");
+        int at = classRefAddress + Const.CLASS_OBJECT;
+        if (cls.instSize != -Const.CLASS_OBJECT - 4) {
+            throw new Error("java.lang.Class has " + cls.instSize + " words of fields, and Const.CLASS_OBJECT leaves room for "
+                    + (-Const.CLASS_OBJECT - 4));
+        }
+        out.println("//\t" + at + ": " + name + "'s Class object, after its name");
+        out.print("\t\t" + name.length() + ",");
+        for (int i = 0; i < name.length(); i += 2) {
+            out.print(" " + (name.charAt(i) | (i + 1 < name.length() ? name.charAt(i + 1) << 16 : 0)) + ",");
+        }
+        out.println();
+        out.println("\t\t" + (at + 4) + ", " + cls.methodsAddress + ", 0, 0,\t//\thandle");
+        int[] fields = new int[cls.instSize];
+        for (int i = 0; i < cls.clft.len; ++i) {
+            if (cls.clft.isStatic[i]) continue;
+            String field = cls.clft.key[i];
+            fields[cls.clft.idx[i]] = field.equals("structI") ? classRefAddress : field.equals("textI") ? textAddress
+                    : field.equals("valuesI") ? enumValues() : 0;
+        }
+        for (int v : fields) out.print("\t\t" + v + ",");
+        out.println("\t//\tfields");
+    }
+
+    /** Where an enum has its constants: the static array javac names $VALUES; or 0. */
+    private int enumValues() {
+        for (int i = 0; i < clft.len; ++i) {
+            if (clft.isStatic[i] && clft.key[i].startsWith("$VALUES[")) return clft.idx[i];
+        }
+        return 0;
     }
 
     /** This interface's own methods that have a body, in its class file's order. */
@@ -638,6 +695,12 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     cpoolArry[pos] = clinfo.classRefAddress;
                     cpoolComments[pos] = "Class: " + clname;
                     break;
+                case org.apache.bcel.Const.CONSTANT_Fieldref:
+                    // Only a class literal's is left by now (FindUsedConstants).
+                    String of = ((ConstantFieldref) co).getClass(cp);
+                    cpoolArry[pos] = ((JopClassInfo) appInfo.cliMap.get(of)).classRefAddress + Const.CLASS_OBJECT;
+                    cpoolComments[pos] = "Class object: " + of;
+                    break;
                 case org.apache.bcel.Const.CONSTANT_InterfaceMethodref:
                     isInterface = true;
                 case org.apache.bcel.Const.CONSTANT_Methodref:
@@ -752,45 +815,6 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                                 + minf.methodId;
                     }
                     break;
-                case org.apache.bcel.Const.CONSTANT_Fieldref:
-                    throw new Error("Fieldref should not be used anymore");
-//					int fidx = ((ConstantFieldref) co).getClassIndex();
-//					ConstantClass fcl = (ConstantClass) cp.getConstant(fidx);
-//					String fclname = fcl.getBytes(cp).replace('/', '.');
-//					// got the class name
-//					sigidx = ((ConstantFieldref) co).getNameAndTypeIndex();
-//					signt = (ConstantNameAndType) cp.getConstant(sigidx);
-//					sigstr = signt.getName(cp) + signt.getSignature(cp);
-//					clinf = (JopClassInfo) appInfo.cliMap.get(fclname);
-//					int j;
-//					String comment = "";
-//					boolean found = false;
-//					while (!found) {
-//						for (j = 0; j < clinf.clft.len; ++j) {
-//							if (clinf.clft.key[j].equals(sigstr)) {
-//								found = true;
-//								if (clinf.clft.isStatic[j]) {
-//									comment = "static ";
-//								}
-//								// for static fields a direct pointer to the
-//								// static field
-//								cpoolArry[pos] = clinf.clft.idx[j];
-//								cpoolComments[pos] = comment
-//										+ clinf.clazz.getClassName() + "."
-//										+ sigstr;
-//								break;
-//							}
-//						}
-//						if (!found) {
-//							clinf = (JopClassInfo) clinf.superClass;
-//							if (clinf == null) {
-//								System.out.println("Error: field " + fclname
-//										+ "." + sigstr + " not found!");
-//								break;
-//							}
-//						}
-//					}
-//					break;
                 default:
                     System.out.println("TODO: cpool@" + pos + " = orig_cp@" + i
                             + " " + co);
@@ -844,6 +868,7 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
         int i;
 
 
+        dumpObject(out);
         out.println("//");
         out.println("//\t" + classRefAddress + ": " + clazz.getClassName()+" class info");
         out.println("//");

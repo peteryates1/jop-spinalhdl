@@ -16,6 +16,10 @@
 # rounding or without a power of two's nearer neighbour, and Character without toString.
 # And BigNumbers with BigInteger.toString's braces left out or a wrong digit table, and
 # with Arrays.copyOf as it was, an Object[] for any array.
+# And ClassObjects and Language with the inliner pushing `new` for a class literal, the
+# literal left as the class's structure, no objects for getClass(), none for a literal's
+# superclass or an array's element class, an array's literal left a number, an enum
+# without its constants, and an enum constant's body taken for an enum of its own.
 #
 # Usage: check-java8.sh [<program>...]      all of them when none is named
 #   JOP_PRESET  whose build of the runtime (default ep4cgx150Serial)

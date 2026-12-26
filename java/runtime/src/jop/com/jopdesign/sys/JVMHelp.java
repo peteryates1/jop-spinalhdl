@@ -760,7 +760,7 @@ wr(' ');
 	 * negative `CLASS_SUPER` marks an interface and is tested through the
 	 * interface bit table, otherwise walk the superclass chain.
 	 */
-	static boolean classAssignable(int sub, int target) {
+	public static boolean classAssignable(int sub, int target) {
 		int ifidx = Native.rdMem(target + Const.CLASS_SUPER);
 		if (ifidx < 0) {
 			int iftab = Native.rdMem(sub + Const.CLASS_IFTAB);
@@ -810,6 +810,31 @@ wr(' ');
 	public static Object newArrayLike(Object array, int n) {
 		int ref = Native.toInt(array);
 		return Native.toObject(newArrayDesc(n, Native.rdMem(ref + GC.OFF_TYPE), Native.rdMem(ref + GC.OFF_ELEM)));
+	}
+
+	/** The Class object of a class struct, which must be one that has it. */
+	public static Object classObject(int struct) {
+		return Native.toObject(struct + Const.CLASS_OBJECT);
+	}
+
+	/**
+	 * The Class object of an object that is no array: getClass(). If the program calls
+	 * this, the linker gives EVERY class a Class object (FindUsedConstants), some 30 words
+	 * each, so nothing but ArrayCalls.getClass may. The inliner takes nothing from this
+	 * package, so the call is there to be seen.
+	 */
+	public static Object classOf(Object o) {
+		return classObject(structOf(o));
+	}
+
+	/** The class struct of an object that is no array. */
+	public static int structOf(Object o) {
+		return Native.rdMem(Native.toInt(o) + GC.OFF_MTAB_ALEN) - Const.CLASS_HEADR;
+	}
+
+	/** instanceof, for a class struct or an array descriptor known only at run time. */
+	public static boolean instanceOf(Object o, int type) {
+		return JVM.f_instanceof(Native.toInt(o), type) != 0;
 	}
 }
 

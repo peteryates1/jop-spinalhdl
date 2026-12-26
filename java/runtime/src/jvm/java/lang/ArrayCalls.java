@@ -44,6 +44,13 @@ final class ArrayCalls {
 		return o.toString();
 	}
 
+	public static Class<?> getClass(Object o) {
+		if (o == null) throw new NullPointerException();
+		int ref = Native.toInt(o);
+		if (Native.rdMem(ref + GC.OFF_TYPE) != GC.IS_OBJ) return Class.ofArray(Native.rdMem(ref + GC.OFF_ELEM));
+		return (Class<?>) JVMHelp.classOf(o);
+	}
+
 	/** What Object.toString says, of an array too. */
 	static String text(Object o) {
 		return "Object " + hashCode(o);

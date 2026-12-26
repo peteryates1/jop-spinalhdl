@@ -68,6 +68,7 @@ Threads are JOP's own (`RtThread`), not `java.lang.Thread`; not in this item.
 4. **5.4, the library:** what part 3 lists and Java 8's functional interfaces, from
    OpenJDK 8 as the collections here already are. Streams stay for later. Its size
    matters on a small board; the linker leaves out a class nothing uses, not a method.
+   Before it grows, the linker must leave out methods too; see the end of 5.2.
 5. **5.5, debugging in JopSim:** `jop debug`, a program that speaks Java's own debugger
    protocol (JDWP) on one side and JOP's debug protocol on the other. `jdb`, which every
    JDK has, is then the test, in CI, with no board and no Eclipse.
@@ -196,5 +197,41 @@ and off; `SmpLockTest` on the RTL with two and four cores.
 **Guard:** `check-java8.sh`: `BigNumbers`, 26 lines, and four more in `ArrayObjects`.
 **Proved red** with `copyOf` as it was, the braces left out, and a wrong digit table.
 
-**Left: class literals.** `Foo.class` is the address of the class's structure, not an
-object. It needs a real `Class` object, which `getClass()` and class names need too.
+### Class objects (2026-12-26)
+
+`Foo.class` was the address of the class's structure, so a call on it went wild, and an
+`assert` makes one in the class's initialiser. There was no `getClass()`.
+
+- **The object lies just before the structure,** at a fixed distance
+  (`ClassLayout.CLASS_OBJECT`), so a literal is a constant and `getClass()` two reads. The
+  header itself could not grow: the microcode knows its size, and every bitstream would
+  have had to be made again.
+- **Only where it can be asked for:** the classes that literals name, with their
+  superclasses; every class, some 30 words each, if the program calls `getClass()`.
+- **The same constant cannot serve `new Foo` and `Foo.class`,** so a literal gets one of its
+  own. An array type has no structure: its object is made when first asked for.
+- **What `Class` has:** names, `isInstance`, `isAssignableFrom`, `cast`, superclass,
+  component type, an enum's constants. That is enough for `Enum.valueOf`, which had thrown;
+  and `RoundingMode` is the enum it is in Java.
+- **A static synchronized method's lock** is that object now, in `f_athrow` too.
+
+**Two faults it brought to light:**
+
+- **The inliner turned a class literal into `new`.** jcopter's own comment called it
+  "debatable". It hit any small method with a literal, an enum's `valueOf` for one, and
+  the caller then used an object nobody had initialised.
+- **`Const.java` did not depend on the layouts it copies,** `ClassLayout` and
+  `HandleLayout`: a change of one left the runtime and the linker with the old one.
+  `check-generated-deps.sh` reads the names off the generator's imports now.
+
+**Guard:** `ClassObjects`, 24 lines, and three in `Language`, which never calls
+`getClass()`. **Proved red** with each of eight parts undone.
+
+**Checked, all of 5.2:** the five programs, 281 lines, and DoAll, 75 of 75, on the
+EP4CGX150 with the inliner on and off.
+
+**What it costs:** `HelloWorld` was 51 KB on the morning of 2026-12-26 and is 63 KB. The
+number printer is 5 KB of that, `Class` and its strings 6. The linker leaves out a class
+that nothing uses, but keeps every method of one that something does. **So 5.4, the
+library, starts there:** leaving out the methods nothing calls. The linker's sources have
+a finder for them from jcopter (`UsedCodeFinder`), which nothing runs.

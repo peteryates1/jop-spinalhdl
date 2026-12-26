@@ -29,6 +29,7 @@ import java.util.Iterator;
 
 import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
+import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantInterfaceMethodref;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
@@ -36,8 +37,10 @@ import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.CodeExceptionGen;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.INVOKESPECIAL;
+import org.apache.bcel.generic.INVOKESTATIC;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.util.InstructionFinder;
@@ -84,6 +87,28 @@ public class FindUsedConstants extends JOPizerVisitor {
 	}
 
 
+	/** Notes that this class, or an array type's element class, must have a Class object. */
+	private boolean needObject(String name) {
+		if (name.startsWith("[")) {
+			if (!name.endsWith(";")) return false;
+			name = name.substring(name.indexOf('L') + 1, name.length() - 1);
+		}
+		JopClassInfo cli = (JopClassInfo) ai.cliMap.get(name);
+		if (cli == null) return false;
+		cli.needObject();
+		return true;
+	}
+
+	/** A getClass(), called or already inlined. Object's leads to ArrayCalls', and that to
+	 *  JVMHelp's; those are in every image and ask for nothing by themselves. */
+	private boolean asksForClass(INVOKESTATIC call) {
+		String in = clazz.getClassName(), of = call.getReferenceType(cpool).toString();
+		if (in.equals("java.lang.ArrayCalls") || in.equals("java.lang.Object")) return false;
+		String name = call.getMethodName(cpool);
+		return of.equals("java.lang.ArrayCalls") && name.equals("getClass")
+			|| of.equals("com.jopdesign.sys.JVMHelp") && name.equals("classOf");
+	}
+
 	/** Collects what the method uses. The method itself, or a new one if an instruction
 	 *  of it had to refer to another constant. */
 	private Method find(Method method) {
@@ -114,6 +139,20 @@ public class FindUsedConstants extends JOPizerVisitor {
 				co = cpool.getConstant(idx);
 				changed = true;
 			}
+			if (ii instanceof LDC && co instanceof ConstantClass) {
+				// Foo.class is an object, and new, instanceof and a cast need the class's
+				// structure: so this gets a constant of its own, which JopClassInfo gives
+				// the object's address (status item 224). An array's stays: ArrayReceiver.
+				String name = ((ConstantClass) co).getBytes(cpool.getConstantPool()).replace('/', '.');
+				if (needObject(name) && !name.startsWith("[")) {
+					idx = cpool.addFieldref(name, JopClassInfo.CLASS_LITERAL, "Ljava/lang/Class;");
+					ii.setIndex(idx);
+					getCli().addUsedConst(idx, 1);
+					changed = true;
+					continue;
+				}
+			}
+			if (ii instanceof INVOKESTATIC && asksForClass((INVOKESTATIC) ii)) JopClassInfo.everyObject = true;
 			int len = 1;
 			switch(co.getTag()) {
 				case Const.CONSTANT_Long:
