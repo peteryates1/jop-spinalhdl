@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Alchitry Au V2 (Artix-7 XC7A35T + MT41K128M16JT DDR3).
+#
+# J4 (80-pin DF40C, Bank A) and J5 (80-pin DF40C, Bank B) expansion connectors.
+# J3 (50-pin DF40C, Power/Control) carries LEDs, reset, JTAG — no user I/O.
+# Pin mapping from Alchitry-Labs-V2 AuV2Pin.kt (verified against schematic).
+#
+# DF40C connectors have pin mirroring between top (Au) and bottom (Io):
+# Au pin 1 mates with Io pin 2 and vice versa (odd↔even swap within each pair).
+# Device mappings on daughter boards reference Au pin numbers (pre-swapped).
+
+# -2: what its flows build and the two docs with build results say (ddr3-gc-hang.md,
+# artix7-core-estimates.md). There is no board doc, and the chip marking is unread.
+fpga = "XC7A35T-2FTG256C"
+config-voltage = 3.3
+ddr3-has-cs = true
+
+[clocks]
+CLK100M = { mhz = 100, pin = "N14" }
+
+[[devices]]   # DDR3 pins managed by MIG IP
+part = "MT41K128M16JT-125:K"
+role = "ddr3"
+
+[[devices]]
+part = "FT2232H"
+[devices.pins]
+TXD = "P16"
+RXD = "P15"
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["K13", "K12", "L14", "L13", "M15", "M14", "M12", "P14"]
+
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+reset = "P6"
+
+# J4: Bank A (80-pin DF40C) — Bank 35 + Bank 14 partial
+[connectors.J4]
+3 = "N6"
+4 = "P9"
+5 = "M6"
+6 = "N9"
+9 = "J1"
+10 = "L2"
+11 = "K1"
+12 = "L3"
+15 = "H1"
+16 = "K2"
+17 = "H2"
+18 = "K3"
+21 = "E1"
+22 = "H3"
+23 = "F2"
+24 = "J3"
+27 = "G4"
+28 = "H4"
+29 = "G5"
+30 = "H5"
+33 = "G1"
+34 = "J4"
+35 = "G2"
+36 = "J5"
+39 = "C4"
+40 = "D3"
+41 = "D4"
+42 = "E3"
+45 = "E5"
+46 = "F3"
+47 = "F5"
+48 = "F4"
+51 = "A3"
+52 = "D5"
+53 = "B4"
+54 = "D6"
+57 = "A4"
+58 = "B1"
+59 = "A5"
+60 = "C1"
+63 = "D1"
+64 = "A2"
+65 = "E2"
+66 = "B2"
+69 = "C2"
+70 = "C6"
+71 = "C3"
+72 = "C7"
+75 = "B5"
+76 = "A7"
+77 = "B6"
+78 = "B7"
+
+# J5: Bank B (80-pin DF40C) — Bank 14 partial + Bank 34 + Bank 15 partial
+[connectors.J5]
+3 = "T8"
+4 = "T10"
+5 = "T7"
+6 = "T9"
+9 = "T5"
+10 = "T12"
+11 = "R5"
+12 = "R12"
+15 = "R7"
+16 = "T13"
+17 = "R6"
+18 = "R13"
+21 = "R8"
+22 = "T15"
+23 = "P8"
+24 = "T14"
+27 = "R11"
+28 = "R16"
+29 = "R10"
+30 = "R15"
+33 = "K5"
+34 = "N16"
+35 = "E6"
+36 = "M16"
+39 = "P11"
+40 = "P13"
+41 = "P10"
+42 = "N13"
+45 = "N12"
+46 = "D9"
+47 = "N11"
+48 = "D10"
+51 = "M1"
+52 = "P1"
+53 = "M2"
+54 = "N1"
+57 = "N2"
+58 = "R1"
+59 = "N3"
+60 = "R2"
+63 = "P3"
+64 = "T2"
+65 = "P4"
+66 = "R3"
+69 = "M4"
+70 = "T3"
+71 = "L4"
+72 = "T4"
+75 = "L5"
+76 = "N4"
+77 = "P5"
+78 = "M5"

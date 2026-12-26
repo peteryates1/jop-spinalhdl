@@ -59,7 +59,7 @@ case class Ddr3ExerciserTop() extends Component {
   // with the board's reset as the hand-made wizard was.
   // ========================================================================
 
-  private val board = hw.Board.AlchitryAuV2
+  private val board = hw.Board.named("alchitry-au-v2")
   val clkWiz = jop.system.pll.Pll.build(Ddr3ExerciserTop.pll, board.fpga.get.family,
     board.clocks.find(_.name == Ddr3ExerciserTop.pll.reference).get,
     ClockDomain.current.readClockWire, Some(!ClockDomain.current.readResetWire))
@@ -668,7 +668,7 @@ object Ddr3ExerciserTop {
 object Ddr3ExerciserDesign extends jop.config.BoardDesign {
   import jop.config._
   import hw._
-  val assembly   = SystemAssembly.alchitryAuV2
+  val assembly   = SystemAssembly.named("alchitry-au-v2")
   override val clockName = Some(Ddr3ExerciserTop.pll.reference)
   val entityName = "Ddr3ExerciserTop"
   val designName = "ddr3-exerciser"

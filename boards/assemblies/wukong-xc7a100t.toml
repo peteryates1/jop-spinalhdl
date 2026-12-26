@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Wukong standalone (two memories, dual-subsystem capable)
+
+boards = ["qmtech-wukong-xc7a100t"]

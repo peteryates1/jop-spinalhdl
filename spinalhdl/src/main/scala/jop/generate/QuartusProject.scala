@@ -234,7 +234,7 @@ object QuartusProject {
     g("SDC_FILE", s"$revision.sdc")
     sb.append("\n")
 
-    sb.append("# Pin assignments, from the board definition in Board.scala\n")
+    sb.append("# Pin assignments, from the boards' files in boards/\n")
     sb.append(QsfGenerator.toQsf(pins)).append("\n\n")
     val ioStds = QsfGenerator.toIoStandards(pins)
     if (ioStds.nonEmpty) sb.append(ioStds).append("\n\n")

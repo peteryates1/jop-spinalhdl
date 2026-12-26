@@ -76,7 +76,7 @@ case class MeshPrbsTop(plan: MeshPlan, baud: Int = 115200) extends Component {
   }
   noIoPrefix()
 
-  val pll = jop.system.pll.Pll.build(MeshPrbsTop.pll, Board.ColorlightI9Plus, io.clk25)
+  val pll = jop.system.pll.Pll.build(MeshPrbsTop.pll, Board.named("colorlight-i9plus"), io.clk25)
   val sysClk = pll.systemClk.get
 
   val sysBoot = ClockDomain(sysClk, frequency = FixedFrequency(MeshPrbsTop.linkMhz MHz),
@@ -231,7 +231,7 @@ object MeshPrbsTop {
     sb ++= "## ASSUMPTION: bank VCCO = 3.3 V (not yet measured).\n\n"
 
     sb ++= "## The module\n"
-    val osc = Board.ColorlightI9Plus.clocks.find(_.name == pll.reference).get
+    val osc = Board.named("colorlight-i9plus").clocks.find(_.name == pll.reference).get
     pin("clk25", osc.pin, "", "the 25 MHz oscillator")
     sb ++= "create_clock -name clk25 -period 40.000 [get_ports clk25]\n"
     pin("led_n", "A18", "", "LED D2")
@@ -279,7 +279,7 @@ object MeshPrbsBuild extends App {
   val plan = MeshPlan.load()
   val name = MeshPrbsTop.cfgName
   val rtlDir = jop.generate.StandaloneBuild.rtlDir(name)
-  val clk25 = Board.ColorlightI9Plus.clocks.find(_.name == MeshPrbsTop.pll.reference).get
+  val clk25 = Board.named("colorlight-i9plus").clocks.find(_.name == MeshPrbsTop.pll.reference).get
   SpinalConfig(
     mode = Verilog,
     targetDirectory = rtlDir,

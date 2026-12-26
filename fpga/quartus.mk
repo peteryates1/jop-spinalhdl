@@ -141,7 +141,7 @@ else
 # $(GEN_STAMP) depends on $(SCALA_SRC), so the RTL re-elaborated on any Scala
 # change -- but the two generators that produce the PINS, the device string,
 # TOP_LEVEL_ENTITY, the I/O standards and the CLOCK PERIOD did not. Change a pin
-# in Board.scala and `make build` succeeded, fitting new RTL against the previous
+# in Board.scala (boards/ now) and `make build` succeeded, fitting new RTL against the previous
 # run's assignments; quartus_sta then reported timing met against the wrong
 # constraint. No generator has to be wrong for this -- the correct one simply is
 # not re-run. A cold clone regenerates everything and looks perfect, which is

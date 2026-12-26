@@ -40,7 +40,7 @@ object JopVgaBramSim extends App {
 
   // Use wukongBram config but with VGA text enabled
   val config = JopConfig(
-    assembly = SystemAssembly.wukong,
+    assembly = SystemAssembly.named("wukong-xc7a100t"),
     systems = Seq(JopSystem(
       name = "main",
       memory = "bram",

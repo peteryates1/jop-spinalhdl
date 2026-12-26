@@ -16,7 +16,7 @@ import hw.binding.{Lpf, LpfSection, PinBinding, PinKind}
  * XdcGenerator (Vivado). It exists because the Colorlight i5 was the last board
  * whose build read a HAND-WRITTEN constraint file: its RTL, bitstream and .jop
  * images were all generated, but `nextpnr --lpf` still took pins from a file
- * whose own header said "Mirrored in Board.ColorlightI5 ... keep the two in
+ * whose own header said "Mirrored in boards/colorlight-i5.toml ... keep the two in
  * step". A generated flow that reads a hand-maintained file is not testing the
  * generator, and "keep the two in step" is a promise no build checks.
  *

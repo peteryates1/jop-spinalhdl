@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i9+ v6.1 MODULE (XC7A50T-FGG484). On the module: 25 MHz (K4),
+# the SDRAM, 2x B50612D Ethernet PHYs, 16 MB SPI flash, and LED D2 on A18.
+#
+# D2 is NOT declared as an LED: its polarity is unverified, and the boards
+# this module has run on drive their own LEDs (their assemblies' `led-board`).
+#
+# SDRAM (U6, M12L64322A, 32 bits wide) is strapped exactly as on the i5 --
+# CKE to VCC, CS to GND, all DQM to GND -- so the same parking applies, done
+# by the base board.
+#
+# The two B50612D PHYs talk RGMII. They are named by designator because they
+# are the same part: U9 answers on MDIO address 1 and drives the SODIMM ETH1
+# pairs (RJ1 on the Atari base board); U5 answers on address 0 and drives
+# ETH2 (no jack there). These are LiteX colorlight_i9plus.py `eth` 1 and 0.
+# Measured 2026-10-11: U9's RX byte-exact and its TX on the LAN at 100 Mb/s
+# (fpga/bringup/colorlight-db-i9plus-eth). MDC/MDIO and the reset H2 are
+# shared. MDIO gets an internal pull-up, as the bring-up ran: whether the
+# module has one of its own is not known.
+
+fpga = "XC7A50T-1FGG484C"
+config-voltage = 3.3
+
+[port-pulls]
+e_mdio = "up"
+
+[clocks]
+CLK25M = { mhz = 25, pin = "K4" }
+
+[[devices]]
+part = "B50612D_U9"
+[devices.pins]
+TXC = "M6"
+TX_CTL = "N5"
+TXD = ["M5", "M2", "N4", "P4"]
+RXC = "L3"
+RX_CTL = "R1"
+RXD = ["N2", "N3", "P1", "P2"]
+MDC = "G1"
+MDIO = "G2"
+RESET = "H2"
+
+[[devices]]
+part = "B50612D_U5"
+[devices.pins]
+TXC = "A1"
+TX_CTL = "D1"
+TXD = ["B2", "B1", "C2", "D2"]
+RXC = "H4"
+RX_CTL = "F1"
+RXD = ["E3", "E2", "E1", "F3"]
+MDC = "G1"
+MDIO = "G2"
+RESET = "H2"
+
+[[devices]]
+part = "M12L64322A"
+role = "sdr"
+[devices.pins]
+CLK = "E14"
+RAS_n = "A14"
+CAS_n = "D14"
+WE_n = "D17"
+BA = ["D19", "B13"]
+A = ["C20", "C19", "C13", "F13", "G13", "G15", "F14", "F18", "E13", "E18", "C14"]
+DQ = [
+  "F21", "E22", "F20", "E21", "F19", "D22", "E19", "D21",
+  "K21", "L21", "K22", "M21", "L20", "M22", "N20", "M20",
+  "B18", "D20", "A19", "A21", "A20", "B21", "C22", "B22",
+  "G21", "G22", "H20", "H22", "J20", "J22", "G20", "J21",
+]
+
+# The module's SODIMM pin -> FPGA ball. Power, ground, NC and the on-module
+# Ethernet PHYs' MDI pairs are left out. A base board names its devices by SODIMM
+# pin ("SODIMM:84"), and this table turns that into a ball, so any base board
+# takes any module: the same pin is another ball on each.
+#
+# GENERATED from the wuxx/Colorlight-FPGA-Projects tables.
+#
+# Pin 53 is ball T4 TOO -- the wuxx table lists T4 at 51 and 53, and the
+# module wires both pins to it (confirmed 2026-11-06). It is left out so
+# that no ball has two pins here; a base board must treat 51 and 53 as one
+# net, never two (fpga/cluster-carrier-mesh/README.md). Pins 43, 45, 47 and
+# 157-200 are not here either, though wuxx lists balls for them; the
+# cluster carrier's plan uses some, and its README records their check
+# against the wuxx table and Vivado's package data.
+#
+# Its table is colorlight_i9plus_v6.1.md. Checked 2026-10-10: equal to the Atari
+# 800 base board netlist's U5 symbol, which names each SODIMM pin by its i9+ ball
+# (0 mismatches over 114 signal pins).
+[connectors.SODIMM]
+41 = "R2"
+42 = "P5"
+44 = "T6"
+46 = "U7"
+48 = "U6"
+49 = "T3"
+50 = "U5"
+51 = "T4"
+52 = "V5"
+54 = "U1"
+57 = "U2"
+58 = "H3"
+59 = "U3"
+60 = "J1"
+61 = "V2"
+62 = "K1"
+63 = "V3"
+64 = "L1"
+65 = "W1"
+66 = "M1"
+67 = "Y1"
+68 = "J2"
+69 = "AA1"
+70 = "K2"
+71 = "AB1"
+72 = "K3"
+73 = "W2"
+74 = "G3"
+75 = "Y2"
+76 = "J4"
+77 = "AB2"
+78 = "G4"
+79 = "AA3"
+80 = "F4"
+81 = "AB3"
+82 = "L4"
+83 = "Y3"
+84 = "R3"
+85 = "W4"
+86 = "M3"
+87 = "AA4"
+88 = "V4"
+89 = "Y4"
+90 = "R4"
+91 = "AB5"
+92 = "T5"
+93 = "AA5"
+94 = "J5"
+95 = "Y6"
+96 = "J6"
+97 = "AB6"
+98 = "W5"
+99 = "AA6"
+100 = "L5"
+101 = "Y7"
+102 = "L6"
+103 = "AB7"
+104 = "W6"
+109 = "AA8"
+110 = "V7"
+111 = "AB8"
+112 = "N13"
+113 = "Y8"
+114 = "N14"
+115 = "W7"
+116 = "P15"
+117 = "Y9"
+118 = "P16"
+119 = "V8"
+120 = "R16"
+121 = "W9"
+122 = "N17"
+123 = "V9"
+124 = "V17"
+125 = "R14"
+126 = "P17"
+127 = "P14"
+128 = "U17"
+129 = "W17"
+130 = "T18"
+131 = "Y18"
+132 = "R17"
+133 = "AA18"
+134 = "U18"
+135 = "W19"
+136 = "R18"
+137 = "AB18"
+138 = "N18"
+139 = "Y19"
+140 = "R19"
+141 = "AA19"
+142 = "N19"
+143 = "V18"
+144 = "N15"
+145 = "V19"
+146 = "M16"
+147 = "AB20"
+148 = "M15"
+149 = "AA20"
+150 = "L15"
+151 = "AA21"
+152 = "L16"
+153 = "AB21"
+154 = "K14"
+155 = "Y21"
+156 = "N22"

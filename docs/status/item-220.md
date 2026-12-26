@@ -1349,3 +1349,59 @@ boards and assemblies as data; 3.8, a component from another repository; 3.9,
 tested combinations. For the RISC-V repository itself, later and only if wanted:
 CI of its own, the debugger, and VexiiRiscv's caches (the owner's thought of
 collecting writes, taken further).
+
+## Step 3.7 — boards and assemblies as data files (2026-12-26)
+
+**The owner chose** `boards/` at the repository's root, one file per board and one per
+assembly in `boards/assemblies/`; and data files only, as for the presets.
+
+**Every board and assembly is a file:** 15 and 14 of them, each named by its file.
+`Board.named` and `SystemAssembly.named` read one, and an unknown name is refused with
+the known ones. `boards/README.md` has the format.
+
+- **The reader is the hardware layer's** (`hw.BoardFiles`), so that project now
+  depends on a TOML library besides SpinalHDL. The build puts the files on the
+  classpath with a list of them, so the Atari 800 and the RISC-V system read the
+  same ones from their own folders.
+- **What computes stays Scala:** the parts and their grades, the PLL builders, and how
+  a pin resolves through an assembly.
+- **Refused, naming the file and the place in it:** a key nothing reads, a value of the
+  wrong kind, a part, standard or pull that does not exist, and a pin given twice.
+- **The comments came too.** They hold what was measured and which source each pin came
+  from. A script moved them and listed any it dropped.
+
+**Identical to the Scala.** A test compared every file with its definition, and the
+order of its maps, which the constraint files' lines follow; it went with the
+definitions. Then, against captures from before:
+
+| What | Result |
+|---|---|
+| RTL of all 64 tops | identical |
+| Java constants, linker properties and board descriptors, 57 presets and 7 other designs | identical |
+| constraint snapshots | one comment line, which named `Board.scala` |
+| the RISC-V system's Verilog, constraints, headers and SVD | identical |
+| the Atari 800's binding test | passes |
+
+**A changed board file rebuilds what a changed `Board.scala` did.** The dependency
+guard was extended first, and was red on `Const.java`, the 14 generate stamps and the
+14 unit descriptors. `Const.java` had never depended on the boards, though the type
+of a board's memory chip decides whether there is a stack cache, and so the stack size
+it states; now it does.
+
+**No code tests a board's name any more:**
+- The check that the clock can make the console's rate ran for the EP4CGX150 alone. It
+  now runs for every design with a console, and every preset passes. It also called a
+  rate faster than the clock can sample "exact"; elaboration refuses such a design, so
+  none was ever built, and the check now says so too.
+- The Wukong's MIG folder, and its registered command, are settings beside the
+  board's others (`JopBoardSettings`).
+
+**Wrong before, and corrected on the way:** the comments on both QMTECH core boards,
+and one board document, gave the headers' I/O as pins 5-58. The tables hold 7-60, which
+is right. The MAX1000's first line named the 144-pin package.
+
+**Proved red:** the comparison, on one changed ball, on an assembly's boards swapped and
+on two lines of a small table swapped; `BoardFilesTest`, with the file's order lost
+and with a device's unknown keys let through; `BaudCheckTest`, with one board checked.
+
+**Next:** 3.8, a component from another repository end to end.

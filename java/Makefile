@@ -56,7 +56,9 @@ generate-const: $(CONST_JAVA)
 #
 # The presets that are data files too (status item 220, step 3.2.3):
 # presets/<assembly>/<name>.toml decides Const.java as JopConfig.scala does, through
-# ConfigToml and PresetFiles, and PresetSwitches varies it.
+# ConfigToml and PresetFiles, and PresetSwitches varies it. So does the board it
+# is on (step 3.7): its memory chip's type decides whether there is a stack
+# cache, and so the stack's size here. boards/, read by hw/BoardFiles.scala.
 #
 # A RegIf device's own RTL source too (status item 220, step 3.3.3): its
 # registers are described there, and its constants, its Java driver
@@ -85,6 +87,8 @@ $(CONST_JAVA): \
                $(wildcard $(PROJECT_ROOT)/hardware/src/main/scala/hw/periph/*.scala) \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/JavaDriver.scala \
                $(wildcard $(PROJECT_ROOT)/presets/*/*.toml) \
+               $(wildcard $(PROJECT_ROOT)/boards/*.toml $(PROJECT_ROOT)/boards/assemblies/*.toml) \
+               $(PROJECT_ROOT)/hardware/src/main/scala/hw/BoardFiles.scala \
                $(wildcard $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup/*.scala) \
                $(wildcard $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)/units.toml)
 	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.ConstGeneratorMain $(CONST_ARGS)"

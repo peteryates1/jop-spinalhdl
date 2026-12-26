@@ -25,7 +25,7 @@ See [DB_FPGA overview](qmtech-db-fpga.md) for version comparison.
 
 `Jx_IO N` net name = physical Jx pin N. Pin resolution: DB_FPGA pin → core board connector pin → FPGA pin.
 The Jx pin columns below are physical pin numbers. Until 2026-12-22 they were
-two lower, the numbering `Board.scala` dropped on 2026-09-10 (item 151); the
+two lower, the numbering the board definitions dropped on 2026-09-10 (item 151); the
 FPGA pin columns were right throughout.
 
 ### UART (CP2102N, on J2)

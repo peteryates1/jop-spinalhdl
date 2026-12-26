@@ -33,7 +33,8 @@ UNIT_DESC_SRC := $(wildcard $(JOP_SETUP_DIR)/units.toml) \
                               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup \
                               $(PROJECT_ROOT)/hardware/src/main/scala -name '*.scala') \
                  $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/HwVerifyDescriptor.scala \
-                 $(wildcard $(PROJECT_ROOT)/presets/*/*.toml)
+                 $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(PROJECT_ROOT)/boards/*.toml \
+                            $(PROJECT_ROOT)/boards/assemblies/*.toml)
 
 # The design described: the preset in CFG or, for a board design built by its
 # own main (the exercisers: GEN_MAIN=jop.system.XxxBuild), its design object,

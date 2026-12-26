@@ -596,7 +596,7 @@ object SdramExerciserDesign extends StandaloneDesign {
 
   import jop.config._
   import hw._
-  val assembly   = SystemAssembly.qmtechWithDb
+  val assembly   = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
   val entityName = "SdramExerciserTop"
   val designName = "sdram-exerciser"
   // The baud is DECLARED here, not buried as a literal in the UART setup below.

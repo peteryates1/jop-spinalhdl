@@ -360,7 +360,7 @@ object Ddr2ExerciserDesign extends StandaloneDesign {
 
   import jop.config._
   import hw._
-  val assembly   = SystemAssembly.ae115fb
+  val assembly   = SystemAssembly.named("a-e115fb")
   // The controller's PLL is built for the 25 MHz clock (ip-src/ddr2_64bit.params.tsv).
   override val clockName = Some("CLK25M")
   val entityName = "Ddr2ExerciserTop"

@@ -82,8 +82,8 @@ PDF text-extraction error. Corrected to C17 per the U4 header table.*
 
 In MII mode only `e_txd[3:0]` and `e_rxd[3:0]` carry data, the PHY supplies
 the transmit clock on `e_txc`, and `e_gtxc` is not declared at all. The pin
-assignments a build uses are generated from `QmtechFpgaDbV4` and
-`QmtechFpgaDbV5` in `Board.scala`.
+assignments a build uses are generated from `boards/qmtech-fpga-db-v4.toml` and
+`boards/qmtech-fpga-db-v5.toml`.
 
 ## Full U4 Header Pin Table (EP4CGX150)
 
@@ -212,7 +212,7 @@ found the extra RX_CLK edges (`Mac.scala`; read out by the `EthCapDiag` app).
 
 Key files, under `spinalhdl/src/main/scala/jop/`:
 - `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` and the V5 presets, at the repository's root -- the presets above
-- `hardware/src/main/scala/hw/Board.scala` — the DB_FPGA's J3 pins (`QmtechFpgaDbV4`, `QmtechFpgaDbV5`)
+- `boards/qmtech-fpga-db-v4.toml` and `qmtech-fpga-db-v5.toml`, at the repository's root -- the DB_FPGA's J3 pins
 - `io/DeviceTopWiring.scala` — the PHY clock domains, the 125 MHz PLL for GMII, the TX/RX adapters
 - `io/Eth.scala` — the device: `Mac` (TX/RX buffers around SpinalHDL's `MacEth`) plus `Mdio`
 - `generate/TimingConstraints.scala`, `generate/QsfGenerator.scala`, `generate/XdcGenerator.scala` — the constraints

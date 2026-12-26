@@ -13,7 +13,7 @@
 # it also drops the ICU (idiv/irem in hardware) this preset keeps.
 #
 # THE MIG PROFILE PICKS THE CLOCK, and clkFreq follows from it. The DDR3 path
-# has no `systemClk` from the clk_wiz at all (see `Board.scala`), and
+# has no system clock from the clk_wiz at all (its PLL, below), and
 # `JopTop` clocks the cluster from `ddr3Mig.io.ui_clk` = memory clock / 4.
 # Stock is `TimePeriod 2500` ps -> 400 MHz -> 100 MHz. Lowering it for more
 # cores means regenerating the MIG AND the clk_wiz together, because MIG also

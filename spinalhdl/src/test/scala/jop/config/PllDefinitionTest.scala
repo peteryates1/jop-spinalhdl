@@ -39,12 +39,12 @@ class PllDefinitionTest extends AnyFunSuite {
 
   test("the ECP5 family supplies the PLL builder") {
     assert(FpgaFamily.ECP5.pll.contains(LatticeEcpPll))
-    assert(Board.ColorlightI5.fpga.map(_.family).contains(FpgaFamily.ECP5))
+    assert(Board.named("colorlight-i5").fpga.map(_.family).contains(FpgaFamily.ECP5))
   }
 
   test("a PLL's reference must be a clock the assembly offers") {
     val d = PllDefinition("CLK50M", Seq(PllOutput(PllRole.System, 40)), module = "m", instance = "i")
-    val e = intercept[IllegalArgumentException](d.spec(SystemAssembly.colorlightI5))
+    val e = intercept[IllegalArgumentException](d.spec(SystemAssembly.named("colorlight-i5")))
     assert(e.getMessage.contains("CLK50M") && e.getMessage.contains("CLK25M"), e.getMessage)
   }
 
@@ -66,7 +66,7 @@ class PllDefinitionTest extends AnyFunSuite {
   }
 
   test("a PllSpec takes whole megahertz: a fractional board clock is refused, not rounded") {
-    val odd = SystemAssembly("odd", Seq(Board.ColorlightI5.copy(clocks = Seq(BoardClock("CLK24M576", 24.576 MHz, "P3")))))
+    val odd = SystemAssembly("odd", Seq(Board.named("colorlight-i5").copy(clocks = Seq(BoardClock("CLK24M576", 24.576 MHz, "P3")))))
     val d = PllDefinition("CLK24M576", Seq(PllOutput(PllRole.System, 40)), module = "m", instance = "i")
     val e = intercept[IllegalArgumentException](d.spec(odd))
     assert(e.getMessage.contains("CLK24M576"), e.getMessage)

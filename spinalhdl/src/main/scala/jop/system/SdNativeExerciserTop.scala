@@ -867,7 +867,7 @@ object SdNativeExerciserDesign extends StandaloneDesign {
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))
   import jop.config._
   import hw._
-  val assembly   = SystemAssembly.qmtechWithDb
+  val assembly   = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
   val entityName = "SdNativeExerciserTop"
   val designName = "sd-native-exerciser"
   val devices    = Map(

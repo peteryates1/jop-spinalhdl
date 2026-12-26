@@ -27,7 +27,8 @@
 | File | Description |
 |------|-------------|
 | `jop/config/JopConfig.scala` | Top-level config: validation, entity naming (the presets are `presets/<assembly>/<name>.toml`, read by `ConfigToml`) |
-| `hardware/src/main/scala/hw/Board.scala` | Board/FPGA/device metadata with pin mappings (the hardware layer, its own sbt project) |
+| `boards/` | The boards and assemblies: devices, pins, connectors, clocks ([format](../../boards/README.md)) |
+| `hardware/src/main/scala/hw/Board.scala` | Their classes, and how a pin resolves through an assembly (the hardware layer, its own sbt project) |
 | `hardware/src/main/scala/hw/Parts.scala` | FPGA and memory device catalog (the hardware layer) |
 | `jop/config/JopCoreConfig.scala` | Per-core bytecode implementation choices |
 | `jop/io/IoDeviceDescriptor.scala` | Device descriptor: name, addrBits, interruptCount, factory |

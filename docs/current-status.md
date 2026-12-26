@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.4 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window. the RISC-V system on the i5, in its own repository. Boards and assemblies as data files, 3.7, are next.**
+1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.7 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window; the RISC-V system on the i5, in its own repository; boards and assemblies as data files. A component from another repository, 3.8, is next.**
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -420,8 +420,13 @@ RISC-V repository at its turn.
     pins asked for from inside a system (`BoardPins`).
   - **Byte writes and bursts work on the SDRAM controllers,** on the i5 too,
     whose memory has no byte masks. JOP asks for neither.
-- **Next:** 3.7, boards and assemblies as data files; then 3.8, a component
-  from another repository end to end; then 3.9, tested combinations.
+- **Step 3.7 done (2026-12-26): every board and assembly is a data file,**
+  `boards/<name>.toml` and `boards/assemblies/<name>.toml`, and the Scala
+  definitions are gone. JOP, the Atari 800 and the RISC-V system read the same
+  ones. Every top's RTL and generated sources are identical, and no code tests a
+  board's name.
+- **Next:** 3.8, a component from another repository end to end; then 3.9,
+  tested combinations.
 
 **[Full journal →](status/item-220.md)**
 
@@ -1166,7 +1171,7 @@ The Arrow MAX1000 (10M08 + SDRAM) was this project's original target and is
 wanted again: a **1- or 2-core configuration that fits**. Nothing currently
 establishes that one does.
 
-`max1000Sdram` exists -- single-core, 80 MHz, `SystemAssembly.max1000` -- and
+`max1000Sdram` exists -- single-core, 80 MHz, assembly `max1000` -- and
 `fpga/max1000/` carries a hand-written `jop_max1000.qsf`, `.sdc` and PLL. There
 is **no recorded fit result** for it, and the board has not been connected to
 this host, so the flow has never been run end to end here.
@@ -1585,8 +1590,8 @@ be the Artix-7 SDR path (`wukongSdrFull` / `JopSdramWukongTop`), not a DDR3
 preset with its part-specific MIG.
 
 The **Alchitry Io V2** daughter board (24 LEDs, 24 DIP switches, 5 buttons,
-4-digit seven-segment) is fully pin-mapped in `Board.scala` and wired into
-`SystemAssembly.alchitryAuV2WithIo` — but **no preset selects it**, so nothing
+4-digit seven-segment) is fully pin-mapped (`boards/alchitry-io-v2.toml`) and in
+an assembly, `alchitry-au-v2-io-v2` — but **no preset selects it**, so nothing
 drives it. Its only reference outside its own definition is `JopConfigTest`.
 Same species as the microcode-fallback coverage gap in item 18: config no
 preset selects gets no coverage.

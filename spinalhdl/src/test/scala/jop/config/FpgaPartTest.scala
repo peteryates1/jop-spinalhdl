@@ -29,12 +29,12 @@ import hw._
 class FpgaPartTest extends AnyFunSuite {
 
   private val vivadoFlows: Map[String, Board] = Map(
-    "alchitry-au"               -> Board.AlchitryAuV2,
-    "alchitry-au-ddr3-test"     -> Board.AlchitryAuV2,
-    "colorlight-db-i9plus"      -> Board.ColorlightI9Plus,
-    "cluster-carrier-mesh"      -> Board.ColorlightI9Plus,
-    "qmtech-xc7a100t-dbfpga-v5" -> Board.QmtechXC7A100T,
-    "qmtech-xc7a100t-wukong"    -> Board.WukongXC7A100T)
+    "alchitry-au"               -> Board.named("alchitry-au-v2"),
+    "alchitry-au-ddr3-test"     -> Board.named("alchitry-au-v2"),
+    "colorlight-db-i9plus"      -> Board.named("colorlight-i9plus"),
+    "cluster-carrier-mesh"      -> Board.named("colorlight-i9plus"),
+    "qmtech-xc7a100t-dbfpga-v5" -> Board.named("qmtech-xc7a100t"),
+    "qmtech-xc7a100t-wukong"    -> Board.named("qmtech-wukong-xc7a100t"))
 
   private val PartLine = """^PART\s*[:?]?=\s*(\S+)\s*$""".r
 
@@ -75,15 +75,15 @@ class FpgaPartTest extends AnyFunSuite {
   // boards are -2 since 2026-10-28, from their board docs and flows.
   test("every board names its chip exactly") {
     val expected = Seq(
-      Board.QmtechEP4CGX150 -> "EP4CGX150DF27I7",
-      Board.CYC5000         -> "5CEBA2U15C8",
-      Board.ColorlightI5    -> "LFE5U-25F-6BG381C",
-      Board.ColorlightI9Plus -> "XC7A50T-1FGG484C",
-      Board.AlchitryAuV2    -> "XC7A35T-2FTG256C",
-      Board.AE115FB         -> "EP4CE115F23I7",
-      Board.WukongXC7A100T  -> "XC7A100T-2FGG676C",
-      Board.QmtechXC7A100T  -> "XC7A100T-2FGG676C",
-      Board.MAX1000         -> "10M08SAU169C8G")
+      Board.named("qmtech-ep4cgx150") -> "EP4CGX150DF27I7",
+      Board.named("cyc5000")         -> "5CEBA2U15C8",
+      Board.named("colorlight-i5")    -> "LFE5U-25F-6BG381C",
+      Board.named("colorlight-i9plus") -> "XC7A50T-1FGG484C",
+      Board.named("alchitry-au-v2")    -> "XC7A35T-2FTG256C",
+      Board.named("a-e115fb")         -> "EP4CE115F23I7",
+      Board.named("qmtech-wukong-xc7a100t")  -> "XC7A100T-2FGG676C",
+      Board.named("qmtech-xc7a100t")  -> "XC7A100T-2FGG676C",
+      Board.named("max1000")         -> "10M08SAU169C8G")
     for ((board, code) <- expected)
       assert(board.fpga.map(_.name).contains(code), s"${board.name}: ${board.fpga.map(_.name)}")
   }

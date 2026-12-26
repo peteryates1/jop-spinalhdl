@@ -189,7 +189,7 @@ class XilinxClkWizTest extends AnyFunSuite {
     assert(FpgaFamily.Artix7.pll.contains(XilinxClkWiz))
     assert(XilinxClkWiz.generatedWithVerilog)
     assert(XilinxClkWiz.fileName("sdr_clk") == "sdr_clk.tcl")
-    assert(Board.WukongXC7A100T.fpga.map(_.family).contains(FpgaFamily.Artix7))
+    assert(Board.named("qmtech-wukong-xc7a100t").fpga.map(_.family).contains(FpgaFamily.Artix7))
   }
 
   test("more outputs than an MMCM has are refused") {

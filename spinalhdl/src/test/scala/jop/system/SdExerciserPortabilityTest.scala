@@ -32,9 +32,9 @@ import hw._
 class SdExerciserPortabilityTest extends AnyFunSuite {
 
   private val boards: Seq[(String, Board, Int, String)] = Seq(
-    ("EP4CGX150 (Altera Cyclone IV GX)", Board.QmtechEP4CGX150, 80,  "pll_sys_80mhz"),
-    ("Wukong (Xilinx Artix-7)",          Board.WukongXC7A100T, 100,  "pll_sys_100mhz"),
-    ("Colorlight i5 (Lattice ECP5)",     Board.ColorlightI5,    40,  "pll_sys_40mhz"))
+    ("EP4CGX150 (Altera Cyclone IV GX)", Board.named("qmtech-ep4cgx150"), 80,  "pll_sys_80mhz"),
+    ("Wukong (Xilinx Artix-7)",          Board.named("qmtech-wukong-xc7a100t"), 100,  "pll_sys_100mhz"),
+    ("Colorlight i5 (Lattice ECP5)",     Board.named("colorlight-i5"),    40,  "pll_sys_40mhz"))
 
   for ((label, board, mhz, primitive) <- boards) {
     test(s"SD SPI exerciser elaborates on $label") {

@@ -3,7 +3,7 @@
 
 # colorlightDbI5Sdram -- from JopConfig.colorlightDbI5Sdram:
 # Colorlight i5 (ECP5) on the fpga-db-colorlight-i5 base board -- its SECOND
-# unit, with its own stamp (SystemAssembly.colorlightDbI5).
+# unit, with its own stamp (boards/assemblies/colorlight-db-i5.toml).
 # `colorlightI5Sdram` with the base board in place of the ext board: the same
 # 40 MHz, SDRAM and compute units; the console is the stamp's CDC0 at 1 Mbaud
 # (as on the i9+ board), not the DAPLink. Flow: fpga/colorlight-db-i5.

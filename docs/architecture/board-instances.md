@@ -37,11 +37,11 @@ but the ECP5 has no fabric-readable ID and the Cyclone IV has none at all.
 | layer | what | examples |
 |---|---|---|
 | generic | basic JOP, every board and environment | core, microcode, runtime, net stack, tools, generators, flows |
-| hardware support | boards, modules and parts, usable by anyone with the same hardware | `Parts.scala`, board designs, assemblies, presets, per-board Makefiles, board docs |
+| hardware support | boards, modules and parts, usable by anyone with the same hardware | `Parts.scala`, `boards/`, presets, per-board Makefiles, board docs |
 | setup | one lab's physical units | instances: which module on which base board, fitted parts, probe and console serials, MACs, hostnames; the host's toolchain paths |
 
 Instances are the first piece of the setup layer, so they start outside
-`Board.scala`. The setup layer is TOML in `setup/` (or `$JOP_SETUP`):
+the board definitions (`boards/`). The setup layer is TOML in `setup/` (or `$JOP_SETUP`):
 `units.toml`, `probes.toml` and `consoles.toml`, with `host.toml` to come.
 
 ## What an instance is

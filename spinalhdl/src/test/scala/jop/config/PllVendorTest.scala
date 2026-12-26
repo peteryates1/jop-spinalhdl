@@ -21,7 +21,7 @@ import hw._
 class PllVendorTest extends AnyFunSuite {
 
   /** The i5 designs' PLL, which the ECP5 family builds (status item 173). */
-  private def i5Spec = JopConfig.colorlightI5Pll.spec(SystemAssembly.colorlightI5)
+  private def i5Spec = JopConfig.colorlightI5Pll.spec(SystemAssembly.named("colorlight-i5"))
 
   private val ecppllPresent = new java.io.File("/usr/bin/ecppll").canExecute
 

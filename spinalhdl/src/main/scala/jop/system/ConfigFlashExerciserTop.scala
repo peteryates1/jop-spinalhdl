@@ -558,7 +558,7 @@ object ConfigFlashExerciserDesign extends StandaloneDesign {
   override def plls = Seq(jop.system.pll.Pll.systemOnly(inputClock, clkMhz))
   import jop.config._
   import hw._
-  val assembly   = SystemAssembly.qmtechWithDb
+  val assembly   = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
   val entityName = "ConfigFlashExerciserTop"
   val designName = "config-flash-exerciser"
   val uartBaud   = 1000000

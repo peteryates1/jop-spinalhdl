@@ -393,8 +393,8 @@ sbt "runMain jop.system.JopTopVerilog xc7a100tDbFull"
 sbt "runMain jop.system.JopTopVerilog xc7a100tDbSmp cores=4"
 ```
 
-Board definitions: `Board.QmtechXC7A100T` + `Board.QmtechFpgaDbV5` (V5 with RP2040).
-Assembly: `SystemAssembly.xc7a100tWithDbV5`.
+Board definitions: `boards/qmtech-xc7a100t.toml` + `boards/qmtech-fpga-db-v5.toml` (V5 with RP2040).
+Assembly: `boards/assemblies/qmtech-xc7a100t-db-v5.toml`.
 
 ### Build & Serial Download (working — verified 2026-07-25)
 

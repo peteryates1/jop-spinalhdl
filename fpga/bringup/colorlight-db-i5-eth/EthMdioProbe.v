@@ -14,7 +14,7 @@
 // (_io_v7_0), which numbers them the other way round (eth 0 = U29, eth 1 =
 // U28). Shared: MDC N5, MDIO P5, RESET P4. U29: GTXCLK G1, TX_EN K1. U28:
 // GTXCLK U19, TX_EN P19. None of these balls is on the SODIMM edge in the
-// repo's i5 table (ColorlightSodimm.SodimmI5), which fits their being
+// repo's i5 table (boards/colorlight-i5.toml), which fits their being
 // module-internal. phy_*[0] is U29, phy_*[1] is U28.
 //
 // P4 is NOT DRIVEN, as H2 is not on the i9+: there, driving the shared PHY

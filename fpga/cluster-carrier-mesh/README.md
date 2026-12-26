@@ -179,7 +179,7 @@ was replaced by this one.
 
 ## The pin plan, checked against three sources
 
-1. **The repo's i9+ table** (`hw.ColorlightSodimm.SodimmI9Plus`): all 106
+1. **The repo's i9+ table** (`boards/colorlight-i9plus.toml`): all 106
    pins it shares with `plan/pads.csv` agree. It has no entry for 43, 45, 47,
    53 or 159-198.
 2. **The wuxx i9+ v6.1 table**, fetched 2026-11-06: all 150 pads agree,

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Alchitry Au V2 + Io V2 daughter board
+
+boards = ["alchitry-au-v2", "alchitry-io-v2"]

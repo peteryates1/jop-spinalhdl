@@ -22,7 +22,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class Ae115fbVendorPinsTest extends AnyFunSuite {
 
   private def mapping(part: String): Map[String, String] =
-    Board.AE115FB.devices.find(_.part == part).map(_.mapping)
+    Board.named("a-e115fb").devices.find(_.part == part).map(_.mapping)
       .getOrElse(fail(s"the A-E115FB declares no $part"))
 
   test("the SD card is on the balls the vendor's table gives, DAT0-DAT3 in its order") {

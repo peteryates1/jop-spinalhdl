@@ -92,7 +92,7 @@ still shows Y1 25M on AB11, Y2 27M on A11, Y3 "USER" on G1 and Y4 48M on A12;
 litex-boards follows it. Some demos (`Audio_Bypass`, `WM8731_input_FFT_VGA`)
 take a 50 MHz clock on G1, which this board leaves unused.
 
-`Board.AE115FB` declares CLK25M and CLK100M, and JOP's designs take CLK25M
+`boards/a-e115fb.toml` declares CLK25M and CLK100M, and JOP's designs take CLK25M
 (status item 173). Until 2026-11-02 it declared one clock, `CLOCK_50MHz` on
 AB11; nothing built from it used the number, and `BoardClockTest` now holds
 both PLLs on AB11 (the DDR2 PHY's and `pll_125`) to the declared 25 MHz.

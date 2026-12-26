@@ -83,7 +83,7 @@ class AssemblyOrderTest extends AnyFunSuite {
     val c = fpgaLast(Presets("colorlightI5Sdram"))
     assert(!c.assembly.boards.head.hasFpga, "the test needs the FPGA board second")
     val d = HwVerifyDescriptor.generate(c, "colorlightI5Sdram", Seq("colorlightI5Sdram"))
-    assert(d.linesIterator.contains(s"BOARD=${Board.ColorlightI5.name}"), d)
+    assert(d.linesIterator.contains(s"BOARD=colorlight-i5"), d)
     assert(d.linesIterator.contains("FAMILY=ECP5"), d)
   }
 
@@ -98,6 +98,6 @@ class AssemblyOrderTest extends AnyFunSuite {
     val lpf = LpfGenerator.generate(c)
     assert(lpf.contains("IO_TYPE=LVCMOS33"), lpf)
     assert(!lpf.contains("LVCMOS25"), lpf)
-    assert(lpf.contains("# FPGA:     " + Board.ColorlightI5.fpga.get.name), lpf)
+    assert(lpf.contains("# FPGA:     " + Board.named("colorlight-i5").fpga.get.name), lpf)
   }
 }

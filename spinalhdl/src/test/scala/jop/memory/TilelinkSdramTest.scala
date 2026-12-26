@@ -139,9 +139,9 @@ class TilelinkSdramTest extends AnyFunSuite {
       // The other way it shows: a chip with no DQM has its ports parked.
       assert(a.sdramByteMasks == !a.boards.exists(_.parkedPins.keys.exists(_.startsWith("sdram_DQM"))), a.name)
     }
-    assert(!SystemAssembly.colorlightDbI5.sdramByteMasks)
+    assert(!SystemAssembly.named("colorlight-db-i5").sdramByteMasks)
     // And the memory made from the board has the board's.
-    for ((a, chip, masks) <- Seq((SystemAssembly.colorlightDbI5, "EM638325BK6H", false), (SystemAssembly.wukong, "W9825G6JH6", true))) {
+    for ((a, chip, masks) <- Seq((SystemAssembly.named("colorlight-db-i5"), "EM638325BK6H", false), (SystemAssembly.named("wukong-xc7a100t"), "W9825G6JH6", true))) {
       var made: TilelinkSdram = null
       SpinalConfig(targetDirectory = java.nio.file.Files.createTempDirectory("sdram").toString,
         defaultClockDomainFrequency = FixedFrequency(40 MHz)).generateVerilog { made = TilelinkSdram.on(bus, a); made }

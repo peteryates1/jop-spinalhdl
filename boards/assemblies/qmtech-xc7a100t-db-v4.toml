@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH XC7A100T core board + DB_FPGA_V4 daughter board
+
+boards = ["qmtech-xc7a100t", "qmtech-fpga-db-v4"]
+# The daughter board's J2 and J3 plug into these connectors of the core board:
+# by physical inspection, and against the QSFs.
+mating = { J2 = "U2", J3 = "U4" }

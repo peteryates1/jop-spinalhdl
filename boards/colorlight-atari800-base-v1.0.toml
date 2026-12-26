@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i5/i9/i9+ Atari 800 base board v1.0 (`fpga-db-colorlight-i5`,
+# netlist 2026-10-10). Takes any of the three modules; every device here is
+# a SODIMM pin, so the balls follow whichever module is fitted.
+#
+# Console: no USB-serial chip. The RP2040-STAMP bridges its uart1 to USB
+# CDC0 (pico-dirtyJtag BOARD_COLORLIGHT_DB): stamp GPIO4 (TX) -> SODIMM 155
+# = FPGA RXD, SODIMM 153 = FPGA TXD -> stamp GPIO5 (RX). The same stamp is
+# the JTAG probe (GPIO0-3 to the module's pads), so one USB cable programs
+# and talks. Measured: at 1 Mbaud download.py's full-speed 48 KB stream
+# arrives intact (checksum OK), but a host flooding the bridge at 115200
+# lost bytes -- it does not hold off a host that outruns a slow line.
+# `make reset` (UART break + 'R') works through it.
+#
+# LEDs D4-D11 (LED0-7, SODIMM 66/64/62/60/58/54/52/50) are active HIGH
+# through 300R to GND. SW_RESET (SW4, SODIMM 42) goes to GND with NO board
+# pull-up, hence PULLUP on resetn. The other buttons, the joysticks, HDMI,
+# audio, RJ45 LEDs and the 128 KB SRAM are not used by JOP yet.
+#
+# SODIMM 57-67 carry NO net on this board, so the module's strapped SDRAM
+# ports are parked there.
+#
+# UNUSED PINS MUST FLOAT. Sixteen RP2040 GPIOs land on module balls;
+# Vivado's default pulls every unused pin down, which would fight whatever
+# the stamp drives there.
+#
+# A DESIGN, shared by every unit of it. Which stamp a unit has (so its probe
+# and console), what is fitted on it and its MAC are that unit's facts, in
+# its board instance in setup/units.toml (status items 173 and 174).
+
+led-active-high = true
+unused-pins-float = true
+
+# SW_RESET has no board pull-up. JOP names the reset input `resetn` on a
+# Xilinx top and `reset_n` on the others (JopConfig.resetInput), so both are
+# listed; each generator applies only the pulls for ports it places. Until
+# 2026-10-27 only `resetn` was, which no ECP5 build could match.
+[port-pulls]
+resetn = "up"
+reset_n = "up"
+
+[parked-pins]
+sdram_CKE = "SODIMM:57"
+sdram_CSn = "SODIMM:59"
+"sdram_DQM[0]" = "SODIMM:61"
+"sdram_DQM[1]" = "SODIMM:63"
+"sdram_DQM[2]" = "SODIMM:65"
+"sdram_DQM[3]" = "SODIMM:67"
+
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+reset = "SODIMM:42"
+
+[[devices]]
+part = "STAMP_CDC0"
+[devices.pins]
+TXD = "SODIMM:153"
+RXD = "SODIMM:155"
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = [
+  "SODIMM:66", "SODIMM:64", "SODIMM:62", "SODIMM:60", "SODIMM:58", "SODIMM:54", "SODIMM:52", "SODIMM:50",
+]

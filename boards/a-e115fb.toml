@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# A-E115FB: EP4CE115 core board + 1 GB DDR2 SODIMM.
+#
+# The DDR2 pins are owned by the ALTMEMPHY IP and constrained by the vendor
+# pin script (fpga/a-e115fb-ddr2/ddr2_pins.qsf), so they are not mapped here —
+# same arrangement as the DDR3 boards, whose pins the MIG owns.
+#
+# LEDs are active low. See docs/boards/ep4ce115-ddr2-board.md -- the pin
+# source of truth for this board, from photos and tracing; the vendor
+# schematics in /srv/git/cycloneEthernet describe other board versions.
+#
+# BANK VOLTAGES ARE JUMPERS. J2 sets banks 1 and 2, J1 banks 7 and 8, each
+# to 3.3, 2.5 or 1.8 V; both read 2.5 V on 2026-10-12. Banks 3-6 are the
+# DDR2's, fixed at 1.8 V. The console (H5, N1), the Ethernet PHY (bank 2,
+# plus RXD7 on D6 in bank 8) and the LEDs (bank 8) are all on the jumpered
+# banks, so their `port-io-standards` follow the jumpers, and one standard per
+# bank: Quartus refuses a bank whose pins imply two VCCIOs. The JTAG pins
+# run from bank 1 as well.
+#
+# ETHERNET: a Marvell 88E1111 on the bottom board, GMII on the JTAG-side
+# connector, pins 3-32. The connector carries no RX_ER, TX_ER, COL or CRS,
+# hence `noErPins`. RX_CLK lands on P5, which cannot feed a PLL (Quartus
+# error 176554), like the EP4CGX150's B10 (status item 166); every
+# connector signal passes a 22 ohm series pack on the core board. GTX_CLK
+# comes from `pll_125`, 25 MHz to 125 MHz on AB11 -- the pin the DDR2 PLL
+# also takes, so this second PLL lands remote, uncompensated (176598), which
+# a forwarded transmit clock does not mind.
+
+extra-ip-files = ["fpga/a-e115fb-ddr2/ip/ddr2_64bit/ddr2_64bit.qip"]
+# The DDR2 pin, I/O-standard and PHY assignments, lifted verbatim from the
+# vendor reference (DDR667_read_write/quartus/ddr2_sodimm.qsf). Sourced,
+# not restated (`constraint-files` in README.md says why).
+constraint-files = ["fpga/a-e115fb-ddr2/ddr2_pins.qsf"]
+fpga = "EP4CE115F23I7"   # docs/boards/ep4ce115-ddr2-board.md
+led-active-high = false
+reserve-nceo-as-io = true   # mem_addr[10] is on nCEO (K22)
+
+[port-io-standards]
+clk_in = "LVCMOS18"
+reset = "LVCMOS18"
+# The jumpered banks, at 2.5 V (J1, J2). These read "1.8 V" and
+# "3.3-V LVTTL" until 2026-10-12: neither matched the jumpers, and
+# bank 8 holds no DDR2 pin, so nothing forced 1.8 V there.
+led = "LVCMOS25"
+ser_txd = "LVCMOS25"
+ser_rxd = "LVCMOS25"
+e_mdc = "LVCMOS25"
+e_mdio = "LVCMOS25"
+e_resetn = "LVCMOS25"
+e_gtxc = "LVCMOS25"
+e_txc = "LVCMOS25"
+e_txen = "LVCMOS25"
+e_txd = "LVCMOS25"
+e_rxc = "LVCMOS25"
+e_rxdv = "LVCMOS25"
+e_rxd = "LVCMOS25"
+
+# Two clocks, named as the board doc names them. The DDR2 PHY's PLL and
+# pll_125 are built for CLK25M (40000 ps), which until 2026-11-02 was
+# declared as 50 MHz, and CLK100M was not declared at all. CLK100M
+# can feed PLL_3 (docs/boards/ep4ce115-ddr2-board.md); nothing uses it yet.
+#
+# Until 2026-08-26 the board had no clock and no reset SWITCH at all, so the
+# generated project assigned neither and the fitter placed the clock input
+# wherever it liked.
+[clocks]
+CLK25M = { mhz = 25, pin = "PIN_AB11" }
+CLK100M = { mhz = 100, pin = "PIN_A11" }
+
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+reset = "PIN_N21"
+
+[[devices]]
+part = "HYS64T128021"
+role = "ddr2"
+
+# On-board CH340: FPGA TX -> CH340 RX is H5, CH340 TX -> FPGA RX is N1.
+# Both verified by loopback (commit a32434b), so no Pico bridge is needed
+# here — which is why that board's Pico could be switched to a blaster.
+[[devices]]
+part = "CH340"
+[devices.pins]
+TXD = "PIN_H5"
+RXD = "PIN_N1"
+
+# Core-board LEDs D3..D6, active low, in banks shared with the 1.8 V DDR2
+# interface. NOTE: the board auto-loads a factory EPCS demo at power-up
+# that also drives these, so they are unreliable as design status.
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["PIN_A5", "PIN_B5", "PIN_C4", "PIN_C3"]
+
+# Bottom-board 88E1111, GMII. Pins from the board document's JTAG-side
+# DOWN connector table (pins 3-32); no RX_ER, TX_ER, COL or CRS.
+[[devices]]
+part = "88E1111"
+[devices.pins]
+MDC = "PIN_Y1"
+MDIO = "PIN_V4"
+RESET = "PIN_Y2"
+GTX_CLK = "PIN_V2"
+TX_CLK = "PIN_V1"
+TX_EN = "PIN_W1"
+TXD = ["PIN_W2", "PIN_P3", "PIN_P4", "PIN_R3", "PIN_R4", "PIN_T5", "PIN_T4", "PIN_T3"]
+RX_CLK = "PIN_P5"
+RX_DV = "PIN_N6"
+RXD = ["PIN_N5", "PIN_M5", "PIN_U2", "PIN_U1", "PIN_R2", "PIN_R1", "PIN_R5", "PIN_D6"]
+
+# Bottom-board SD card and the four SMA connectors, from the vendor's
+# 2019 pin table (E115 Board bottom PIN IO; read from the workbook's
+# cells 2026-12-25, status item 216). For the SD card it agrees, ball
+# for ball, with the board document's SD table, the socket's pins. CD
+# (the table's SD_IN) is low with a card in, which lights D6. SMA1 and
+# SMA2 are clock inputs, SMA3 and SMA4 PLL outputs. Neither has run on
+# the board, and no design uses them (Ae115fbVendorPinsTest).
+[[devices]]
+part = "SD_CARD"
+[devices.pins]
+DAT = ["PIN_A6", "PIN_A7", "PIN_C8", "PIN_D7"]
+CMD = "PIN_B7"
+CLK = "PIN_B6"
+CD = "PIN_C6"
+
+[[devices]]
+part = "SMA"
+[devices.pins]
+SMA1_CLK_IN = "PIN_G22"
+SMA2_CLK_IN = "PIN_G21"
+SMA3_PLL_OUT = "PIN_E5"
+SMA4_PLL_OUT = "PIN_E6"

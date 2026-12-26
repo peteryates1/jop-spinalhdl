@@ -129,7 +129,7 @@ object FpgaDevice {
   private val artix7 = g("C1", "C2", "C3", "I1", "I2")
   private val ecp5   = g("C6", "C7", "C8", "I6", "I7", "I8")
 
-  /** QMTECH EP4CGX150 core board: the board is I7 (`Board.QmtechEP4CGX150`). */
+  /** QMTECH EP4CGX150 core board: the board is I7 (`boards/qmtech-ep4cgx150.toml`). */
   def EP4CGX150DF27 = FpgaDevice("EP4CGX150", FpgaFamily.CycloneIV, "DF27",
     g("C7", "C8", "I7"), SpeedGrade(8),
     les = 149760, dspBlocks = 360, bramKbits = 6480)
@@ -145,7 +145,7 @@ object FpgaDevice {
   /** The MAX1000's part: 169-ball UBGA, NOT the 144-pin EQFP above.
     *
     * Same die -- 8064 LEs either way -- but a different package, so the two
-    * have entirely different pin names. Board.MAX1000 named the 144-pin part
+    * have entirely different pin names. The MAX1000 board named the 144-pin part
     * while carrying 169-ball pin assignments, and every one of them came back
     * `Error (171016): illegal location assignment`. Nothing caught it because
     * the hand-written jop_max1000.qsf assigned no pins at all. */
@@ -182,6 +182,14 @@ object FpgaDevice {
     * timing closed at -1 holds on either. `les` is logic cells, as XC7A100T above. */
   def XC7A50T = FpgaDevice("XC7A50T", FpgaFamily.Artix7, "FGG484", artix7, SpeedGrade(1),
     les = 52160, dspBlocks = 120, bramKbits = 2700)
+
+  /** Every device above, at its default grade. Found by reflection, so a new one
+    * cannot be left out: a board's file names its FPGA by ordering code. */
+  lazy val all: Seq[FpgaDevice] =
+    getClass.getMethods.toSeq
+      .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[FpgaDevice])
+      .map(_.invoke(this).asInstanceOf[FpgaDevice])
+      .sortBy(_.name)
 }
 
 // ==========================================================================

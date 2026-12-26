@@ -134,7 +134,7 @@ class BoardClockTest extends AnyFunSuite {
   }
 
   test("the A-E115FB offers both of its clocks, and its designs take the 25 MHz one") {
-    val a = SystemAssembly.ae115fb
+    val a = SystemAssembly.named("a-e115fb")
     assert(a.clocks == Seq(BoardClock("CLK25M", 25 MHz, "PIN_AB11"), BoardClock("CLK100M", 100 MHz, "PIN_A11")))
     for (d <- Seq[BoardDesign](Presets("ae115fbDdr2"), Presets("ae115fbDdr2Eth"), Presets("ae115fbDdr2SmpMshr", "cores=8"),
                                jop.system.Ddr2ExerciserDesign))
@@ -142,8 +142,8 @@ class BoardClockTest extends AnyFunSuite {
     assert(jop.system.Ddr2ExerciserDesign.clkMhz == 25)
   }
 
-  private val twoClocks = SystemAssembly("two-clocks", Seq(Board.AE115FB))
-  private val oneClock  = SystemAssembly("one-clock", Seq(Board.CYC5000))
+  private val twoClocks = SystemAssembly("two-clocks", Seq(Board.named("a-e115fb")))
+  private val oneClock  = SystemAssembly("one-clock", Seq(Board.named("cyc5000")))
 
   test("a design on an assembly with one clock takes it without naming it") {
     assert(BoardDesign.inputClock(oneClock, None) == BoardClock("CLK12M", 12 MHz, "PIN_F14"))
@@ -162,10 +162,10 @@ class BoardClockTest extends AnyFunSuite {
   }
 
   test("two clocks of one name are refused, on a board and across an assembly") {
-    intercept[IllegalArgumentException](Board.CYC5000.copy(clocks = Seq(
+    intercept[IllegalArgumentException](Board.named("cyc5000").copy(clocks = Seq(
       BoardClock("CLK12M", 12 MHz, "PIN_F14"), BoardClock("CLK12M", 12 MHz, "PIN_A1"))))
-    val e = intercept[IllegalArgumentException](SystemAssembly("dup", Seq(Board.CYC5000,
-      Board.QmtechFpgaDbV4.copy(clocks = Seq(BoardClock("CLK12M", 12 MHz, "J2:5"))))))
+    val e = intercept[IllegalArgumentException](SystemAssembly("dup", Seq(Board.named("cyc5000"),
+      Board.named("qmtech-fpga-db-v4").copy(clocks = Seq(BoardClock("CLK12M", 12 MHz, "J2:5"))))))
     assert(e.getMessage.contains("CLK12M"), e.getMessage)
   }
 

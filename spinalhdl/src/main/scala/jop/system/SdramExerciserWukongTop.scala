@@ -41,7 +41,7 @@ case class SdramExerciserWukongTop(md: MemoryDevice) extends Component {
 
   // Its PLL (status item 173): 50 MHz -> 100 MHz system + the SDRAM's copy
   // 3 ns early (-108 deg), built by clk_wiz from the definition below.
-  val clkWiz = jop.system.pll.Pll.build(SdramExerciserWukongTop.pll, hw.Board.WukongXC7A100T, io.clk_in)
+  val clkWiz = jop.system.pll.Pll.build(SdramExerciserWukongTop.pll, hw.Board.named("qmtech-wukong-xc7a100t"), io.clk_in)
   io.sdram_clk := clkWiz.sdramClk.get
 
   // Reset generator
@@ -569,7 +569,7 @@ object SdramExerciserWukongTop {
 }
 
 object SdramExerciserWukongTopVerilog extends App {
-  val asm = SystemAssembly.wukong
+  val asm = SystemAssembly.named("wukong-xc7a100t")
   val bd = asm.findDeviceByRole("sdr").get
   val md = MemoryDevice.byName(bd.part).get
 

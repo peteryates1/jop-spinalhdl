@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Alchitry Io V2 daughter board.
+#
+# 24 LEDs, 24 DIP switches, 5 push buttons, 4-digit seven-segment display.
+# Mates with Au V2 via DF40C connectors: Io J2 ↔ Au J4 (Bank A),
+# Io J3 ↔ Au J5 (Bank B), Io J1 ↔ Au J3 (power only).
+#
+# Device mappings reference Au connector names/pins (J4, J5) because
+# DF40C mirroring swaps odd↔even pin numbers between top and bottom.
+# The Alchitry .acf format uses Au-side numbering (A3 = Au J4 pin 3).
+# Pin assignments from Alchitry Io V2 .acf (PINOUT V2).
+
+# 4-digit seven-segment display (active-low segments, common-anode via P-FET)
+[[devices]]
+part = "SEVEN_SEG_X4"
+[devices.pins]
+A = "J4:9"
+B = "J4:3"
+C = "J4:21"
+D = "J4:15"
+E = "J4:11"
+F = "J4:5"
+G = "J4:23"
+DP = "J4:17"
+SEL = ["J4:4", "J4:6", "J4:12", "J4:10"]
+
+# 24 LEDs (active high, accent LEDs on Io board)
+[[devices]]
+part = "LED"
+[devices.pins]
+led = [
+  "J4:70", "J4:72", "J4:76", "J4:78", "J4:77", "J4:75", "J4:71", "J4:69",
+  "J4:65", "J4:63", "J4:59", "J4:57", "J4:53", "J4:51", "J4:47", "J4:45",
+  "J4:41", "J4:39", "J4:35", "J4:33", "J4:29", "J4:27", "J4:30", "J4:34",
+]
+
+# 24 DIP switches (active high with pull-down)
+[[devices]]
+part = "DIP_SWITCH"
+[devices.pins]
+dip = [
+  "J4:66", "J4:64", "J4:60", "J4:58", "J4:54", "J4:52", "J4:48", "J4:46",
+  "J4:42", "J4:40", "J4:36", "J5:18", "J5:16", "J5:12", "J5:10", "J5:6",
+  "J5:4", "J5:3", "J5:5", "J5:9", "J5:11", "J5:15", "J5:17", "J5:21",
+]
+
+# 5 push buttons (active high with pull-down)
+[[devices]]
+part = "BUTTON"
+[devices.pins]
+btn = ["J4:24", "J4:22", "J4:18", "J4:16", "J4:28"]

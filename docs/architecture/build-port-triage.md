@@ -112,7 +112,7 @@ Attempted 2026-08-25 and **reverted**, because converting it left the board
 unable to build. Two things must be fixed first, and neither is a generator
 problem:
 
-1. **Its 118-pin DDR2 interface is not in board data.** `Board.AE115FB` declares
+1. **Its 118-pin DDR2 interface is not in board data.** `boards/a-e115fb.toml` declares
    about two pin mappings; the DDR2 set lives only in the hand-written
    `jop_ddr2.qsf` (and `ddr2_pins.qsf`). The generated project therefore emitted
    6 pins where the design needs 118.

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i9+ module on the Atari 800 base board v1.0. LEDs: the base
+# board's eight.
+
+boards = ["colorlight-i9plus", "colorlight-atari800-base-v1.0"]
+led-board = "colorlight-atari800-base-v1.0"

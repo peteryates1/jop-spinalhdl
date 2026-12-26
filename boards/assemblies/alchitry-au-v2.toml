@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Alchitry Au V2 standalone
+
+boards = ["alchitry-au-v2"]

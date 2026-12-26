@@ -461,6 +461,8 @@ System I/O device at base address `0xFFFFFF80` (`Const.IO_BASE`).
 ## Board Configurations (JopConfig Presets)
 
 All board configurations are presets: data files, `presets/<assembly>/<name>.toml`, each a whole `JopConfig` as `ConfigToml` reads it (status item 220).
+The `<assembly>` is one of `boards/assemblies/`: the boards plugged together. A board's
+pins, devices and clocks are its file in `boards/` ([format](../../boards/README.md)).
 The unified `JopTop(config)` component handles all boards — no per-board top files needed.
 
 ### QMTECH EP4CGX150 — SDR SDRAM (Primary)
@@ -468,7 +470,7 @@ The unified `JopTop(config)` component handles all boards — no per-board top f
 ```scala
 JopConfig.ep4cgx150Serial
 // JopConfig(
-//   assembly = SystemAssembly.qmtechWithDb,
+//   assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
 //   systems = Seq(JopSystem(
 //     name = "main", memory = "W9825G6JH6", bootMode = BootMode.Serial,
 //     clkFreq = 80 MHz,
@@ -482,7 +484,7 @@ JopConfig.ep4cgx150Serial
 ```scala
 JopConfig.cyc5000Serial
 // JopConfig(
-//   assembly = SystemAssembly.cyc5000,
+//   assembly = SystemAssembly.named("cyc5000"),
 //   systems = Seq(JopSystem(
 //     name = "main", memory = "W9864G6JT", bootMode = BootMode.Serial,
 //     clkFreq = 100 MHz, drivers = Seq(DeviceDriver.UartFt2232))))
@@ -494,7 +496,7 @@ JopConfig.cyc5000Serial
 ```scala
 JopConfig.auSerial
 // JopConfig(
-//   assembly = SystemAssembly.alchitryAuV2,
+//   assembly = SystemAssembly.named("alchitry-au-v2"),
 //   systems = Seq(JopSystem(
 //     name = "main", memory = "MT41K128M16JT-125:K", bootMode = BootMode.Serial,
 //     clkFreq = 250/3 MHz, drivers = Seq(DeviceDriver.UartFt2232))))
@@ -511,7 +513,7 @@ JopConfig.wukongSdram    // SDR SDRAM via SdramCtrlNoCke
 JopConfig.wukongBram     // On-chip BRAM (simulation boot mode)
 JopConfig.wukongFull     // DDR3 + full HW: ICU+FCU+LCU+DCU+DSP imul, Ethernet, SD
 JopConfig.wukongSdrFull  // SDR + full HW: ICU+FCU+LCU+DCU+DSP imul, Ethernet, SD
-// All single-system use SystemAssembly.wukong with DeviceDriver.UartCh340
+// All single-system use the assembly wukong-xc7a100t, with DeviceDriver.UartCh340
 
 // Dual-cluster (two independent JOP clusters in one bitstream):
 JopConfig.wukongDualIndependent  // DDR3 + SDR, both 100 MHz, IDENTICAL cores, 1+1

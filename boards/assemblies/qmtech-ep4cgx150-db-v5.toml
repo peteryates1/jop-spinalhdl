@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH EP4CGX150 + DB_FPGA_V5 daughter board (with RP2040)
+
+boards = ["qmtech-ep4cgx150", "qmtech-fpga-db-v5"]
+# The daughter board's J2 and J3 plug into these connectors of the core board:
+# by physical inspection, and against the QSFs.
+mating = { J2 = "U5", J3 = "U4" }

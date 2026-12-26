@@ -42,7 +42,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
   private def i5OnAtariBase = jop.system.JopTopVerilog.resolvePreset("colorlightDbI5Sdram")
 
   test("every base-board pin resolves on every module it can carry") {
-    val pairs = Seq(SystemAssembly.colorlightI5, SystemAssembly.colorlightDbI9Plus, SystemAssembly.colorlightDbI5)
+    val pairs = Seq(SystemAssembly.named("colorlight-i5"), SystemAssembly.named("colorlight-db-i9plus"), SystemAssembly.named("colorlight-db-i5"))
     val unresolved = for {
       a <- pairs
       b <- a.boards if !b.hasFpga
@@ -59,11 +59,11 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
     val p = lpfPins(lpf)
     assert(p.get("ser_txd").contains("J17") && p.get("ser_rxd").contains("H18"), p)
     assert(p.get("led[0]").contains("U16"), p)
-    assert(SystemAssembly.colorlightI5.ledCount == 1 && !SystemAssembly.colorlightI5.ledActiveHigh)
+    assert(SystemAssembly.named("colorlight-i5").ledCount == 1 && !SystemAssembly.named("colorlight-i5").ledActiveHigh)
     assert(Seq("sdram_CKE" -> "U18", "sdram_CSn" -> "U17", "sdram_DQM[0]" -> "P18",
       "sdram_DQM[3]" -> "M18").forall { case (k, v) => p.get(k).contains(v) }, p)
     // The ext board has no module fitted (the only i5 is on the Atari base), so no unit.
-    assert(jop.setup.Instances.forAssembly(SystemAssembly.colorlightI5).isEmpty)
+    assert(jop.setup.Instances.forAssembly(SystemAssembly.named("colorlight-i5")).isEmpty)
   }
 
   test("i9+ on the Atari base: the base board's console, eight LEDs, reset and aliases") {
@@ -71,7 +71,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
     assert(p.get("ser_txd").contains("AB21") && p.get("ser_rxd").contains("Y21"), p)
     assert((0 until 8).map(i => p(s"led[$i]")) == Seq("M1", "L1", "K1", "J1", "H3", "U1", "V5", "U5"), p)
     assert(p.get("resetn").contains("P5"), p)
-    val a = SystemAssembly.colorlightDbI9Plus
+    val a = SystemAssembly.named("colorlight-db-i9plus")
     assert(a.ledCount == 8 && a.ledActiveHigh)
     // Its unit's probe and console are the instance's, not the design's.
     val unit = jop.setup.Instances.forAssembly(a).map(_.access).get
@@ -80,7 +80,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
   }
 
   test("i5 on the Atari base: the SAME base board, the i5's balls") {
-    // Expected balls: ColorlightSodimm.SodimmI5 at the base board's SODIMM pins
+    // Expected balls: boards/colorlight-i5.toml's SODIMM table at the base board's SODIMM pins
     // (153/155 console, 66..50 LEDs, 42 reset, 57..67 parking), which also
     // match the i5 column of the base board review's pinmap.csv.
     val p = lpfPins(LpfGenerator.generate(i5OnAtariBase))
@@ -90,7 +90,7 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
       "sdram_DQM[3]" -> "T17").forall { case (k, v) => p.get(k).contains(v) }, p)
     // The module's own LED is NOT driven here -- the base board's eight are.
     assert(!p.values.exists(_ == "U16"), s"the i5's on-module LED leaked in: $p")
-    val a = SystemAssembly.colorlightDbI5
+    val a = SystemAssembly.named("colorlight-db-i5")
     assert(a.ledCount == 8 && a.ledActiveHigh)
     // The second base board: its own stamp, so its own probe and console --
     // board instance jop-i5-1's, on the same base board design.
@@ -107,15 +107,15 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
     // rule too (checked 2026-10-10). Listed the other way round, the old rule
     // puts the i5's own U16 on led[0].
     val reversed = SystemAssembly("colorlight-db-i5-reversed",
-      Seq(Board.ColorlightAtari800BaseV1, Board.ColorlightI5),
-      ledBoard = Some(Board.ColorlightAtari800BaseV1.name))
+      Seq(Board.named("colorlight-atari800-base-v1.0"), Board.named("colorlight-i5")),
+      ledBoard = Some("colorlight-atari800-base-v1.0"))
     val leds = PinResolver.ledPins(reversed).map(p => p.verilogPort -> p.fpgaPin).toMap
     assert((0 until 8).map(i => leds(s"led[$i]")) == Seq("T3", "M3", "T2", "N3", "N2", "M1", "V1", "W1"), leds)
   }
 
   test("no base-board pin lands on a ball the module itself uses") {
     // A SODIMM pin is free FPGA I/O, never the module's oscillator or SDRAM.
-    for (a <- Seq(SystemAssembly.colorlightI5, SystemAssembly.colorlightDbI9Plus, SystemAssembly.colorlightDbI5)) {
+    for (a <- Seq(SystemAssembly.named("colorlight-i5"), SystemAssembly.named("colorlight-db-i9plus"), SystemAssembly.named("colorlight-db-i5"))) {
       val module = a.fpgaBoard.devices.filter(_.part != "LED").flatMap(_.mapping.values).toSet
       val base = a.boards.filterNot(_.hasFpga)
         .flatMap(b => b.devices.flatMap(_.mapping.values) ++ b.parkedPins.values)

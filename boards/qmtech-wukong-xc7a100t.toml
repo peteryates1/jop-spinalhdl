@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH Wukong V3 (Artix-7 XC7A100T) -- single board, direct FPGA pins.
+#
+# Pin assignments from qmtech-wukong-board.md (verified against QMTECH
+# Test10_SDRAM, Test08_GMII_Ethernet, and working JOP XDC constraints).
+# All peripherals on-board -- no expansion connectors needed.
+
+fpga = "XC7A100T-2FGG676C"   # -2: docs/boards/qmtech-wukong-board.md
+config-voltage = 3.3
+led-active-high = true
+
+[clocks]
+CLK50M = { mhz = 50, pin = "M21" }
+
+[[devices]]   # DDR3 pins managed by MIG IP
+part = "MT41K128M16JT-125:K"
+role = "ddr3"
+
+# SDR SDRAM — Bank 14 (address/control) + Bank 15 (data)
+[[devices]]
+part = "W9825G6JH6"
+role = "sdr"
+[devices.pins]
+CLK = "G22"
+CKE = "H22"
+CS_n = "L25"
+RAS_n = "K26"
+CAS_n = "K25"
+WE_n = "J26"
+BA = ["M25", "M26"]
+A = ["R26", "P25", "P26", "N26", "M24", "M22", "L24", "L23", "L22", "K21", "R25", "K22", "J21"]
+DQ = [
+  "D25", "D26", "E25", "E26", "F25", "G25", "G26", "H26",
+  "J24", "J23", "H24", "H23", "G24", "F24", "F23", "E23",
+]
+DQM = ["J25", "K23"]
+
+# Ethernet PHY — Bank 34, GMII (8-bit, 1 Gbps)
+[[devices]]
+part = "RTL8211EG"
+[devices.pins]
+MDC = "H2"
+MDIO = "H1"
+RESET = "R1"
+GTX_CLK = "U1"
+TX_EN = "T2"
+TX_ER = "J1"
+TXD = ["R2", "P1", "N2", "N1", "M1", "L2", "K2", "K1"]
+RX_CLK = "P4"
+RX_DV = "L3"
+RX_ER = "U5"
+RXD = ["M4", "N3", "N4", "P3", "R3", "T3", "T4", "T5"]
+COL = "U4"
+CRS = "U2"
+
+# SD card (microSD J9) — Bank 34 + Bank 35
+[[devices]]
+part = "SD_CARD"
+[devices.pins]
+CLK = "L4"
+CMD = "J8"
+DAT = ["M5", "M7", "H6", "J6"]
+CD = "N6"
+
+# HDMI — Bank 35, TMDS_33 + LVCMOS33 control
+[[devices]]
+part = "HDMI"
+[devices.pins]
+CLK_P = "D4"
+CLK_N = "C4"
+D0_P = "E1"
+D0_N = "D1"
+D1_P = "F2"
+D1_N = "E2"
+D2_P = "G2"
+D2_N = "G1"
+SCL = "B2"
+SDA = "A2"
+HPD = "A3"
+CEC = "B1"
+
+[[devices]]
+part = "CH340N"
+[devices.pins]
+TXD = "E3"
+RXD = "F3"
+
+# UART brought out on the J11 header instead of the on-board CH340, for
+# rigs where the console is a Pico rather than the board's own USB
+# serial (which avoids two indistinguishable 1a86:7523 bridges on one
+# host). Directions are from the FPGA's point of view, so TXD lands on
+# the Pico's RX:
+#   J11.1 <- pico gpio4  (uart1 TX)  => FPGA RXD
+#   J11.2 -> pico gpio5  (uart1 RX)  => FPGA TXD
+#   J11.3 <- pico gpio12 (uart0 TX)  => FPGA RXD
+#   J11.4 -> pico gpio13 (uart0 RX)  => FPGA TXD
+# Getting these the wrong way round gives silence at every baud, which
+# looks exactly like a dead design -- it is not.
+#
+# Mapped THROUGH the J11 connector (declared below) rather than to FPGA
+# pins directly: J11 is a physical header, and what is plugged into it is
+# a property of the rig, not of the FPGA. A different adapter on J11 is
+# then a new device against connector pins, with the header's
+# pin->ball mapping stated once.
+[[devices]]
+part = "PICO_UART0"
+[devices.pins]
+TXD = "J11:4"
+RXD = "J11:3"
+
+[[devices]]
+part = "PICO_UART1"
+[devices.pins]
+TXD = "J11:2"
+RXD = "J11:1"
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["G21", "G20"]
+
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+key1 = "M6"
+reset = "H7"
+
+# J11: 4-pin header. The Pico console rig mates here; see PICO_UART0/1.
+[connectors.J11]
+1 = "H4"
+2 = "F4"
+3 = "A4"
+4 = "A5"

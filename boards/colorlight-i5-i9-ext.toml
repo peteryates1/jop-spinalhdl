@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i5/i9 EXT BOARD -- Colorlight's own breakout for the i5 and i9.
+#
+# Its ARM mbed DAPLink is both the JTAG probe and the console, so one cable
+# programs and talks. The console is on SODIMM 84 (FPGA TX) and 86 (FPGA
+# RX), J17/H18 on an i5, from Colorlight's own i5 examples (src/i5/uart_tx
+# and src/i5/picosoc agree).
+#
+# Do NOT take the UART pins from riscvOnColorlight-5A-75B (U16 / R16). That
+# is the 5A-75B, a different module: on the i5, U16 is LED D2 and R16 is not
+# bonded out to the SODIMM at all.
+#
+# The SDRAM's strapped CKE/CS/DQM ports are parked on header pins SODIMM
+# 69-79, which this design does not otherwise use and which have nothing
+# attached. Consequence of DQM being strapped low on the module: no byte
+# masking exists, so every write writes all four bytes. Safe only because
+# JOP issues full-word writes exclusively -- see BmbSdramCtrlWide's header.
+
+[parked-pins]
+sdram_CKE = "SODIMM:69"
+sdram_CSn = "SODIMM:71"
+"sdram_DQM[0]" = "SODIMM:73"
+"sdram_DQM[1]" = "SODIMM:75"
+"sdram_DQM[2]" = "SODIMM:77"
+"sdram_DQM[3]" = "SODIMM:79"
+
+[[devices]]
+part = "DAPLINK"
+[devices.pins]
+TXD = "SODIMM:84"
+RXD = "SODIMM:86"

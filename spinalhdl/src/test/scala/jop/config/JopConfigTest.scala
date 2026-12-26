@@ -144,7 +144,7 @@ class JopConfigTest extends AnyFunSuite {
   test("invalid memory reference fails") {
     assertThrows[IllegalArgumentException] {
       JopConfig(
-        assembly = SystemAssembly.qmtechWithDb,
+        assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
         systems = Seq(JopSystem(
           name = "bad",
           memory = "NONEXISTENT_RAM",
@@ -156,7 +156,7 @@ class JopConfigTest extends AnyFunSuite {
   test("invalid devicePart fails") {
     assertThrows[IllegalArgumentException] {
       JopConfig(
-        assembly = SystemAssembly.cyc5000,   // no CP2102N on CYC5000
+        assembly = SystemAssembly.named("cyc5000"),   // no CP2102N on CYC5000
         systems = Seq(JopSystem(
           name = "bad",
           memory = "sdr",
@@ -167,7 +167,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("SystemAssembly finds devices across boards") {
-    val asm = SystemAssembly.qmtechWithDb
+    val asm = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
     assert(asm.findDevice("W9825G6JH6").isDefined)   // on FPGA board
     assert(asm.findDevice("CP2102N").isDefined)       // on daughter board
     assert(asm.findDevice("RTL8211EG").isDefined)     // on daughter board
@@ -175,14 +175,14 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("SystemAssembly finds devices by role") {
-    val asm = SystemAssembly.wukong
+    val asm = SystemAssembly.named("wukong-xc7a100t")
     assert(asm.findDeviceByRole("ddr3").isDefined)
     assert(asm.findDeviceByRole("sdr").isDefined)
     assert(asm.findDeviceByRole("nonexistent").isEmpty)
   }
 
   test("Board memory device resolution") {
-    val board = Board.QmtechEP4CGX150
+    val board = Board.named("qmtech-ep4cgx150")
     val mems = board.memoryDevices
     assert(mems.length == 1)
     assert(mems.head._2.name == "W9825G6JH6")
@@ -190,7 +190,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("Wukong board has two memory devices") {
-    val board = Board.WukongXC7A100T
+    val board = Board.named("qmtech-wukong-xc7a100t")
     val mems = board.memoryDevices
     assert(mems.length == 2)
     val types = mems.map(_._2.memType).toSet
@@ -212,7 +212,7 @@ class JopConfigTest extends AnyFunSuite {
 
   test("heterogeneous cores") {
     val config = JopConfig(
-      assembly = SystemAssembly.qmtechWithDb,
+      assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
       systems = Seq(JopSystem(
         name = "hetero",
         memory = "sdr",
@@ -262,7 +262,7 @@ class JopConfigTest extends AnyFunSuite {
   // ==========================================================================
 
   test("QMTECH connector pin resolution (EP4CGX150 + DB)") {
-    val asm = SystemAssembly.qmtechWithDb
+    val asm = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
     // CP2102N UART on daughter board, via J3 connector
     val uart = asm.pinMapping("CP2102N")
     // The V4 daughter board puts the CP2102N on J2, not J3 (the V5 board moves
@@ -277,7 +277,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("QMTECH connector pin resolution (XC7A100T + DB)") {
-    val asm = SystemAssembly.xc7a100tWithDb
+    val asm = SystemAssembly.named("qmtech-xc7a100t-db-v4")
     val uart = asm.pinMapping("CP2102N")
     // The V4 CP2102N is on J2:15/16, and this assembly mates J2 -> U2, so the
     // pins come from the XC7A100T's U2 connector.
@@ -293,7 +293,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("direct FPGA pin passes through unchanged") {
-    val asm = SystemAssembly.qmtechWithDb
+    val asm = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
     // SDRAM is on the FPGA board with direct pin references
     val sdram = asm.pinMapping("W9825G6JH6")
     assert(sdram("CLK") == "PIN_E22")  // direct, not via connector
@@ -301,7 +301,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("Alchitry Au V2 connector pin resolution") {
-    val asm = SystemAssembly.alchitryAuV2WithIo
+    val asm = SystemAssembly.named("alchitry-au-v2-io-v2")
     // Io V2 seven segment via J4 connector
     val seg = asm.pinMapping("SEVEN_SEG_X4")
     assert(seg("A") == "J1")     // J4:9 → J1 (FPGA pin)
@@ -317,7 +317,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("Au V2 LED pin values match XDC") {
-    val au = Board.AlchitryAuV2
+    val au = Board.named("alchitry-au-v2")
     val leds = au.findDevice("LED").get.mapping
     assert(leds("led0") == "K13")
     assert(leds("led4") == "M15")  // was wrong (M16), fixed
@@ -325,7 +325,7 @@ class JopConfigTest extends AnyFunSuite {
   }
 
   test("unresolvable connector reference returns None") {
-    val asm = SystemAssembly.alchitryAuV2  // standalone, no Io
+    val asm = SystemAssembly.named("alchitry-au-v2")  // standalone, no Io
     assert(asm.resolvePin("J4:3").contains("N6"))   // valid connector pin
     assert(asm.resolvePin("J4:1").isEmpty)           // GND pin, not in map
     assert(asm.resolvePin("J6:1").isEmpty)            // nonexistent connector
@@ -408,7 +408,7 @@ class JopConfigTest extends AnyFunSuite {
   // reproduce each fault. A new GMII preset on either module is refused here.
   test("Ethernet on the QMTECH core modules is MII, except the named 1 Gb/s reproducers") {
     val reproducers = Set("ep4cgx150DbV5Eth", "xc7a100tDbEth")
-    val modules = Set(Board.QmtechEP4CGX150.name, Board.QmtechXC7A100T.name)
+    val modules = Set("qmtech-ep4cgx150", "qmtech-xc7a100t")
     val onModules = for {
       (name, cfg) <- AllConfigs.named
       if modules(cfg.assembly.fpgaBoard.name)

@@ -87,7 +87,7 @@ class ColorlightDbI5EthTest extends AnyFunSuite {
     val dup = pins.groupBy(_._2).filter(_._2.size > 1)
     assert(dup.isEmpty, s"balls used more than once: $dup")
     // The stamp's GPIO4-17, 24, 25 = SODIMM 155..125 (odd), as i5 balls
-    // (ColorlightSodimm.SodimmI5; the netlist's U5 nets checked 2026-10-27).
+    // (boards/colorlight-i5.toml; the netlist's U5 nets checked 2026-10-27).
     val stampBalls = Set("C17", "A18", "D3", "C4", "B4", "C3", "E3", "A3",
       "C2", "B1", "C1", "D2", "D1", "E2", "E1", "F2")
     val consoleOk = Map("ser_rxd" -> "F2", "ser_txd" -> "E1")
@@ -114,7 +114,7 @@ class ColorlightDbI5EthTest extends AnyFunSuite {
     assert(i5.probeAlias.contains("colorlight-db-i5") && i5.consoleAlias.contains("colorlight-db-i5-0"),
       s"${i5.probeAlias} / ${i5.consoleAlias}")
     assert(i5.loaderCable.contains("dirtyJtag"))
-    val i9 = jop.setup.Instances.forAssembly(SystemAssembly.colorlightDbI9Plus).map(_.access).get
+    val i9 = jop.setup.Instances.forAssembly(SystemAssembly.named("colorlight-db-i9plus")).map(_.access).get
     assert(i9.probeAlias.contains("colorlight-db") && i9.consoleAlias.contains("colorlight-db-0"))
   }
 

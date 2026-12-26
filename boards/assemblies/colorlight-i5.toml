@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i5 module on Colorlight's i5/i9 ext board. LEDs: the module's
+# D2 (the ext board has none of its own).
+
+boards = ["colorlight-i5", "colorlight-i5-i9-ext"]

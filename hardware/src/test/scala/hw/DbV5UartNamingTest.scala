@@ -14,7 +14,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * `TXD` is the FPGA's transmit, so it must land on the pin the RP2040
  * RECEIVES on, and `RXD` on the pin it transmits on. UART0 was named from the
  * RP2040's side once, and the generated XDC crossed the console: silence at
- * every baud (see the comment on `Board.QmtechFpgaDbV5`). UART1 kept the
+ * every baud (see the comment on `boards/qmtech-fpga-db-v5.toml`). UART1 kept the
  * RP2040's directions until 2026-12-24. No preset uses it, so nothing
  * generated changes; a design that used it would have been deaf and mute.
  *
@@ -31,7 +31,7 @@ class DbV5UartNamingTest extends AnyFunSuite {
     ("UART1", "TXD1", "RXD1", "J2:42", "J2:41"))
 
   private lazy val mapping: Map[String, String] =
-    Board.QmtechFpgaDbV5.devices.find(_.part == "RP2040")
+    Board.named("qmtech-fpga-db-v5").devices.find(_.part == "RP2040")
       .getOrElse(fail("the DB_FPGA V5 declares no RP2040")).mapping
 
   for ((uart, txd, rxd, picoTx, picoRx) <- rp2040) {

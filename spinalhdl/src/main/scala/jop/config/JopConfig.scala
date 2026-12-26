@@ -558,7 +558,7 @@ case class JopConfig(
     // EP4CGX150 `ep4cgx150Smp 4` missed at one fitter seed of four with it
     // (-0.306 against +0.079), and the CYC5000 gained nothing: both unchanged.
     val registerCmdReady = sys.cpuCnt > 1 && !isBram &&
-      (mt == MemoryType.SDRAM_DDR2 || assembly.fpgaBoard.name == hw.Board.WukongXC7A100T.name)
+      (mt == MemoryType.SDRAM_DDR2 || JopBoardSettings.of(assembly.fpgaBoard).registerSdrCmdReady)
     val memConfig =
       if (isDdr) cc.memConfig.copy(
         addressWidth = log2Up((md.get.sizeBytes / 4).toInt) + 2,
@@ -900,7 +900,7 @@ object JopConfig {
 
   /** Alchitry Au V2 — minimum: no caches, no HW math */
   def auMinimal = JopConfig(
-    assembly = SystemAssembly.alchitryAuV2,
+    assembly = SystemAssembly.named("alchitry-au-v2"),
     systems = Seq(JopSystem(
       name = "min",
       memory = "ddr3",
@@ -913,7 +913,7 @@ object JopConfig {
 
   /** Simulation (no physical board — uses QMTECH assembly as placeholder) */
   def simulation = JopConfig(
-    assembly = SystemAssembly.qmtechWithDb,
+    assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
     systems = Seq(JopSystem(
       name = "sim",
       memory = "sdr",
@@ -978,7 +978,7 @@ object JopConfig {
   private val wukongConsolePart = "CH340N"
 
   def wukongDual = JopConfig(
-    assembly = SystemAssembly.wukong,
+    assembly = SystemAssembly.named("wukong-xc7a100t"),
     systems = Seq(
       JopSystem(
         name = "compute",

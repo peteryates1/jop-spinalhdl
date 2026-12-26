@@ -51,7 +51,7 @@ set_global_assignment -name VHDL_FILE ../../../fpga/ip/altera_lpm/aram.vhd
 # `pll` where the design said `dramPll`, and Quartus discarded every group.
 set_global_assignment -name SDC_FILE ddr2_exerciser.sdc
 
-# Pin assignments, from the board definition in Board.scala
+# Pin assignments, from the boards' files in boards/
 set_location_assignment PIN_AB11 -to clk_in
 set_location_assignment PIN_A5 -to led[0]
 set_location_assignment PIN_B5 -to led[1]

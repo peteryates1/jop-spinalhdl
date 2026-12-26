@@ -137,10 +137,11 @@ jop/
 │   ├── system/                # System-level simulations (BRAM, SDRAM, serial boot)
 │   ├── memory/                # Memory controller tests
 │   └── pipeline/              # Pipeline stage tests
+├── boards/                     # The boards, and the assemblies of them, as data (boards/README.md)
 ├── hardware/src/main/scala/hw/ # The hardware layer, its own sbt project: boards and
 │                              # assemblies, FPGA devices and families, PLL builders
 │                              # (Board, Parts, PllSpec, PllVendor, MigProfile).
-│                              # Depends on SpinalHDL only; JOP depends on it.
+│                              # Depends on SpinalHDL and a TOML reader; JOP depends on it.
 ├── setup/                     # This lab's units, probes, consoles and tool paths (TOML)
 ├── asm/
 │   └── src/                   # Microcode source (jvm.asm, echo.asm)

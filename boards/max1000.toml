@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Arrow MAX1000 (MAX10 10M08SAU169C8G + W9864G6JT-6 SDR SDRAM).
+#
+# 12 MHz on-board oscillator, FT2232H USB-UART.
+#
+# PINS ARE REAL AND CROSS-CHECKED AGAINST TWO INDEPENDENT SOURCES:
+# the working jopmin project for this board
+# (/srv/git/jopmin/quartus/max1000/jop.qsf -- the first board JOP ran on),
+# and Trenz's own reference design
+# (TEI0001-test_board .../board_files/4/TEI0001_pin_assignments.tcl).
+# Every SDRAM, clock, UART and LED pin agrees between them, and Trenz
+# confirms the package as 10M08SAU169C8G.
+#
+# The UART needs its direction read carefully. Trenz names the FT2232H
+# channel-B pins raw -- BDBUS0=PIN_A4, BDBUS1=PIN_B4 -- and BDBUS0 is the
+# FT2232H's TXD, i.e. an INPUT to the FPGA. So the FPGA's ser_rxd is A4 and
+# its ser_txd is B4, which is what jopmin has and the opposite of what was
+# here before.
+#
+# A[12] exists on the package (PIN_L11) and is deliberately unmapped: the
+# W9864G6JT is a 12-bit-address part, A0-A11.
+#
+# The pins were once called "placeholders not verified against schematic", then
+# deleted because the fitter rejected them. The pins were right and the DEVICE
+# was wrong: 10M08SAU169C8G is a 169-ball UBGA, and the model named the 144-pin
+# EQFP, whose pin names are entirely different.
+
+fpga = "10M08SAU169C8G"   # the default (slowest) grade
+
+[clocks]
+CLK12M = { mhz = 12, pin = "PIN_H6" }
+
+# SDRAM: W9864G6JT-6, 8 MB, 16-bit.
+[[devices]]
+part = "W9864G6JT"
+role = "sdr"
+[devices.pins]
+CLK = "PIN_M9"
+CKE = "PIN_M8"
+CS_n = "PIN_M4"
+RAS_n = "PIN_M7"
+CAS_n = "PIN_N7"
+WE_n = "PIN_K7"
+BA = ["PIN_N6", "PIN_K8"]
+A = [
+  "PIN_K6", "PIN_M5", "PIN_N5", "PIN_J8", "PIN_N10", "PIN_M11", "PIN_N9", "PIN_L10",
+  "PIN_M13", "PIN_N8", "PIN_N4", "PIN_M10",
+]
+DQ = [
+  "PIN_D11", "PIN_G10", "PIN_F10", "PIN_F9", "PIN_E10", "PIN_D9", "PIN_G9", "PIN_F8",
+  "PIN_F13", "PIN_E12", "PIN_E13", "PIN_D12", "PIN_C12", "PIN_B12", "PIN_B13", "PIN_A12",
+]
+DQM = ["PIN_E9", "PIN_F12"]
+
+# TXD/RXD were SWAPPED here before: the FT2232H drives ser_rxd on A4 and
+# receives ser_txd on B4, not the other way round.
+[[devices]]
+part = "FT2232H"
+[devices.pins]
+TXD = "PIN_B4"
+RXD = "PIN_A4"
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["PIN_A8", "PIN_A9", "PIN_A11", "PIN_A10", "PIN_B10", "PIN_C9", "PIN_C10", "PIN_D8"]

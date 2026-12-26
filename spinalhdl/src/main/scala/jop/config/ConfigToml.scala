@@ -220,7 +220,7 @@ object ConfigToml {
         Scalar(quote(en.nameOf(v)))
       case AssemblyK =>
         val a = v.asInstanceOf[SystemAssembly]
-        if (!SystemAssembly.named(a.name).exists(same(_, a)))
+        if (!SystemAssembly.all.find(_.name == a.name).exists(same(_, a)))
           cannot(s"assembly ${a.name}: it is not one of SystemAssembly.all, which a file names it from")
         Scalar(quote(a.name))
       case JumpTableK =>

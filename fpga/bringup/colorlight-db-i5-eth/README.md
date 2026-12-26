@@ -41,7 +41,7 @@ none of the i9+'s pins apply. Two sources agree ball for ball:
 | RX_DV | M20 | P2 |
 | RXD0-3 | P20 N19 N20 M19 | K2 L1 N1 P1 |
 
-None of these balls is on the SODIMM edge in `ColorlightSodimm.SodimmI5`. The
+None of these balls is on the SODIMM edge in `boards/colorlight-i5.toml`. The
 design drives MDC and MDIO, and holds both PHYs' GTXCLK and TX_EN low. P4 is
 NOT driven: on the i9+, driving the shared PHY reset broke the stamp's links
 (see the i9+ README).

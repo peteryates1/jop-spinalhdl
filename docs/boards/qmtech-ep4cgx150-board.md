@@ -362,16 +362,15 @@ Carries CP2102N UART, 7-segment display, LEDs, PMODs J10/J11, JP1 signals when D
 
 
 
-27 I/O pairs per header (54 I/O pins each, 108 total). Pin 1-2 = GND,
-pin 3-4 = 3V3, pin 5-58 = I/O signals, 59-62 = NC,
-pin 63-64 = VIN.
+27 I/O pairs per header (54 I/O pins each, 108 total). Pins 1-2, 5-6 and
+61-62 = GND, 3-4 = 3V3, 7-60 = I/O signals, 63-64 = VIN.
 
 ### DB_FPGA Peripheral to Connector Cross-Reference
 
 The DB_FPGA daughter board's peripherals map to these connector pins.
 Connector names are DB_FPGA designators: J2 resolves through U5 (Banks 3,4),
 J3 resolves through U4 (Banks 5,6,7). Pin numbers are physical connector
-pin numbers matching Board.scala.
+pin numbers, as in `boards/`.
 
 | Function | Connector | Pins | FPGA Pins |
 |----------|:---------:|------|-----------|

@@ -26,8 +26,8 @@ class InstanceTest extends AnyFunSuite {
   test("the Atari-800 base board's two units are instances") {
     val names = Instances.all.map(_.name).toSet
     assert(Set("jop-i9plus-1", "jop-i5-1").subsetOf(names), names)
-    assert(Instances.forAssembly(SystemAssembly.colorlightDbI9Plus).map(_.name).contains("jop-i9plus-1"))
-    assert(Instances.forAssembly(SystemAssembly.colorlightDbI5).map(_.name).contains("jop-i5-1"))
+    assert(Instances.forAssembly(SystemAssembly.named("colorlight-db-i9plus")).map(_.name).contains("jop-i9plus-1"))
+    assert(Instances.forAssembly(SystemAssembly.named("colorlight-db-i5")).map(_.name).contains("jop-i5-1"))
   }
 
   test("every instance has its own unicast, locally administered MAC in the JOP block") {
@@ -57,7 +57,7 @@ class InstanceTest extends AnyFunSuite {
   }
 
   test("an instance can name only parts its assembly has, and a MAC must be one") {
-    val i = Instances.forAssembly(SystemAssembly.colorlightDbI5).get
+    val i = Instances.forAssembly(SystemAssembly.named("colorlight-db-i5")).get
     intercept[IllegalArgumentException](i.copy(notFitted = Set("NO_SUCH_PART")))
     intercept[IllegalArgumentException](MacAddress("02:4a:4f:50:00"))
     assert(MacAddress.jop(2).toString == "02:4a:4f:50:00:02")
@@ -236,19 +236,19 @@ class InstanceTest extends AnyFunSuite {
   }
 
   test("one unit can be built as several assemblies: a module on either base board") {
-    for (a <- Seq(SystemAssembly.qmtechWithDb, SystemAssembly.qmtechWithDbV5))
+    for (a <- Seq(SystemAssembly.named("qmtech-ep4cgx150-db-v4"), SystemAssembly.named("qmtech-ep4cgx150-db-v5")))
       assert(Instances.forAssembly(a).map(_.name).contains("jop-ep4cgx150-1"), a.name)
-    for (a <- Seq(SystemAssembly.wukong, SystemAssembly.wukongWithJ11Uart))
+    for (a <- Seq(SystemAssembly.named("wukong-xc7a100t"), SystemAssembly.named("wukong-xc7a100t-dual")))
       assert(Instances.forAssembly(a).map(_.name).contains("jop-wukong-1"), a.name)
   }
 
   // STEP 4: a unit is named on the command line. Several units of one assembly
   // (more i9+ modules are coming) need it; one unit per assembly does not.
   test("selecting a unit: by name, or the assembly's only one") {
-    val i5 = Instances.forAssembly(SystemAssembly.colorlightDbI5).get
+    val i5 = Instances.forAssembly(SystemAssembly.named("colorlight-db-i5")).get
     val i5b = i5.copy(name = "jop-i5-2", macs = Seq(MacAddress.jop(99)))
     val two = Seq(i5, i5b)
-    val a = SystemAssembly.colorlightDbI5
+    val a = SystemAssembly.named("colorlight-db-i5")
     val e = intercept[IllegalArgumentException](Instances.select(None, a, "colorlightDbI5Eth", two))
     assert(e.getMessage.contains("jop-i5-1") && e.getMessage.contains("jop-i5-2"), e.getMessage)
     assert(Instances.select(Some("jop-i5-2"), a, "colorlightDbI5Eth", two).map(_.name).contains("jop-i5-2"))

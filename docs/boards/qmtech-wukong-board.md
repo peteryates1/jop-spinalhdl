@@ -65,9 +65,8 @@ reassignment.
 
 ### The system clock IS the MIG user clock — read this before changing core count
 
-There is **no free-running system PLL on the DDR3 path**. `Board.scala`'s
-`SDRAM_DDR3` case returns no `systemClk` at all — only `migSysClk`, `migRefClk`
-and `ethClk` — and `JopTop.scala` clocks the entire JOP cluster from
+There is **no free-running system PLL on the DDR3 path**. A DDR3 preset's PLL
+makes no system clock at all — only the MIG's two and the Ethernet's — and `JopTop.scala` clocks the entire JOP cluster from
 `ddr3Mig.io.ui_clk`. With `PHYRatio 4:1`:
 
 ```

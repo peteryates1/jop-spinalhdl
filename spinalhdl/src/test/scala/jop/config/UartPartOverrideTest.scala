@@ -40,8 +40,8 @@ class UartPartOverrideTest extends AnyFunSuite {
 
   test("a UART on the assembly's second board is accepted, and its pins resolve") {
     // J11_UART is on the J11 adapter board, not on the Wukong.
-    assert(!Board.WukongXC7A100T.devices.exists(_.part == "J11_UART"))
-    val base = Presets("wukongDdr3").copy(assembly = SystemAssembly.wukongWithJ11Uart)
+    assert(!Board.named("qmtech-wukong-xc7a100t").devices.exists(_.part == "J11_UART"))
+    val base = Presets("wukongDdr3").copy(assembly = SystemAssembly.named("wukong-xc7a100t-dual"))
     val c = UartPartOverride(base, "J11_UART")
     assert(uartPart(c, c.system.name).contains("J11_UART"))
     val xdc = XdcGenerator.generate(c)
@@ -50,7 +50,7 @@ class UartPartOverrideTest extends AnyFunSuite {
   }
 
   test("a UART on the second board is found whichever order the boards are listed in") {
-    val a = SystemAssembly.wukongWithJ11Uart
+    val a = SystemAssembly.named("wukong-xc7a100t-dual")
     val base = Presets("wukongDdr3").copy(assembly = a.copy(boards = a.boards.reverse))
     assert(!base.assembly.boards.head.hasFpga)
     assert(uartPart(UartPartOverride(base, "J11_UART"), base.system.name).contains("J11_UART"))

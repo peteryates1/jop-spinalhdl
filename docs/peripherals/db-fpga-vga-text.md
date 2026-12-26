@@ -286,7 +286,7 @@ Key source files:
 | `spinalhdl/src/main/scala/jop/io/IoAddressAllocator.scala` | I/O address allocation |
 | `build/<config>/java/gen/com/jopdesign/sys/Const.java` | Generated per preset: `IO_VGA = IO_BASE + 0x40` on `ep4cgx150DbFull` |
 | `java/apps/Small/src/test/VgaTest.java` | Hardware test app |
-| `build/<config>/quartus/*.qsf` | VGA pin assignments, generated from `Board.scala` |
+| `build/<config>/quartus/*.qsf` | VGA pin assignments, generated from `boards/` |
 | `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` | Its `[[systems.plls]]`: the design's PLL, with the 25 MHz VGA output |
 
 ## Troubleshooting

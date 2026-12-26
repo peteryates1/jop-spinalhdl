@@ -5,7 +5,7 @@
 # Module pins: wuxx Colorlight-FPGA-Projects README (ETH-PHY0 U28, ETH-PHY1 U29)
 # and LiteX colorlight_i5.py (_io_v7_0) agree ball for ball. Base-board pins
 # are SODIMM pins from the 2026-10-10 netlist, turned into i5 balls by the
-# repo's ColorlightSodimm.SodimmI5 (wuxx's i5 v7.0 table).
+# repo's boards/colorlight-i5.toml (wuxx's i5 v7.0 table).
 LOCATE COMP "clk25" SITE "P3";
 IOBUF PORT "clk25" IO_TYPE=LVCMOS33;
 FREQUENCY PORT "clk25" 25 MHZ;

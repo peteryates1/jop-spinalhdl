@@ -89,7 +89,7 @@ object UnitsFile {
 
       val assemblyNames = list("assemblies")
       require(assemblyNames.nonEmpty, s"$where has no assemblies")
-      val assemblies = assemblyNames.map(n => SystemAssembly.named(n).getOrElse(
+      val assemblies = assemblyNames.map(n => SystemAssembly.all.find(_.name == n).getOrElse(
         throw new IllegalArgumentException(s"$where assembly '$n' is not a design " +
           s"(designs: ${SystemAssembly.all.map(_.name).mkString(", ")})")))
       val macs = list("macs").map { m =>

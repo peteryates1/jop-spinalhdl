@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH EP4CGX150 FPGA module (Cyclone IV GX + W9825G6JH6 SDR SDRAM).
+#
+# U5 and U4 are 2x32 pin expansion headers (64 pins each).
+# Pins 7-60 are I/O; 1, 2, 5, 6, 61, 62 are GND, 3-4 3V3, 63-64 VIN.
+# U4 (Banks 5,6,7) mates with DB_FPGA J3. U5 (Banks 3,4) mates with DB_FPGA J2.
+# Pin-to-FPGA mapping from core board schematic QMTECH-EP4CGX150GX-CORE-BOARD-V01.
+# SDRAM pins verified against jop_sdram.qsf (working FPGA build).
+
+fpga = "EP4CGX150DF27I7"   # docs/boards/qmtech-ep4cgx150-board.md
+
+[clocks]
+CLK50M = { mhz = 50, pin = "PIN_B14" }
+
+# On-board SDRAM (direct FPGA pins, verified against jop_sdram.qsf)
+[[devices]]
+part = "W9825G6JH6"
+role = "sdr"
+[devices.pins]
+CLK = "PIN_E22"
+CKE = "PIN_K24"
+CS_n = "PIN_H26"
+RAS_n = "PIN_H25"
+CAS_n = "PIN_G26"
+WE_n = "PIN_G25"
+BA = ["PIN_J25", "PIN_J26"]
+A = [
+  "PIN_L25", "PIN_L26", "PIN_M25", "PIN_M26", "PIN_N22", "PIN_N23", "PIN_N24", "PIN_M22",
+  "PIN_M24", "PIN_L23", "PIN_K26", "PIN_L24", "PIN_K23",
+]
+DQ = [
+  "PIN_B25", "PIN_B26", "PIN_C25", "PIN_C26", "PIN_D25", "PIN_D26", "PIN_E25", "PIN_E26",
+  "PIN_H23", "PIN_G24", "PIN_G22", "PIN_F24", "PIN_F23", "PIN_E24", "PIN_D24", "PIN_C24",
+]
+DQM = ["PIN_F26", "PIN_H24"]
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["PIN_A25", "PIN_A24"]
+
+# sw1 is the reset button. The key name "reset" is what PinResolver and
+# JopTop look for; sw0 stays free for application use. Both are the
+# core board's user push-buttons, active low.
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+sw0 = "PIN_AD23"
+reset = "PIN_AD24"
+
+# EPCS configuration flash, on the DEDICATED configuration pins. Using
+# them as user I/O is what ENABLE_CONFIGURATION_PINS and the four
+# RESERVE_*_AFTER_CONFIGURATION settings are for -- QuartusProject emits
+# those only when a design declares a cfgflash device, because releasing
+# configuration pins on a board that does not touch them is not free.
+# Pins from the hand-written config_flash_exerciser.qsf and
+# flash_programmer.qsf, which are the two designs that drive it.
+[[devices]]
+part = "EPCS"
+[devices.pins]
+DCLK = "PIN_F6"
+NCS = "PIN_D5"
+ASDO = "PIN_E6"
+DATA0 = "PIN_D6"
+
+# U4: Banks 5, 6, 7 — mates with DB_FPGA J3 when used with daughter board
+[connectors.U4]
+7 = "PIN_C21"
+8 = "PIN_B22"
+9 = "PIN_B23"
+10 = "PIN_A23"
+11 = "PIN_B21"
+12 = "PIN_A22"
+13 = "PIN_C19"
+14 = "PIN_B19"
+15 = "PIN_A21"
+16 = "PIN_A20"
+17 = "PIN_A19"
+18 = "PIN_A18"
+19 = "PIN_C17"
+20 = "PIN_B18"
+21 = "PIN_C16"
+22 = "PIN_B17"
+23 = "PIN_A17"
+24 = "PIN_A16"
+25 = "PIN_B15"
+26 = "PIN_A15"
+27 = "PIN_C15"
+28 = "PIN_C14"
+29 = "PIN_C13"
+30 = "PIN_B13"
+31 = "PIN_C12"
+32 = "PIN_C11"
+33 = "PIN_A13"
+34 = "PIN_A12"
+35 = "PIN_B11"
+36 = "PIN_A11"
+37 = "PIN_B10"
+38 = "PIN_A10"
+39 = "PIN_C10"
+40 = "PIN_B9"
+41 = "PIN_A9"
+42 = "PIN_A8"
+43 = "PIN_A7"
+44 = "PIN_A6"
+45 = "PIN_B7"
+46 = "PIN_B6"
+47 = "PIN_B5"
+48 = "PIN_A5"
+49 = "PIN_B4"
+50 = "PIN_A4"
+51 = "PIN_C5"
+52 = "PIN_C4"
+53 = "PIN_A3"
+54 = "PIN_A2"
+55 = "PIN_B2"
+56 = "PIN_B1"
+57 = "PIN_D1"
+58 = "PIN_C1"
+59 = "PIN_E2"
+60 = "PIN_E1"
+
+# U5: Banks 3, 4 — mates with DB_FPGA J2 when used with daughter board
+[connectors.U5]
+7 = "PIN_AF24"
+8 = "PIN_AF25"
+9 = "PIN_AC21"
+10 = "PIN_AD21"
+11 = "PIN_AE23"
+12 = "PIN_AF23"
+13 = "PIN_AE22"
+14 = "PIN_AF22"
+15 = "PIN_AD20"
+16 = "PIN_AE21"
+17 = "PIN_AF20"
+18 = "PIN_AF21"
+19 = "PIN_AE19"
+20 = "PIN_AF19"
+21 = "PIN_AC19"
+22 = "PIN_AD19"
+23 = "PIN_AE18"
+24 = "PIN_AF18"
+25 = "PIN_AC18"
+26 = "PIN_AD18"
+27 = "PIN_AE17"
+28 = "PIN_AF17"
+29 = "PIN_AC17"
+30 = "PIN_AD17"
+31 = "PIN_AF15"
+32 = "PIN_AF16"
+33 = "PIN_AC16"
+34 = "PIN_AD16"
+35 = "PIN_AE14"
+36 = "PIN_AE15"
+37 = "PIN_AC15"
+38 = "PIN_AD15"
+39 = "PIN_AC14"
+40 = "PIN_AD14"
+41 = "PIN_AF11"
+42 = "PIN_AF12"
+43 = "PIN_AC10"
+44 = "PIN_AD10"
+45 = "PIN_AE9"
+46 = "PIN_AF9"
+47 = "PIN_AF7"
+48 = "PIN_AF8"
+49 = "PIN_AE7"
+50 = "PIN_AF6"
+51 = "PIN_AE5"
+52 = "PIN_AE6"
+53 = "PIN_AD5"
+54 = "PIN_AD6"
+55 = "PIN_AF4"
+56 = "PIN_AF5"
+57 = "PIN_AD3"
+58 = "PIN_AE3"
+59 = "PIN_AC4"
+60 = "PIN_AD4"

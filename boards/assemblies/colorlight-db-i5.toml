@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# Colorlight i5 module on the Atari 800 base board v1.0 -- the same base
+# board design, the other module family. Its unit (the second base board,
+# with its own stamp) is board instance jop-i5-1. Presets
+# colorlightDbI5Sdram / colorlightDbI5Eth, flow fpga/colorlight-db-i5.
+
+boards = ["colorlight-i5", "colorlight-atari800-base-v1.0"]
+led-board = "colorlight-atari800-base-v1.0"

@@ -29,7 +29,7 @@ class BoardDesignTest extends AnyFunSuite {
 
   /** Minimal non-JOP design: UART out, LEDs, no memory controller. */
   object ExerciserDesign extends BoardDesign {
-    val assembly    = SystemAssembly.qmtechWithDb
+    val assembly    = SystemAssembly.named("qmtech-ep4cgx150-db-v4")
     val entityName  = "ConfigFlashExerciserTop"
     val designName  = "config-flash-exerciser"
     val devices     = Map(
@@ -86,9 +86,9 @@ class BoardDesignTest extends AnyFunSuite {
   }
 
   private val sdBoards = Seq(
-    ("wukong", SystemAssembly.wukong),
-    ("ep4cgx150 + DB v4", SystemAssembly.qmtechWithDb),
-    ("xc7a100t + DB v5", SystemAssembly.xc7a100tWithDbV5))
+    ("wukong", SystemAssembly.named("wukong-xc7a100t")),
+    ("ep4cgx150 + DB v4", SystemAssembly.named("qmtech-ep4cgx150-db-v4")),
+    ("xc7a100t + DB v5", SystemAssembly.named("qmtech-xc7a100t-db-v5")))
 
   // CARD DETECT IS PER-BOARD. The V4 routes the SD socket's detect switch to
   // the FPGA; the V5 does NOT -- it moved the console onto the pin V4 used for

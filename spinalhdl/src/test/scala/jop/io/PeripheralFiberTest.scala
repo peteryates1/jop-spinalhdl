@@ -89,7 +89,7 @@ class PeripheralFiberTest extends AnyFunSuite {
 
   test("the pins are the board's, and are what was asked for") {
     val at = compiled.dut.pins.bindings.map(b => b.port -> (b.ball, b.kind)).toMap
-    val i5 = SystemAssembly.colorlightDbI5
+    val i5 = SystemAssembly.named("colorlight-db-i5")
     val console = i5.pinMapping("STAMP_CDC0"); val leds = i5.ledMapping
     assert(at("uart_txd") == (console("TXD"), PinKind.Device) && at("uart_rxd") == (console("RXD"), PinKind.Device))
     assert((0 until 3).map(i => at(s"led_$i")._1) == (0 until 3).map(i => i5.resolvePin(leds(s"led$i")).get))
@@ -100,7 +100,7 @@ class PeripheralFiberTest extends AnyFunSuite {
   test("a signal the board has not, a port asked twice and a ball asked twice are refused") {
     def refused(body: BoardPins => Unit): String = {
       def causes(t: Throwable): Seq[String] = if (t == null) Nil else String.valueOf(t.getMessage) +: causes(t.getCause)
-      class Bad extends Component { body(new BoardPins(SystemAssembly.colorlightDbI5)) }
+      class Bad extends Component { body(new BoardPins(SystemAssembly.named("colorlight-db-i5"))) }
       val dir = java.nio.file.Files.createTempDirectory("boardpins").toString
       causes(intercept[Throwable](SpinalConfig(targetDirectory = dir).generateVerilog(new Bad))).mkString(" / ")
     }
@@ -144,7 +144,7 @@ object PeripheralFiberTest {
 
   /** A CPU's bus, two peripherals and the i5's pins. */
   class Top extends Component {
-    val pins = new BoardPins(SystemAssembly.colorlightDbI5)
+    val pins = new BoardPins(SystemAssembly.named("colorlight-db-i5"))
     private val console = pins.request("STAMP_CDC0", Seq(
       PortRequest.bool("TXD", "uart_txd", PortDir.Out), PortRequest.bool("RXD", "uart_rxd", PortDir.In)))
     val txd = console("TXD"); val rxd = console("RXD")

@@ -279,7 +279,7 @@ object ConstraintDriftTest {
     "sdram_DQ" -> "dram_data")
 
   /** QMTECH's EP4CGX150 core-board reference: clock, LEDs, keys, SDRAM. The
-    * reset is the second key (Board.QmtechEP4CGX150's "reset" -> AD24). */
+    * reset is the second key (boards/qmtech-ep4cgx150.toml's "reset" -> AD24). */
   private val ep4Core = Oracle("fpga/qmtech-ep4cgx150-core.qsf", Quartus,
     rename = jopVhdlSdram + ("reset_n" -> "switch[1]"))
   /** QMTECH's DB_FPGA V4 daughter-board reference: CP2102N, RTL8211EG, SD, VGA. */
@@ -307,7 +307,7 @@ object ConstraintDriftTest {
     rename = Map("ser_rxd" -> "rx", "ser_txd" -> "tx"))
   /** Measured, and the restored project predates the measurement. */
   private val ae115fbJumperGaps: Map[String, Gap] = {
-    val why = "bank 8 and banks 1/2 are jumpered to 2.5 V, measured 2026-10-12 (Board.AE115FB); " +
+    val why = "bank 8 and banks 1/2 are jumpered to 2.5 V, measured 2026-10-12 (boards/a-e115fb.toml); " +
       "jop_ddr2.qsf predates the measurement"
     (0 to 3).map(i => s"std led[$i]" -> Gap("2.5 V", "1.8 V", why)).toMap ++
       Seq("ser_txd", "ser_rxd").map(p => s"std $p" -> Gap("2.5 V", "3.3-V LVTTL", why))
@@ -422,7 +422,7 @@ object ConstraintDriftTest {
       "vga_hs", "vga_vs", "vga_r", "vga_g", "vga_b")))),
       notInOracles = Map(
         "ser_txd" -> ("the V5 replaced V4's CP2102N with an RP2040 on another connector " +
-          "(Board.QmtechFpgaDbV5); qmtech-ep4cgx150-db.qsf is the V4's, and C21/B22 are its switch[2]/SD pins"),
+          "(boards/qmtech-fpga-db-v5.toml); qmtech-ep4cgx150-db.qsf is the V4's, and C21/B22 are its switch[2]/SD pins"),
         "ser_rxd" -> "as ser_txd")) ++
     same(Seq("cyc5000Serial", "cyc5000Smp"), Seq(cyc5000)) ++
     same(Seq("max1000Sdram"), Seq(max1000)) ++

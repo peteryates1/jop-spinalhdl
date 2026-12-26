@@ -62,10 +62,11 @@ object UartBaudTick {
     exact.setScale(0, RoundingMode.HALF_UP).toBigInt
   }
 
-  /** Average line rate actually produced, for reporting and tests. */
+  /** Average line rate actually produced, for reporting and tests. At most a
+    * sample per clock: a faster one, which `apply` refuses, is not reported as made. */
   def actualRate(clkFreq: HertzNumber, baudRate: Int,
                  samplesPerBit: Int, accWidth: Int = 24): BigDecimal =
-    clkFreq.toBigDecimal * BigDecimal(increment(clkFreq, baudRate, samplesPerBit, accWidth)) /
+    clkFreq.toBigDecimal * BigDecimal(increment(clkFreq, baudRate, samplesPerBit, accWidth).min(BigInt(1) << accWidth)) /
       BigDecimal(2).pow(accWidth) / BigDecimal(samplesPerBit)
 
   /** One-cycle tick at `baudRate * samplesPerBit`, on average. */

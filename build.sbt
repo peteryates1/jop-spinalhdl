@@ -3,6 +3,7 @@
 
 val scala213      = "2.13.18"
 val spinalVersion = "1.12.2"
+val tomljVersion  = "1.1.1"
 
 // Scala compiler options, the same for both projects.
 val commonScalacOptions = Seq(
@@ -17,7 +18,7 @@ val commonScalacOptions = Seq(
 // their assemblies, the PLL builder each family supplies, the pin binding, and
 // the SDR SDRAM controllers (hw.memory, status item 220) -- for any SpinalHDL
 // design on this hardware, not only JOP. It depends on SpinalHDL
-// and nothing else, and JOP depends on it, so the compiler holds the
+// and a TOML reader, and JOP depends on it, so the compiler holds the
 // direction: a hardware source that names a JOP type does not compile. Until
 // 2026-11-03 these were six files of jop.config.
 //
@@ -34,9 +35,23 @@ lazy val hardware = (project in file("hardware"))
       // JOP type compiles here.
       "com.github.spinalhdl" %% "spinalhdl-lib" % spinalVersion,
       compilerPlugin("com.github.spinalhdl" %% "spinalhdl-idsl-plugin" % spinalVersion),
+      // The boards are TOML (hw.BoardFiles).
+      "org.tomlj" % "tomlj" % tomljVersion,
       "org.scalatest" %% "scalatest" % "3.2.17" % Test
     ),
-    scalacOptions ++= commonScalacOptions
+    scalacOptions ++= commonScalacOptions,
+    // boards/ on the classpath, with a list of what is in it (a classpath cannot
+    // be searched), so a repository that takes this project as source reads the
+    // same boards from wherever it runs (status item 220, step 3.7).
+    Compile / resourceGenerators += Def.task {
+      val from = baseDirectory.value.getParentFile / "boards"
+      val to = (Compile / resourceManaged).value / "boards"
+      val files = (from ** "*.toml").get.flatMap(f => IO.relativize(from, f).map(f -> _)).sortBy(_._2)
+      IO.delete(to)
+      IO.copy(files.map { case (f, name) => f -> to / name }, CopyOptions().withPreserveLastModified(true))
+      IO.write(to / "index.txt", files.map(_._2.stripSuffix(".toml") + "\n").mkString)
+      (to / "index.txt") +: files.map { case (_, name) => to / name }
+    }.taskValue
   )
 
 // Generic JOP and its support for that hardware: the presets, the designs, the
@@ -59,7 +74,7 @@ libraryDependencies ++= Seq(
 
 // The setup layer (status item 173): this lab's units are TOML in setup/,
 // which the generators read. Python reads the same files with tomllib.
-libraryDependencies += "org.tomlj" % "tomlj" % "1.1.1"
+libraryDependencies += "org.tomlj" % "tomlj" % tomljVersion
 
 // Testing dependencies
 libraryDependencies ++= Seq(

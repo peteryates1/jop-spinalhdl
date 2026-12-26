@@ -22,7 +22,7 @@ object AlteraUtilSweep extends App {
 
   // Base: EP4CGX150 + SDR SDRAM + UART only (idiv/irem HW = default ICU)
   val base = JopConfig(
-    assembly = SystemAssembly.qmtechWithDb,
+    assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
     systems = Seq(JopSystem(
       name = "main",
       memory = "sdr",

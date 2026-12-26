@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH XC7A100T FPGA core board (Artix-7 XC7A100T + MT41K128M16JT DDR3).
+#
+# Separate module that mates with DB_FPGA daughter board via U2/U4 headers.
+# U2 and U4 are 2x32 pin expansion headers (64 pins each).
+# Pins 7-60 are I/O; 1, 2, 5, 6, 61, 62 are GND, 3-4 3V3, 63-64 VIN.
+# U2 (Banks 13,14,15) mates with DB_FPGA J2. U4 (Banks 34,35) mates with DB_FPGA J3.
+# Pin-to-FPGA mapping from core board schematic QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01.
+# On-board: DDR3 (MIG-managed), 50 MHz clock, 2 LEDs, SW2 reset.
+# No on-board UART — use DB_FPGA daughter board (V4 CP2102N or V5 RP2040).
+
+fpga = "XC7A100T-2FGG676C"   # -2: docs/boards/qmtech-xc7a100t-board.md
+config-voltage = 3.3
+
+[clocks]
+CLK50M = { mhz = 50, pin = "U22" }
+
+[[devices]]   # DDR3 pins managed by MIG IP
+part = "MT41K128M16JT-125:K"
+role = "ddr3"
+
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["T23", "R23"]
+
+# KEY MUST BE "reset". PinResolver and JopTop look for that name (see the
+# SWITCH in qmtech-ep4cgx150.toml); this said "sw2", so nothing ever emitted
+# the pin and XdcGenerator produced no `resetn` constraint at all for this
+# board. P4 is the core board's SW2, active low -- the tracked, hardware-
+# proven xc7a100t_dbv5_base.xdc has constrained it all along. Item 151.
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+reset = "P4"
+
+# U2: Banks 13, 14, 15 — mates with DB_FPGA J2 when used with daughter board
+[connectors.U2]
+7 = "D26"
+8 = "E26"
+9 = "D25"
+10 = "E25"
+11 = "G26"
+12 = "H26"
+13 = "E23"
+14 = "F23"
+15 = "F22"
+16 = "G22"
+17 = "J26"
+18 = "J25"
+19 = "G21"
+20 = "G20"
+21 = "H22"
+22 = "H21"
+23 = "J21"
+24 = "K21"
+25 = "K26"
+26 = "K25"
+27 = "K23"
+28 = "K22"
+29 = "M26"
+30 = "N26"
+31 = "L23"
+32 = "L22"
+33 = "P26"
+34 = "R26"
+35 = "M25"
+36 = "M24"
+37 = "N22"
+38 = "N21"
+39 = "P24"
+40 = "P23"
+41 = "P25"
+42 = "R25"
+43 = "T25"
+44 = "T24"
+45 = "V21"
+46 = "U21"
+47 = "W23"
+48 = "V23"
+49 = "Y23"
+50 = "Y22"
+51 = "AA25"
+52 = "Y25"
+53 = "AC24"
+54 = "AB24"
+55 = "Y21"
+56 = "W21"
+57 = "Y26"
+58 = "W25"
+59 = "AC26"
+60 = "AB26"
+
+# U4: Banks 34, 35 — mates with DB_FPGA J3 when used with daughter board
+[connectors.U4]
+7 = "B5"
+8 = "A5"
+9 = "B4"
+10 = "A4"
+11 = "A3"
+12 = "A2"
+13 = "D4"
+14 = "C4"
+15 = "C2"
+16 = "B2"
+17 = "E5"
+18 = "D5"
+19 = "C1"
+20 = "B1"
+21 = "E1"
+22 = "D1"
+23 = "F2"
+24 = "E2"
+25 = "G4"
+26 = "F4"
+27 = "G2"
+28 = "G1"
+29 = "J4"
+30 = "H4"
+31 = "H2"
+32 = "H1"
+33 = "H9"
+34 = "G9"
+35 = "M2"
+36 = "L2"
+37 = "L5"
+38 = "K5"
+39 = "M4"
+40 = "L4"
+41 = "N3"
+42 = "N2"
+43 = "M6"
+44 = "M5"
+45 = "K1"
+46 = "J1"
+47 = "R3"
+48 = "P3"
+49 = "T4"
+50 = "T3"
+51 = "P6"
+52 = "P5"
+53 = "N1"
+54 = "M1"
+55 = "R1"
+56 = "P1"
+57 = "T2"
+58 = "R2"
+59 = "U2"
+60 = "U1"

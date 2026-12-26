@@ -21,6 +21,12 @@
 # presets/wukong-xc7a100t/wukongSdram.toml" with java/Makefile unchanged; then, with
 # fpga/scala.mk's PRESET_SRC dropped, the 14 generate stamps ("misses 1 of 1
 # preset files") and, with unit.mk's dropped, the 14 unit descriptors.
+# EXTENDED 2026-12-26 (status item 220, step 3.7): so is a board or an assembly
+# that is a data file (boards/<name>.toml, boards/assemblies/<name>.toml), which
+# Board.scala held until then. PROVED RED on the 29 of them with the three make
+# files unchanged: "Const.java does not depend on boards/a-e115fb.toml"; then the
+# 14 generate stamps and the 14 unit descriptors, each "misses 29 of 86 preset and
+# board files".
 # If you change this guard, re-prove it: a guard that cannot fail is worse
 # than none, because it gets quoted as evidence.
 #
@@ -461,15 +467,16 @@ if [ -n "$const_rule" ]; then
   # Const.java as JopConfig.scala did: presets/<assembly>/<name>.toml, and what reads it
   # (ConfigToml, PresetFiles) and varies it (PresetSwitches).
   for f in $(git ls-files --cached --others --exclude-standard -- 'presets/*.toml') \
-           jop/config/ConfigToml.scala jop/config/PresetFiles.scala jop/config/PresetSwitches.scala; do
+           jop/config/ConfigToml.scala jop/config/PresetFiles.scala jop/config/PresetSwitches.scala \
+           $(git ls-files --cached --others --exclude-standard -- 'boards/*.toml') hw/BoardFiles.scala; do
     if ! grep -qF "$f" <<<"$const_rule"; then
       echo "  FAIL Const.java does not depend on $f"
-      echo "       a preset as data, or what reads it: without it a changed preset leaves"
-      echo "       Const.java and every image built on it stale"
+      echo "       a preset or a board as data, or what reads it: without it a changed one"
+      echo "       leaves Const.java and every image built on it stale"
       exit 1
     fi
   done
-  echo "  Const.java depends on the presets that are data files, and on what reads them"
+  echo "  Const.java depends on the presets and boards that are data files, and on what reads them"
   # A REGIF DEVICE'S OWN SOURCE (status item 220, step 3.3.3): its registers are
   # described there, and Const.java, its Java driver and the SVD are written
   # from that description. So the RTL source is an input here, with what reads
@@ -606,10 +613,13 @@ expected = set(subprocess.run(
 hw = {p for p in expected if p.startswith('hardware/src/main/scala/')}
 # PRESETS AS DATA (status item 220, step 3.2.3): presets/<assembly>/<name>.toml is a
 # preset as the resolver reads it, so every rule that elaborates from Scala --
-# the unit descriptor's too, which resolves the preset -- depends on each.
-presets = set(subprocess.run(
+# the unit descriptor's too, which resolves the preset -- depends on each. So
+# are the boards and assemblies (step 3.7).
+data = set(subprocess.run(
     ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
-     'presets/*.toml'], capture_output=True, text=True, check=True).stdout.split())
+     'presets/*.toml', 'boards/*.toml'], capture_output=True, text=True, check=True).stdout.split())
+if not any(f.startswith('boards/') for f in data):
+    print('FAIL no board files under boards/: this check asserts nothing about them')
 if not hw:
     print('FAIL no hardware-layer sources under hardware/src/main/scala: this check asserts nothing')
 rule = re.compile(r'^([^\s#][^:=]*?):(?:\s|$)(.*)$')
@@ -656,9 +666,9 @@ for b in sorted(os.listdir('fpga')):
         miss = sorted(want - srcs)
         if miss:
             print(f'FAIL fpga/{b}: {tgt} misses {len(miss)} of {len(want)} Scala sources, e.g. {miss[0]}')
-        pmiss = sorted(presets - tomls[tgt])
-        if pmiss:
-            print(f'FAIL fpga/{b}: {tgt} misses {len(pmiss)} of {len(presets)} preset files, e.g. {pmiss[0]}')
+        dmiss = sorted(data - tomls[tgt])
+        if dmiss:
+            print(f'FAIL fpga/{b}: {tgt} misses {len(dmiss)} of {len(data)} preset and board files, e.g. {dmiss[0]}')
         if not tgt.endswith('desc'):  # the hardware layer compiles without microcode
             if ucode - gens[tgt]:
                 print(f'FAIL fpga/{b}: {tgt} does not depend on the microcode tables sbt compiles, '

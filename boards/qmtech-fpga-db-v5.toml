@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH DB_FPGA V5 daughter board (with RP2040).
+#
+# Same peripheral pin assignments as V4 (Ethernet, VGA, SD on J3;
+# PMODs, JP1 on J2) except no 7-segment display or LEDs on V5.
+# Key difference: RP2040 replaces CP2102N
+# for USB-UART, and additionally provides DirtyJTAG for Xilinx FPGAs.
+#
+# UART pins differ from V4: RP2040 UART0 is on J3:7/8,
+# NOT J2:15/16 like V4's CP2102N. Different FPGA pins required.
+
+# RP2040 DirtyJTAG + 2x UART (USB 1209:c0ca)
+# DirtyJTAG pins: TMS=GP19, TDI=GP16, TDO=GP17, TCK=GP18
+# UART0 (/dev/ttyACM0): GPIO0 (TX) → J3 pin 7 (J3_IO7), GPIO1 (RX) → J3 pin 8 (J3_IO8)
+# UART1 (/dev/ttyACM1): GPIO4 (TX) → J2 pin 42 (J2_IO42), GPIO5 (RX) → J2 pin 41 (J2_IO41)
+# UART1 on J2 — does NOT conflict with Ethernet (which is on J3)
+# (V4 CP2102N was on J2:15/16 — V5 RP2040 UART0 uses J3:7/8, different connector!)
+# Firmware: pico-dirtyJtag with BOARD_PICO config, CDC_UART_INTF_COUNT=2
+#
+# NAMED FROM THE FPGA'S SIDE. "TXD" here means the FPGA's ser_txd, the
+# convention max1000.toml's FT2232H follows too. This device used the RP2040's own directions, so
+# the generated XDC crossed the console: ser_txd landed on B5, which is
+# where the RP2040 TRANSMITS. Silence at every baud, indistinguishable
+# from a design that never boots.
+#
+# docs/boards/qmtech-db-fpga-v5.md, verified by hardware loopback:
+#   RP2040 GPIO0 (TX) -> J3_IO7 -> FPGA B5 = the FPGA's ser_rxd
+#   RP2040 GPIO1 (RX) -> J3_IO8 -> FPGA A5 = the FPGA's ser_txd
+#
+# These ARE physical J3 pin numbers, since 2026-09-10. They used to be two
+# lower: the U2/U4 connector maps were keyed 5..58 while the QMTECH
+# invariant is that pins 1/2/5/6/61/62 are GND, 3/4 are 3V3, 63/64 are VIN
+# and only 7..60 are I/O. Every device mapping carried the same -2, so the
+# offsets cancelled and every board resolved correctly -- which is why
+# they all worked, and why "J3:5" (ground) sat here looking plausible.
+#
+# Both halves were shifted together and the generated constraints for all
+# 15 presets came out BYTE-IDENTICAL, which is the only safe way to do it.
+# If you renumber again, prove that same property.
+#
+# UART1 the same way since 2026-12-24 (status item 216): it had kept the
+# RP2040's directions, TXD1 on GPIO4, the RP2040's own transmit. No preset
+# uses it, so nothing generated changed; DbV5UartNamingTest holds both.
+#   RP2040 GPIO4 (TX) -> J2_IO42 = the FPGA's RXD1
+#   RP2040 GPIO5 (RX) -> J2_IO41 = the FPGA's TXD1
+[[devices]]
+part = "RP2040"
+[devices.pins]
+TXD = "J3:8"
+RXD = "J3:7"
+TXD1 = "J2:41"
+RXD1 = "J2:42"
+
+# RTL8211EG Ethernet PHY — full GMII 8-bit on J3 (same as V4)
+[[devices]]
+part = "RTL8211EG"
+[devices.pins]
+MDC = "J3:16"
+MDIO = "J3:15"
+RESET = "J3:26"
+GTX_CLK = "J3:29"
+TX_CLK = "J3:22"
+TX_EN = "J3:28"
+TX_ER = "J3:17"
+TXD = ["J3:27", "J3:25", "J3:24", "J3:23", "J3:21", "J3:20", "J3:19", "J3:18"]
+RX_CLK = "J3:37"
+RX_DV = "J3:42"
+RX_ER = "J3:32"
+RXD = ["J3:41", "J3:40", "J3:39", "J3:38", "J3:36", "J3:35", "J3:34", "J3:33"]
+
+# VGA DAC (5R-6G-5B resistor network) — on J3 (same as V4)
+[[devices]]
+part = "VGA"
+[devices.pins]
+HS = "J3:44"
+VS = "J3:43"
+R = ["J3:60", "J3:58", "J3:59", "J3:56", "J3:57"]
+G = ["J3:55", "J3:54", "J3:52", "J3:53", "J3:50", "J3:51"]
+B = ["J3:49", "J3:47", "J3:48", "J3:45", "J3:46"]
+
+# Micro SD card — on J3 (same as V4)
+[[devices]]
+part = "SD_CARD"
+[devices.pins]
+CLK = "J3:11"
+CMD = "J3:12"
+DAT = ["J3:10", "J3:9", "J3:14", "J3:13"]
+
+# NO CARD-DETECT ON V5 -- sd_cd is NOT CONNECTED on this daughter
+# board. The SD card was copied from V4, where CD is on J3:6 (physical
+# pin 8). V5 replaced the CP2102N on J2 with the RP2040 on J3 pins 7/8,
+# so that pin is now the console TX. The copied entry put sd_cd and
+# ser_txd on the SAME FPGA pin (A5) in the generated constraints --
+# invisible while this flow read a tracked XDC carrying no SD pins.
+# Converting it to generated constraints (item 149) is what surfaced it.
+#
+# No 7-segment display on V5 (removed, was on V4)
+# No FPGA-accessible LEDs on V5 (only RP2040 LED on GPIO25)
+# No FPGA-accessible switches on V5 (only RP2040 BOOTSEL + RUN buttons)
+
+# PMOD J10 connector — routed through J2
+[[devices]]
+part = "PMOD_J10"
+[devices.pins]
+pin1 = "J2:17"
+pin2 = "J2:19"
+pin3 = "J2:21"
+pin4 = "J2:23"
+pin7 = "J2:18"
+pin8 = "J2:20"
+pin9 = "J2:22"
+pin10 = "J2:24"
+
+# PMOD J11 connector — routed through J2 (conflicts with SD card on J3 via mating)
+[[devices]]
+part = "PMOD_J11"
+[devices.pins]
+pin1 = "J2:7"
+pin2 = "J2:9"
+pin3 = "J2:11"
+pin4 = "J2:13"
+pin7 = "J2:8"
+pin8 = "J2:10"
+pin9 = "J2:12"
+pin10 = "J2:14"

@@ -97,16 +97,14 @@ class LitexBoardsTest extends AnyFunSuite {
     }
 
   test("every board is compared with litex-boards or says why not") {
-    val ours = Board.getClass.getMethods.toSeq
-      .filter(m => m.getParameterCount == 0 && m.getReturnType == classOf[Board])
-      .map(_.invoke(Board).asInstanceOf[Board].name).sorted
+    val ours = Board.all.map(_.name).sorted
     val compared = cases.flatMap(c => c.board.name +: c.via.map(_._2.name).toSeq).toSet
     val problems =
       ours.filterNot(n => compared(n) || noCounterpart.contains(n))
         .map(n => s"$n is compared with nothing in litex-boards, and noCounterpart does not say why") ++
       noCounterpart.keys.toSeq.sorted.filterNot(ours.contains).map(n => s"noCounterpart lists $n, which is not a board") ++
       noCounterpart.keys.toSeq.sorted.filter(compared).map(n => s"noCounterpart lists $n, which is compared")
-    assert(ours.size > 10, s"found only ${ours.size} boards by reflection")
+    assert(ours.size > 10, s"found only ${ours.size} boards")
     if (problems.nonEmpty) fail(problems.mkString("\n", "\n", ""))
   }
 
@@ -341,7 +339,7 @@ object LitexBoardsTest {
   // ------------------------------------------------------------ the cases
 
   lazy val cases: Seq[Case] = Seq(
-    Case(Board.QmtechEP4CGX150, "qmtech_ep4cgx150",
+    Case(Board.named("qmtech-ep4cgx150"), "qmtech_ep4cgx150",
       // LiteX's J2 is the EP4CGX150's U5, its J3 U4.
       header("U5", "J2") ++ header("U4", "J3") ++ clock("CLK50M", "clk50:0") ++
         Seq(pin("SWITCH.sw0", "key:0"), pin("SWITCH.reset", "key:1"),
@@ -350,12 +348,12 @@ object LitexBoardsTest {
           pin("EPCS.ASDO", "spiflash:0:mosi"), pin("EPCS.DATA0", "spiflash:0:miso")) ++
         sdr("W9825G6JH6", addr = 13, dq = 16, dm = 2, csCke = true)),
 
-    Case(Board.QmtechXC7A100T, "qmtech_artix7_fgg676",
+    Case(Board.named("qmtech-xc7a100t"), "qmtech_artix7_fgg676",
       // LiteX's J2 is the XC7A100T's U2, its J3 U4.
       header("U2", "J2") ++ header("U4", "J3") ++ clock("CLK50M", "clk50:0") ++
         Seq(pin("SWITCH.reset", "cpu_reset:0"), pin("LED.led0", "user_led:0"), pin("LED.led1", "user_led:1"))),
 
-    Case(Board.QmtechFpgaDbV4, "qmtech_daughterboard",
+    Case(Board.named("qmtech-fpga-db-v4"), "qmtech_daughterboard",
       Seq(pin("CP2102N.TXD", "serial:0:tx"), pin("CP2102N.RXD", "serial:0:rx")) ++
         gmii("RTL8211EG", txClk = true, colCrs = false) ++ vga ++ sd(cd = true) ++
         Seq("A", "B", "C", "D", "E", "F", "G", "DP").zipWithIndex.map { case (s, k) =>
@@ -371,7 +369,7 @@ object LitexBoardsTest {
         (2 to 6).map(n => pin(s"LED.led$n", s"user_led:${n - 2}")) ++
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
 
-    Case(Board.QmtechFpgaDbV5, "qmtech_rp2040_daughterboard",
+    Case(Board.named("qmtech-fpga-db-v5"), "qmtech_rp2040_daughterboard",
       // LiteX names the RP2040's GPIOs, ours its two UARTs, both from the
       // FPGA's side: UART0 is GPIO0 (the RP2040's TX, so the FPGA's RXD) and
       // GPIO1, UART1 GPIO4 (the RP2040's TX, the FPGA's RXD1) and GPIO5. UART1
@@ -383,7 +381,7 @@ object LitexBoardsTest {
         gmii("RTL8211EG", txClk = true, colCrs = false) ++ vga ++ sd(cd = false) ++
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
 
-    Case(Board.WukongXC7A100T, "qmtech_wukong",
+    Case(Board.named("qmtech-wukong-xc7a100t"), "qmtech_wukong",
       // Ours is LiteX's revision 3.
       clock("CLK50M", "clk50:0") ++ gmii("RTL8211EG", txClk = false, colCrs = true) ++ sd(cd = true) ++
         Seq("CLK_P" -> "clk_p", "CLK_N" -> "clk_n", "D0_P" -> "data0_p", "D0_N" -> "data0_n",
@@ -401,7 +399,7 @@ object LitexBoardsTest {
         "PICO_UART0." -> "the Pico console rig's wiring on J11, whose pins are compared",
         "PICO_UART1." -> "the Pico console rig's wiring on J11, whose pins are compared")),
 
-    Case(Board.ColorlightI5, "colorlight_i5",
+    Case(Board.named("colorlight-i5"), "colorlight_i5",
       // LiteX numbers the two PHYs the other way round: its eth 1 is U28.
       clock("CLK25M", "clk25:0") ++ Seq(pin("LED.led0", "user_led_n:0")) ++
         rgmii("B50612D_U28", 1) ++ rgmii("B50612D_U29", 0) ++
@@ -412,15 +410,15 @@ object LitexBoardsTest {
       notInLitex = Map(
         "SODIMM:" -> ("the module's SODIMM edge: LiteX describes the ext board's PMOD headers " +
           "instead, and nothing relates the two")),
-      via = Some(SystemAssembly.colorlightI5 -> Board.ColorlightI5I9ExtBoard)),
+      via = Some(SystemAssembly.named("colorlight-i5") -> Board.named("colorlight-i5-i9-ext"))),
 
-    Case(Board.ColorlightI9Plus, "colorlight_i9plus",
+    Case(Board.named("colorlight-i9plus"), "colorlight_i9plus",
       // As on the i5, LiteX's eth 1 is U9, its eth 0 U5.
       clock("CLK25M", "clk25:0") ++ rgmii("B50612D_U9", 1) ++ rgmii("B50612D_U5", 0) ++
         sdr("M12L64322A", addr = 11, dq = 32, dm = 0, csCke = false) ++
-        ColorlightSodimm.SodimmI9Plus.keys.toSeq.sorted.map(n => Pair(s"SODIMM:$n", s"connector dimm:$n"))),
+        Board.named("colorlight-i9plus").connectors("SODIMM").keys.toSeq.sorted.map(n => Pair(s"SODIMM:$n", s"connector dimm:$n"))),
 
-    Case(Board.AlchitryAuV2, "alchitry_au_v2",
+    Case(Board.named("alchitry-au-v2"), "alchitry_au_v2",
       clock("CLK100M", "clk100:0") ++
         Seq(pin("SWITCH.reset", "cpu_reset_n:0"), pin("FT2232H.TXD", "serial:0:tx"), pin("FT2232H.RXD", "serial:0:rx")) ++
         (0 to 7).map(n => pin(s"LED.led$n", s"user_led:$n")),
@@ -428,13 +426,13 @@ object LitexBoardsTest {
         "J4:" -> "LiteX describes no connectors on the Au V2",
         "J5:" -> "LiteX describes no connectors on the Au V2")),
 
-    Case(Board.MAX1000, "trenz_max1000",
+    Case(Board.named("max1000"), "trenz_max1000",
       clock("CLK12M", "clk12:0") ++
         Seq(pin("FT2232H.TXD", "serial:0:tx"), pin("FT2232H.RXD", "serial:0:rx")) ++
         (0 to 7).map(n => pin(s"LED.led$n", s"user_led:$n")) ++
         sdr("W9864G6JT", addr = 12, dq = 16, dm = 2, csCke = true)),
 
-    Case(Board.AE115FB, "sitlinv_a_e115fb",
+    Case(Board.named("a-e115fb"), "sitlinv_a_e115fb",
       clock("CLK25M", "clk25:0") ++ clock("CLK100M", "clk27:0") ++
         Seq(pin("SWITCH.reset", "cpu_reset_n:0")) ++ (0 to 3).map(n => pin(s"LED.led$n", s"user_led_n:$n")),
       notInLitex = Map(

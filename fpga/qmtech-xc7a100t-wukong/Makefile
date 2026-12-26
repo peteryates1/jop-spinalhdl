@@ -66,7 +66,7 @@ TIMING_DIRECTIVES := $(CLOSURE_DIRECTIVES)
 # WHICH CONSOLE EACH FLOW USES.
 #
 # The SINGLE-SYSTEM builds come out of the board's own CH340N -- they use
-# SystemAssembly.wukong with DeviceDriver.UartCh340. The DUAL-cluster builds do
+# the assembly wukong-xc7a100t with DeviceDriver.UartCh340. The DUAL-cluster builds do
 # NOT: the CH340N at E3/F3 is hardwired on the PCB and cannot be tapped, so both
 # halves come out of the on-board Pico 2 W instead (DDR3 -> PICO_UART1 F4/H4 ->
 # the Pico's SECOND CDC; SDR -> J11_UART A5/A4 -> the first). See

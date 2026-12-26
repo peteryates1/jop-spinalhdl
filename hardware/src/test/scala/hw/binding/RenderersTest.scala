@@ -18,7 +18,7 @@ import org.scalatest.funsuite.AnyFunSuite
  * TMDS_33's refusals are IoStandard.nameFor's, which the renderers call.
  */
 class RenderersTest extends AnyFunSuite {
-  private val wukong = SystemAssembly.wukong
+  private val wukong = SystemAssembly.named("wukong-xc7a100t")
   private val tx = PinBinding("uart_tx", "M21", PinKind.Device)
   private val btn = PinBinding("button", "J19", PinKind.Device, pull = Some(PortPull.Up))
   private def xdc(asm: SystemAssembly = wukong) =
@@ -62,7 +62,7 @@ class RenderersTest extends AnyFunSuite {
   }
 
   test("each renderer refuses another vendor's part") {
-    val altera = SystemAssembly.ae115fb
+    val altera = SystemAssembly.named("a-e115fb")
     assert(intercept[IllegalArgumentException](Xdc.render(Nil, Nil, altera, altera.fpga, "x", compress = true))
       .getMessage.contains("Vivado constraints are for Xilinx parts"))
     assert(intercept[IllegalArgumentException](Lpf.render(Nil, TimingModel("x"), Nil, wukong.fpga,

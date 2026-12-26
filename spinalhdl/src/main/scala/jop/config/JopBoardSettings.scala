@@ -26,12 +26,19 @@ import hw.Board
  *                      (JopConfig.effectiveUseStackCache)
  * @param smpMethodCache the method cache a system of MANY cores gets in place
  *                      of the default geometry (JopConfig.resolvedSystems)
+ * @param registerSdrCmdReady whether an SDR system of several cores takes each
+ *                      core's command ready from a register, as every DDR2 one
+ *                      does (JopConfig, status item 41)
+ * @param migDir        the folder of the board's MIG project, which a DDR3 build
+ *                      writes its profile into and checks its clock against
  */
 case class JopBoardSettings(
   entityTag: String = "",
   entitySuffix: String = "",
   useStackCache: Boolean = false,
-  smpMethodCache: Option[SmpMethodCache] = None)
+  smpMethodCache: Option[SmpMethodCache] = None,
+  registerSdrCmdReady: Boolean = false,
+  migDir: Option[String] = None)
 
 /**
  * From `fromCores` cores up, a system on this board whose cores carry the
@@ -53,16 +60,15 @@ case class SmpMethodCache(fromCores: Int, jpcWidth: Int, blockBits: Int) {
 
 object JopBoardSettings {
 
-  // Keyed by each board's name as its definition gives it, so a board renamed
-  // there keeps its settings, and one whose definition goes away stops this
-  // file compiling.
+  // Each entry is looked up as a board, so one whose file is renamed or goes
+  // away is refused here, not left with settings nothing reads.
   private val byName: Map[String, JopBoardSettings] = {
     val entries = Seq(
-      Board.CYC5000          -> JopBoardSettings(entityTag = "Cyc5000"),
-      Board.MAX1000          -> JopBoardSettings(entityTag = "Max1000Sdram"),
-      Board.ColorlightI5     -> JopBoardSettings(entitySuffix = "I5"),
-      Board.ColorlightI9Plus -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
-      Board.AE115FB          -> JopBoardSettings(entitySuffix = "Ae115fb"),
+      Board.named("cyc5000")          -> JopBoardSettings(entityTag = "Cyc5000"),
+      Board.named("max1000")          -> JopBoardSettings(entityTag = "Max1000Sdram"),
+      Board.named("colorlight-i5")    -> JopBoardSettings(entitySuffix = "I5"),
+      Board.named("colorlight-i9plus") -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
+      Board.named("a-e115fb")         -> JopBoardSettings(entitySuffix = "Ae115fb"),
       // 14/5 from eight cores: 32 blocks of 512 B, the tuning guide's floor.
       // `wukongDdr3Smp 8 Ddr3_366`, two placements each (2026-12-13):
       //   13/6  54,896 LUTs (86.6 %), WNS -0.112 / -0.299 ns
@@ -70,8 +76,9 @@ object JopBoardSettings {
       // RTL identical to `mcache=14/5`. Six cores keep 13/6: 42,742 LUTs
       // (67.4 %), WNS +0.112 / +0.119 ns. So the step is at eight.
       // SmpMethodCacheTest.
-      Board.WukongXC7A100T   -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true,
-        smpMethodCache = Some(SmpMethodCache(fromCores = 8, jpcWidth = 14, blockBits = 5))))
+      Board.named("qmtech-wukong-xc7a100t") -> JopBoardSettings(entitySuffix = "Wukong", useStackCache = true,
+        smpMethodCache = Some(SmpMethodCache(fromCores = 8, jpcWidth = 14, blockBits = 5)),
+        registerSdrCmdReady = true, migDir = Some("fpga/qmtech-xc7a100t-wukong")))
     val names = entries.map(_._1.name)
     require(names.distinct.size == names.size, s"two boards share a name: ${names.diff(names.distinct)}")
     entries.map { case (b, s) => b.name -> s }.toMap

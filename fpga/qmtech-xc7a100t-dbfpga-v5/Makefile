@@ -181,7 +181,7 @@ ddr3-create-ip:
 # XDC GENERATED, NOT TRACKED (2026-09-10, items 149/151). Until today the
 # generator produced WRONG constraints for this board -- console TX/RX crossed
 # and no resetn -- so this flow read the tracked file. Both defects were in
-# Board.scala (a UART named from the RP2040's side, and a reset key called
+# the board definitions (a UART named from the RP2040's side, and a reset key called
 # "sw2" instead of "reset"); generated and tracked are now identical, 16
 # constraint lines each, and ConstraintDriftTest asserts they stay that way.
 ddr3-xdc: ddr3-generate

@@ -171,36 +171,17 @@ object JopTopVerilog {
       f"  ROM:           ${sys.romPath} (${romData.length} entries)%n" +
       f"  RAM:           ${sys.ramPath} (${ramData.length} entries)%n"
 
-    // THE BAUD, checked rather than assumed: a rate the clock cannot make
-    // produces "FPGA not responding (no ready signal)", which reads as a dead
-    // build. The PLL is the design's own (designPllLines below).
-    val pllLines = if (jopConfig.assembly.fpgaBoard.name == "qmtech-ep4cgx150") {
-      val mhz  = (sys.clkFreq.toBigDecimal / 1000000).toInt
-      val baud = sys.effectiveDevices.values.find(_.deviceType == DeviceType.Uart)
-        .map(jop.config.ConsoleRate.of).getOrElse(jop.config.ConsoleRate.Default)
-      // The rate the hardware actually transmits, from the generator the RTL
-      // uses (UartBaudTick: fractional, so most rates are exact).
-      val eff  = jop.io.UartBaudTick.actualRate(sys.clkFreq, baud, 5)
-        .setScale(0, BigDecimal.RoundingMode.HALF_UP).toInt
-      val baudLine =
-        if (eff == baud) f"  Baud check:  $baud exact at $mhz MHz%n"
-        else
-          f"  *** BAUD WARNING: $baud is NOT achievable at $mhz MHz -- the board will%n" +
-          f"  *** transmit at $eff. The baud generator is FRACTIONAL (UartBaudTick),%n" +
-          f"  *** so most rates are reachable from any clock; this one is not.%n" +
-          f"  *** Download with: python3 fpga/scripts/download.py -e <app>.jop <tty> $eff%n"
-      baudLine
-    } else if (jopConfig.assembly.fpgaBoard.name.contains("wukong") && sys.memory == "ddr3") {
-      // Emit the MIG inputs for the preset's profile, then verify the chain
-      // against the MIG IP the board has. The emit covers "someone forgot which
-      // numbers go together"; the check covers "the board's MIG IP was made
-      // for another profile, and make ddr3-create-ip has not been re-run".
-      val dir = "fpga/qmtech-xc7a100t-wukong"
+    // Emit the MIG inputs for the preset's profile, then verify the chain
+    // against the MIG IP the board has. The emit covers "someone forgot which
+    // numbers go together"; the check covers "the board's MIG IP was made
+    // for another profile, and make ddr3-create-ip has not been re-run".
+    val migLines = JopBoardSettings.of(jopConfig.assembly.fpgaBoard).migDir.filter(_ => sys.memory == "ddr3").map { dir =>
       val emitted = jopConfig.migProfile
         .map(p => f"  ${jop.generate.MigPrjGenerator.emit(dir, p)}%n").getOrElse("")
       val migIn = sys.plls.flatMap(_.outputs).find(_.role == PllRole.MigSys).map(_.mhz)
       emitted + f"  ${jop.config.MigClockCheck.check(dir, sys.clkFreq.toLong, migIn)}%n"
-    } else ""
+    }.getOrElse("")
+    val pllLines = baudCheck(sys).getOrElse("") + migLines
 
     // A PLL the DESIGN defines, where its family's builder only writes text
     // (ALTPLL): written into this configuration's ip/ with the Verilog, as
@@ -270,6 +251,25 @@ object JopTopVerilog {
     println(s"Summary:   $summaryPath")
     println(s"Image:     ${embeddedImage.getOrElse("none -- downloaded at run time")} ($imagePath)")
   }
+
+  /** THE BAUD, checked rather than assumed: a rate the clock cannot make
+    * produces "FPGA not responding (no ready signal)", which reads as a dead
+    * build. None for a system with no console. */
+  def baudCheck(sys: JopSystem): Option[String] =
+    sys.effectiveDevices.values.find(_.deviceType == DeviceType.Uart).map { uart =>
+      val mhz  = (sys.clkFreq.toBigDecimal / 1000000).toInt
+      val baud = jop.config.ConsoleRate.of(uart)
+      // The rate the hardware actually transmits, from the generator the RTL
+      // uses (UartBaudTick: fractional, so most rates are exact).
+      val eff  = jop.io.UartBaudTick.actualRate(sys.clkFreq, baud, 5)
+        .setScale(0, BigDecimal.RoundingMode.HALF_UP).toInt
+      if (eff == baud) f"  Baud check:  $baud exact at $mhz MHz%n"
+      else
+        f"  *** BAUD WARNING: $baud is NOT achievable at $mhz MHz -- the board will%n" +
+        f"  *** transmit at $eff. The baud generator is FRACTIONAL (UartBaudTick),%n" +
+        f"  *** so most rates are reachable from any clock; this one is not.%n" +
+        f"  *** Download with: python3 fpga/scripts/download.py -e <app>.jop <tty> $eff%n"
+    }
 
   /** Whether the bitstream CONTAINS the program: main memory is BRAM preloaded
     * at elaboration. A serial-boot design fills it at run time instead.
