@@ -90,6 +90,31 @@ trait DeviceType {
   override def toString: String = key
 }
 
+/**
+ * A device type whose registers are described with RegIf (status item 220, step
+ * 3.3). Every build gets its Java driver, com.jopdesign.hw.<device>, and its
+ * constants in Const.java, written from that description: IO_, HAS_ and INT_
+ * with the device's name in capitals, and its registers and fields.
+ */
+trait RegIfDeviceType extends DeviceType {
+  /** The device's name in Java: its driver's class, and its constants in capitals. */
+  def device: String
+  /** The device, which needs only its parameters. */
+  def component(p: Map[String, Any]): Component with RegIfDevice
+  final def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext): Component with HasBusIo = component(p)
+
+  private val maps = scala.collection.concurrent.TrieMap[Map[String, Any], RegIfMap]()
+
+  /** Its registers with the parameters `p`, read off the component. */
+  final def registerMap(p: Map[String, Any]): RegIfMap = maps.getOrElseUpdate(p, {
+    check(p)
+    val m = RegIfMap.of(device)(component(p))
+    require(m.words == 1 << addrBits,
+      s"$key: its window is ${1 << addrBits} words (addrBits $addrBits), its component's registers have ${m.words}")
+    m
+  })
+}
+
 object DeviceType {
   import DeviceParam.{Between, Flag, Number, OneOf, PowerOfTwo}
 
@@ -265,16 +290,16 @@ object DeviceType {
 
   /** General-purpose pins, described with RegIf (status item 220, step 3.3).
     * It asks its board device for IO0 .. IO<width-1>. */
-  case object Gpio extends DeviceType {
+  case object Gpio extends RegIfDeviceType {
     val key = "gpio"
+    val device = "Gpio"
     val addrBits: Int = jop.io.Gpio.ADDR_BITS
     val interruptCount = 1
     override val parameters = Seq(
       Number("width", Between(1, 32), Some(8), "the number of pins"))
     override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.gpio(p)
     override def topWiring: Option[DeviceTopWiring] = Some(GpioTopWiring)
-    def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
-      jop.io.Gpio(width = int(p, "width"))
+    def component(p: Map[String, Any]) = jop.io.Gpio(width = int(p, "width"))
   }
 }
 

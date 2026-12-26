@@ -66,6 +66,18 @@ object DeviceTypes {
     n.max(2) // Sys requires at least 2
   }
 
+  /** Each device's first interrupt number (status item 220, step 3.3.3): what a
+    * handler is added for in Java, and where JopCore wires the device's
+    * request. Number 0 is the timer's; the devices follow in the map's own
+    * order, each taking as many as its type has. One function, so that the
+    * wiring and Const.java's INT_ constants cannot differ. A map of more than
+    * four devices iterates in hash order, which nobody would guess. */
+  def interruptNumbers(devices: Map[String, DeviceInstance]): Map[String, Int] = {
+    val inOrder = devices.toSeq
+    val firsts = inOrder.scanLeft(1) { case (n, (_, inst)) => n + inst.deviceType.interruptCount }
+    inOrder.map(_._1).zip(firsts).toMap
+  }
+
   /** Descriptors for address allocation only (no clock domains, dummy factories).
    *  Used by ConstGenerator to compute I/O addresses without hardware context. */
   def toDescriptorsForAllocation(

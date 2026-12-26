@@ -470,6 +470,27 @@ if [ -n "$const_rule" ]; then
     fi
   done
   echo "  Const.java depends on the presets that are data files, and on what reads them"
+  # A REGIF DEVICE'S OWN SOURCE (status item 220, step 3.3.3): its registers are
+  # described there, and Const.java, its Java driver and the SVD are written
+  # from that description. So the RTL source is an input here, with what reads
+  # the description and what writes from it. The devices are found, not listed.
+  # PROVED RED 2026-12-25 on java/Makefile without them: "Const.java does not
+  # depend on jop/io/Gpio.scala".
+  devices=$(command grep -rlE 'with RegIfDevice( |$|\{)' --include='*.scala' spinalhdl/src/main/scala | sed 's|.*/scala/||' | sort)
+  if [ -z "$devices" ]; then
+    echo "  FAIL no RegIf device found under spinalhdl/src/main/scala: the scan is blind"
+    exit 1
+  fi
+  for f in $devices jop/io/RegIfMap.scala jop/io/JopIoBusInterface.scala jop/io/DeviceRegisters.scala \
+           jop/config/DeviceRegistry.scala jop/generate/JavaDriver.scala jop/generate/SvdGenerator.scala; do
+    if ! grep -qF "$f" <<<"$const_rule"; then
+      echo "  FAIL Const.java does not depend on $f"
+      echo "       a device's registers, or what writes its driver and constants from"
+      echo "       them: without it a moved register leaves Java addressing the old one"
+      exit 1
+    fi
+  done
+  echo "  Const.java depends on the register descriptions its drivers are written from"
   # A NAMED UNIT GETS ITS OWN JAVA TREE (status item 174, step 4): its image
   # carries its MAC, so two units of one preset must not share one. With
   # JOP_INSTANCE set, Const.java must be written under java/<instance>/ and

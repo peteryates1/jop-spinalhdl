@@ -378,14 +378,16 @@ case class JopCore(
   // response arrives, while the transaction is still finishing.
   sys.io.coreStopped := pipeline.io.waitHeld && memCtrl.io.debug.idle && !pipeline.io.hwBusy && !extBusy
 
-  // Interrupts: auto-wired from all device descriptors
+  // Interrupts: each device's from its first number up (DeviceTypes.
+  // interruptNumbers, which Const.java's INT_ constants come from). ioInt(0) is
+  // number 1: number 0 is the timer's, inside Sys.
   sys.io.ioInt := 0
-  var intIdx = 0
+  private val interruptNumbers = DeviceTypes.interruptNumbers(config.effectiveDevices)
   allocatedDevices.foreach { ad =>
-    ioDevices(ad.descriptor.name).busInterrupts.foreach { irq =>
-      sys.io.ioInt(intIdx) := irq
-      intIdx += 1
-    }
+    val irqs = ioDevices(ad.descriptor.name).busInterrupts
+    require(irqs.size == ad.descriptor.interruptCount,
+      s"device '${ad.descriptor.name}' has ${irqs.size} interrupts, its type says ${ad.descriptor.interruptCount}")
+    irqs.zipWithIndex.foreach { case (irq, i) => sys.io.ioInt(interruptNumbers(ad.descriptor.name) - 1 + i) := irq }
   }
 
   // ---------- Card table (generational GC card-marking barrier, Stage 1) ----------

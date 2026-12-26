@@ -878,3 +878,53 @@ Two survived, and their tests were made stronger:
 | `IN` from the output register | 1 (0 before) |
 | a clear beats a change in its cycle | 1 (0 before) |
 | one pin's input lost | 1 |
+
+### 3.3.3 — the Java and SVD generators (2026-12-25)
+
+A RegIf device's registers are described once, in its RTL. `RegIfMap` reads
+the description off the elaborated component as plain data, and three things
+are written from it:
+- **The Java driver,** `com.jopdesign.hw.<device>`, a HardwareObject beside
+  `Const.java` in the build's generated sources. A HardwareObject's field
+  index is its register's address, so a word with no register is held by a
+  private field.
+- **Its constants in `Const.java`:** `IO_`, `HAS_` and `INT_`, each
+  register's address, and each field's shift and mask (a `Bool` field is a
+  mask alone, as the hand-written maps have it).
+- **An SVD file,** `gen/jop.svd`, for a build that has such a device: the
+  form debuggers and register viewers read. JOP's file counts addresses in
+  words (`addressUnitBits` 32); the generator also writes bytes, for step
+  3.6's RISC-V.
+
+`RegIfDeviceType` is what a type states to get them; one from another package
+gets the same with no edit here. Every build carries every built-in device's
+driver and constants, as with item 211's maps, so an application compiles for
+any preset. A device the build lacks is at `IO_ABSENT`.
+
+**Three faults found on the way:**
+- **Nothing told Java a device's interrupt number.** `JopCore` counted them
+  off while iterating a Scala `Map`, which is in hash order past four
+  devices. `DeviceTypes.interruptNumbers` is now the one numbering, used by
+  the wiring and by `INT_`. `JopCore` also checks that a device has as many
+  interrupts as its type says.
+- **Two constants of one name were possible.** A device's name makes
+  `IO_<name>`, and a test's SD controller named `card` made `IO_CARD_DATA`,
+  the card table's own. Such a file is now refused, naming the constant. No
+  preset had one.
+- **`Const.java` did not depend on `DeviceRegisters.scala`,** item 211's
+  maps. It does now, with every RegIf device's source.
+  `check-generated-deps.sh` finds the devices itself, and was red on
+  `jop/io/Gpio.scala` first.
+
+**Checked:**
+- `RegIfGeneratorsTest`, 19 tests, over the GPIO and a device with what the
+  GPIO lacks: a gap, a full word, single bits, two FIFOs. Eight breaks were
+  each caught.
+- The SVD against ARM's own schema (CMSIS-SVD.xsd, fetched for the check and
+  not kept): `ep4cgx150Gpio`'s, the odd device's, and one with a register of
+  each of RegIf's 33 access types. All valid; a file with a stray element was
+  refused.
+- **Held identical** against the capture before step 3.1: the normalised RTL
+  of all 63 tops. Each `Const.java` gains the GPIO's 21 lines and loses
+  none; the other generated files are unchanged.
+- 846 tests in `jop.config`, `jop.io` and `thirdparty`.

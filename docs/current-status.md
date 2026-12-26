@@ -425,7 +425,11 @@ RISC-V repository at its turn.
   - **3.3.2 done (2026-12-25): the GPIO,** `jop.io.Gpio`, and the preset
     `ep4cgx150Gpio`, which puts one on the DB_FPGA V4's seven-segment
     display. Each pin has its own direction and reads back through its pad.
-  - **Next:** 3.3.3, the Java and SVD generators.
+  - **3.3.3 done (2026-12-25): the generators.** The GPIO's Java driver, its
+    constants and an SVD file come from its register description, and so
+    would any RegIf device's. A device's interrupt number now reaches Java
+    (`INT_GPIO`).
+  - **Next:** 3.3.4, the JopSim model, the differential and a board run.
 
 **[Full journal →](status/item-220.md)**
 

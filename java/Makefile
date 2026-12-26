@@ -58,6 +58,11 @@ generate-const: $(CONST_JAVA)
 # presets/<assembly>/<name>.toml decides Const.java as JopConfig.scala does, through
 # ConfigToml and PresetFiles, and PresetSwitches varies it.
 #
+# A RegIf device's own RTL source too (status item 220, step 3.3.3): its
+# registers are described there, and its constants, its Java driver
+# (gen/com/jopdesign/hw/) and the SVD are written from that description.
+# check-generated-deps.sh finds every such device and holds this list to it.
+#
 # Same defect as fpga/quartus.mk's .sdc, one directory over: a generated
 # artefact whose prerequisites omit an input that determines its content.
 $(CONST_JAVA): \
@@ -72,6 +77,13 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/ConfigToml.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/PresetFiles.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/PresetSwitches.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/DeviceRegistry.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/DeviceRegisters.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/JopIoBusInterface.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/RegIfMap.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Gpio.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/JavaDriver.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/SvdGenerator.scala \
                $(wildcard $(PROJECT_ROOT)/presets/*/*.toml) \
                $(wildcard $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup/*.scala) \
                $(wildcard $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)/units.toml)

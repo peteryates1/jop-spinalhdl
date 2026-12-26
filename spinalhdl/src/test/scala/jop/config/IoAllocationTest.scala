@@ -79,14 +79,14 @@ class IoAllocationTest extends AnyFunSuite {
 
   test("Const.java finds a device by its type, whatever it is named") {
     val cfg = withDevices(Presets("ep4cgx150Serial"),
-      Map(uart, "vga" -> DeviceInstance(DeviceType.VgaDma), "card" -> DeviceInstance(DeviceType.SdSpi)))
+      Map(uart, "vga" -> DeviceInstance(DeviceType.VgaDma), "sdcard" -> DeviceInstance(DeviceType.SdSpi)))
     val c = ConstValues(ConstGenerator.generate(cfg))
     val placed = IoAddressAllocator.allocate(jop.io.DeviceTypes.toDescriptorsForAllocation(
       cfg.system.effectiveDevices, Some("uart"))).map(ad => ad.descriptor.name -> ad.baseAddr).toMap
     assert(ioByte(c("IO_VGA_DMA")) == placed("vga"),
       f"IO_VGA_DMA is 0x${ioByte(c("IO_VGA_DMA"))}%02X; the VGA DMA device named 'vga' is at 0x${placed("vga")}%02X")
-    assert(ioByte(c("IO_SD_SPI")) == placed("card"),
-      f"IO_SD_SPI is 0x${ioByte(c("IO_SD_SPI"))}%02X; the SD SPI device named 'card' is at 0x${placed("card")}%02X")
+    assert(ioByte(c("IO_SD_SPI")) == placed("sdcard"),
+      f"IO_SD_SPI is 0x${ioByte(c("IO_SD_SPI"))}%02X; the SD SPI device named 'card' is at 0x${placed("sdcard")}%02X")
   }
 
   test("every driver checks that its device is present before it touches it") {

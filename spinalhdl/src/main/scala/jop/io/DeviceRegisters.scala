@@ -13,7 +13,8 @@ package jop.io
  * registers (10, 11) the RTL never had since March 2026. Now the RTL decodes
  * by these names, `ConstGenerator` writes them into Const.java for the drivers,
  * and `DeviceRegisterMapTest` holds each driver's fields to `registers`.
- * The Sys registers are `JopIoSpace.SysRd`/`SysWr` (item 192); SdNative's
+ * A device described with RegIf has its map from there instead (RegIfMap, item
+ * 220). The Sys registers are `JopIoSpace.SysRd`/`SysWr` (item 192); SdNative's
  * status bits are checked by `SdNativeTest`.
  */
 
@@ -27,7 +28,7 @@ case class RegField(lo: Int, width: Int) {
 /** One register: its address and the driver's field for it. */
 case class IoReg(addr: Int, javaField: String)
 
-sealed trait RegisterMap {
+trait RegisterMap {
   /** Const.java names start with this, e.g. "ETH_". */
   def prefix: String
   /** The driver under java/runtime/src/jop/com/jopdesign/hw/, if any. */
@@ -43,7 +44,8 @@ sealed trait RegisterMap {
   /** Anything else Const.java carries for this device. */
   def extra: Seq[(String, Int)] = Nil
 
-  /** (name, value) for Const.java. */
+  /** (name, value) for Const.java. A value fills at most 32 bits, and Const.java
+    * writes it as a Java int. */
   def javaConstants: Seq[(String, Long)] =
     regNames.map { case (n, a) => (s"${prefix}REG_$n", a.toLong) } ++
     bits.map { case (n, b) => (prefix + n, 1L << b) } ++

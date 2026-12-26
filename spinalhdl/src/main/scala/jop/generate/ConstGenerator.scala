@@ -8,7 +8,7 @@ package jop.generate
 import jop.config._
 import jop.memory.{ClassLayout, ExcCode, HandleLayout, JopIoSpace}
 import jop.memory.JopIoSpace.{SysRd, SysWr}
-import jop.io.{AllocatedDevice, DeviceRegisters, DeviceTypes, EthRegs}
+import jop.io.{AllocatedDevice, DeviceRegisters, DeviceTypes, EthRegs, RegIfMap}
 
 /**
  * Generates Const.java from JopConfig.
@@ -67,6 +67,43 @@ object ConstGenerator {
        |method.max.args=31
        |mem.tm.magic=$memTmMagic
        |""".stripMargin
+  }
+
+  /** The RegIf device types a build's Java carries (status item 220, step
+    * 3.3.3), each with its registers: the built-in ones, and any other its
+    * design has. A type the build lacks is described with its default
+    * parameters, so an application that uses its driver compiles for every
+    * build. */
+  private def regIfDevices(config: JopConfig): Seq[(RegIfDeviceType, RegIfMap)] = {
+    val placed = config.systems.flatMap(_.effectiveDevices.values)
+    val types = (DeviceRegistry.builtin.types ++ placed.map(_.deviceType)).distinct
+      .collect { case t: RegIfDeviceType => t }
+    types.map(t => t -> t.registerMap(placed.find(_.deviceType == t).fold(Map.empty[String, Any])(_.params)))
+  }
+
+  /** The devices whose Java drivers go beside Const.java. */
+  def drivers(config: JopConfig): Seq[RegIfMap] = regIfDevices(config).map(_._2)
+
+  /** The interrupt number of the build's one device of type `dt`, if it has
+    * one. Its cores must agree: Const.java has one constant. */
+  private def interruptNumber(config: JopConfig, dt: DeviceType): Option[Int] = {
+    val numbers = for {
+      core <- config.systems.flatMap(_.coreConfigs)
+      name <- DeviceTypes.nameOf(core.effectiveDevices, dt)
+    } yield DeviceTypes.interruptNumbers(core.effectiveDevices)(name)
+    require(numbers.distinct.size <= 1,
+      s"$dt has a different interrupt number in different cores: ${numbers.mkString(", ")}")
+    numbers.headOption.filter(_ => dt.interruptCount > 0)
+  }
+
+  /** The build's RegIf devices as an SVD file; None if it has none. */
+  def svd(config: JopConfig, name: String): Option[String] = {
+    val present = regIfDevices(config).filter { case (t, _) => config.systems.exists(_.hasDevice(t)) }
+    if (present.isEmpty) None
+    else Some(SvdGenerator.generate(name, s"JOP: the RegIf devices of $name, at their word addresses", present.map { case (t, m) =>
+      val base = config.ioAddressMap(DeviceTypes.nameOf(config.systems.flatMap(_.effectiveDevices).toMap, t).get)
+      SvdGenerator.Peripheral(m, BigInt(0xFFFFFF00L) + base, interruptNumber(config, t))
+    }, addressUnitBits = 32))
   }
 
   /** Convert 8-bit I/O address to Java I/O offset from IO_BASE */
@@ -552,7 +589,19 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
         |""".stripMargin)
     for (m <- DeviceRegisters.all) {
       sb.append(s"\n\t// ${m.prefix.stripSuffix("_")}: java/runtime/.../hw/${m.driver}\n")
-      for ((n, v) <- m.javaConstants) sb.append(s"\tpublic static final int $n = $v;\n")
+      for ((n, v) <- m.javaConstants) sb.append(s"\tpublic static final int $n = ${v.toInt};\n")
+    }
+
+    // The RegIf devices: their address, whether this build has one, its
+    // interrupt number, and the map their registers' description gives
+    // (status item 220, step 3.3.3).
+    for ((t, m) <- regIfDevices(config)) {
+      sb.append(s"\n\t// ${m.constantName}: com.jopdesign.hw.${m.device}, generated beside this file\n")
+      sb.append(s"\tpublic static final int IO_${m.constantName} = ${devAddr(t)};\n")
+      sb.append(s"\tpublic static final boolean HAS_${m.constantName} = ${supersetDevices.values.exists(_.deviceType == t)};\n")
+      sb.append(s"\t/** its interrupt's number, for addInterruptHandler; -1 = none in this build */\n")
+      sb.append(s"\tpublic static final int INT_${m.constantName} = ${interruptNumber(config, t).getOrElse(-1)};\n")
+      for ((n, v) <- m.javaConstants) sb.append(s"\tpublic static final int $n = ${v.toInt};\n")
     }
 
     // Per-device register constants for all devices with registerNames
@@ -645,7 +694,13 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |}
          |""".stripMargin)
 
-    sb.toString
+    // Some names come from the design (IO_<device name>, a RegIf type's own),
+    // so two can meet. Java would refuse the file; say which here.
+    val source = sb.toString
+    val names = """public static final \w+ (\w+) =""".r.findAllMatchIn(source).map(_.group(1)).toSeq
+    val twice = names.diff(names.distinct).distinct
+    require(twice.isEmpty, s"Const.java would define ${twice.mkString(", ")} twice: a device's name makes a constant that is taken")
+    source
   }
 }
 
@@ -706,6 +761,21 @@ object ConstGeneratorMain extends App {
     pw.print(ConstGenerator.linkerProperties(config))
     pw.close()
     println(s"Wrote $propsPath")
+
+    // The RegIf devices' drivers, and their SVD if this build has any.
+    def write(to: String, text: String): Unit = {
+      new java.io.File(to).getParentFile.mkdirs()
+      val out = new java.io.PrintWriter(to)
+      out.print(text)
+      out.close()
+      println(s"Wrote $to")
+    }
+    for (m <- ConstGenerator.drivers(config)) write(s"$javaDir/gen/${JavaDriver.path(m)}", JavaDriver.generate(m))
+    val svdFile = s"$javaDir/gen/jop.svd"
+    ConstGenerator.svd(config, preset) match {
+      case Some(text) => write(svdFile, text)
+      case None => new java.io.File(svdFile).delete()
+    }
   } else {
     println(source)
   }

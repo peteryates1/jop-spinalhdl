@@ -34,7 +34,7 @@ class OutsideDeviceTypeTest extends AnyFunSuite {
     base.copy(
       assembly = base.assembly.copy(boards = base.assembly.boards :+ rig),
       systems = Seq(base.system.copy(devices = base.system.devices +
-        ("gpio" -> DeviceInstance(GpioOutType, params = Map("width" -> 4), devicePart = Some("GPIO_OUT4"))))))
+        ("leds" -> DeviceInstance(GpioOutType, params = Map("width" -> 4), devicePart = Some("GPIO_OUT4"))))))
   }
 
   test("a registry takes it beside the built-in types, by its key") {
@@ -58,9 +58,9 @@ class OutsideDeviceTypeTest extends AnyFunSuite {
 
   test("it gets an I/O address and its register constant") {
     val const = ConstGenerator.generate(config, NetIdentity.shared)
-    assert(config.ioAddressMap.contains("gpio"))
-    assert(const.contains("public static final int IO_GPIO = IO_BASE + "), const)
-    assert(const.contains("public static final int IO_GPIO_DATA = IO_GPIO;"), const)
+    assert(config.ioAddressMap.contains("leds"))
+    assert(const.contains("public static final int IO_LEDS = IO_BASE + "), const)
+    assert(const.contains("public static final int IO_LEDS_DATA = IO_LEDS;"), const)
   }
 
   test("JopTop makes its port and drives it from the device") {
