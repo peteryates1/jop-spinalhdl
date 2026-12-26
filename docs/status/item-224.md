@@ -232,6 +232,32 @@ EP4CGX150 with the inliner on and off.
 
 **What it costs:** `HelloWorld` was 51 KB on the morning of 2026-12-26 and is 63 KB. The
 number printer is 5 KB of that, `Class` and its strings 6. The linker leaves out a class
-that nothing uses, but keeps every method of one that something does. **So 5.4, the
-library, starts there:** leaving out the methods nothing calls. The linker's sources have
-a finder for them from jcopter (`UsedCodeFinder`), which nothing runs.
+that nothing uses, but keeps every method of one that something does.
+
+### Left in 5.2: `Math` (found 2026-12-26)
+
+Repeating the survey, 36 of the 56 programs now print the same, from 23. What is left is
+library that is not there, the order of static initialisers, which is by design, and one
+more wrong answer, which printing in seven digits had hidden:
+
+| | Java | JOP |
+|---|---|---|
+| `Math.sqrt(1e300)` | 1.0E150 | 9.5367431640625E293 |
+| `Math.sin(100.0)` | -0.5063656411097588 | 4.166508141574159 |
+| `Math.sin(1.0)` | 0.8414709848078965 | 0.8414710097001764 |
+| `Math.floor(-1.5)` | -2.0 | -1 |
+
+`sqrt` takes twenty steps of Newton's method from the number itself, too few for a large
+one; `sin` and `cos` are five terms of a series; `floor` is a cast. `exp`, `log`, `tan` and
+the rest are missing. There are versions for `float` that Java does not have, so
+`Math.sqrt(2)` picks the `float` one.
+
+**The answer** is `fdlibm`, which every JDK has for `StrictMath`: Java's in JDK 17 for four
+functions, C for the others, under the licence the library's other OpenJDK files have. It
+is large, and the linker keeps every method of a class it links. So first:
+
+**Leave out the methods nothing calls.** Measured with jcopter's `UsedCodeFinder`, which
+nothing runs today: of `HelloWorld`'s 897 methods, 353 are never reached, 12 KB of its 36
+KB of code. The original JOP has the pass that removes them, `UnusedCodeRemover`. The
+methods the microcode calls by position (`JVM`, `JVMHelp`) stay. 5.4, the library, needs
+it as much.
