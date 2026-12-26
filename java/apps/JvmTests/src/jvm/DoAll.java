@@ -115,6 +115,7 @@ public class DoAll {
 				// Exception semantics (items 218, 219)
 				new ExceptionHierarchyTest(),
 				new ThrowNullTest(),
+				new InterfaceMethodTest(),
 
 				// Regression tests
 				new CachePersistence(),

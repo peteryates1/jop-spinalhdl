@@ -50,7 +50,6 @@ public class JopMethodInfo extends OldMethodInfo implements Serializable {
 	CodeException[] exctab;
 	int mstack, margs, mreallocals;
 	int len, exclen;
-	int vtindex;
 
 	/**
 	 * Constructor is only used by the ClassInfo visitor

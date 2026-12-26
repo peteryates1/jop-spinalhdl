@@ -54,27 +54,28 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-20. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-21. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. First what is wrong today (calling an `Object` method on an array jumps to a wild address, `println(null)` ends the program, large doubles print garbage), then lambdas, the library, debugging and Eclipse
+2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 
 ## 2. All items — summary
 
@@ -135,6 +136,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
+- **[224](#item-224)** — Platform plan step 5: Java 8's language and library, debugging, Eclipse
 
 ### Closed
 
@@ -363,7 +365,32 @@ one item per step, opened when the step starts. Step 1,
 [item 216](#item-216) (boards as their own concern), closed 2026-12-25. Step 3,
 [item 220](#item-220) (devices and configuration as data), closed 2026-12-26.
 Step 4, [item 223](#item-223) (a platform on its own, and the newcomer path), closed
-the same day. Step 5, Java 8's language and library, Eclipse and debugging, has no item yet.
+the same day. Step 5 is [item 224](#item-224).
+
+<a id="item-224"></a>
+
+### Item 224 — Platform plan step 5: Java 8's language and library, debugging, Eclipse
+
+**Opened 2026-12-26** (owner). Its design, what works today and its journal are in
+[status/item-224.md](status/item-224.md).
+- **Goal:** Java 8 programs run on JOP as they do on a desktop, and are debugged there.
+- **Done when** the library profile's tests print the same on a desktop JDK and on
+  JopSim, and a debugging session runs in Eclipse against a board.
+- **Measured:** of 56 programs, one feature each, 23 print the same as desktop Java.
+
+| Step | What | State |
+|---|---|---|
+| 5.1 | Methods with a body in an interface | done 2026-12-26 |
+| 5.2 | What is wrong today: arrays as objects, printing, `main`'s argument, two refusals | next |
+| 5.3 | Lambdas and method references, by the linker | |
+| 5.4 | The library: collections, functional interfaces, what the survey missed | |
+| 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | |
+| 5.6 | The same against a board, over a UART | |
+| 5.7 | Eclipse without a plugin | |
+| 5.8 | jop-eclipse, in its own repository | |
+
+- **A caution for 5.6:** the debug hardware's breakpoints name a position in the method
+  cache and not a method, so they stop in whatever method is there.
 
 <a id="item-221"></a>
 

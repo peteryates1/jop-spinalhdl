@@ -314,8 +314,8 @@ the peripheral and memory layers would be shaped by JOP alone.
   predates class-file versions 51 and 52. It moved to BCEL 6 with `-target 1.6`
   images unchanged, and the runtime and apps now compile at `-target 8` with
   the host's javac ([item 213](../current-status.md#item-213), 2026-12-23).
-  Default and static interface methods already link, and four dispatch cases
-  ran correctly in JopSim; no suite test covers them yet.
+  Default and static interface methods work since 2026-12-26
+  ([item 224](../current-status.md#item-224), `InterfaceMethodTest`).
   Item 179's inliner should be built on the new reader. Pass order: translate
   lambdas, build the class hierarchy (with default methods), devirtualise,
   inline.
@@ -449,7 +449,7 @@ the Colorlight i5; `docs/getting-started.md` starts from a clone
   alone, with no FPGA tools; a newcomer's guide goes from clone to running
   program.
 
-### Step 5 -- Java 8 language and library, Eclipse, debugging
+### Step 5 -- Java 8 language and library, Eclipse, debugging ([item 224](../current-status.md#item-224))
 
 - **Goal:** lambdas and default methods in the linker; the library profile
   (collections and functional interfaces, streams later); Eclipse without a

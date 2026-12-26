@@ -29,11 +29,13 @@ import java.util.Iterator;
 
 import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
+import org.apache.bcel.classfile.ConstantInterfaceMethodref;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.CodeExceptionGen;
 import org.apache.bcel.generic.ConstantPoolGen;
+import org.apache.bcel.generic.INVOKESPECIAL;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.MethodGen;
@@ -63,20 +65,29 @@ public class FindUsedConstants extends JOPizerVisitor {
 		cpool = new ConstantPoolGen(clazz.getConstantPool());
 
 		Method[] methods = clazz.getMethods();
+		boolean changed = false;
 		
 		for(int i=0; i < methods.length; i++) {
 			if(!(methods[i].isAbstract() || methods[i].isNative())) {
-				// methods[i] = find(methods[i]);
-				find(methods[i]);
+				Method m = find(methods[i]);
+				if (m != methods[i]) {
+					getCli().getMethodInfo(m.getName()+m.getSignature()).setMethod(m);
+					methods[i] = m;
+					changed = true;
+				}
 			}
 		}
+		if (changed) clazz.setConstantPool(cpool.getFinalConstantPool());
 //		clazz.setConstantPool(cpoolNew.getConstantPool());
 //System.out.println(clazz.getConstantPool());
 		
 	}
 
 
-	private void find(Method method) {
+	/** Collects what the method uses. The method itself, or a new one if an instruction
+	 *  of it had to refer to another constant. */
+	private Method find(Method method) {
+		boolean changed = false;
 		
 		MethodGen mg  = new MethodGen(method, clazz.getClassName(), cpool);
 		InstructionList il  = mg.getInstructionList();
@@ -92,6 +103,17 @@ public class FindUsedConstants extends JOPizerVisitor {
 			CPInstruction ii = (CPInstruction)first.getInstruction();
 			int idx = ii.getIndex();
 			Constant co = cpool.getConstant(idx);
+			if (ii instanceof INVOKESPECIAL && co instanceof ConstantInterfaceMethodref) {
+				// X.super.m() calls an interface's method itself, and needs its address. An
+				// invokeinterface needs its number in the interface table, and can be of the
+				// same constant. So this gets one of its own, a Methodref that names an
+				// interface, which JopClassInfo knows by that (status item 224).
+				INVOKESPECIAL is = (INVOKESPECIAL) ii;
+				idx = cpool.addMethodref(is.getReferenceType(cpool).toString(), is.getMethodName(cpool), is.getSignature(cpool));
+				is.setIndex(idx);
+				co = cpool.getConstant(idx);
+				changed = true;
+			}
 			int len = 1;
 			switch(co.getTag()) {
 				case Const.CONSTANT_Long:
@@ -113,6 +135,7 @@ public class FindUsedConstants extends JOPizerVisitor {
 			
 		}
 		
+		Method found = changed ? mg.getMethod() : method;
 		il.dispose();
 
 		CodeExceptionGen[] et = mg.getExceptionHandlers();
@@ -122,6 +145,7 @@ public class FindUsedConstants extends JOPizerVisitor {
 				getCli().addUsedConst(cpool.lookupClass(ctype.getClassName()), 1);
 			}
 		}
+		return found;
 	}
 	
 	

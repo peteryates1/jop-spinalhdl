@@ -828,7 +828,7 @@ public final class ClassInfo extends MemberInfo {
 
     /**
      * Find a method of this class or in the superclasses of this class.
-     * If no such method is found, look in the interfaces too and return the first found method.
+     * If no such method is found, look in the interfaces too and return the most specific one's method.
      * This method therefore always returns an inherited non-abstract method if it exists, even if the method
      * is also defined in an implemented interface.
      *
@@ -854,18 +854,27 @@ public final class ClassInfo extends MemberInfo {
             cls = cls.getSuperClassInfo();
         }
 
-        // not very nice, but works: get all ancestors, look in interfaces
+        // Then the interfaces, all of them: the most specific one's method (JVMS 5.4.3.3),
+        // which for a default method decides what is called. The first one found was
+        // taken until 2026-12-26 (status item 224).
+        List<MethodInfo> found = new LinkedList<MethodInfo>();
         for (ClassInfo i : getAncestors()) {
             if (!i.isInterface()) continue;
 
             MethodInfo m = i.getMethodInfo(methodSignature);
-            if ( m != null ) {
-                // we always inherit from interfaces, no need to check
-                return m;
-            }
+            // an interface's static and private methods are not inherited
+            if ( m != null && (i.equals(this) || !(m.isStatic() || m.isPrivate())) ) found.add(m);
         }
-
-        return null;
+        MethodInfo chosen = null;
+        for (MethodInfo m : found) {
+            boolean replaced = false;
+            for (MethodInfo other : found) {
+                replaced |= other != m && other.getClassInfo().isExtensionOf(m.getClassInfo());
+            }
+            // of several that are left, at most one has a body, or javac has refused the class
+            if (!replaced && (chosen == null || chosen.isAbstract() && !m.isAbstract())) chosen = m;
+        }
+        return chosen;
     }
 
     public FieldInfo getFieldInfoInherited(String name, boolean checkAccess) {

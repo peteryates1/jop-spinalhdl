@@ -1189,12 +1189,17 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
             }
         }
 
+        // Whether a class can get the method from an interface: then a subclass can have
+        // another one without declaring any, by implementing a more specific interface
+        // (status item 224).
+        final boolean fromInterface = invokeeClass.isInterface() || method != null && method.getClassInfo().isInterface();
+
         // now, we have a virtual call on our hands ..
         ClassVisitor visitor = new ClassVisitor() {
             public boolean visitClass(ClassInfo classInfo) {
                 // Note: we also handle interface classes here, because they can contain <clinit> methods
                 MethodInfo m;
-                if (invokeeClass.isInterface() && !classInfo.isInterface()) {
+                if (fromInterface && !classInfo.isInterface()) {
                     // If we invoke an interface method, we also need to find inherited methods in implementing
                     // classes
                     m = classInfo.getMethodInfoInherited(methodSig,true);

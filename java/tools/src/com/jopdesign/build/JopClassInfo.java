@@ -254,6 +254,14 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
         return null;
     }
 
+    /** Where this class's method table has the method, or -1. */
+    private int vtIndex(String mid) {
+        for (int i = 0; i < clvt.len; ++i) {
+            if (clvt.key[i].equals(mid)) return i;
+        }
+        return -1;
+    }
+
     public JopMethodInfo getITMethodInfo(String mid) {
         for (int j = 0; j < listIT.size(); ++j) {
             IT it = (IT) listIT.get(j);
@@ -355,7 +363,6 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             methodsAddress = addr;
             for (i = 0; i < clvt.len; ++i) {
                 JopMethodInfo m = clvt.mi[i];
-                m.vtindex = i;
                 m.structAddress = addr;
                 if (clazz.getClassName().equals(JOPizer.startupClass)) {
                     if (m.methodId.equals(JOPizer.bootMethod)) {
@@ -367,6 +374,18 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         mainAddress = addr;
                     }
                 }
+                addr += ClassStructConstants.METH_STR;
+            }
+        } else if (!bodies().isEmpty()) {
+            // An interface's methods with a body: static ones, defaults, its <clinit>.
+            // Each needs a method struct of its own, because it can be called by its
+            // address. Until 2026-12-26 one had a struct only in the table of a class that
+            // implements the interface, if there was one and it had no method of that name:
+            // an interface with an array constant, implemented by nobody, stopped the
+            // machine at its <clinit> (status item 224).
+            methodsAddress = addr;
+            for (JopMethodInfo m : bodies()) {
+                m.structAddress = addr;
                 addr += ClassStructConstants.METH_STR;
             }
         }
@@ -423,6 +442,16 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     * ClassStructConstants.METH_STR;
         }
         return addr;
+    }
+
+    /** This interface's own methods that have a body, in its class file's order. */
+    private List<JopMethodInfo> bodies() {
+        List<JopMethodInfo> all = new ArrayList<JopMethodInfo>();
+        for (int i = 0; i < clvt.len; ++i) {
+            JopMethodInfo m = clvt.mi[i];
+            if (m.getCli() == this && !m.getMethod().isAbstract() && !m.getMethod().isNative()) all.add(m);
+        }
+        return all;
     }
 
     private boolean implementsInterface(String ifname) {
@@ -644,7 +673,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                     }
                     JopMethodInfo minf;
                     if (isInterface) {
-                        minf = clinf.getITMethodInfo(sigstr);
+                        // The interface table knows a method by its name alone, which is
+                        // enough for one that an object is asked for. A static one is its
+                        // interface's (status item 224).
+                        minf = clinf.getVTMethodInfo(sigstr);
+                        if (minf == null || !minf.getMethod().isStatic()) minf = clinf.getITMethodInfo(sigstr);
                     } else {
                         minf = clinf.getVTMethodInfo(sigstr);
                     }
@@ -658,7 +691,14 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         }
                         System.exit(1);
                     }
-                    if (minf.getMethod().isStatic() ||
+                    // An interface named by an ordinary Methodref is X.super.m()'s, made so by
+                    // FindUsedConstants: the default method itself (status item 224).
+                    boolean superDefault = !isInterface && clinf.clazz.isInterface();
+                    if (superDefault && minf.getMethod().isAbstract()) {
+                        throw new Error(clazz.getClassName() + " calls the abstract "
+                                + clinf.clazz.getClassName() + ".super." + sigstr);
+                    }
+                    if (superDefault || minf.getMethod().isStatic() ||
                     // <init> and privat methods are called with invokespecial
                             // which mapps in jvm.asm to invokestatic
                             minf.getMethod().isPrivate() || sigstr.charAt(0) == '<') {
@@ -675,7 +715,10 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         // needs -1 here...weird
 
                         // that's for simple virtual methods
-                        int vpos = minf.vtindex;
+                        // By the called class's own table: a default method is one record in
+                        // the tables of all the classes that inherit it, at a place of its own
+                        // in each (status item 224).
+                        int vpos = clinf.vtIndex(sigstr);
                         String comment = "virtual";
 
                         // TODO: is kind of redundant search as we've already
@@ -875,8 +918,15 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
             }
         } else {
             out.println("//");
-            out.println("//\tno method table for interfaces");
+            out.println(bodies().isEmpty() ? "//\tno method table for interfaces"
+                    : "//\t" + methodsAddress + ": " + clazz.getClassName() + " methods with a body");
             out.println("//");
+            int addr = methodsAddress;
+            for (JopMethodInfo m : bodies()) {
+                m.dumpMethodStruct(out, addr);
+                outLinkInfo.println(" -mtab "+m.getFQMethodName()+" "+addr);
+                addr += ClassStructConstants.METH_STR;
+            }
         }
 
         out.println();

@@ -30,6 +30,7 @@ import com.jopdesign.common.misc.Ternary;
 import com.jopdesign.common.type.MemberID;
 import com.jopdesign.common.type.MethodRef;
 import org.apache.bcel.generic.ConstantPoolGen;
+import org.apache.bcel.classfile.ConstantInterfaceMethodref;
 import org.apache.bcel.generic.INVOKEINTERFACE;
 import org.apache.bcel.generic.INVOKESPECIAL;
 import org.apache.bcel.generic.INVOKESTATIC;
@@ -321,7 +322,10 @@ public class InvokeSite {
             // can have <clinit> methods which are invoked by invokestatic
             return AppInfo.getSingleton().getMethodRef(memberID);
         }
-        boolean isInterface = (instr instanceof INVOKEINTERFACE);
+        // By what the instruction refers to, not by which it is: since Java 8 an
+        // invokestatic and an invokespecial can call an interface's method too, a static
+        // one and X.super.m() (status item 224).
+        boolean isInterface = cpg.getConstant(instr.getIndex()) instanceof ConstantInterfaceMethodref;
         return AppInfo.getSingleton().getMethodRef(memberID, isInterface);
     }
 
@@ -350,7 +354,8 @@ public class InvokeSite {
             return false;
         }
 
-        // do not need to check interfaces, since invokespecial must not call interface methods
+        // An interface is not looked for: X.super.m() calls the interface X's own method,
+        // which is no super invoke in this sense, and X is not found among the superclasses
         Ternary rs = cls.hasSuperClass(invokee.getClassName(), false);
 
         if (rs == Ternary.UNKNOWN) {
