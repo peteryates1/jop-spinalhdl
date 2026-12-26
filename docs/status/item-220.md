@@ -1048,3 +1048,47 @@ timing met:
 IoWindowTest's lines on the board were JopSim's.
 
 **Step 3.4 is done.** Next is 3.5, Fiber at the system level.
+
+## Steps 3.5 and 3.6 together — the RISC-V system and its Fiber layer
+
+**The owner's choice (2026-12-26):** Fiber is built with step 3.6, where it has
+a user. JopTop's composition stays as it is: device types, the allocator and
+pin requests already do for JOP what Fiber would, and Fiber's bus fabric is
+TileLink, which JOP does not use.
+
+**Survey (2026-12-26), from sources; nothing of VexiiRiscv's has been run:**
+- **Versions.** VexiiRiscv's current tree uses a SpinalHDL 644 commits ahead
+  of our 1.12.2. Its commit `219739a` (2025-05-27, MIT) is the last before
+  its sources began to move into SpinalHDL. With our own build file it
+  compiles, unmodified, against the released 1.12.2, with Scala 2.13.12 or
+  2.12.18. With our 2.13.18 one line of `FetchL1Plugin` does not, so it is a
+  subproject with its own Scala version. JOP needs no SpinalHDL upgrade.
+  Left out of that compile: its simulators, two demo plugins and its LiteX
+  top, which need its RISC-V model.
+- **The Fiber pieces are in 1.12.2:** the TileLink fabric, its APB3 bridge
+  (RegIf has an APB3 adapter), and `TilelinkToBmb`, for our SDRAM controller.
+- **The SDRAM controllers use nothing of `jop.config`, `jop.io` or
+  `jop.system`,** only `spinal.lib`. They sit in `jop.memory`, where the
+  RISC-V system may not reach.
+- **No RISC-V C compiler on this host.** Debian has `gcc-riscv64-unknown-elf`.
+
+**The plan.** First the generic layer, in this repository; the guard is
+identical RTL on all 63 designs.
+1. **The SDR SDRAM controller moves** to the generic layer, out of
+   `jop.memory`.
+2. **RegIf devices without a bus.** A device's registers are described on
+   whatever `BusIf` it is given: JOP's I/O bus, or APB3 behind TileLink. The
+   GPIO moves this way, and a UART is written this way. The register map, the
+   SVD and a C header, new, come from the same description. (RegIf's own C
+   header computes a 32-bit field's mask as `1 << 32`.)
+3. **The Fiber wrappers:** a RegIf device as a TileLink node with its address
+   and interrupt, and a board pin request made from inside the fabric.
+
+Then the new repository, beside this one:
+
+4. **The system:** VexiiRiscv, our SDR controller as its memory, the RegIf
+   UART and a GPIO for the LEDs, on the Colorlight i5. Its pins and
+   constraints come from the board binding.
+5. **The export:** `soc.h`, the linker script and the SVD, from walking the
+   fabric. A C program built from these alone runs from SDRAM. That is the
+   "done when".

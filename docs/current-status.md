@@ -438,7 +438,11 @@ RISC-V repository at its turn.
   with such a device decodes 16 address bits in every core; every other build
   decodes 8, with its RTL unchanged. IoWindowTest reads and writes the whole
   window, the same in JopSim, on the RTL and on the EP4CGX150.
-- **Next:** 3.5, Fiber at the system level.
+- **Next:** 3.5 and 3.6 together (owner, 2026-12-26): the Fiber layer is built
+  with the RISC-V system that needs it, and JopTop stays as it is. Surveyed:
+  VexiiRiscv `219739a` compiles against our SpinalHDL 1.12.2. The plan is in
+  the journal: the SDR controller and RegIf devices freed of JOP first, then
+  the new repository.
 
 **[Full journal →](status/item-220.md)**
 
