@@ -12,7 +12,8 @@ import spinal.core._
 import spinal.lib._
 import spinal.lib.bus.regif.{AccessType, ClassName}
 
-import jop.generate.{ConstGenerator, JavaDriver, SvdGenerator}
+import hw.periph.{Apb3RegisterBus, CHeader, RegisterMap, SvdGenerator}
+import jop.generate.{ConstGenerator, JavaDriver}
 import jop.io.{DeviceTypes, JopIoBus, JopIoBusInterface, RegIfDevice, RegIfMap}
 
 /**
@@ -147,10 +148,54 @@ class RegIfGeneratorsTest extends AnyFunSuite {
     assert(numbers("gpio") < c("NUM_INTERRUPTS").toInt)
   }
 
+  // ---- the C header (step 3.6): the same description, for a C program ----
+
+  private lazy val uart = RegisterMap.of("Uart")(new hw.periph.Uart(Apb3RegisterBus, 16, 42))
+
+  /** Compiles `body` after the headers of `maps`; what the compiler says, "" if nothing. */
+  private def compileC(maps: Seq[RegisterMap], body: String): String = {
+    val dir = java.nio.file.Files.createTempDirectory("cheader")
+    for (m <- maps) java.nio.file.Files.write(dir.resolve(s"${m.device}.h"), CHeader.generate(m).getBytes("UTF-8"))
+    val src = maps.map(m => s"#include \"${m.device}.h\"").mkString("", "\n", "\n#include <stddef.h>\n") + body
+    java.nio.file.Files.write(dir.resolve("t.c"), src.getBytes("UTF-8"))
+    val said = new StringBuilder
+    val rc = scala.sys.process.Process(Seq("gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", "t.c"), dir.toFile)
+      .!(scala.sys.process.ProcessLogger(l => said.append(l).append('\n')))
+    Option(dir.toFile.listFiles).toSeq.flatten.foreach(_.delete()); dir.toFile.delete()
+    if (rc == 0) said.toString else s"rc=$rc\n$said"
+  }
+
+  test("the C header lays each register at its byte offset, and the window is the struct's size") {
+    val maps = Seq(gpio.description, odd.description, uart)
+    val asserts = for (m <- maps; t = s"${m.device.toLowerCase}_regs_t"; line <-
+      m.regs.map(r => s"_Static_assert(offsetof($t, ${CHeader.member(r.name)}) == ${4 * r.word}, \"${m.device} ${r.name}\");") :+
+        s"_Static_assert(sizeof($t) == ${4 * m.words}, \"${m.device}\");") yield line
+    assert(asserts.size == 5 + 4 + 5 + 3)
+    assert(compileC(maps, asserts.mkString("\n")) == "")
+  }
+
+  test("the C header's constants: a full word's mask, the top bit, a field's shift") {
+    assert(compileC(Seq(odd.description, uart), Seq(
+      "ODD_WORD_ALL_MASK == 0xffffffffu", "ODD_FLAGS_TOP == 0x80000000u", "ODD_FLAGS_READY == 1",
+      "ODD_FLAGS_TALLY_SHIFT == 1", "ODD_FLAGS_TALLY_MASK == 15", "UART_STATUS_RX_VALID == 2",
+      "UART_DIVIDER_DIVIDER_MASK == 0xfffff").map(c => s"_Static_assert($c, \"$c\");").mkString("\n")) == "")
+  }
+
+  test("a C register's name that is a keyword is refused") {
+    val m = intercept[IllegalArgumentException](CHeader.member("DEFAULT")).getMessage
+    assert(m.contains("DEFAULT") && m.contains("C keyword"), m)
+  }
+
+  test("the UART's divider at reset is in its map") {
+    assert(uart.regs.map(r => r.name -> r.word) ==
+      Seq("TXDATA" -> 0, "RXDATA" -> 1, "STATUS" -> 2, "DIVIDER" -> 3, "INT_ENABLE" -> 4))
+    assert(uart.regs.find(_.name == "DIVIDER").get.reset == 42)
+  }
+
   // ---- the SVD ----
 
   private lazy val svd: Elem = XML.loadString(SvdGenerator.generate("test", "a test",
-    Seq(SvdGenerator.Peripheral(gpio, BigInt("FFFFFFA8", 16), Some(3)), SvdGenerator.Peripheral(odd, BigInt(0x40), None)),
+    Seq(SvdGenerator.Peripheral(gpio.description, BigInt("FFFFFFA8", 16), Some(3)), SvdGenerator.Peripheral(odd.description, BigInt(0x40), None)),
     addressUnitBits = 32))
   private def peripheral(name: String): Node = (svd \ "peripherals" \ "peripheral").find(p => (p \ "name").text == name).get
   private def register(p: String, name: String): Node =
@@ -170,7 +215,7 @@ class RegIfGeneratorsTest extends AnyFunSuite {
   test("the SVD's offsets count in its own address units") {
     assert((register("GPIO", "CHANGED") \ "addressOffset").text == "0x3")
     val bytes = XML.loadString(SvdGenerator.generate("t", "t",
-      Seq(SvdGenerator.Peripheral(gpio, BigInt(0x1000), None)), addressUnitBits = 8))
+      Seq(SvdGenerator.Peripheral(gpio.description, BigInt(0x1000), None)), addressUnitBits = 8))
     val changed = (bytes \\ "register").find(r => (r \ "name").text == "CHANGED").get
     assert((changed \ "addressOffset").text == "0xC" && (bytes \\ "addressBlock" \ "size").text == "0x20")
   }

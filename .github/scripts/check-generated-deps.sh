@@ -482,7 +482,8 @@ if [ -n "$const_rule" ]; then
     exit 1
   fi
   for f in $devices jop/io/RegIfMap.scala jop/io/JopIoBusInterface.scala jop/io/DeviceRegisters.scala \
-           jop/config/DeviceRegistry.scala jop/generate/JavaDriver.scala jop/generate/SvdGenerator.scala; do
+           jop/config/DeviceRegistry.scala jop/generate/JavaDriver.scala \
+           $(cd hardware/src/main/scala && ls hw/periph/*.scala); do
     if ! grep -qF "$f" <<<"$const_rule"; then
       echo "  FAIL Const.java does not depend on $f"
       echo "       a device's registers, or what writes its driver and constants from"

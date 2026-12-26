@@ -447,7 +447,10 @@ RISC-V repository at its turn.
     hardware project, as `hw.memory`. RTL identical on every top.
   - **Found:** the i5's SDRAM has no byte masks, so a RISC-V core's byte
     store needs a read-modify-write stage there.
-  - **Next:** part 2, RegIf devices without a bus.
+  - **Part 2 done (2026-12-26):** a RegIf peripheral takes its bus as a
+    parameter (`hw.periph`). The GPIO runs on JOP's bus, unchanged, and on
+    APB3; a new UART runs on both; a C header comes from the registers.
+  - **Next:** part 3, the Fiber wrappers.
 
 **[Full journal →](status/item-220.md)**
 

@@ -3,11 +3,9 @@
 // Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
 // (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
 
-package jop.generate
+package hw.periph
 
 import spinal.lib.bus.regif.AccessType
-
-import jop.io.{RegIfField, RegIfMap, RegIfRegister}
 
 /**
  * RegIf devices as a CMSIS-SVD file (status item 220, step 3.3.3): the register
@@ -19,7 +17,7 @@ import jop.io.{RegIfField, RegIfMap, RegIfRegister}
  */
 object SvdGenerator {
   /** A device at `base`, in the file's address units. */
-  case class Peripheral(map: RegIfMap, base: BigInt, interrupt: Option[Int])
+  case class Peripheral(map: RegisterMap, base: BigInt, interrupt: Option[Int])
 
   /** What a write and a read do, in SVD's terms. No `write`: it stores the
     * value. No `read`: it changes nothing. */
@@ -81,7 +79,7 @@ object SvdGenerator {
     require(peripherals.nonEmpty, "an SVD file has at least one peripheral")
     val unitsPerWord = 32 / addressUnitBits
     val w = new Writer
-    def field(r: RegIfRegister, f: RegIfField): Unit = w.group("field") {
+    def field(r: Register, f: RegisterField): Unit = w.group("field") {
       val s = semantics(f.access)
       w.element("name", f.name)
       if (f.doc.nonEmpty) w.element("description", f.doc)
@@ -91,7 +89,7 @@ object SvdGenerator {
       s.write.foreach(w.element("modifiedWriteValues", _))
       s.read.orElse(if (r.popped) Some("modify") else None).foreach(w.element("readAction", _))
     }
-    def register(r: RegIfRegister): Unit = w.group("register") {
+    def register(r: Register): Unit = w.group("register") {
       w.element("name", r.name)
       if (r.doc.nonEmpty) w.element("description", r.doc)
       w.element("addressOffset", hex(BigInt(r.word) * unitsPerWord))

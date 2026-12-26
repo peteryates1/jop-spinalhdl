@@ -5,6 +5,7 @@
 
 package jop.generate
 
+import hw.periph.SvdGenerator
 import jop.config._
 import jop.memory.{ClassLayout, ExcCode, HandleLayout, JopIoSpace}
 import jop.memory.JopIoSpace.{SysRd, SysWr}
@@ -102,7 +103,7 @@ object ConstGenerator {
     if (present.isEmpty) None
     else Some(SvdGenerator.generate(name, s"JOP: the RegIf devices of $name, at their word addresses", present.map { case (t, m) =>
       val base = config.ioAddressMap(DeviceTypes.nameOf(config.systems.flatMap(_.effectiveDevices).toMap, t).get)
-      SvdGenerator.Peripheral(m, (BigInt(1) << 32) + JopIoSpace.wordAddress(base), interruptNumber(config, t))
+      SvdGenerator.Peripheral(m.description, (BigInt(1) << 32) + JopIoSpace.wordAddress(base), interruptNumber(config, t))
     }, addressUnitBits = 32))
   }
 

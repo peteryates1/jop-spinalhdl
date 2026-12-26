@@ -5,45 +5,34 @@
 
 package jop.io
 
-import java.nio.file.Files
 import javax.lang.model.SourceVersion
-import spinal.core._
-import spinal.lib.bus.regif.{AccessType, RdFifoInst}
-
-/** One field: bits lo .. lo+width-1. `flag`: described as a Bool, a single bit
-  * with a name, not a number one bit wide. */
-case class RegIfField(name: String, lo: Int, width: Int, flag: Boolean, access: AccessType,
-                      reset: BigInt, doc: String)
-
-/** One register, at a word of its device's window. `popped`: a read takes an
-  * entry from a FIFO. Reserved bits have no field. */
-case class RegIfRegister(name: String, word: Int, doc: String, fields: Seq[RegIfField], popped: Boolean) {
-  /** Its value at reset; a register with no state of its own has 0. */
-  def reset: BigInt = fields.map(f => f.reset << f.lo).sum
-}
+import hw.periph.{RegisterField, RegisterMap => Description}
 
 /**
- * A device's registers as RegIf describes them, as plain data (status item
- * 220, step 3.3.3). The Java driver (jop.generate.JavaDriver), Const.java's
- * constants and the SVD are written from it, so none of them restates the map
- * the RTL decodes. It is a RegisterMap, as the hand-written ones are (item 211).
- *
- * @param device the device's class name, which its driver takes; its constants
- *               start with it in capitals
- * @param words  the size of its window
+ * A RegIf device's registers as JOP's software has them (status item 220, step
+ * 3.3.3): Const.java's constants, by the names item 211's hand-written maps
+ * use, and the Java driver's fields. The description is hw.periph.RegisterMap's.
  */
-case class RegIfMap(device: String, words: Int, regs: Seq[RegIfRegister]) extends RegisterMap {
-  def constantName: String = device.toUpperCase
+case class RegIfMap(description: Description) extends RegisterMap {
+  def device: String = description.device
+  def words: Int = description.words
+  def regs: Seq[hw.periph.Register] = description.regs
+  def constantName: String = description.constantName
   def prefix: String = constantName + "_"
   def driver: String = s"$device.java"
   def registers: Seq[IoReg] = regs.map(r => IoReg(r.word, RegIfMap.javaField(r.name)))
   def regNames: Seq[(String, Int)] = regs.map(r => r.name -> r.word)
-  private def named(flag: Boolean) = for (r <- regs; f <- r.fields if f.flag == flag) yield s"${r.name}_${f.name}" -> f
+  private def named(flag: Boolean): Seq[(String, RegisterField)] =
+    for (r <- regs; f <- r.fields if f.flag == flag) yield s"${r.name}_${f.name}" -> f
   def bits: Seq[(String, Int)] = named(flag = true).map { case (n, f) => n -> f.lo }
   def fields: Seq[(String, RegField)] = named(flag = false).map { case (n, f) => n -> RegField(f.lo, f.width) }
 }
 
 object RegIfMap {
+  /** The map of the component `make` builds (hw.periph.RegisterMap.of). */
+  def of(device: String)(make: => spinal.core.Component with RegIfDevice): RegIfMap =
+    RegIfMap(Description.of(device)(make))
+
   /** A register's field in its Java driver: INT_ENABLE is intEnable. */
   def javaField(register: String): String = {
     val parts = register.toLowerCase.split("_").filter(_.nonEmpty)
@@ -51,31 +40,5 @@ object RegIfMap {
     require(!SourceVersion.isKeyword(name), s"register $register would be the Java field '$name', a Java keyword")
     require(SourceVersion.isIdentifier(name), s"register $register gives no Java name: '$name'")
     name
-  }
-
-  /**
-   * The map of the component `make` builds. RegIf describes registers only
-   * while it elaborates them, so this elaborates that one component, alone,
-   * and reads the description off it. It is a second or so the first time and
-   * milliseconds after; the Verilog goes to a directory of its own and is
-   * deleted.
-   */
-  def of(device: String)(make: => Component with RegIfDevice): RegIfMap = {
-    val dir = Files.createTempDirectory("regif-map")
-    val quiet = new java.io.ByteArrayOutputStream
-    try {
-      val made = Console.withOut(quiet)(SpinalConfig(targetDirectory = dir.toString).generateVerilog(make)).toplevel
-      val bus = made.registers
-      RegIfMap(device, 1 << bus.bus.addrBits, bus.slices.sortBy(_.getAddr()).map { s =>
-        val fields = s.getFields().filterNot(_.accType == AccessType.NA).map { f =>
-          val flag = f.hardbit.isInstanceOf[Bool]
-          RegIfField(f.getName(), f.section.min, f.section.size, flag, f.accType, f.resetValue, f.doc)
-        }
-        RegIfRegister(s.getName(), (s.getAddr() / 4).toInt, s.getDoc(), fields, s.isInstanceOf[RdFifoInst])
-      })
-    } finally {
-      Option(dir.toFile.listFiles).toSeq.flatten.foreach(_.delete())
-      dir.toFile.delete()
-    }
   }
 }

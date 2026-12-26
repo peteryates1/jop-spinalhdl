@@ -658,21 +658,33 @@ seven-segment display. The test app is `java/apps/Small/src/test/GpioTest.java`.
 SpinalHDL's RegIf describes registers and their fields once. A JOP device
 written with it gets its decode, its Java driver, its constants in
 `Const.java` and an SVD file from that description
-([status item 220](current-status.md#item-220), step 3.3). `jop.io.Gpio` is the
+([status item 220](current-status.md#item-220), step 3.3). The GPIO is the
 example to copy.
 
-1. **The component** mixes in `RegIfDevice`. Its registers go on a
-   `JopIoBusInterface`, whose word addresses are the driver's field order:
+1. **The peripheral** is written once, for any bus, in the hardware project
+   (`hw.periph.Gpio`). It takes its bus as a parameter, and describes its
+   registers in address order on the `BusIf` that gives it:
 
    ```scala
-   case class Gpio(width: Int) extends Component with RegIfDevice {
-     val ioBus = slave(JopIoBus(3))                      // 8 words
-     val registers = JopIoBusInterface(ioBus)(ClassName("Gpio"))
+   class Gpio[P <: Bundle with IMasterSlave](bus: RegisterBus[P], pins: Int) extends Component with RegisterDevice {
+     val ioBus: P = slave(bus.port(8))                    // 8 words
+     val registers = bus.interface(ioBus, "Gpio")
      val OUT = registers.newReg("The level each driven pin has")
-     val outPins = OUT.field(Bits(width bits), AccessType.RW, "bit i is pin i's level")(SymbolName("PINS"))
+     val outPins = OUT.field(Bits(pins bits), AccessType.RW, "bit i is pin i's level")(SymbolName("PINS"))
      ...
    }
    ```
+
+   JOP's device is that peripheral on JOP's bus, with its interrupt and pins
+   named (`jop.io.Gpio`):
+
+   ```scala
+   case class Gpio(width: Int) extends hw.periph.Gpio(JopRegisterBus, width) with RegIfDevice { ... }
+   ```
+
+   On another bus it is the same peripheral with another `RegisterBus`; APB3's
+   is `Apb3RegisterBus`. `hw.periph.CHeader` writes its registers for a C
+   program.
 
 2. **The device type** extends `RegIfDeviceType`: a key for the preset files, a
    Java name, the window's `addrBits`, `interruptCount`, its parameters, its

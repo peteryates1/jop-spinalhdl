@@ -1102,6 +1102,12 @@ identical RTL on all 63 designs.
    stage on BMB, tested against a memory whose DQM is strapped as the
    module's is. A board says whether its masks are wired, and a bus that may
    write part of a word is refused there without the stage.
+   - The owner asked whether four bytes could be collected and written at
+     once. That avoids the read only when all four are written; one byte
+     alone still needs the other three from the memory. So the stage comes
+     first, being right in every case. Collecting writes comes after, if
+     measurement asks for it, and most simply as VexiiRiscv's data cache,
+     once it is checked that the cache writes only whole lines.
 
 Then the new repository, beside this one:
 
@@ -1124,3 +1130,54 @@ type.
 before step 3.1, and `ep4cgx150Gpio`'s against step 3.4's, after a cold
 compile. The hardware project's 42 tests and 939 of JOP's passed. The Atari
 800's repository, which builds on the same project, still compiles.
+
+### Part 2 — RegIf devices without a bus (2026-12-26)
+
+A peripheral takes its bus as a parameter. `hw.periph.RegisterBus` is the port
+and RegIf on it; `Apb3RegisterBus` is APB3's, and JOP's I/O bus adds its own
+from outside, `jop.io.JopRegisterBus`.
+- **The GPIO is `hw.periph.Gpio`.** `jop.io.Gpio` is that on JOP's bus. Its
+  RTL, its Java driver, its constants and its SVD are unchanged.
+- **The register map and the SVD generator moved** to `hw.periph` too. What is
+  Java's stays in `jop`: the constants' names and the driver.
+- **`CHeader`** writes a C header: a struct over the registers, each field's
+  shift and mask. A gap between registers is a reserved member.
+- **`hw.periph.Uart`,** 8N1 with a FIFO each way, for the RISC-V system. JOP's
+  console stays `jop.io.Uart`, whose registers the microcode boots through.
+
+**Three things the UART had to get right:**
+- **A read must take the byte it returns.** RegIf's APB3 samples the data in
+  the setup cycle and pops the FIFO in the next. A byte arriving between the
+  two would be taken and never seen. So a byte is offered from its second
+  cycle at the head of the FIFO.
+- **`RX_VALID` is the FIFO's own.** The first version reported what was
+  offered, which drops for a cycle after each read, and a driver draining
+  "while RX_VALID" stopped after one byte. The overrun test found it.
+- **It sends while the receive line is low.** spinal.lib's `UartCtrl`
+  discards every byte to be sent while it sees a break, as from a cable not
+  plugged in. This uses its transmitter and receiver, not that.
+
+**Tests:** `PeripheralBusTest` runs the same eight UART tests on both buses,
+against a far end that knows only the clock, and the GPIO on APB3. The
+arriving-byte test slides the read across the arrival a cycle at a time. The
+C header is checked by a C compiler: every register's offset, the struct's
+size, and the constants, for the GPIO, the UART and the device with gaps.
+
+**Proved red:**
+
+| Break | Tests failed |
+|---|---|
+| a byte offered as soon as it is there | 1: APB3's arriving byte, and not JOP's |
+| `RX_VALID` as what is offered | 4 |
+| `TX_IDLE` when the FIFO is empty | 2 |
+| no overrun flag | 2 |
+| the divider off by one | 16 |
+| bits sent in the wrong order | 6 |
+| no member for a gap in the C header | 1 |
+| a mask computed in an `Int`, as RegIf's own header does | 1 |
+
+The off-by-one divider first hung the run, a driver polling for what never
+came. Each test has a time limit now.
+
+**Held identical:** the normalised RTL of all 63 tops and of
+`ep4cgx150Gpio`. CI's unit job (42 + 1,459) and the build guards passed.

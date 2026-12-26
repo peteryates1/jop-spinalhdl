@@ -5,7 +5,8 @@
 
 package jop.generate
 
-import jop.io.{RegIfField, RegIfMap}
+import hw.periph.RegisterField
+import jop.io.RegIfMap
 import jop.memory.HandleLayout
 
 /**
@@ -18,7 +19,7 @@ import jop.memory.HandleLayout
  * in address order, and a word with no register is held by a private one.
  */
 object JavaDriver {
-  private def bitsOf(f: RegIfField): String =
+  private def bitsOf(f: RegisterField): String =
     if (f.width == 1) s"bit ${f.lo}" else s"bits ${f.lo + f.width - 1}-${f.lo}"
 
   /** The file's name, under the generated sources' com/jopdesign/hw/. */
