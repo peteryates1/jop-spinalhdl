@@ -74,6 +74,8 @@ nothing depends on ranks below a measurement that could mislead someone.
 18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
 19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
 20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design, and waits for item 220
 
 ## 2. All items — summary
 
@@ -133,6 +135,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[220](#item-220)** — Platform plan step 3: devices and configuration as data
+- **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
+- **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2, after item 220
 
 ### Closed
 
@@ -453,6 +457,46 @@ RISC-V repository at its turn.
   - **Next:** part 3, the Fiber wrappers.
 
 **[Full journal →](status/item-220.md)**
+
+<a id="item-221"></a>
+
+### Item 221 — A device that writes memory by itself is unsafe
+
+**Opened 2026-12-26** (owner, from the review of the platform plan's gaps,
+[item 220](#item-220)). A DMA device needs two things from the core that no
+device can provide:
+- **An array that stays where it is.** The collector moves arrays, and Java
+  reaches one through its handle. An address handed to a device can be stale
+  before the transfer ends, and the device then writes into whatever lives
+  there.
+- **A write the caches see.** A device's write goes to memory past the array
+  and object caches, so a core can go on reading the old value.
+
+**Today nothing breaks:** the VGA's DMA is the one such device, and it only
+reads. It takes a raw address, though, so its framebuffer must not be a Java
+array the collector may move; that is to be checked too.
+- **Ways out:** memory that never moves (`Memory.getImmortal`), a pin flag the
+  collector respects, or a copy through a fixed buffer; and invalidation by
+  the driver, or DMA writes joining the snoop bus the cores already use.
+- **Done when** a test device writes into a buffer while the collector runs and
+  the caches hold it, and every read is right, in simulation and on a board.
+- **Until then** no device type that writes memory is added.
+
+<a id="item-222"></a>
+
+### Item 222 — Upgrade SpinalHDL from 1.12.2
+
+**Opened 2026-12-26** (owner). JOP, the hardware layer and the Atari 800 build
+on SpinalHDL 1.12.2 (April 2025); 1.15.0 is out.
+- **Why:** the RISC-V system pins VexiiRiscv at the last commit that fits
+  1.12.2 ([item 220](#item-220)); its tree has moved 644 SpinalHDL commits
+  past that. Faults worked around here may be fixed there.
+- **The cost:** the generated Verilog of every design can change, so identical
+  RTL cannot guard it. It needs the simulations, the formal proofs, timing on
+  the tight builds, and the boards.
+- **When:** after item 220, so that one thing changes at a time.
+- **First step:** build with the newest release and count what differs, the
+  normalised RTL included.
 
 ### Performance
 

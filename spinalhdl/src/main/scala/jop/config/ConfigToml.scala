@@ -38,7 +38,7 @@ import jop.pipeline.JumpTableInitData
  * BY NAME, what is not plain data: the assembly (SystemAssembly.named), the
  * MIG profile, the jump table (simulation, serial, flash) and the
  * enumerations. A device is a table of its type's key (through a
- * DeviceRegistry), its board part, its mapping, and its parameters, which its
+ * DeviceRegistry), its board part, and its parameters, which its
  * type's DeviceParams read.
  *
  * TWO THINGS `==` DOES NOT SEE, and the design does:
@@ -159,7 +159,7 @@ object ConfigToml {
     "serial" -> JumpTableInitData.serial, "flash" -> JumpTableInitData.flash)
 
   /** A device's own keys, beside its parameters. */
-  private val deviceKeys = Seq("type", "part", "mapping")
+  private val deviceKeys = Seq("type", "part")
 
   /** Equal, and printing the same: what the round trip must keep. */
   private def same(a: Any, b: Any): Boolean = a == b && String.valueOf(a) == String.valueOf(b)
@@ -243,8 +243,6 @@ object ConfigToml {
           cannot(s"device type ${d.deviceType.key}: its parameter '$n' is a device's own key"))
         Table(Seq("type" -> Scalar(quote(d.deviceType.key))) ++
           d.devicePart.map(p => "part" -> Scalar(quote(p))) ++
-          (if (d.mapping.isEmpty) Nil
-           else Seq("mapping" -> Inline(d.mapping.toSeq.map { case (mk, x) => mk -> Scalar(quote(x)) }))) ++
           d.params.toSeq.map {
             case (pk, b: Boolean) => pk -> Scalar(b.toString)
             case (pk, n: Int)     => pk -> Scalar(n.toString)
@@ -410,7 +408,7 @@ object ConfigToml {
     }
   }
 
-  /** A device: its type's key, its board part, its mapping, and its
+  /** A device: its type's key, its board part, and its
     * parameters, each read as its type's DeviceParam says; DeviceInstance
     * refuses what its type does not take. */
   private def device(v: Any, path: String, reg: DeviceRegistry): DeviceInstance = v match {
@@ -425,8 +423,6 @@ object ConfigToml {
       dt.parameters.map(_.name).filter(deviceKeys.contains).foreach(n => throw new IllegalArgumentException(
         s"$path: device type ${dt.key}'s parameter '$n' is a device's own key, so a file cannot give it"))
       val part = Option(m.get(jkey("part"))).map(decode(StringK, _, sub(path, "part"), reg).asInstanceOf[String])
-      val mapping = Option(m.get(jkey("mapping"))).map(
-        decode(MapK(StringK), _, sub(path, "mapping"), reg).asInstanceOf[Map[String, String]])
       val params = keysOf(m).filterNot(deviceKeys.contains).foldLeft(Map.empty[String, Any]) { (acc, pk) =>
         val raw = m.get(jkey(pk))
         val value: Any = (dt.parameters.find(_.name == pk), raw) match {
@@ -436,7 +432,7 @@ object ConfigToml {
         }
         acc + (pk -> value)
       }
-      try DeviceInstance(dt, mapping.getOrElse(Map.empty), params, part)
+      try DeviceInstance(dt, params, part)
       catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"$path: ${e.getMessage}") }
     case other => throw new IllegalArgumentException(s"$path: a device, as a table, not ${show(other)}")
   }

@@ -312,14 +312,12 @@ object DeviceType {
  * A named device instance within a core or cluster.
  *
  * @param deviceType  I/O device type (its factory, address space, parameters, ports, wiring)
- * @param mapping     Signal → board connector pin (e.g., "txd" -> "j10.1")
  * @param params      Its type's parameters (baud rate, clock divider, etc.), checked when made
  * @param devicePart  Physical device part name on the board (e.g., "CP2102N", "RTL8211EG").
  *                    Used by PinResolver to look up pin mappings from BoardDevice.
  */
 case class DeviceInstance(
   deviceType: DeviceType,
-  mapping: Map[String, String] = Map.empty,
   params: Map[String, Any] = Map.empty,
   devicePart: Option[String] = None
 ) {

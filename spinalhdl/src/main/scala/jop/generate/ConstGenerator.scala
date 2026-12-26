@@ -247,6 +247,8 @@ object ConstGenerator {
     // Number of interrupts: timer + max numIoInt across systems
     val maxNumIoInt = config.systems.map(sys => DeviceTypes.interruptCount(sys.effectiveDevices)).max
     val numInterrupts = 1 + maxNumIoInt
+    // The number of a device's `which`-th interrupt, or -1.
+    def int(dt: DeviceType, which: Int = 0): Int = interruptNumber(config, dt).fold(-1)(_ + which)
 
     val sb = new StringBuilder
     sb.append(
@@ -703,6 +705,16 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	 * Number of available interrupts: 1 timer + I/O device interrupts.
          |	 */
          |	public static final int NUM_INTERRUPTS = $numInterrupts;
+         |	/** Each device's interrupt, for JVMHelp.addInterruptHandler; -1 = no such
+         |	 *  device in this build. A device described with RegIf has its own beside
+         |	 *  its registers, above. */
+         |	public static final int INT_UART_RX = ${int(DeviceType.Uart)};
+         |	public static final int INT_UART_TX = ${int(DeviceType.Uart, 1)};
+         |	public static final int INT_ETH = ${int(DeviceType.Ethernet)};
+         |	public static final int INT_SD_SPI = ${int(DeviceType.SdSpi)};
+         |	public static final int INT_SD = ${int(DeviceType.SdNative)};
+         |	public static final int INT_VGA_DMA = ${int(DeviceType.VgaDma)};
+         |	public static final int INT_VGA = ${int(DeviceType.VgaText)};
          |}
          |""".stripMargin)
 

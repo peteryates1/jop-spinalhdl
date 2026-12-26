@@ -150,6 +150,13 @@ class ConfigTomlTest extends AnyFunSuite {
     assert(refused(minimal + "[systems.devices.eth]\ntype = \"ethernet\"\nphyAddr = 32\n").contains("phyAddr"))
   }
 
+  // Until 2026-12-26 a device's `mapping` was read, kept and used by nothing: a
+  // preset could name pins there and get its board part's instead.
+  test("a device's pins are its board part's: `mapping` is refused") {
+    assert(refused(minimal + "[systems.devices.eth]\ntype = \"ethernet\"\nmapping = { TXD0 = \"J2:1\" }\n")
+      .contains("mapping"))
+  }
+
   test("a field with no default must be given") {
     assert(refused(minimal.replace("memory = \"sdr\"\n", "")).contains("systems[0].memory"))
   }

@@ -113,6 +113,13 @@ cold-check:
 # baud nobody chose, a board nobody meant (run_bench), and a stray code fence that inverted 2,300 lines of a document
 # without changing its source. check-layout-query-race races two build-directory
 # queries, which shared one answer file until item 215.
+# The repositories beside this one that build on hardware/ as source (the Atari
+# 800's, status item 220): do they still compile, and do their pins hold? Local
+# only -- CI has just this repository. Run it after changing hardware/.
+.PHONY: check-users
+check-users:
+	@.github/scripts/check-hardware-users.sh
+
 .PHONY: check-build
 check-build:
 	@.github/scripts/check-generated-deps.sh

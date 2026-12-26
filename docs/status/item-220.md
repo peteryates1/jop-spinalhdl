@@ -81,7 +81,16 @@ does change, DoAll runs on the boards.
    system read the same ones. What computes stays Scala: PLL builders and the
    rules of an FPGA part. The guard is the same: identical pins,
    constraints and RTL. `JopTopVerilog`'s two tests of a board's name go.
-8. **Tested combinations, declared** (items 18-20): free composition makes
+8. **A component from another repository, end to end** (added 2026-12-26,
+   owner). Three things stand in its way today:
+   - the build commands read a preset file with the built-in device types
+     alone, so a file cannot name an outside one;
+   - JopSim cannot be given the component's model;
+   - a design can hold one device of each type.
+
+   Done when a component builds, simulates and runs from its own repository,
+   and a design holds two GPIOs.
+9. **Tested combinations, declared** (items 18-20): free composition makes
    their gaps everyone's, so the set a build may choose from is stated and
    each member is checked.
 
@@ -1195,14 +1204,27 @@ review of what else is missing. Each of these was checked in the code:
 
 | Gap | Evidence | Proposed |
 |---|---|---|
-| **A component from another repository cannot be built by the ordinary commands.** | `Presets.resolve` reads a preset file with the built-in registry alone, so a file cannot name an outside device type | a step of its own, after boards as data |
-| **Nor can it bring its JopSim model,** which the component package promises | `IOSimMin` names `GpioSim` itself | the same step |
-| **One device of each type.** A second GPIO or UART is refused | `Const.java` has one address per type; and JopTop drops a second device's ports of the same name | the same step |
-| **Only RegIf devices tell Java their interrupt number.** Ethernet, SD, VGA and the UART do not | `INT_` is written for `RegIfDeviceType` alone | small; now |
-| **A device's `mapping` in a preset file is accepted and ignored** | only `ConfigToml` reads the field, to write it back; no preset has one | small; remove it now |
-| **A device that writes memory is unsafe:** the collector moves arrays, and the core's caches do not see the write | the plan says so, and no item holds it; the one DMA device today, the VGA's, only reads | an item, before the first such device |
-| **Nothing checks the other users of the hardware layer** | CI builds JOP alone; the Atari 800's repository was compiled by hand after part 1 | a local script now; CI once the RISC-V repository exists |
-| **SpinalHDL is 1.12.2; 1.15.0 is out** | VexiiRiscv's tree has moved 644 commits past 1.12.2, so the pinned commit will age | an item, after step 3: every design is re-proved |
+| **A component from another repository cannot be built by the ordinary commands.** | `Presets.resolve` reads a preset file with the built-in registry alone, so a file cannot name an outside device type | step 3.8 |
+| **Nor can it bring its JopSim model,** which the component package promises | `IOSimMin` names `GpioSim` itself | step 3.8 |
+| **One device of each type.** A second GPIO or UART is refused | `Const.java` has one address per type; and JopTop drops a second device's ports of the same name | step 3.8 |
+| **Only RegIf devices tell Java their interrupt number.** Ethernet, SD, VGA and the UART do not | `INT_` is written for `RegIfDeviceType` alone | done 2026-12-26 |
+| **A device's `mapping` in a preset file is accepted and ignored** | only `ConfigToml` reads the field, to write it back; no preset has one | removed 2026-12-26 |
+| **A device that writes memory is unsafe:** the collector moves arrays, and the core's caches do not see the write | the plan says so, and no item holds it; the one DMA device today, the VGA's, only reads | [item 221](../current-status.md#item-221) |
+| **Nothing checks the other users of the hardware layer** | CI builds JOP alone; the Atari 800's repository was compiled by hand after part 1 | `make check-users`, 2026-12-26 |
+| **SpinalHDL is 1.12.2; 1.15.0 is out** | VexiiRiscv's tree has moved 644 commits past 1.12.2, so the pinned commit will age | [item 222](../current-status.md#item-222) |
 
 Looked at and not a gap: the runtime's mixed licences, which the plan still
 lists as "to check", were settled by [item 199](../current-status.md#item-199).
+
+**The small ones, done the same day:**
+- **Every device's interrupt number is in `Const.java`:** `INT_UART_RX`,
+  `INT_UART_TX`, `INT_ETH`, `INT_SD_SPI`, `INT_SD`, `INT_VGA_DMA`,
+  `INT_VGA`; -1 where the build has none. `InterruptNumbersTest` holds each to
+  the number its device has in every core of every design. The numbers are
+  right; that a device raises its interrupt is shown for the GPIO alone.
+- **A device's `mapping` is gone,** and a preset file that has one is refused
+  by name.
+- **`make check-users`** finds the repositories beside this one that build on
+  `hardware/`, compiles each, and runs those of its tests that name the
+  hardware layer. Proved red on the Atari 800's: a renamed method fails its
+  compile, and a moved pin, which compiles, fails its binding suite.
