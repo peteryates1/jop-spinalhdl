@@ -1,10 +1,13 @@
 # Components
 
 A component is a device kept in a repository of its own. Clone or link it here, and
-the ordinary commands build it, simulate it and run it:
+the ordinary commands build it, simulate it and run it. The first is
+[jop-sha256](https://github.com/peteryates1/jop-sha256), a SHA-256 accelerator:
 
 ```bash
+git clone https://github.com/peteryates1/jop-sha256 ../jop-sha256
 ln -s ../../jop-sha256 components/sha256
+make -C asm all                     # the microcode, once in a checkout
 make -C java JOP_PRESET=ep4cgx150Sha256 tools runtime
 make -C java/apps/Small JOP_PRESET=ep4cgx150Sha256 APP_PKG=sha256 APP_NAME=Sha256Test
 make -C fpga/qmtech-ep4cgx150-sdram generate build program CFG=ep4cgx150Sha256

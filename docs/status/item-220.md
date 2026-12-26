@@ -1500,10 +1500,11 @@ application is built from it, and a board flow builds and programs its design.
   `jopsim.jar`, the RTL and the unit descriptor, and `hw_verify` refuses an application
   older than the component's Java.
 - **`examples/component`** is a complete one of four short files, a count of the ones
-  in a word. CI plugs it in and compares JopSim with the RTL, since it cannot see a
-  repository that is only on this machine.
+  in a word. CI plugs it in and compares JopSim with the RTL, so the route is tested
+  with nothing fetched from outside.
 
-**`jop-sha256`** is the real one, in a local repository: the unit on any `RegisterBus`,
+**[`jop-sha256`](https://github.com/peteryates1/jop-sha256)** is the real one, published
+the same day (the owner's choice): the unit on any `RegisterBus`,
 a Java library that falls back to software, a simulator model, two applications and a
 preset. No file of this repository names it but the guides' examples.
 

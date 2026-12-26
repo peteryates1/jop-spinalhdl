@@ -427,7 +427,7 @@ RISC-V repository at its turn.
   board's name.
 - **Step 3.8 done (2026-12-26): a component from its own repository.** Linked
   into `components/`, it is built, simulated and run by the ordinary commands.
-  `jop-sha256` (local) is the first: 20 times as fast as software on the
+  [`jop-sha256`](https://github.com/peteryates1/jop-sha256) is the first: 20 times as fast as software on the
   EP4CGX150. A design may also hold several devices of a RegIf type
   (`ep4cgx150TwoGpio`), and JopSim's device models are the design's own.
 - **Next:** 3.9, tested combinations declared, the last step.
