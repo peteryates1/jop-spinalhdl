@@ -45,8 +45,12 @@ plain=$(unpacked "build/$preset/platform.tar.gz") || fail "the platform does not
 
 # 1. No unit of this lab's in it.
 classes=$(mktemp -d)
-for j in "$plain"/lib/*.jar "$plain"/tools/jop*.jar; do unzip -qo "$j" -d "$classes" || fail "$j does not open"; done
-[ -f "$classes/com/jopdesign/sys/Const.class" ] || fail "the runtime has no Const.class: this check asserts nothing"
+# Every archive in it, each apart from the others: until 2026-12-26 this opened those
+# of lib/ and tools/ alone, and the linker's had the lab's Const.class.
+while IFS= read -r j; do
+  mkdir -p "$classes/$(basename "$j")" && unzip -qo "$j" -d "$classes/$(basename "$j")" || fail "$j does not open"
+done < <(find "$plain" -name '*.jar' -o -name '*.zip')
+[ -f "$classes/jop-runtime.jar/com/jopdesign/sys/Const.class" ] || fail "the runtime has no Const.class: this check asserts nothing"
 units=$(sed -n 's/^\[\(jop-[a-z0-9-]*\)\]$/\1/p' setup/units.toml 2>/dev/null)
 for u in $units; do
   command grep -rqF "$u" "$classes" "$plain/platform.toml" && fail "an ordinary platform names this lab's $u"

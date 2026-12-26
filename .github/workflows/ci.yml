@@ -146,6 +146,11 @@ jobs:
       - name: Run the README walk-through (steps 1-8)
         run: .github/scripts/run-readme-walkthrough.sh 1-8
 
+      # The newcomer's guide, as it stands (status item 223): the platform, and a
+      # program built and simulated in it. Not step 1, the clone, nor the i5's.
+      - name: Run the newcomer's guide (steps 2-6)
+        run: README=docs/getting-started.md .github/scripts/run-readme-walkthrough.sh 2-6
+
   check-build-guards:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

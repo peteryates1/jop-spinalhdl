@@ -181,6 +181,10 @@ jop/
 
 ## Getting Started
 
+**New to JOP? Start with [docs/getting-started.md](docs/getting-started.md):** a Java
+program of your own in the simulator, then on a Colorlight i5. What follows is for
+working on JOP itself.
+
 ### Prerequisites
 
 - **Java 11+** and **sbt** (Scala Build Tool). The same JDK compiles the JOP

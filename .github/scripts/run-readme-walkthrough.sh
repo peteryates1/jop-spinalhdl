@@ -23,6 +23,7 @@
 # live in a different job:
 #
 #   run-readme-walkthrough.sh 1-8     every push, ~13 minutes
+#   README=docs/getting-started.md run-readme-walkthrough.sh 2-6     the newcomer's
 #
 # Ranges still work, and step 8 is still separable -- but CI no longer splits
 # it. It ran as a schedule-only `readme-walkthrough-long` job until 2026-09-09,
@@ -44,13 +45,19 @@ lo="${RANGE%%-*}"; hi="${RANGE##*-}"
 
 [ -f "$README" ] || { echo "no $README here (run from the repo root)" >&2; exit 2; }
 
-# Extract the fenced block under the Getting Started heading.
-block=$(awk '
-  /^### Build and Run Simulation/ { insec=1; next }
-  insec && /^### /                { exit }
-  insec && /^```/                 { infence = !infence; next }
-  insec && infence                { print }
-' "$README")
+# Extract the fenced block under the Getting Started heading; from any other page
+# (docs/getting-started.md, status item 223), every ```bash block, whose numbered
+# steps run through the page.
+if [ "$(basename "$README")" = README.md ]; then
+  block=$(awk '
+    /^### Build and Run Simulation/ { insec=1; next }
+    insec && /^### /                { exit }
+    insec && /^```/                 { infence = !infence; next }
+    insec && infence                { print }
+  ' "$README")
+else
+  block=$(awk '/^```bash/ { infence=1; next } /^```/ { infence=0; next } infence { print }' "$README")
+fi
 
 [ -n "$block" ] || { echo "could not find the walk-through block in $README" >&2; exit 2; }
 
@@ -82,6 +89,12 @@ while IFS= read -r line; do
       # ran to its budget and exited 0 having printed nothing (item 154).
       script+="if ! { $line ; } 2>&1 | tee '$simlog'; then echo \"!!! step $step FAILED: $line\"; exit 1; fi"$'\n'
       script+="if ! grep -q 'PASS: ' '$simlog'; then echo \"!!! step $step FAILED, no PASS line: $line\"; exit 1; fi"$'\n'
+    elif [[ "$line" =~ ^(.*[^[:space:]])[[:space:]]+#\ prints\ \"(.*)\"$ ]]; then
+      # A command the page says prints something must print it. PROVED RED
+      # 2026-12-26 with 5050 changed to 5051 in docs/getting-started.md.
+      cmd="${BASH_REMATCH[1]}"; want="${BASH_REMATCH[2]}"
+      script+="if ! { $cmd ; } 2>&1 | tee '$simlog'; then echo '!!! step $step FAILED'; exit 1; fi"$'\n'
+      script+="if ! grep -qF '$want' '$simlog'; then echo '!!! step $step did not print: $want'; exit 1; fi"$'\n'
     else
       script+="if ! { $line ; }; then echo \"!!! step $step FAILED: $line\"; exit 1; fi"$'\n'
     fi

@@ -32,7 +32,6 @@ PLATFORM_FLAGS = $(subst $(LINKER_PROPS),@tools@/jop-linker.properties,$(LINKER_
 
 .PHONY: platform
 platform:
-	$(MAKE) -C tools jopizer
 	@mkdir -p $(dir $(PLATFORM_TAR))
 	@work=$$(mktemp -d) && $(MAKE) --no-print-directory platform-in PLATFORM_WORK="$$work"
 
@@ -47,7 +46,7 @@ PLATFORM_SRC = find $(1) -name '*.java' $(CONST_EXCLUDE)
 .PHONY: platform-in
 platform-in:
 	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
-	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net sim jop)
+	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net linker sim jop)
 	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
 	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
 	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
@@ -62,7 +61,13 @@ platform-in:
 	for d in $(RUNTIME_SRCS) fat32/src net/src $(PLATFORM_WORK)/gen; do cp -r $$d/. $(PLATFORM_WORK)/src/ || exit 1; done
 	jar cfM $(PLATFORM_DIR)/src.zip -C $(PLATFORM_WORK)/src .
 # The linker; the simulator, with this design's models; the command.
-	cp $(JOPIZER_JAR) $(addprefix lib/,$(LINKER_JARS)) $(PLATFORM_DIR)/tools/linker/
+# The linker is compiled here too: the one builds share holds the Const.class of
+# whichever made it, and a fresh clone has none.
+	cp $(addprefix lib/,$(LINKER_JARS)) $(PLATFORM_DIR)/tools/linker/
+	javac --release $(PLATFORM_JAVA) -encoding Latin1 -d $(PLATFORM_WORK)/classes/linker -classpath "$(call linker_classpath,lib)" \
+	  -sourcepath tools/src:$(PLATFORM_WORK)/gen:runtime/src/jop \
+	  tools/src/com/jopdesign/build/JOPizer.java tools/src/com/jopdesign/build/PreLinker.java
+	jar cf $(PLATFORM_DIR)/tools/linker/jopizer.jar -C $(PLATFORM_WORK)/classes/linker .
 	javac --release $(PLATFORM_JAVA) -encoding Latin1 -d $(PLATFORM_WORK)/classes/sim \
 	  -sourcepath tools/src:$(PLATFORM_WORK)/gen-sim:$(PLATFORM_WORK)/gen:runtime/src/jop tools/src/com/jopdesign/tools/JopSim.java
 	jar cf $(PLATFORM_DIR)/tools/jopsim.jar -C $(PLATFORM_WORK)/classes/sim .
