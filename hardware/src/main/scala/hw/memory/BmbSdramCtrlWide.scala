@@ -3,7 +3,7 @@
 // Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
 // (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
 
-package jop.memory
+package hw.memory
 
 import spinal.core._
 import spinal.lib._
@@ -42,7 +42,9 @@ import spinal.lib.memory.sdram.sdr._
  *     mask := B"1111" unconditionally. This is a property of JOP, not of this
  *     bridge, and it cannot be checked at elaboration because the mask is a
  *     runtime value. If a narrower write path is ever added to JOP, this board
- *     is the one that breaks, and it will break silently.
+ *     is the one that breaks, and it will break silently. A master that does
+ *     write bytes, a RISC-V core among them, needs a read-modify-write in front
+ *     of this on such a board (status item 220, step 3.6).
  *
  * @param bmbParameter BMB interface parameters (must be 32-bit data width)
  * @param layout       SDRAM layout (must be 32-bit data width)

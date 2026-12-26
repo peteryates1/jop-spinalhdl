@@ -14,6 +14,7 @@ import jop.memory._
 import jop.io._
 import spinal.lib.com.eth._
 import jop.JopPipeline
+import hw.memory.MemFill
 
 /**
  * JOP Core - Complete JOP Processor with BMB Memory Interface and Internal I/O

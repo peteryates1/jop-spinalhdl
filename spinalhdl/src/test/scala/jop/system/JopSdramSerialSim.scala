@@ -14,7 +14,8 @@ import spinal.core.sim._
 import spinal.lib._
 import spinal.lib.memory.sdram.sdr._
 import spinal.lib.memory.sdram.sdr.sim.SdramModel
-import jop.memory.{JopMemoryConfig, SdramDeviceInfo}
+import jop.memory.JopMemoryConfig
+import hw.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, JopSimDefaults}
 import jop.pipeline.JumpTableInitData
 

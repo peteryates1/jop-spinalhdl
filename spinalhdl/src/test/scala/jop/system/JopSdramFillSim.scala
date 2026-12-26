@@ -8,7 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.core.sim._
 import spinal.lib.memory.sdram.sdr.sim.SdramModel
-import jop.memory.SdramDeviceInfo
+import hw.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
 import jop.config.MicrocodePaths
 

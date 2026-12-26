@@ -8,7 +8,7 @@ package jop.system.memory
 import spinal.lib.bus.bmb._
 import spinal.lib.memory.sdram.SdramLayout
 import spinal.lib.memory.sdram.sdr.SdramTimings
-import jop.memory.{BmbSdramCtrl32, BmbSdramCtrlWide, SdramBridge}
+import hw.memory.{BmbSdramCtrl32, BmbSdramCtrlWide, SdramBridge}
 import jop.ddr3.{BmbCacheBridge, LruCacheCore, CacheConfig, CacheToMigAdapter, MigBlackBox}
 
 /**

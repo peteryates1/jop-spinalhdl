@@ -3,7 +3,7 @@
 // Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
 // (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
 
-package jop.memory
+package hw.memory
 
 import spinal.core._
 import spinal.lib.memory.sdram.SdramLayout

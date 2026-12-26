@@ -440,9 +440,14 @@ RISC-V repository at its turn.
   window, the same in JopSim, on the RTL and on the EP4CGX150.
 - **Next:** 3.5 and 3.6 together (owner, 2026-12-26): the Fiber layer is built
   with the RISC-V system that needs it, and JopTop stays as it is. Surveyed:
-  VexiiRiscv `219739a` compiles against our SpinalHDL 1.12.2. The plan is in
-  the journal: the SDR controller and RegIf devices freed of JOP first, then
-  the new repository.
+  VexiiRiscv `219739a` runs in a system of ours, on our SpinalHDL 1.12.2, and
+  fits the i5. The plan is in the journal: the SDR controller and RegIf devices
+  freed of JOP first, then the new repository, `riscv-spinalhdl`.
+  - **Part 1 done (2026-12-26):** the SDR SDRAM controllers are in the
+    hardware project, as `hw.memory`. RTL identical on every top.
+  - **Found:** the i5's SDRAM has no byte masks, so a RISC-V core's byte
+    store needs a read-modify-write stage there.
+  - **Next:** part 2, RegIf devices without a bus.
 
 **[Full journal →](status/item-220.md)**
 

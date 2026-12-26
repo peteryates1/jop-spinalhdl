@@ -14,8 +14,9 @@ val commonScalacOptions = Seq(
 )
 
 // THE HARDWARE LAYER (status item 173): FPGA devices and families, boards and
-// their assemblies, and the PLL builder each family supplies -- for any
-// SpinalHDL design on this hardware, not only JOP. It depends on SpinalHDL
+// their assemblies, the PLL builder each family supplies, the pin binding, and
+// the SDR SDRAM controllers (hw.memory, status item 220) -- for any SpinalHDL
+// design on this hardware, not only JOP. It depends on SpinalHDL
 // and nothing else, and JOP depends on it, so the compiler holds the
 // direction: a hardware source that names a JOP type does not compile. Until
 // 2026-11-03 these were six files of jop.config.

@@ -14,6 +14,7 @@ import org.scalatest.funsuite.AnyFunSuite
 
 import scala.collection.mutable
 import jop.utils.JopSimDefaults
+import hw.memory.{AlteraSdramAdapter, AlteraSdramConfig, SdramDeviceInfo, W9825G6JH6}
 
 /**
  * Unit tests for AlteraSdramAdapter — current-status item 35.

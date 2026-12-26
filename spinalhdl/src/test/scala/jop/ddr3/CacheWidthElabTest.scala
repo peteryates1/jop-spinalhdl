@@ -47,7 +47,7 @@ object CacheWidthElabTest extends App {
         val frontend = slave(CacheFrontend(addrWidth, dataWidth, idWidth))
         val memCmd   = master(Stream(CacheReq(addrWidth, dataWidth)))
         val memRsp   = slave(Stream(CacheRsp(dataWidth)))
-        val fill     = slave(jop.memory.MemFill(addrWidth))
+        val fill     = slave(hw.memory.MemFill(addrWidth))
         val busy     = out Bool()
       }
       cache.io.frontend <> io.frontend

@@ -12,7 +12,8 @@ import spinal.lib.com.uart._
 import spinal.lib.io.InOutWrapper
 import spinal.lib.memory.sdram.sdr._
 import hw.MemoryDevice
-import jop.memory.{BmbSdramCtrl32, JopMemoryConfig, SdramDeviceInfo}
+import jop.memory.JopMemoryConfig
+import hw.memory.{BmbSdramCtrl32, SdramDeviceInfo}
 
 /**
  * SDRAM Exerciser FPGA Top

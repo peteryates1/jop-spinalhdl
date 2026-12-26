@@ -7,7 +7,7 @@ package jop.system
 
 import jop.config._
 import jop.generate.BuildLayout
-import jop.memory.SdramDeviceInfo
+import hw.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, JopSimDefaults}
 import spinal.core._
 import spinal.core.sim._

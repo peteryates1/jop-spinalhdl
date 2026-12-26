@@ -9,6 +9,7 @@ import java.nio.file.{Files, Paths}
 import org.scalatest.funsuite.AnyFunSuite
 import spinal.core._
 import hw.MemoryDevice
+import hw.memory.{BmbSdramCtrl32, SdramDeviceInfo, W9825G6JH6}
 
 /**
  * THE ALTERA SDR BRIDGE REGISTERS A BMB COMMAND BEFORE THE SDRAM CONTROLLER --

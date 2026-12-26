@@ -7,7 +7,7 @@ package jop.ddr3
 
 import spinal.core._
 import spinal.lib._
-import jop.memory.MemFill
+import hw.memory.MemFill
 
 object LruCacheCoreState extends SpinalEnum {
   val INIT, IDLE, TAG_COMPARE, CHECK_HIT, WRITE_HIT, ISSUE_EVICT, ISSUE_REFILL, RSP_FILL,

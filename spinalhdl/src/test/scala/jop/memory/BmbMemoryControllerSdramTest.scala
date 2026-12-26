@@ -15,6 +15,7 @@ import spinal.lib.memory.sdram.sdr.sim.SdramModel
 import org.scalatest.funsuite.AnyFunSuite
 import hw.MemoryDevice
 import jop.utils.JopSimDefaults
+import hw.memory.{BmbSdramCtrl32, SdramDeviceInfo, W9825G6JH6}
 
 /**
  * Test harness: BmbMemoryController connected to BmbSdramCtrl32

@@ -53,7 +53,7 @@ object CacheDdr2EvictSim extends App {
 
     val io = new Bundle {
       val frontend = slave(CacheFrontend(ADDR_W, DATA_W))
-      val fill = slave(jop.memory.MemFill(ADDR_W - 2))
+      val fill = slave(hw.memory.MemFill(ADDR_W - 2))
 
       val local_ready       = in Bool()
       val local_rdata       = in Bits (DATA_W bits)

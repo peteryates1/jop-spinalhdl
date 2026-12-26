@@ -15,7 +15,8 @@ import spinal.lib.memory.sdram.sdr.sim.SdramModel
 import spinal.lib.memory.sdram.SdramLayout
 import jop.config._
 import hw._
-import jop.memory.{JopMemoryConfig, SdramDeviceInfo}
+import jop.memory.JopMemoryConfig
+import hw.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, JopSimDefaults}
 
 /**

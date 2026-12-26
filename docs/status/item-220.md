@@ -1056,7 +1056,11 @@ a user. JopTop's composition stays as it is: device types, the allocator and
 pin requests already do for JOP what Fiber would, and Fiber's bus fabric is
 TileLink, which JOP does not use.
 
-**Survey (2026-12-26), from sources; nothing of VexiiRiscv's has been run:**
+**The owner's choices (2026-12-26):** VexiiRiscv's generators may be run, at
+commit `219739a` only; Debian's `gcc-riscv64-unknown-elf` is the C compiler;
+the repository is `riscv-spinalhdl`, local until asked.
+
+**Survey (2026-12-26):**
 - **Versions.** VexiiRiscv's current tree uses a SpinalHDL 644 commits ahead
   of our 1.12.2. Its commit `219739a` (2025-05-27, MIT) is the last before
   its sources began to move into SpinalHDL. With our own build file it
@@ -1065,6 +1069,17 @@ TileLink, which JOP does not use.
   subproject with its own Scala version. JOP needs no SpinalHDL upgrade.
   Left out of that compile: its simulators, two demo plugins and its LiteX
   top, which need its RISC-V model.
+- **It runs in a system of our own, unmodified.** Its Fiber wrapper adds to a
+  plugin list while iterating over it, which Scala 2.13 refuses when run
+  (upstream still does it). We make the list, so ours iterates over a
+  snapshot. A CPU, RAM, CLINT and PLIC then elaborate under 2.13.12.
+- **It fits.** MicroSoc's default is about 3,300 LUT4s and 8 block RAMs in
+  yosys, of the i5's 24,000 and 56.
+- **The i5's SDRAM cannot write a byte.** The module straps all four DQM to
+  ground, so a partial write stores all four bytes. JOP writes whole words
+  and never sees it; a C program's byte store would silently spoil its three
+  neighbours. The system needs a read-modify-write in front of the
+  controller, and the board's description must say so (part 4 below).
 - **The Fiber pieces are in 1.12.2:** the TileLink fabric, its APB3 bridge
   (RegIf has an APB3 adapter), and `TilelinkToBmb`, for our SDRAM controller.
 - **The SDRAM controllers use nothing of `jop.config`, `jop.io` or
@@ -1083,12 +1098,29 @@ identical RTL on all 63 designs.
    header computes a 32-bit field's mask as `1 << 32`.)
 3. **The Fiber wrappers:** a RegIf device as a TileLink node with its address
    and interrupt, and a board pin request made from inside the fabric.
+4. **Partial writes on a board without byte masks:** a read-modify-write
+   stage on BMB, tested against a memory whose DQM is strapped as the
+   module's is. A board says whether its masks are wired, and a bus that may
+   write part of a word is refused there without the stage.
 
 Then the new repository, beside this one:
 
-4. **The system:** VexiiRiscv, our SDR controller as its memory, the RegIf
+5. **The system:** VexiiRiscv, our SDR controller as its memory, the RegIf
    UART and a GPIO for the LEDs, on the Colorlight i5. Its pins and
    constraints come from the board binding.
-5. **The export:** `soc.h`, the linker script and the SVD, from walking the
+6. **The export:** `soc.h`, the linker script and the SVD, from walking the
    fabric. A C program built from these alone runs from SDRAM. That is the
    "done when".
+
+### Part 1 — the SDRAM controllers in the generic layer (2026-12-26)
+
+The SDR SDRAM controllers, their Altera adapter, the block-fill port and the
+chips' timings are in the hardware project, as `hw.memory`: eight files out of
+`jop.memory`. They needed no change but the package line, and the 29 files
+that use them only their imports. The compiler now holds them to naming no JOP
+type.
+
+**Held identical:** the normalised RTL of all 63 tops against the capture
+before step 3.1, and `ep4cgx150Gpio`'s against step 3.4's, after a cold
+compile. The hardware project's 42 tests and 939 of JOP's passed. The Atari
+800's repository, which builds on the same project, still compiles.

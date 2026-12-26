@@ -15,6 +15,7 @@ import spinal.lib.memory.sdram.sdr.sim.SdramModel
 import org.scalatest.funsuite.AnyFunSuite
 import hw.MemoryDevice
 import jop.utils.JopSimDefaults
+import hw.memory.{BmbSdramCtrlWide, EM638325BK6H, MemFill, SdramDeviceInfo}
 
 /**
  * Test harness for BmbSdramCtrlWide with the SDRAM interface exposed.

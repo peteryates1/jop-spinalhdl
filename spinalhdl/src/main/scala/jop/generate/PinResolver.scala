@@ -138,7 +138,7 @@ object PinResolver {
           throw new IllegalArgumentException(s"${design.designName} uses SDR SDRAM, but ${assembly.name} has none"))
         val chip = hw.binding.Resource.device(assembly, md.name)
         (hw.binding.Request.bind(assembly, chip, Seq(JopPorts.sdramClock), PinKind.SdramClock).map(enrich),
-         hw.binding.Request.bind(assembly, chip, JopPorts.sdram(jop.memory.SdramDeviceInfo.layoutFor(md)).map(_._2),
+         hw.binding.Request.bind(assembly, chip, JopPorts.sdram(hw.memory.SdramDeviceInfo.layoutFor(md)).map(_._2),
            PinKind.Sdram, assembly.boards.flatMap(_.parkedPins).toMap).map(enrich))
       }
     // The LED request (JopPorts.leds) JopTop makes its `led` port from.

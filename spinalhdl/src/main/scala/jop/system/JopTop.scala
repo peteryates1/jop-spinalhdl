@@ -13,7 +13,7 @@ import spinal.lib._
 import spinal.lib.io.TriState
 import spinal.lib.memory.sdram.SdramLayout
 import spinal.lib.memory.sdram.sdr._
-import jop.memory.SdramDeviceInfo
+import hw.memory.SdramDeviceInfo
 import jop.ddr3.MigBlackBox
 import jop.system.pll.{Pll, PllResult}
 import jop.system.memory.MemoryControllerFactory

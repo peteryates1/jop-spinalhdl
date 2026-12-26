@@ -191,7 +191,7 @@ case class JopCluster(
 
     // Block-fill sideband (optional, when the backend provides a fast fill).
     // GC runs only on core 0 during STW, so core 0's fill is routed out.
-    val fill = if (baseConfig.memConfig.hasBackendFill) Some(master(jop.memory.MemFill(baseConfig.memConfig.addressWidth))) else None
+    val fill = if (baseConfig.memConfig.hasBackendFill) Some(master(hw.memory.MemFill(baseConfig.memConfig.addressWidth))) else None
 
     // Debug transport byte interface (byte-stream abstraction point).
     // FPGA top-levels connect DebugUart to this; sim harnesses connect directly.

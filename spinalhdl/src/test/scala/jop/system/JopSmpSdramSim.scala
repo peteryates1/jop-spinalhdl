@@ -13,7 +13,8 @@ import spinal.lib._
 import spinal.lib.bus.bmb._
 import spinal.lib.memory.sdram.sdr._
 import spinal.lib.memory.sdram.sdr.sim.SdramModel
-import jop.memory.{JopMemoryConfig, BmbSdramCtrl32, SdramDeviceInfo}
+import jop.memory.JopMemoryConfig
+import hw.memory.{BmbSdramCtrl32, SdramDeviceInfo}
 import jop.utils.{JopFileLoader, TestHistory, JopSimDefaults}
 import java.io.PrintWriter
 

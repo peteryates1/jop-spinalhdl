@@ -15,7 +15,8 @@ import spinal.lib._
 import spinal.lib.memory.sdram.sdr._
 import spinal.lib.memory.sdram.sdr.sim.SdramModel
 import org.scalatest.funsuite.AnyFunSuite
-import jop.memory.{JopMemoryConfig, SdramDeviceInfo}
+import jop.memory.JopMemoryConfig
+import hw.memory.SdramDeviceInfo
 import jop.utils.{JopFileLoader, JopSimDefaults}
 /**
  * Test harness for JopCoreWithSdram with SDRAM simulation model

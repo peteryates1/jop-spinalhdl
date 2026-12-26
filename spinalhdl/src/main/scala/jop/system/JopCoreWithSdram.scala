@@ -13,7 +13,7 @@ import spinal.lib.bus.bmb._
 import spinal.lib.memory.sdram._
 import spinal.lib.memory.sdram.sdr._
 import jop.io.{SyncIn, SyncOut}
-import jop.memory.{BmbSdramCtrl32, SdramDeviceInfo}
+import hw.memory.{BmbSdramCtrl32, SdramDeviceInfo}
 
 /**
  * JOP Core with SDR SDRAM Backend

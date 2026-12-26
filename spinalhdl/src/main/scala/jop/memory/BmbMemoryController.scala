@@ -8,6 +8,7 @@ package jop.memory
 import spinal.core._
 import spinal.lib._
 import spinal.lib.bus.bmb._
+import hw.memory.MemFill
 
 /**
  * Memory Controller Input from Core
