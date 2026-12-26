@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# THE TESTED CORES (status item 220, step 3.9). CI runs the JVM test suite, DoAll,
+# on each of these every night, on the RTL in simulation, with the image linked for
+# it. A build's summary says whether its core is one of them, and if not which is
+# closest and what differs. Every preset's core must be here (TestedCoresTest).
+#
+# A core is its preset's: how each bytecode is done, the DSP multiplier, the stack
+# cache, the method, object and array caches, the stack RAM, and the card table,
+# which decides the collector.
+#
+# NOT COVERED by a run here, since a board decides it: the memory and its
+# controller, the clock, more than one core, the devices, the serial and flash boot
+# microcode, and Altera's own memory blocks. hw_verify tests those on the board.
+#
+# To run one: .github/scripts/run-tested-core.sh div
+
+[[core]]
+name = "default"
+preset = "ep4cgx150Bram"
+what = "every option at its default: integer divide, floats and doubles in Java"
+
+[[core]]
+name = "default-classic-gc"
+preset = "max1000Sdram"
+what = "default, with no card table: the classic collector"
+
+[[core]]
+name = "div"
+preset = "ep4cgx150Serial"
+what = "idiv and irem in hardware: what most presets use"
+
+[[core]]
+name = "div-stack-cache"
+preset = "wukongSdram"
+what = "div, with the stack cache"
+
+[[core]]
+name = "div-no-caches"
+preset = "ep4cgx150NoCache"
+what = "div, with neither object nor array cache"
+
+[[core]]
+name = "div-fcmp"
+preset = "colorlightI5Sdram"
+what = "div, and float compares in microcode"
+
+[[core]]
+name = "div-fcmp-classic-gc"
+preset = "colorlightI5Bram"
+what = "div-fcmp, with no card table"
+
+[[core]]
+name = "int"
+preset = "ep4cgx150HwMath"
+what = "every integer bytecode in hardware, the multiply without DSP blocks"
+
+[[core]]
+name = "int-dsp"
+preset = "ep4cgx150DbFull"
+what = "every integer bytecode in hardware, the multiply in DSP blocks"
+
+[[core]]
+name = "int-dsp-stack-cache"
+preset = "wukongDdr3DspMul"
+what = "int-dsp, with the stack cache"
+
+[[core]]
+name = "float"
+preset = "ep4cgx150HwFloat"
+what = "div, and floats in hardware"
+
+[[core]]
+name = "float-stack-cache"
+preset = "wukongDdr3Fcu"
+what = "float, with the stack cache"
+
+[[core]]
+name = "long-stack-cache"
+preset = "wukongDdr3Lcu"
+what = "div and longs in hardware, with the stack cache"
+
+[[core]]
+name = "all"
+preset = "wukongFullSmp"
+what = "everything in hardware"
+
+[[core]]
+name = "all-stack-cache"
+preset = "wukongSdrAllCu"
+what = "everything in hardware, with the stack cache"
+
+[[core]]
+name = "no-double"
+preset = "wukongSmp"
+what = "everything but doubles in hardware, a 32 KB method cache"
+
+[[core]]
+name = "no-double-stack-cache"
+preset = "wukongNoDcu"
+what = "no-double, with the stack cache"
+
+[[core]]
+name = "microcode"
+preset = "ep4cgx150McFallback"
+what = "every microcode fallback that can be chosen together"

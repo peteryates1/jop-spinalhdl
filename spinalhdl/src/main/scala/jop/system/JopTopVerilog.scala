@@ -104,6 +104,9 @@ object JopTopVerilog {
       // AS BUILT (item 130): the preset's own flag is false on every board
       // that has one, so this line was missing from all 22 builds that do.
       if (jopConfig.builtCoreConfig(sys, sys.coreConfig).useStackCache) line(f"${p}Stack cache: on")
+      // Whether CI tests this core (status item 220, step 3.9), as built.
+      for (core <- sys.coreConfigs.map(jopConfig.builtCoreConfig(sys, _)).map(TestedCores.describe(_)).distinct)
+        line(s"${p}Core:        $core")
       val devList = devs.toSeq.sortBy(_._1).map { case (n, d) =>
         n + d.devicePart.map(pt => s" ($pt)").getOrElse("")
       }
