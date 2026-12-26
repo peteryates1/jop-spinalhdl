@@ -142,22 +142,31 @@ public class IOSimMin {
 	}
 
 	/** An address nothing answers, by design: below the core's own registers
-	 *  there are only the wide window's devices (GpioSim, asked first) and the
+	 *  there are only the wide window's devices (SimDevices, asked first) and the
 	 *  block of an absent one (status item 220, step 3.4). It reads 0 and a write
 	 *  is lost, as in the RTL. JopSim.MIN_IO_ADDRESS bounds it. */
 	private static boolean unanswered(int addr) {
 		return addr < Const.IO_BASE;
 	}
 
-	/** The GPIO, in a build that has one (core 0's, as every device is). */
-	private final GpioSim gpio = new GpioSim();
+	/** The models of this build's devices (core 0's, as every device is). */
+	private final SimDevice[] devices = SimDevices.make();
+
+	/** Which of them answers at addr; -1 for none. */
+	private static int deviceAt(int addr) {
+		for (int i = 0; i < SimDevices.BASE.length; ++i) {
+			if (addr >= SimDevices.BASE[i] && addr < SimDevices.BASE[i] + SimDevices.WORDS[i]) return i;
+		}
+		return -1;
+	}
 
 	public int read(int addr) {
 
 		int val;
 		int i;
 
-		if (GpioSim.at(addr)) return gpio.read(addr);
+		int dev = deviceAt(addr);
+		if (dev >= 0) return devices[dev].read(addr - SimDevices.BASE[dev]);
 		if (unanswered(addr)) return 0;
 
 		try {
@@ -242,8 +251,11 @@ public class IOSimMin {
 
 	public void write(int addr, int val) {
 
-		if (GpioSim.at(addr)) {
-			if (gpio.write(addr, val)) interrupt |= 1 << Const.INT_GPIO;
+		int dev = deviceAt(addr);
+		if (dev >= 0) {
+			if (devices[dev].write(addr - SimDevices.BASE[dev], val) && SimDevices.INT[dev] >= 0) {
+				interrupt |= 1 << SimDevices.INT[dev];
+			}
 			return;
 		}
 		if (unanswered(addr)) return;

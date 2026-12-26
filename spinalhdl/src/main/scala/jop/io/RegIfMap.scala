@@ -20,6 +20,12 @@ case class RegIfMap(description: Description) extends RegisterMap {
   def constantName: String = description.constantName
   def prefix: String = constantName + "_"
   def driver: String = s"$device.java"
+  /** The same registers under a device's own name: a second GPIO, `leds`, has
+    * LEDS_ constants (status item 220, step 3.8). */
+  def named(device: String): RegIfMap = {
+    require(device.matches("[A-Za-z][A-Za-z0-9_]*"), s"device '$device' gives no Java name")
+    RegIfMap(description.copy(device = device.capitalize))
+  }
   def registers: Seq[IoReg] = regs.map(r => IoReg(r.word, RegIfMap.javaField(r.name)))
   def regNames: Seq[(String, Int)] = regs.map(r => r.name -> r.word)
   private def named(flag: Boolean): Seq[(String, RegisterField)] =

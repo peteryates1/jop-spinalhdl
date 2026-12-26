@@ -367,6 +367,7 @@ object LitexBoardsTest {
         (0 to 2).map(i => pin(s"SEVEN_SEG_GPIO.IO${8 + i}", s"seven_seg_ctl:${2 - i}")) ++
         // Ours numbers the LEDs LED2-LED6, as the V4 document does; LiteX from 0.
         (2 to 6).map(n => pin(s"LED.led$n", s"user_led:${n - 2}")) ++
+        (0 to 4).map(i => pin(s"LED_GPIO.IO$i", s"user_led:$i")) ++
         pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
 
     Case(Board.named("qmtech-fpga-db-v5"), "qmtech_rp2040_daughterboard",

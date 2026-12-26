@@ -106,8 +106,8 @@ object PinResolver {
     // A device's records keep their request's electrical choices (drive,
     // default pull) through devicePins' PinAssignments.
     val deviceRequests: Map[String, hw.binding.PortRequest] =
-      design.devices.values.toSeq.flatMap(_.ports(assembly.fpgaFamily.manufacturer))
-        .flatMap(r => r.bits.map(_._1 -> r)).toMap
+      jop.io.DeviceTypes.portRequests(design.devices.toSeq, assembly.fpgaFamily.manufacturer)
+        .flatMap(_._2).flatMap { case (_, r) => r.bits.map(_._1 -> r) }.toMap
     def withChoices(b: PinBinding) = deviceRequests.get(b.port).fold(b)(r =>
       b.copy(drive = r.drive, defaultPull = r.defaultPull))
     // The board clock's request: the port JopTop and the standalone tops make.
@@ -147,15 +147,15 @@ object PinResolver {
   }
 
   /** Resolve device pins. Each device with a devicePart binds the ports
-   *  JopTop makes for it (DeviceType.ports, `Request.bind`; status item 216,
-   *  step 3), and a signal the board cannot give it is refused. A device type
+   *  JopTop makes for it (DeviceTypes.portRequests, `Request.bind`; status item
+   *  216, step 3), and a signal the board cannot give it is refused. A device type
    *  without top-level pins requests none. */
   def devicePins(assembly: SystemAssembly,
                  devices: Map[String, DeviceInstance]): Seq[PinAssignment] =
-    devices.values.toSeq.flatMap { inst =>
+    jop.io.DeviceTypes.portRequests(devices.toSeq, assembly.fpgaFamily.manufacturer).flatMap { case (name, named) =>
+      val requests = named.map(_._2)
       for {
-        part <- inst.devicePart.toSeq
-        requests = inst.ports(assembly.fpgaFamily.manufacturer)
+        part <- devices(name).devicePart.toSeq
         if requests.nonEmpty
         b <- hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
       } yield PinAssignment(b.ball, b.port)

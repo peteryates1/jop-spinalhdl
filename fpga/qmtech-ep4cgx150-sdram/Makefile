@@ -38,7 +38,7 @@ REV          ?= jop_sdram
 include ../quartus.mk
 
 .PHONY: all full program assert-device \
-        mc-fallback mc-fallback-program generate-mc-fallback gpio gpio-program \
+        mc-fallback mc-fallback-program generate-mc-fallback gpio gpio-program two-gpio two-gpio-program \
         smp smp-program smp-verify program-smp \
         dbfpga dbfpga-vgadma dbfpga-program generate-dbfpga generate-dbfpga-vgadma \
         sd-native sd-spi program-sd-native program-sd-spi \
@@ -82,6 +82,14 @@ gpio:
 
 gpio-program:
 	$(MAKE) program CFG=ep4cgx150Gpio REV=$(REV)
+
+# And a second GPIO on the V4's five LEDs: two devices of one type, which
+# TwoGpioTest exercises (item 220, step 3.8).
+two-gpio:
+	$(MAKE) generate build CFG=ep4cgx150TwoGpio REV=$(REV)
+
+two-gpio-program:
+	$(MAKE) program CFG=ep4cgx150TwoGpio REV=$(REV)
 
 #   make smp                 2 cores (the default)
 #   make smp CORES=4

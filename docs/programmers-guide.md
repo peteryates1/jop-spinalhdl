@@ -651,6 +651,16 @@ Native.wr(1, Const.IO_INT_ENA);
 A preset with one is `ep4cgx150Gpio`, whose 11 pins are the DB_FPGA V4's
 seven-segment display. The test app is `java/apps/Small/src/test/GpioTest.java`.
 
+**A design can have several.** `ep4cgx150TwoGpio` has a second one, `leds`, on the
+V4's five LEDs. One of them carries the type's names: the one the design calls
+`gpio`, or else the first by name. Any other carries its own: ports `leds_0` to
+`leds_4`, and `Const.IO_LEDS`, `HAS_LEDS`, `INT_LEDS` and `LEDS_OUT_PINS_MASK`.
+
+```java
+Gpio display = Gpio.getInstance();              // the first
+Gpio leds = Gpio.getInstance(Const.IO_LEDS);    // another, by its address
+```
+
 ---
 
 ## Writing a Device with RegIf
@@ -690,13 +700,17 @@ example to copy.
    Java name, the window's `addrBits`, `interruptCount`, its parameters, its
    ports and their wiring, and `component`. JOP's own go in
    `DeviceRegistry.builtin`; one from another package is used as it is.
-3. **`java/Makefile`** lists the device's source among `Const.java`'s inputs.
+3. **Its JopSim model** is a class that implements `SimDevice`: a read and a
+   write of a register, by its number. The type's `simModel` gives the Java that
+   makes one (`new GpioSim(8)`), and the build writes `SimDevices.java` from the
+   design's devices. Without one JopSim reads 0 there, and says so.
+4. **`java/Makefile`** lists the device's source among `Const.java`'s inputs.
    `check-generated-deps.sh` fails until it does.
 
 Every build then has `com.jopdesign.hw.Gpio`, `Const.IO_GPIO`, `HAS_GPIO` and
 `INT_GPIO`, and `GPIO_REG_OUT`, `GPIO_OUT_PINS_MASK` and so on. A build that has
 the device has `java/gen/jop.svd` too. The device sits in the wide I/O window,
--32768..-257, and may have up to 128 words.
+-32768..-257, and may have up to 128 words. A design may have several of a type.
 
 The bus takes a read's data in the cycle of its strobe and has no wait state,
 so a RegIf RAM or a halt is refused. A register's change made by the hardware

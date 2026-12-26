@@ -25,9 +25,25 @@ object JavaDriver {
   /** The file's name, under the generated sources' com/jopdesign/hw/. */
   def path(m: RegIfMap): String = s"com/jopdesign/hw/${m.driver}"
 
-  def generate(m: RegIfMap): String = {
+  /** A type's one driver: its registers, and the constants' names of the
+    * build's other devices of the type (status item 220, step 3.8). */
+  case class Driver(map: RegIfMap, others: Seq[String] = Nil)
+
+  def generate(m: RegIfMap): String = generate(Driver(m))
+
+  def generate(d: Driver): String = {
+    val m = d.map
     val name = m.constantName
-    val handles = "handle" +: (1 until HandleLayout.SIZE).map(i => s"handle$i")
+    val handles = "handle" +: (1 until HandleLayout.SIZE * (1 + d.others.size)).map(i => s"handle$i")
+    val instances = d.others.indices.map(i => s"\n\tprivate static ${m.device} instance${i + 1} = null;").mkString
+    val reached = d.others.zipWithIndex.map { case (o, i) =>
+      s"""		if (address == Const.IO_$o) {
+         |			if (instance${i + 1} == null)
+         |				instance${i + 1} = (${m.device}) JVMHelp.makeHWObject(new ${m.device}(), Const.IO_$o, ${i + 1}, Native.rdIntMem(Const.RAM_CP));
+         |			return instance${i + 1};
+         |		}
+         |""".stripMargin
+    }.mkString
     val byWord = m.regs.map(r => r.word -> r).toMap
     val fields = (0 to m.regs.map(_.word).max).map { w =>
       byWord.get(w) match {
@@ -44,7 +60,7 @@ object JavaDriver {
        |
        |package com.jopdesign.hw;
        |
-       |import com.jopdesign.sys.Const;
+       |import com.jopdesign.sys.Const;${if (d.others.isEmpty) "" else "\nimport com.jopdesign.sys.JVMHelp;"}
        |import com.jopdesign.sys.Native;
        |
        |/**
@@ -53,11 +69,11 @@ object JavaDriver {
        | */
        |public final class ${m.device} extends HardwareObject {
        |
-       |	// The handle make() builds: a whole handle, Const.HANDLE_SIZE words, as
-       |	// this class's FIRST static ints (status item 212).
+       |	// The handle make() builds for each device: a whole handle,
+       |	// Const.HANDLE_SIZE words, as this class's FIRST static ints (status item 212).
        |	private static int ${handles.mkString(", ")};
        |
-       |	private static ${m.device} instance = null;
+       |	private static ${m.device} instance = null;$instances
        |
        |	/** null when this build has no $name device (Const.HAS_$name): its address
        |	 *  is then IO_ABSENT, which nothing answers. */
@@ -66,6 +82,13 @@ object JavaDriver {
        |		if (instance == null)
        |			instance = (${m.device}) make(new ${m.device}(), Const.IO_$name, Native.rdIntMem(Const.RAM_CP));
        |		return instance;
+       |	}
+       |
+       |	/** The device at `address`, its Const.IO_ constant: this build's
+       |	 *  ${(name +: d.others).map("IO_" + _).mkString(", ")}. null at any other address. */
+       |	public static ${m.device} getInstance(int address) {
+       |		if (address == Const.IO_$name) return getInstance();
+       |$reached		return null;
        |	}
        |
        |	// The registers, in address order: a field's index is its address.

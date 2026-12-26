@@ -104,6 +104,9 @@ case class JopSystem(
     require(o.mhz * 1000000 == clkFreq.toBigDecimal,
       s"System '$name' is built for ${clkFreq.toBigDecimal / 1000000} MHz, " +
         s"but its PLL ${p.module} makes the system clock ${o.mhz} MHz")
+  // Two of a type whose Java is written for one were refused by Const.java
+  // alone until 2026-12-26, after the RTL was built.
+  for (cc <- coreConfigs) jop.io.DeviceTypes.checkSeveral(cc.effectiveDevices)
   perCoreConfigs.foreach(pcc =>
     require(pcc.length == cpuCnt,
       s"System '$name': perCoreConfigs length (${pcc.length}) must match cpuCnt ($cpuCnt)"))

@@ -112,7 +112,7 @@ class RegIfGeneratorsTest extends AnyFunSuite {
   test("a RegIf type of a design's own gets its constants beside the built-in ones") {
     val c = constants(ConstGenerator.generate(withDevice("odd", DeviceInstance(OddType)))).toMap
     assert(c("HAS_ODD") == "true" && c("IO_ODD") == "-264" && c("HAS_GPIO") == "false")
-    assert(ConstGenerator.drivers(withDevice("odd", DeviceInstance(OddType))).map(_.device) == Seq("Gpio", "Odd"))
+    assert(ConstGenerator.drivers(withDevice("odd", DeviceInstance(OddType))).map(_.map.device) == Seq("Gpio", "Odd"))
   }
 
   test("no constant is defined twice, in any design") {

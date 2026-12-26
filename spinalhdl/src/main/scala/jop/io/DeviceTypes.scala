@@ -6,6 +6,8 @@
 package jop.io
 
 import spinal.core._
+import hw.Manufacturer
+import hw.binding.PortRequest
 import jop.config.{DeviceInstance, DeviceType, JopCoreConfig}
 import jop.memory.JopIoSpace
 
@@ -106,14 +108,54 @@ object DeviceTypes {
     devices.keys.find(k => devices(k).deviceType == DeviceType.CfgFlash)
       .orElse(devices.keys.find(k => devices(k).deviceType == DeviceType.Uart))
 
-  /** The name a device map gives its one device of type `dt` (status item
-    * 106): code finds a device by TYPE, never by the name a preset chose.
-    * More than one of the type is refused, since a caller asking this wants
-    * the one. */
+  /** The names a device map gives its devices of type `dt`, first the one that
+    * carries the type's own names: the one the design calls by the type's key,
+    * else the first by name (status item 220, step 3.8). Its ports are
+    * `gpio_0`, its constants `IO_GPIO`; any other device's carry its own name. */
+  def allOf(devices: Map[String, DeviceInstance], dt: DeviceType): Seq[String] = {
+    val (named, others) = devices.collect { case (n, d) if d.deviceType == dt => n }.toSeq.sorted.partition(_ == dt.key)
+    named ++ others
+  }
+
+  /** The name a device map gives its device of type `dt` (status item 106):
+    * code finds a device by TYPE, never by the name a preset chose. Of several,
+    * where the type allows them, the first of `allOf`; else they are refused. */
   def nameOf(devices: Map[String, DeviceInstance], dt: DeviceType): Option[String] = {
-    val of = devices.collect { case (n, d) if d.deviceType == dt => n }.toSeq.sorted
-    require(of.size <= 1, s"more than one $dt in this device map: ${of.mkString(", ")}")
+    val of = allOf(devices, dt)
+    refuseSeveral(of, dt)
     of.headOption
+  }
+
+  private def refuseSeveral(names: Seq[String], dt: DeviceType): Unit =
+    require(names.size <= 1 || dt.several, s"more than one $dt in this device map: ${names.mkString(", ")}")
+
+  /** Refuses a device map with two of a type a core can have one of. */
+  def checkSeveral(devices: Map[String, DeviceInstance]): Unit =
+    devices.values.map(_.deviceType).toSeq.distinct.foreach(t => refuseSeveral(allOf(devices, t), t))
+
+  /**
+   * Every device's top-level ports: the device's name, and for each port what
+   * its type calls it and the request as the top has it. The top makes its
+   * ports from this and the constraints bind them, so the two agree.
+   *
+   * They differ only for a second device of a type (`allOf`): its ports begin
+   * with its own name, in place of the type's key where they have it. A port
+   * two devices ask for is refused. Until 2026-12-26 the top made it once and
+   * dropped the other, and the constraints bound it to both devices' balls.
+   */
+  def portRequests(devices: Seq[(String, DeviceInstance)], manufacturer: Manufacturer)
+      : Seq[(String, Seq[(String, PortRequest)])] = {
+    val firsts = devices.map(_._2.deviceType).distinct.flatMap(t => allOf(devices.toMap, t).headOption).toSet
+    val all = devices.map { case (name, inst) =>
+      val key = inst.deviceType.key
+      name -> inst.ports(manufacturer).map(r => r.port -> (
+        if (firsts(name)) r
+        else r.copy(port = if (r.port.startsWith(key + "_")) name + r.port.drop(key.length) else s"${name}_${r.port}")))
+    }
+    val askers = for ((name, ports) <- all; (_, r) <- ports) yield r.port -> name
+    for ((port, by) <- askers.groupBy(_._1) if by.size > 1)
+      throw new IllegalArgumentException(s"port $port is asked for by ${by.map(_._2).mkString(" and ")}")
+    all
   }
 
   /** Count DMA-capable devices in a device map */

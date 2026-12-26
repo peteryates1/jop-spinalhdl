@@ -1404,4 +1404,85 @@ is right. The MAX1000's first line named the 144-pin package.
 on two lines of a small table swapped; `BoardFilesTest`, with the file's order lost
 and with a device's unknown keys let through; `BaudCheckTest`, with one board checked.
 
-**Next:** 3.8, a component from another repository end to end.
+## Step 3.8 — a component from another repository, end to end (design, 2026-12-26)
+
+**Done when** a component builds, simulates and runs from its own repository, through
+the ordinary commands, and a design holds two GPIOs.
+
+**What is in the way today,** each checked in the code:
+
+| Gap | Where |
+|---|---|
+| a preset file can name built-in device types only | `Presets.resolve` reads it with `DeviceRegistry.builtin` |
+| the commands compile and search this repository alone | every flow runs `sbt "runMain ..."` from its root; `presets/`, `boards/` and the Java sources are found there |
+| JopSim knows its devices by name | `IOSimMin` holds a `GpioSim` |
+| two devices of a type are refused | `DeviceTypes.nameOf`, for `Const.java`'s one address per type |
+| the second one's ports are dropped in silence | `JopTop.ioPinMap` skips a port name it already has |
+
+**The owner chose** (2026-12-26) the `components/` folder, over building from the
+component's own repository; and SHA-256 as the component, in a local repository,
+`jop-sha256`.
+
+**A `components/` folder.** A component's repository is cloned or linked
+into it (`components/<name>`, ignored by git), and the ordinary commands then see it. A
+tree with nothing there builds exactly as today.
+
+- **A component's repository holds** its Scala (the device and its type), its JopSim
+  model and any Java API, and presets and boards that use it. Its own sbt build takes
+  this repository as source, for its own tests.
+- **A preset names an outside type by its Scala object:** `type = "sha256.Sha256Type"`.
+  A name with a dot in it is loaded; one without is a built-in key. So nothing joins a
+  table as a side effect, and a type's absence is an error that names it.
+- **The JopSim model is named by the device type.** The build writes a small Java file
+  that creates the models its design has, as it writes `Const.java`, so a missing
+  model fails to compile. `GpioSim` moves behind the same interface first.
+- **Why not from the component's own folder:** the flows, the microcode, the runtime
+  and `build/` are all found from this repository's root. Turning that round is a
+  change to every flow, and gains the component nothing it cannot have here.
+
+**Two devices of one type:**
+- **In Java,** each has its own `IO_`, `HAS_` and `INT_` constants by its name in the
+  design. The driver's `getInstance()` stays the one for the first, and
+  `getInstance(Const.IO_LEDS)` gives another.
+- **On the top,** a device that is alone of its type keeps today's port names, so no
+  design's RTL changes. With two, one keeps them, and the other's carry its name.
+- A port name asked for twice is refused, where the second was dropped.
+
+**Order:** two GPIOs first, since that needs no other repository; then the JopSim
+models; then `components/`; then the component itself, on a board.
+
+### Part 1 — two devices of one type, and JopSim's models (2026-12-26)
+
+**A design may hold several devices of a RegIf type.** The preset
+`ep4cgx150TwoGpio` has a GPIO on the DB_FPGA V4's display and one, `leds`, on its five
+LEDs. One of them carries the type's names, and any other its own: `leds_0`,
+`IO_LEDS`, `INT_LEDS`, `LEDS_OUT_PINS_MASK`. One driver class serves both,
+`Gpio.getInstance(Const.IO_LEDS)`, with a handle for each.
+
+**The other types stay at one a core,** and a second is refused when the design is
+made. Until now `Const.java` alone refused it, after the RTL.
+
+**Two silent faults, both found by the test:**
+- **Two devices, one set of ports.** The top made `gpio_0` once and dropped the second
+  device's, while the constraints bound the name to both devices' balls. The top and the
+  constraints now take their names from one function (`DeviceTypes.portRequests`), and a
+  port asked for twice is refused.
+- **A renamed port.** SpinalHDL called the second GPIO's module `Gpio_1`, took that for
+  the port `gpio_1`, letter case aside, and renamed the port `gpio_1_1`. The pin's
+  constraint would have named no port. The module is now named by its width, and a last
+  phase of every build refuses a device port that came out under another name.
+
+**JopSim knows no device by name.** A model implements `SimDevice`, a device type names
+its own, and the build writes `SimDevices.java` from the design. A RegIf device without
+one reads 0, and JopSim says so once.
+
+| Where | Result |
+|---|---|
+| `TwoGpioTest`, JopSim and the RTL | the same lines, 9 checks |
+| the EP4CGX150, 80 MHz, +0.085 ns | `TwoGpioTest` 5 of 5, `GpioTest`, DoAll |
+| the 63 designs from before the GPIO | RTL identical |
+| `ep4cgx150Gpio` | the same but for the module's name, and the signals' with it |
+| every JopSim differential of CI, run locally | pass |
+
+**Proved red:** with the module's name and the last phase taken out, three tests; with
+the second object built in the first one's handle, 8 of `TwoGpioTest`'s 9 checks.

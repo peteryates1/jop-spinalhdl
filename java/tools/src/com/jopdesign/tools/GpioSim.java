@@ -15,19 +15,19 @@ import com.jopdesign.sys.Const;
  * What is NOT modelled: time. A pin's change is in IN and CHANGED at once,
  * where the RTL's reach them two and three cycles later.
  */
-class GpioSim {
-	private static final int PINS = Const.GPIO_OUT_PINS_MASK;
+class GpioSim implements SimDevice {
+	private final int mask;
 
 	private int out, dir, changed, intEnable;
 	private int pins;
 
-	/** Is this I/O address one of the GPIO's? Never, in a build without one. */
-	static boolean at(int addr) {
-		return Const.HAS_GPIO && addr >= Const.IO_GPIO && addr <= Const.IO_GPIO + Const.GPIO_REG_INT_ENABLE;
+	/** A GPIO of `width` pins. */
+	GpioSim(int width) {
+		mask = -1 >>> 32 - width;
 	}
 
-	int read(int addr) {
-		switch (addr - Const.IO_GPIO) {
+	public int read(int reg) {
+		switch (reg) {
 		case Const.GPIO_REG_OUT:		return out;
 		case Const.GPIO_REG_DIR:		return dir;
 		case Const.GPIO_REG_IN:			return pins;
@@ -39,10 +39,10 @@ class GpioSim {
 
 	/** True if the write raises the GPIO's interrupt: a pulse per change on an
 	 *  enabled pin, or on enabling a pin that has already changed. */
-	boolean write(int addr, int val) {
-		val &= PINS;
+	public boolean write(int reg, int val) {
+		val &= mask;
 		int newlyEnabled = 0;
-		switch (addr - Const.IO_GPIO) {
+		switch (reg) {
 		case Const.GPIO_REG_OUT:
 			out = val;
 			break;

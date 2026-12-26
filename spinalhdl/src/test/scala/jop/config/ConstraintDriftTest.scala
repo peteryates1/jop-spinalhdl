@@ -292,6 +292,8 @@ object ConstraintDriftTest {
   private val ep4DisplayGpio: Map[String, String] =
     (0 to 6).map(i => s"gpio_$i" -> s"SS_Seg[$i]").toMap + ("gpio_7" -> "SS_DP") ++
       (0 to 2).map(i => s"gpio_${8 + i}" -> s"SS_Scan[$i]")
+  /** ep4cgx150TwoGpio's second GPIO: the reference's led[2] to led[6]. */
+  private val ep4LedGpio: Map[String, String] = (0 to 4).map(i => s"leds_$i" -> s"led[${2 + i}]").toMap
 
   private val cyc5000 = Oracle(s"$restored/jop_cyc5000.qsf", Quartus, complete = true)
   private val max1000 = Oracle(s"$restored/jopmin_max1000_pins.qsf", Quartus,
@@ -415,6 +417,7 @@ object ConstraintDriftTest {
       Seq(ep4Core, ep4DbV4)) ++
     // ... with a GPIO on the V4's seven-segment display.
     same(Seq("ep4cgx150Gpio"), Seq(ep4Core, ep4DbV4.copy(rename = ep4DisplayGpio))) ++
+    same(Seq("ep4cgx150TwoGpio"), Seq(ep4Core, ep4DbV4.copy(rename = ep4DisplayGpio ++ ep4LedGpio))) ++
     // ... and the DB_FPGA V5, the same connectors with the console moved.
     same(Seq("ep4cgx150DbV5Eth", "ep4cgx150DbV5Mii"), Seq(ep4Core, ep4DbV4.copy(scope = Some(Set(
       "e_gtxc", "e_mdc", "e_mdio", "e_resetn", "e_rxc", "e_rxd", "e_rxdv", "e_rxer", "e_txc", "e_txd",

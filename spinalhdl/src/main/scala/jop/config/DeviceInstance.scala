@@ -30,6 +30,14 @@ trait DeviceType {
     * 220, step 3.4): a device whose driver is a hardware object, to which the
     * address costs nothing. */
   def wide: Boolean = false
+  /** Whether a core may have more than one (status item 220, step 3.8). Not a
+    * type whose Java has one address, one interrupt and one driver object; a
+    * RegIf device's is written for each. */
+  def several: Boolean = false
+  /** The Java that makes its model in JopSim, a com.jopdesign.tools.SimDevice:
+    * `new GpioSim(8)`, or with its package. None: a device JopSim models itself, or
+    * not at all (status item 220, step 3.8). */
+  def simModel(p: Map[String, Any]): Option[String] = None
   def registerNames: Seq[(Int, String)] = Seq.empty
 
   /** The parameters it takes, each typed, with its values and its default. */
@@ -107,6 +115,7 @@ trait RegIfDeviceType extends DeviceType {
   def component(p: Map[String, Any]): Component with RegIfDevice
   final def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext): Component with HasBusIo = component(p)
   override def wide: Boolean = true
+  override def several: Boolean = true
 
   private val maps = scala.collection.concurrent.TrieMap[Map[String, Any], RegIfMap]()
 
@@ -305,6 +314,7 @@ object DeviceType {
     override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.gpio(p)
     override def topWiring: Option[DeviceTopWiring] = Some(GpioTopWiring)
     def component(p: Map[String, Any]) = jop.io.Gpio(width = int(p, "width"))
+    override def simModel(p: Map[String, Any]) = Some(s"new GpioSim(${int(p, "width")})")
   }
 }
 

@@ -85,6 +85,12 @@ led4 = "J2:38"
 led5 = "J2:37"
 led6 = "J2:36"
 
+# The same five LEDs as a GPIO's: IO0-IO4 are led2-led6.
+[[devices]]
+part = "LED_GPIO"
+[devices.pins]
+IO = ["J2:40", "J2:39", "J2:38", "J2:37", "J2:36"]
+
 # PMOD J10 connector — routed through J2 (conflicts with ETH TX path)
 [[devices]]
 part = "PMOD_J10"

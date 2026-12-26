@@ -5,7 +5,10 @@
 
 package jop.system
 
+import scala.collection.mutable.ArrayBuffer
+
 import spinal.core._
+import spinal.core.internals.{Phase, PhaseContext}
 import jop.config._
 
 /**
@@ -41,7 +44,17 @@ object JopSpinalConfig {
       defaultConfigForClockDomains = ClockDomainConfig(
         resetKind = SYNC,
         resetActiveLevel = if (config.fpgaFamily.manufacturer.resetActiveLow) LOW else HIGH
-      )
+      ),
+      phasesInserters = ArrayBuffer(_ += CheckPortNames)
     )
+  }
+
+  /** The last phase: the names are final. */
+  private object CheckPortNames extends Phase {
+    override def impl(pc: PhaseContext): Unit = pc.topLevel match {
+      case top: JopTop => top.checkPortNames()
+      case _ =>
+    }
+    override def hasNetlistImpact: Boolean = false
   }
 }

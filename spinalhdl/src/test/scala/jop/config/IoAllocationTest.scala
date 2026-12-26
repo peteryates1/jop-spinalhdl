@@ -40,10 +40,11 @@ class IoAllocationTest extends AnyFunSuite {
   private def ioByte(v: Int): Int = v & 0xFF
 
   test("an absent device's address is never a present device's, even with the I/O space full") {
-    // Six 16-address SD controllers fill the space down to 0x80, which
-    // Const.java gave the absent Ethernet controller as well.
+    // Six devices of 16 addresses fill the space down to 0x80, which Const.java
+    // gave the absent Ethernet controller as well. (They were SD controllers,
+    // of which a core may have one since item 220's step 3.8.)
     val full = withDevices(Presets("ep4cgx150Serial"),
-      Map(uart) ++ (0 until 6).map(i => s"sd$i" -> DeviceInstance(DeviceType.SdNative)))
+      Map(uart) ++ (0 until 6).map(i => s"wide$i" -> DeviceInstance(SixteenAddresses)))
     Try(ConstGenerator.generate(full)) match {
       case Failure(e) =>
         // Refusing the configuration is a correct answer: there is no room
@@ -144,4 +145,14 @@ object ConstValues {
       case (m, _) => m
     }
   }
+}
+
+/** A device of 16 addresses in the core's page, as many as fit. */
+private object SixteenAddresses extends DeviceType {
+  val key = "sixteen"
+  val addrBits = 4
+  val interruptCount = 0
+  override val several = true
+  def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: jop.io.DeviceContext) =
+    throw new UnsupportedOperationException("for its addresses alone")
 }

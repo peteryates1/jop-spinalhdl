@@ -70,41 +70,92 @@ object ConstGenerator {
        |""".stripMargin
   }
 
+  /** A RegIf device in a build's Java: its registers under the name its
+    * constants carry, and what the design calls it; None for a type the build
+    * lacks. */
+  private case class InJava(map: RegIfMap, name: Option[String])
+
   /** The RegIf device types a build's Java carries (status item 220, step
-    * 3.3.3), each with its registers: the built-in ones, and any other its
-    * design has. A type the build lacks is described with its default
-    * parameters, so an application that uses its driver compiles for every
-    * build. */
-  private def regIfDevices(config: JopConfig): Seq[(RegIfDeviceType, RegIfMap)] = {
-    val placed = config.systems.flatMap(_.effectiveDevices.values)
-    val types = (DeviceRegistry.builtin.types ++ placed.map(_.deviceType)).distinct
+    * 3.3.3), each with its devices: the built-in types, and any other its
+    * design has. The first device has the type's name and any other its own
+    * (DeviceTypes.allOf; step 3.8). A type the build lacks is described with its
+    * default parameters, so an application that uses its driver compiles for
+    * every build. */
+  private def regIfDevices(config: JopConfig): Seq[(RegIfDeviceType, Seq[InJava])] = {
+    val placed = config.systems.flatMap(_.effectiveDevices).toMap
+    val types = (DeviceRegistry.builtin.types ++ config.systems.flatMap(_.effectiveDevices.values).map(_.deviceType)).distinct
       .collect { case t: RegIfDeviceType => t }
-    types.map(t => t -> t.registerMap(placed.find(_.deviceType == t).fold(Map.empty[String, Any])(_.params)))
+    types.map(t => t -> (DeviceTypes.allOf(placed, t) match {
+      case Seq() => Seq(InJava(t.registerMap(Map.empty), None))
+      case first +: others =>
+        InJava(t.registerMap(placed(first).params), Some(first)) +:
+          others.map(n => InJava(t.registerMap(placed(n).params).named(n), Some(n)))
+    }))
   }
 
-  /** The devices whose Java drivers go beside Const.java. */
-  def drivers(config: JopConfig): Seq[RegIfMap] = regIfDevices(config).map(_._2)
+  /** The Java drivers that go beside Const.java, one for each type. */
+  def drivers(config: JopConfig): Seq[JavaDriver.Driver] = regIfDevices(config).map { case (_, devices) =>
+    JavaDriver.Driver(devices.head.map, devices.tail.map(_.map.constantName))
+  }
 
-  /** The interrupt number of the build's one device of type `dt`, if it has
-    * one. Its cores must agree: Const.java has one constant. */
+  /** The interrupt number of the build's device of type `dt`, if it has one. */
   private def interruptNumber(config: JopConfig, dt: DeviceType): Option[Int] = {
+    val names = config.systems.flatMap(_.coreConfigs).flatMap(c => DeviceTypes.nameOf(c.effectiveDevices, dt)).distinct
+    require(names.size <= 1, s"$dt has a different name in different cores: ${names.mkString(", ")}")
+    names.headOption.flatMap(interruptNumber(config, _))
+  }
+
+  /** The interrupt number of device `name`, if it has one. Its cores must
+    * agree: Const.java has one constant. */
+  private def interruptNumber(config: JopConfig, name: String): Option[Int] = {
     val numbers = for {
       core <- config.systems.flatMap(_.coreConfigs)
-      name <- DeviceTypes.nameOf(core.effectiveDevices, dt)
+      inst <- core.effectiveDevices.get(name) if inst.deviceType.interruptCount > 0
     } yield DeviceTypes.interruptNumbers(core.effectiveDevices)(name)
     require(numbers.distinct.size <= 1,
-      s"$dt has a different interrupt number in different cores: ${numbers.mkString(", ")}")
-    numbers.headOption.filter(_ => dt.interruptCount > 0)
+      s"$name has a different interrupt number in different cores: ${numbers.mkString(", ")}")
+    numbers.headOption
   }
 
   /** The build's RegIf devices as an SVD file; None if it has none. */
   def svd(config: JopConfig, name: String): Option[String] = {
-    val present = regIfDevices(config).filter { case (t, _) => config.systems.exists(_.hasDevice(t)) }
+    val present = regIfDevices(config).flatMap(_._2).collect { case InJava(m, Some(device)) => (device, m) }
     if (present.isEmpty) None
-    else Some(SvdGenerator.generate(name, s"JOP: the RegIf devices of $name, at their word addresses", present.map { case (t, m) =>
-      val base = config.ioAddressMap(DeviceTypes.nameOf(config.systems.flatMap(_.effectiveDevices).toMap, t).get)
-      SvdGenerator.Peripheral(m.description, (BigInt(1) << 32) + JopIoSpace.wordAddress(base), interruptNumber(config, t))
+    else Some(SvdGenerator.generate(name, s"JOP: the RegIf devices of $name, at their word addresses", present.map { case (device, m) =>
+      SvdGenerator.Peripheral(m.description, (BigInt(1) << 32) + JopIoSpace.wordAddress(config.ioAddressMap(device)),
+        interruptNumber(config, device))
     }, addressUnitBits = 32))
+  }
+
+  /** SimDevices.java: the models of the build's devices in JopSim, each with its
+    * address, its window and its interrupt (status item 220, step 3.8). A type
+    * with none is left to JopSim, which knows some of JOP's own; a RegIf
+    * device's reads 0 and says so. */
+  def simDevices(config: JopConfig): String = {
+    val models = config.systems.head.effectiveDevices.toSeq.flatMap { case (name, inst) =>
+      inst.deviceType.simModel(inst.params).orElse(inst.deviceType match {
+        case _: RegIfDeviceType => Some(s"""new NoModel("$name")""")
+        case _ => None
+      }).map((name, inst, _))
+    }.sortBy { case (name, _, _) => config.ioAddressMap(name) }
+    def ints(of: (String, DeviceInstance) => Int) = models.map { case (n, i, _) => of(n, i) }.mkString("{ ", ", ", " }")
+    s"""// SPDX-License-Identifier: GPL-3.0-or-later
+       |// GENERATED by jop.generate.ConstGenerator from the design's devices. Do not edit.
+       |
+       |package com.jopdesign.tools;
+       |
+       |/** This build's devices${if (models.isEmpty) ": none has a model" else models.map(_._1).mkString(": ", ", ", "")}. */
+       |final class SimDevices {
+       |	static final int[] BASE = ${ints((n, _) => JopIoSpace.wordAddress(config.ioAddressMap(n)))};
+       |	static final int[] WORDS = ${ints((_, i) => 1 << i.deviceType.addrBits)};
+       |	static final int[] INT = ${ints((n, _) => interruptNumber(config, n).getOrElse(-1))};
+       |
+       |	static SimDevice[] make() {
+       |		return new SimDevice[] {${models.map(m => s"\n\t\t\t${m._3},").mkString}
+       |		};
+       |	}
+       |}
+       |""".stripMargin
   }
 
   /** An I/O address as Java source: an offset from IO_BASE in the core's page,
@@ -610,12 +661,13 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
     // The RegIf devices: their address, whether this build has one, its
     // interrupt number, and the map their registers' description gives
     // (status item 220, step 3.3.3).
-    for ((t, m) <- regIfDevices(config)) {
-      sb.append(s"\n\t// ${m.constantName}: com.jopdesign.hw.${m.device}, generated beside this file\n")
-      sb.append(s"\tpublic static final int IO_${m.constantName} = ${devAddr(t)};\n")
-      sb.append(s"\tpublic static final boolean HAS_${m.constantName} = ${supersetDevices.values.exists(_.deviceType == t)};\n")
+    for ((t, devices) <- regIfDevices(config); InJava(m, name) <- devices) {
+      sb.append(s"\n\t// ${m.constantName}: com.jopdesign.hw.${t.device}, generated beside this file\n")
+      sb.append(s"\tpublic static final int IO_${m.constantName} = " +
+        s"${name.fold(if (t.wide) "IO_ABSENT_WIDE" else "IO_ABSENT")(n => javaAddress(addrMap(n)))};\n")
+      sb.append(s"\tpublic static final boolean HAS_${m.constantName} = ${name.isDefined};\n")
       sb.append(s"\t/** its interrupt's number, for addInterruptHandler; -1 = none in this build */\n")
-      sb.append(s"\tpublic static final int INT_${m.constantName} = ${interruptNumber(config, t).getOrElse(-1)};\n")
+      sb.append(s"\tpublic static final int INT_${m.constantName} = ${name.flatMap(interruptNumber(config, _)).getOrElse(-1)};\n")
       for ((n, v) <- m.javaConstants) sb.append(s"\tpublic static final int $n = ${v.toInt};\n")
     }
 
@@ -794,7 +846,8 @@ object ConstGeneratorMain extends App {
       out.close()
       println(s"Wrote $to")
     }
-    for (m <- ConstGenerator.drivers(config)) write(s"$javaDir/gen/${JavaDriver.path(m)}", JavaDriver.generate(m))
+    for (d <- ConstGenerator.drivers(config)) write(s"$javaDir/gen/${JavaDriver.path(d.map)}", JavaDriver.generate(d))
+    write(s"$javaDir/gen-sim/com/jopdesign/tools/SimDevices.java", ConstGenerator.simDevices(config))
     val svdFile = s"$javaDir/gen/jop.svd"
     ConstGenerator.svd(config, preset) match {
       case Some(text) => write(svdFile, text)

@@ -13,6 +13,9 @@ import spinal.core._
  * device described with RegIf.
  */
 case class Gpio(width: Int) extends hw.periph.Gpio(JopRegisterBus, width) with RegIfDevice {
+  // By its width: two of different widths are two modules, and the second would
+  // be `Gpio_1`, which SpinalHDL takes for the top's port `gpio_1` too.
+  setDefinitionName(s"Gpio${width}Pins")
   override def busInterrupts: Seq[Bool] = Seq(changeInterrupt)
   override def busExternalIo: Option[Bundle] = Some(io)
 }

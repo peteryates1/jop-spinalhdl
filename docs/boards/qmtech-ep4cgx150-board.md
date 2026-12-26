@@ -258,6 +258,7 @@ All build files are in `fpga/qmtech-ep4cgx150-sdram/`.
 | DB_FPGA, VGA DMA | `make dbfpga-vgadma` | `ep4cgx150DbVgaDma`; misses timing by 1.011 ns (status item 73) |
 | Microcode fallbacks | `make mc-fallback` | `ep4cgx150McFallback`, coverage for the microcode implementations |
 | GPIO | `make gpio` | `ep4cgx150Gpio`, the serial design with a GPIO on the DB_FPGA V4's seven-segment display |
+| Two GPIOs | `make two-gpio` | `ep4cgx150TwoGpio`, that and a second GPIO on the V4's five LEDs |
 
 Everything is generated into `build/<config>/`, including the constraints:
 `build/<config>/quartus/*.sdc` (50 MHz input, PLL-derived clocks, the PHY clocks
