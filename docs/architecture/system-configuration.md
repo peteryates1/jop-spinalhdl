@@ -376,6 +376,7 @@ system devices, cores 1+ empty by default; `perCoreConfigs` with explicit device
 | `vgadma` | VgaBmbDma | VGA framebuffer with DMA |
 | `vgatext` | VgaText | VGA text-mode controller |
 | `cfgflash` | BmbCfgFlash | SPI config flash (W25Q128/SST26) |
+| `gpio` | Gpio | 1-32 pins, each an input or an output (param: `width`), described with RegIf |
 
 ### I/O Address Map
 

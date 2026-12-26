@@ -7,7 +7,7 @@ package jop.system
 
 import spinal.core._
 import spinal.core.sim._
-import jop.config.{JopCoreConfig, MicrocodePaths}
+import jop.config.{JopCoreConfig, MicrocodePaths, Presets}
 import jop.memory.JopMemoryConfig
 import jop.utils.{JopFileLoader, JopSimDefaults}
 
@@ -28,7 +28,7 @@ import jop.utils.{JopFileLoader, JopSimDefaults}
  * written to build/sim-logs/<app>.rtl.txt for the comparison.
  */
 object JopGenGcAppSim extends App {
-  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles] [clk=<Hz>]")
+  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles] [clk=<Hz>] [preset=<name>]")
   // `clk=<Hz>` sets the clock Sys counts microseconds from (default 100 MHz,
   // JopCoreConfig's); JopSim takes the same as -Dclkfreq. Status item 187: a
   // clock that is not a whole number of MHz is where the counter was wrong.
@@ -38,20 +38,26 @@ object JopGenGcAppSim extends App {
   // the RAM from STACK_OFF up to the SP register -- what JopSim writes under
   // -Djopsim.stackdump, so the two can be diffed (status item 205).
   val dumpArg = args.find(_.startsWith("stackdump=")).map(_.substring(10))
-  val pos = args.filterNot(a => a.startsWith("clk=") || a.startsWith("stackdump="))
+  // `preset=<name>`: the image linked for that preset, and its first core's
+  // devices, at its addresses and interrupt numbers (status item 220): an app
+  // that uses a device. The memory stays JopSim's, as above.
+  val presetArg = args.find(_.startsWith("preset=")).map(_.substring(7))
+  val pos = args.filterNot(a => a.startsWith("clk=") || a.startsWith("stackdump=") || a.startsWith("preset="))
   val appDir = pos(0)
   val app = pos(1)
   val want = pos(2)
   val maxCycles = if (pos.length > 3) pos(3).toLong else 100000000L
 
-  val jopFilePath = jop.utils.SimApp.jop(appDir, app)
+  val jopFilePath = jop.utils.SimApp.jop(appDir, app, presetArg.getOrElse(jop.utils.SimApp.defaultPreset))
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
   val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
 
   val memSize = 1024 * 1024
   val mainMemData = JopFileLoader.jopFileToMemoryInit(jopFilePath, memSize / 4)
-  private val baseCfg = JopCoreConfig(memConfig = JopMemoryConfig(
+  private val bareCfg = JopCoreConfig(memConfig = JopMemoryConfig(
     mainMemSize = memSize, hasCardTable = true, cardTableBudgetBytes = 16 * 1024))
+  private val baseCfg = presetArg.map(Presets(_)).fold(bareCfg)(p =>
+    bareCfg.copy(devices = p.system.coreConfigs.head.effectiveDevices, ioBases = p.ioAddressMap))
   val cfg = clkArg.fold(baseCfg)(a => baseCfg.copy(clkFreq = HertzNumber(BigDecimal(a.substring(4)))))
   println(s"clock ${cfg.clkFreq.toBigDecimal} Hz")
   println(s"cardShift ${cfg.memConfig.cardShift}, ${cfg.memConfig.cardWords32} table words, " +

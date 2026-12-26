@@ -415,7 +415,7 @@ RISC-V repository at its turn.
   - **The preset files are grouped by assembly** (owner, 2026-12-25):
     `presets/<assembly>/<name>.toml`, names flat. A test holds each file to
     its own assembly's folder.
-- **Step 3.3 underway: RegIf on JOP's I/O bus**, in four parts: the bus
+- **Step 3.3 done (2026-12-26): RegIf on JOP's I/O bus**, in four parts: the bus
   adapter, a GPIO as the first RegIf device, the Java and SVD generators, and
   the JopSim model, differential and board run.
   - **3.3.1 done (2026-12-25): the adapter,** `JopIoBusInterface`. It answers
@@ -429,7 +429,11 @@ RISC-V repository at its turn.
     constants and an SVD file come from its register description, and so
     would any RegIf device's. A device's interrupt number now reaches Java
     (`INT_GPIO`).
-  - **Next:** 3.3.4, the JopSim model, the differential and a board run.
+  - **3.3.4 done (2026-12-26), and with it the second "done when": a RegIf
+    peripheral runs on JOP.** `GpioTest`, 24 checks with the interrupt among
+    them, prints the same lines in JopSim, on the RTL and on the EP4CGX150
+    (5 runs of 5). CI runs the comparison.
+- **Next:** 3.4, the wider I/O window.
 
 **[Full journal →](status/item-220.md)**
 

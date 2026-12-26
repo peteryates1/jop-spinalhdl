@@ -141,10 +141,15 @@ public class IOSimMin {
 		}
 	}
 
+	/** The GPIO, in a build that has one (core 0's, as every device is). */
+	private final GpioSim gpio = new GpioSim();
+
 	public int read(int addr) {
 
 		int val;
 		int i;
+
+		if (GpioSim.at(addr)) return gpio.read(addr);
 
 		try {
 			switch (addr) {
@@ -228,6 +233,10 @@ public class IOSimMin {
 
 	public void write(int addr, int val) {
 
+		if (GpioSim.at(addr)) {
+			if (gpio.write(addr, val)) interrupt |= 1 << Const.INT_GPIO;
+			return;
+		}
 		switch (addr) {
 		case Const.IO_UART:
 			if (JopSim.log)

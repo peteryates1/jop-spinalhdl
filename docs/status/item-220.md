@@ -928,3 +928,49 @@ any preset. A device the build lacks is at `IO_ABSENT`.
   of all 63 tops. Each `Const.java` gains the GPIO's 21 lines and loses
   none; the other generated files are unchanged.
 - 846 tests in `jop.config`, `jop.io` and `thirdparty`.
+
+### 3.3.4 — the GPIO running (2026-12-26)
+
+`GpioTest` (`java/apps/Small`) uses the GPIO only through what was generated:
+the `Gpio` driver, its masks and `INT_GPIO`. It makes 24 checks, and each line
+it prints is a decision, never a time:
+- each pin alone, high among low and low among high, read back at its pad;
+- direction per pin, and 1000 patterns;
+- what `CHANGED` holds and what clears it;
+- the interrupt: once per change, not from a pin that is not enabled, 200
+  for 200 changes, and on enabling a pin that has already changed.
+
+**The three platforms print the same lines:**
+
+| Platform | Result |
+|---|---|
+| JopSim (`GpioSim`, modelled from the RTL) | `GPIO OK 24 checks` |
+| the RTL (`JopGenGcAppSim ... preset=ep4cgx150Gpio`) | the same 33 lines, boot included |
+| EP4CGX150 + DB_FPGA V4 | 5 runs of 5; each run's 26 test lines the same as JopSim's |
+
+- **The board build:** `ep4cgx150Gpio` at 80 MHz, 11,241 logic elements,
+  worst setup +0.343 ns, worst hold +0.075 ns, no unconstrained clock.
+- **DoAll on the same bitstream:** 73 of 73.
+
+The differential takes a preset now (`JOP_PRESET`): the RTL sim uses that
+preset's image and its first core's devices, all of them, because a device's
+interrupt number depends on the others. CI runs the GPIO's in the
+differentials group. The harness has nothing outside the pins, so an undriven
+one reads 0, as in `GpioSim`.
+
+**Proved red,** one break at a time:
+
+| Break | Result |
+|---|---|
+| the RTL wires the GPIO's interrupt to another number than `INT_GPIO` | the RTL's verdict fails |
+| the RTL's interrupt a level, not a pulse | the RTL's verdict fails |
+| JopSim's write-one-to-clear a plain write | the lines differ from "changed clears" on |
+
+**CI's jobs, run locally:** build-microcode, simulation-tests (42 + 1,428),
+check-build-guards, the three card-table groups with every differential,
+readme-walkthrough, and the four JVM-suite sims. All passed.
+
+The programmer's guide has the GPIO, and how to write a device with RegIf.
+
+**Step 3.3 is done,** and with it the second "done when": a RegIf peripheral
+runs on JOP.

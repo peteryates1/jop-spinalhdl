@@ -1384,6 +1384,23 @@ jobs:
           .github/scripts/jopsim-differential.sh Small ArrayCastTest "ARRAYCAST OK 36 checks" 2>&1 | tee differential-arraycast.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-arraycast.log
 
+      # A device from end to end (status item 220, step 3.3): the GPIO's
+      # registers are described once, in its RTL, and its Java driver and
+      # constants are written from that. GpioTest drives it through them,
+      # interrupt included, in JopSim's model and on the RTL, with the image and
+      # the devices of ep4cgx150Gpio. RED with the RTL's interrupt wired to
+      # another number than Const.java's, with it a level instead of a pulse,
+      # and with JopSim's write-one-to-clear a plain write.
+      - name: JopSim against the RTL (GPIO)
+        if: matrix.group == 'differentials'
+        env:
+          JOP_PRESET: ep4cgx150Gpio
+        run: |
+          make -C java tools runtime
+          make -C java/apps/Small APP_NAME=GpioTest APP_PKG=test
+          .github/scripts/jopsim-differential.sh Small GpioTest "GPIO OK 24 checks" 2>&1 | tee differential-gpio.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-gpio.log
+
       # NO LEAK UNDER THE GENERATIONAL GC (status item 64). GcStressTest's free
       # memory falls ~0.4 B a round on every board and never recovers -- because
       # freeMemory() is the OLD generation's gap, and each minor collection

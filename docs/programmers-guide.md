@@ -20,7 +20,10 @@ vga.statusControl = 1;                    // enable VGA (write to register +0)
 int status = vga.statusControl;           // read status (read from register +0)
 ```
 
-All hardware object classes are in `java/runtime/src/jop/com/jopdesign/hw/`.
+The hardware object classes are in `java/runtime/src/jop/com/jopdesign/hw/`,
+except those of devices described with RegIf (the GPIO): these are generated
+beside `Const.java`, in the build's `java/gen/com/jopdesign/hw/`
+([below](#writing-a-device-with-regif)).
 
 ## Available Devices
 
@@ -34,13 +37,14 @@ All hardware object classes are in `java/runtime/src/jop/com/jopdesign/hw/`.
 | `SdNative` | SD card (native 4-bit) | `IO_SD` | `DeviceType.SdNative` |
 | `VgaText` | VGA text controller | `IO_VGA` | `DeviceType.VgaText` |
 | `VgaDma` | VGA DMA framebuffer | `IO_VGA_DMA` | `DeviceType.VgaDma` |
+| `Gpio` | General-purpose pins | `IO_GPIO` | `DeviceType.Gpio` |
 
 A device is present when the preset lists it among its devices, e.g. a
 `[systems.devices.eth]` table with `type = "ethernet"` in its file,
 `presets/<assembly>/<name>.toml`. The
 generated `Const.java` gives every device an address, and each optional one a
 presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
-`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`; `HAS_SD_CARD` and `HAS_VGA`
+`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`; `HAS_SD_CARD` and `HAS_VGA`
 are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), a
 block the allocator never hands out, so it decodes to nothing and reads 0. The
 drivers check the flag: `getInstance()` returns null and `EthDriver.init()`
@@ -598,6 +602,92 @@ pre-fill the CDC FIFO before active display begins. The FIFO is drained during
 vertical blanking to prevent stale data at frame boundaries.
 
 See `java/apps/Small/src/test/VgaDmaTest.java` for a complete hardware test.
+
+---
+
+## Gpio -- General-Purpose Pins
+
+```java
+Gpio gpio = Gpio.getInstance();		// null if this build has none
+```
+
+| Field | Register | Read | Write |
+|---|:---:|---|---|
+| `out` | +0 | as written | the level each driven pin has |
+| `dir` | +1 | as written | 1 drives the pin, 0 leaves it an input (0 at reset) |
+| `in` | +2 | the pins themselves | -- |
+| `changed` | +3 | pins that have changed, either way | write 1 to clear |
+| `intEnable` | +4 | as written | pins whose change interrupts |
+
+Bit i is pin i, 1 to 32 pins (the device's `width`); `Const.GPIO_OUT_PINS_MASK`
+has a one for each. `in` reads the pads, so a pin you drive reads back what is
+really on it. Clear `changed` before you rely on it: a pin's first level after
+reset may count as a change.
+
+```java
+gpio.dir = 0x0f;			// drive pins 0-3
+gpio.out = 0x05;
+boolean pressed = (gpio.in & 0x10) == 0;	// pin 4, an input
+```
+
+A change on an enabled pin interrupts once. The handler takes what changed and
+clears exactly that, so a pin that changes after the read interrupts again:
+
+```java
+JVMHelp.addInterruptHandler(Const.INT_GPIO, new Runnable() {
+	public void run() {
+		int c = gpio.changed;
+		gpio.changed = c;
+		// ... act on c
+	}
+});
+gpio.changed = -1;
+gpio.intEnable = 0x10;
+Native.wr(1 << Const.INT_GPIO, Const.IO_INTMASK);
+Native.wr(1, Const.IO_INT_ENA);
+```
+
+A preset with one is `ep4cgx150Gpio`, whose 11 pins are the DB_FPGA V4's
+seven-segment display. The test app is `java/apps/Small/src/test/GpioTest.java`.
+
+---
+
+## Writing a Device with RegIf
+
+SpinalHDL's RegIf describes registers and their fields once. A JOP device
+written with it gets its decode, its Java driver, its constants in
+`Const.java` and an SVD file from that description
+([status item 220](current-status.md#item-220), step 3.3). `jop.io.Gpio` is the
+example to copy.
+
+1. **The component** mixes in `RegIfDevice`. Its registers go on a
+   `JopIoBusInterface`, whose word addresses are the driver's field order:
+
+   ```scala
+   case class Gpio(width: Int) extends Component with RegIfDevice {
+     val ioBus = slave(JopIoBus(3))                      // 8 words
+     val registers = JopIoBusInterface(ioBus)(ClassName("Gpio"))
+     val OUT = registers.newReg("The level each driven pin has")
+     val outPins = OUT.field(Bits(width bits), AccessType.RW, "bit i is pin i's level")(SymbolName("PINS"))
+     ...
+   }
+   ```
+
+2. **The device type** extends `RegIfDeviceType`: a key for the preset files, a
+   Java name, the window's `addrBits`, `interruptCount`, its parameters, its
+   ports and their wiring, and `component`. JOP's own go in
+   `DeviceRegistry.builtin`; one from another package is used as it is.
+3. **`java/Makefile`** lists the device's source among `Const.java`'s inputs.
+   `check-generated-deps.sh` fails until it does.
+
+Every build then has `com.jopdesign.hw.Gpio`, `Const.IO_GPIO`, `HAS_GPIO` and
+`INT_GPIO`, and `GPIO_REG_OUT`, `GPIO_OUT_PINS_MASK` and so on. A build that has
+the device has `java/gen/jop.svd` too.
+
+The bus takes a read's data in the cycle of its strobe and has no wait state,
+so a RegIf RAM or a halt is refused. A register's change made by the hardware
+goes after its field is described, so that it wins over a write in the same
+cycle: `when(event)(sticky := True)`.
 
 ---
 

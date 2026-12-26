@@ -32,8 +32,7 @@ set -uo pipefail
 
 dir="$1"; app="$2"; want="$3"
 budget="${JOPSIM_BUDGET:-400000000}"
-# The default preset's tree: JopGenGcAppSim loads its image through SimApp.jop,
-# which uses the same one.
+# JOP_PRESET's tree, by default the one SimApp.jop loads an image from.
 java_out="build/${JOP_PRESET:-ep4cgx150Serial}/java"
 jopsim_jar="$java_out/tools/jopsim.jar"
 image="$java_out/apps/$dir/$app.jop"
@@ -53,7 +52,9 @@ java -Dclkfreq="$clk" -Djopsim.stopat="$want" -cp "$jopsim_jar" com.jopdesign.to
 rc=$?
 [ $rc -eq 0 ] || { tail -n 20 "$js_log"; echo "FAIL: JopSim exited $rc"; exit 1; }
 
-sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\" clk=$clk" \
+# JOP_PRESET: a build with devices (status item 220: ep4cgx150Gpio's GPIO). The
+# RTL sim then takes the same preset's image and its first core's devices.
+sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\" clk=$clk${JOP_PRESET:+ preset=$JOP_PRESET}" \
   > "build/sim-logs/$app.rtl.sbt.log" 2>&1
 rc=$?
 grep -a -E '^\[info\] (PASS|FAIL)' "build/sim-logs/$app.rtl.sbt.log"

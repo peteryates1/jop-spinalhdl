@@ -5,7 +5,7 @@
 
 package jop.system
 
-import jop.io.SyncOut
+import jop.io.{DeviceTypes, SyncOut}
 import jop.config._
 
 import spinal.core._
@@ -133,6 +133,13 @@ case class JopCoreTestHarness(
   if (jopCore.devicePins.contains("uart"))
     jopCore.devicePin[Bool]("uart", "rxd") := (if (uartRx) io.rxd else True)
   require(!uartRx || jopCore.devicePins.contains("uart"), "uartRx needs a UART device in coreConfig")
+
+  // A GPIO's pads with nothing outside them: a driven pin reads what it drives,
+  // an undriven one 0. JopSim's GpioSim is the same (status item 220).
+  DeviceTypes.nameOf(config.effectiveDevices, DeviceType.Gpio).foreach { gpio =>
+    jopCore.devicePin[Bits](gpio, "pinsIn") :=
+      jopCore.devicePin[Bits](gpio, "pinsOut") & jopCore.devicePin[Bits](gpio, "pinsOe")
+  }
 
   // Debug RAM probe: hardwire to 0 to avoid readSync MUX corruption in simulation.
   // When debugRamAddr is an external IO port, Verilator leaves it uninitialized (X),
