@@ -1257,3 +1257,46 @@ level (1), a window too small (2), a port asked for twice (1), a ball asked for
 twice (1). The last survived at first. With the check gone, the build still
 failed, on the test's own undriven ports, and that message named both ports.
 The test now looks for the refusal's own words.
+
+### Part 4 — byte writes, and any other access, on our SDRAM controllers (2026-12-26)
+
+A RISC-V core stores bytes, and the i5's memory cannot: its chip's mask pins
+are tied to ground, so every write stores four bytes. Looking closer, JOP asks
+so little of the SDRAM controllers that three more things stood in the way:
+
+| What a TileLink master does | What happened | Now |
+|---|---|---|
+| stores a byte, on the i5 | the three beside it are overwritten | `WholeWords` reads the word, merges and writes it whole |
+| stores a byte, on any board | SpinalHDL 1.12.2's own TileLink-to-BMB bridge drops the byte mask (the line is commented out), so the same | `TilelinkSdram` has its own way across |
+| writes a burst, or reads less than a word | every word of the burst lands at its first address; the 16-bit controller joins the wrong halves | `WholeWords` makes single writes, and reads whole words |
+| stops taking a read's data | the controller has a place for two words; the rest are lost and the burst never ends | `ResponseRoom` lets a read start only when there is room for all of it |
+
+- **JOP does none of these.** It reads and writes whole words, writes one at a
+  time, and its masters take every answer at once. The one that can stall, the
+  VGA's DMA, asks only for what its FIFO has room for.
+- **The board says whether its masks are wired:** `SystemAssembly.sdramByteMasks`
+  reads it from the chip's wiring, where a chip without DQM pins cannot mask.
+  `TilelinkSdram.on(bus, assembly)` takes the chip and the masks from the board,
+  so no design states either. Where the masks are wired, a byte store goes
+  straight through.
+- **A merge is safe among masters** because the stage is the memory's only path.
+
+**Tests:** `TilelinkSdramTest`, 13, over TileLink on the real controllers and
+SpinalHDL's model of the chip, for three memories: the i5's chip with its DQM
+tied to ground, a 16-bit chip, and a 32-bit one with masks. Bytes, halves,
+words and bursts of 64 with any mask, against a memory of bytes; four masters
+storing into the same words; and a master that asks for four bursts and stops
+listening.
+
+**Proved red:**
+
+| Break | Tests failed |
+|---|---|
+| the i5's masks taken for wired | 3: each of the i5's |
+| no room kept for answers | 3: the master that stops listening, on each memory |
+| a read asked for at its byte, not its word | 2, on the 16-bit chip |
+| a burst's words all at its first | 6 |
+| an answer for every word of a burst | 12 |
+
+The second break passed every test at first: the buffer alone was enough for a
+master that only hesitated. The master that stops listening was added for it.

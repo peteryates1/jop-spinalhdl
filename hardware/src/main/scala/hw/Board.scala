@@ -1271,6 +1271,16 @@ case class SystemAssembly(
   def memoryDevices: Seq[(BoardDevice, MemoryDevice)] =
     boards.flatMap(_.memoryDevices)
 
+  /** Whether the SDR SDRAM can write part of a word: its board wires the chip's
+    * DQM pins. The Colorlight modules tie them to ground, and there every write
+    * stores the whole word (status item 220, step 3.6). It is read from the
+    * chip's wiring, so there is no second statement of it to disagree. */
+  def sdramByteMasks: Boolean = {
+    val chips = memoryDevices.filter(_._2.memType == MemoryType.SDRAM_SDR)
+    require(chips.nonEmpty, s"$name has no SDR SDRAM")
+    chips.forall(_._1.mapping.keys.exists(_.startsWith("DQM")))
+  }
+
   /**
    * Resolve a pin reference to an FPGA pin name.
    *
