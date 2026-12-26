@@ -122,3 +122,10 @@ else the most specific interface's.
 simple and general. **Proved red** eight times, each part of the fix undone by itself: the
 build fails, the machine stops, or a check says what it got. Two lines of the first fix
 survived that, did nothing, and are gone.
+
+**Checked:** DoAll 74 of 74 on the EP4CGX150, with the default inliner and with none, so
+that the hardware makes the calls the inliner folds away. `check-linker-ab.sh` against
+`5c1fd2a3`: 31 of its 32 programs are linked byte for byte as before; the other is DoAll,
+whose new test the old linker crashes on. The programs of the survey that are about
+interfaces, 34 with those added for the faults above, print what desktop Java prints at
+each of the inliner's three levels.
