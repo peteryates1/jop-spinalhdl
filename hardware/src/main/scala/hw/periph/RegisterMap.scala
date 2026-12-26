@@ -35,6 +35,16 @@ case class RegisterMap(device: String, words: Int, regs: Seq[Register]) {
 }
 
 object RegisterMap {
+  /** The map of a peripheral already elaborated, in a system or alone. */
+  def read(device: String, made: RegisterDevice): RegisterMap =
+    RegisterMap(device, made.registerWords, made.registers.slices.sortBy(_.getAddr()).map { s =>
+      val fields = s.getFields().filterNot(_.accType == AccessType.NA).map { f =>
+        val flag = f.hardbit.isInstanceOf[Bool]
+        RegisterField(f.getName(), f.section.min, f.section.size, flag, f.accType, f.resetValue, f.doc)
+      }
+      Register(s.getName(), (s.getAddr() / 4).toInt, s.getDoc(), fields, s.isInstanceOf[RdFifoInst])
+    })
+
   /**
    * The map of the component `make` builds. RegIf describes registers only
    * while it elaborates them, so this elaborates that one component, alone,
@@ -47,13 +57,7 @@ object RegisterMap {
     val quiet = new java.io.ByteArrayOutputStream
     try {
       val made = Console.withOut(quiet)(SpinalConfig(targetDirectory = dir.toString).generateVerilog(make)).toplevel
-      RegisterMap(device, made.registerWords, made.registers.slices.sortBy(_.getAddr()).map { s =>
-        val fields = s.getFields().filterNot(_.accType == AccessType.NA).map { f =>
-          val flag = f.hardbit.isInstanceOf[Bool]
-          RegisterField(f.getName(), f.section.min, f.section.size, flag, f.accType, f.resetValue, f.doc)
-        }
-        Register(s.getName(), (s.getAddr() / 4).toInt, s.getDoc(), fields, s.isInstanceOf[RdFifoInst])
-      })
+      read(device, made)
     } finally {
       Option(dir.toFile.listFiles).toSeq.flatten.foreach(_.delete())
       dir.toFile.delete()

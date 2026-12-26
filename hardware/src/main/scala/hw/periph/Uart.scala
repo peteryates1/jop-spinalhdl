@@ -32,7 +32,7 @@ case class UartPins() extends Bundle {
  * @param divider   the clock divider at reset: clock / (8 * baud) - 1
  */
 class Uart[P <: Bundle with IMasterSlave](bus: RegisterBus[P], fifoDepth: Int, divider: Int)
-    extends Component with RegisterDevice {
+    extends Component with RegisterDevice with RegisterPort[P] {
   require(fifoDepth >= 2, s"a UART FIFO of $fifoDepth")
   require(divider >= 0 && divider < (1 << Uart.DIVIDER_BITS), s"a UART divider is ${Uart.DIVIDER_BITS} bits: $divider")
 

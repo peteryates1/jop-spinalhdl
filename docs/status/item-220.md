@@ -1228,3 +1228,32 @@ lists as "to check", were settled by [item 199](../current-status.md#item-199).
   `hardware/`, compiles each, and runs those of its tests that name the
   hardware layer. Proved red on the Atari 800's: a renamed method fails its
   compile, and a moved pin, which compiles, fails its binding suite.
+
+### Part 3 — the Fiber wrappers (2026-12-26)
+
+- **`hw.periph.PeripheralFiber`** puts any RegIf peripheral in a TileLink
+  system: a node for an `at` line, whose window is the size of its registers,
+  and an interrupt line. RegIf has no TileLink adapter in 1.12.2, so it goes
+  through the library's APB3 bridge.
+- **A byte load reads its own byte.** RegIf compares the whole byte address,
+  so without the lane taken out of it, every byte but a register's first read
+  as 0.
+- **The interrupt is a level,** as a RISC-V interrupt controller takes it. The
+  GPIO's own is a pulse, for JOP's Sys; its level is made only where it is
+  asked for, so JOP's RTL has none of it.
+- **`hw.binding.BoardPins`** lets a system ask its board for pins where it uses
+  them. JopTop lists its requests first, from its configuration; a system
+  whose parts connect themselves has no such list. What was asked is what the
+  constraints are written from. A port or a ball asked for twice is refused.
+- **`RegisterMap.read`** reads a peripheral's map off the built system, so the
+  export (part 6) describes what is there.
+
+**Tests:** `PeripheralFiberTest`, 7, is a small system on the Colorlight i5's
+pins: the UART and the GPIO on a TileLink bus, with the testbench in the CPU's
+place. A string goes out of the UART's pin and one comes in.
+
+**Proved red:** the lane left in the address (1 test), the GPIO's pulse for its
+level (1), a window too small (2), a port asked for twice (1), a ball asked for
+twice (1). The last survived at first. With the check gone, the build still
+failed, on the test's own undriven ports, and that message named both ports.
+The test now looks for the refusal's own words.

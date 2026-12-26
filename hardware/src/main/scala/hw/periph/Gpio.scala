@@ -31,7 +31,8 @@ case class GpioPins(pins: Int) extends Bundle {
  * the first is still unread. A controller that wants a level (a RISC-V PLIC)
  * takes `pending`.
  */
-class Gpio[P <: Bundle with IMasterSlave](bus: RegisterBus[P], pins: Int) extends Component with RegisterDevice {
+class Gpio[P <: Bundle with IMasterSlave](bus: RegisterBus[P], pins: Int)
+    extends Component with RegisterDevice with RegisterPort[P] {
   require(pins >= 1 && pins <= 32, s"a GPIO has 1 to 32 pins, not $pins")
 
   val ioBus: P = slave(bus.port(Gpio.WORDS))

@@ -32,6 +32,11 @@ object Apb3RegisterBus extends RegisterBus[Apb3] {
     Apb3BusInterface(port, SizeMapping(0, BigInt(1) << port.config.addressWidth))(ClassName(device))
 }
 
+/** The port a peripheral's registers are on. */
+trait RegisterPort[P <: Bundle] { self: Component =>
+  def ioBus: P
+}
+
 /** A peripheral whose registers RegIf describes: what RegisterMap reads. */
 trait RegisterDevice { self: Component =>
   /** Its registers. */
