@@ -1051,13 +1051,15 @@ jobs:
           name: platform
           path: build/ep4cgx150Serial/platform.tar.gz
 
-  # No checkout, no sbt, no make: the archive and a JDK.
+  # No checkout, no sbt, no make: the archive and a JDK. macOS at night and by hand
+  # only: on 2026-12-26 GitHub had no such machine for 15 minutes and gave the job up,
+  # and a push was red with nothing wrong in it.
   platform-alone:
     needs: platform
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJson((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04", "windows-latest", "macos-latest"]' || '["ubuntu-24.04", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:

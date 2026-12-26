@@ -99,7 +99,8 @@ have carried them. A platform has the shared address unless a unit is asked for
 (`JOP_INSTANCE=`), and the check looks for every unit's name in it.
 
 **CI:** one job makes the platform and runs that check; the other has only the archive and
-a JDK, on Linux, Windows and macOS.
+a JDK, on Linux and Windows, and at night on macOS too. (On every push it was red once
+with nothing wrong: GitHub had no macOS machine to give it.)
 
 **Proved red:** the platform's linker given another inlining size, "HelloWorld is another
 image on the platform"; and the exporter choosing the unit by itself, "names this lab's
