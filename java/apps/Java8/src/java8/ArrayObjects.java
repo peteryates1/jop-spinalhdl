@@ -6,6 +6,7 @@
 package java8;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,13 @@ public class ArrayObjects {
 		} catch (ArrayStoreException e) {
 			p("a clone's element type", "checked");
 		}
+
+		String[] longer = Arrays.copyOf(new String[] { "a", "b" }, 3), part = Arrays.copyOfRange(new String[] { "a", "b", "c" }, 1, 3);
+		p("a longer copy", longer.length + longer[1] + longer[2]);
+		p("part of one", part.length + part[0] + part[1]);
+		Object[] ints = Arrays.copyOf(new Integer[] { 1 }, 1);
+		p("a copy's type", (ints instanceof Integer[]) + " " + (Arrays.copyOf(new Object[1], 1) instanceof Object[]));
+		p("copies of numbers", Arrays.toString(Arrays.copyOf(new int[] { 1, 2 }, 3)) + Arrays.toString(Arrays.copyOfRange(new long[] { 1, 2, 3 }, 1, 2)));
 
 		p("hashCode", hash(a) == hash(a));
 		p("hashCode of a clone", hash(a) == hash(b));

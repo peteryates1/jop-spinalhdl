@@ -59,7 +59,6 @@ public final class MathContext implements Serializable {
 
     // defaults for constructors
     private static final int DEFAULT_DIGITS = 9;
-    // Note: can't use RoundingMode.HALF_UP here — it's lazy-initialized (JOP clinit before GC)
     // Smallest values for digits (Maximum is Integer.MAX_VALUE)
     private static final int MIN_DIGITS = 0;
 
@@ -75,21 +74,10 @@ public final class MathContext implements Serializable {
      *  precision=0 roundingMode=HALF_UP
      *  </code>
      */
-    // Lazy-initialized constants (JOP: clinit runs before GC)
-    public static MathContext UNLIMITED;
-    public static MathContext DECIMAL32;
-    public static MathContext DECIMAL64;
-    public static MathContext DECIMAL128;
-
-    public static void ensureConstants() {
-        if (UNLIMITED == null) {
-            RoundingMode.ensureInstances();
-            UNLIMITED = new MathContext(0, RoundingMode.HALF_UP);
-            DECIMAL32 = new MathContext(7, RoundingMode.HALF_EVEN);
-            DECIMAL64 = new MathContext(16, RoundingMode.HALF_EVEN);
-            DECIMAL128 = new MathContext(34, RoundingMode.HALF_EVEN);
-        }
-    }
+    public static final MathContext UNLIMITED = new MathContext(0, RoundingMode.HALF_UP);
+    public static final MathContext DECIMAL32 = new MathContext(7, RoundingMode.HALF_EVEN);
+    public static final MathContext DECIMAL64 = new MathContext(16, RoundingMode.HALF_EVEN);
+    public static final MathContext DECIMAL128 = new MathContext(34, RoundingMode.HALF_EVEN);
 
     /* ----- Shared Properties ----- */
     /**
@@ -124,7 +112,6 @@ public final class MathContext implements Serializable {
      *         than zero.
      */
     public MathContext(int setPrecision) {
-        RoundingMode.ensureInstances();
         if (setPrecision < MIN_DIGITS)
             throw new IllegalArgumentException("Digits < 0");
         precision = setPrecision;

@@ -33,12 +33,6 @@ public class BigMathStandalone {
 	public static void main(String[] args) {
 		System.out.println("BigMath standalone");
 
-		// Initialize lazy constants (JOP: no clinit allocation)
-		BigInteger.ensureConstants();
-		RoundingMode.ensureInstances();
-		BigDecimal.ensureBdConstants();
-		MathContext.ensureConstants();
-
 		// Phase 1: BigInteger only
 		System.out.println("--- BigInteger ---");
 		check("BI create", testBigIntCreate());

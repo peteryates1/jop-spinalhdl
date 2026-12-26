@@ -272,54 +272,16 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
     /* Appease the serialization gods */
     private static final long serialVersionUID = 6108874887143696463L;
 
-    // JOP: no ThreadLocal (clinit before GC), use simple lazy field
-    private static StringBuilderHelper sbHelperInstance;
-
-    // No cached arrays — JOP clinit runs before GC, can't allocate.
-    // valueOf() creates values on-the-fly instead.
-
     // Half of Long.MIN_VALUE & Long.MAX_VALUE.
     private static final long HALF_LONG_MAX_VALUE = Long.MAX_VALUE / 2;
     private static final long HALF_LONG_MIN_VALUE = Long.MIN_VALUE / 2;
 
-    // Constants — created on first access via static method
     /** The value 0, with a scale of 0. @since 1.5 */
-    public static BigDecimal ZERO;
+    public static final BigDecimal ZERO = new BigDecimal(0);
     /** The value 1, with a scale of 0. @since 1.5 */
-    public static BigDecimal ONE;
+    public static final BigDecimal ONE = new BigDecimal(1);
     /** The value 10, with a scale of 0. @since 1.5 */
-    public static BigDecimal TEN;
-
-    /** Lazy init of ZERO/ONE/TEN constants (JOP: clinit before GC). */
-    public static void ensureBdConstants() {
-        if (ZERO == null) {
-            RoundingMode.ensureInstances();
-            BigInteger.ensureConstants();
-            MathContext.ensureConstants();
-
-            // Primitive lookup tables (arrays are objects, need GC)
-            LONG_TEN_POWERS_TABLE = new long[] {
-                1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000,
-                1000000000, 10000000000L, 100000000000L, 1000000000000L,
-                10000000000000L, 100000000000000L, 1000000000000000L,
-                10000000000000000L, 100000000000000000L, 1000000000000000000L
-            };
-            THRESHOLDS_TABLE = new long[] {
-                Long.MAX_VALUE, Long.MAX_VALUE/10L, Long.MAX_VALUE/100L,
-                Long.MAX_VALUE/1000L, Long.MAX_VALUE/10000L, Long.MAX_VALUE/100000L,
-                Long.MAX_VALUE/1000000L, Long.MAX_VALUE/10000000L, Long.MAX_VALUE/100000000L,
-                Long.MAX_VALUE/1000000000L, Long.MAX_VALUE/10000000000L,
-                Long.MAX_VALUE/100000000000L, Long.MAX_VALUE/1000000000000L,
-                Long.MAX_VALUE/10000000000000L, Long.MAX_VALUE/100000000000000L,
-                Long.MAX_VALUE/1000000000000000L, Long.MAX_VALUE/10000000000000000L,
-                Long.MAX_VALUE/100000000000000000L, Long.MAX_VALUE/1000000000000000000L
-            };
-
-            ZERO = new BigDecimal(0);
-            ONE = new BigDecimal(1);
-            TEN = new BigDecimal(10);
-        }
-    }
+    public static final BigDecimal TEN = new BigDecimal(10);
 
     // Constructors
 
@@ -991,7 +953,6 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
      *         <tt>(unscaledVal &times; 10<sup>-scale</sup>)</tt>.
      */
     public static BigDecimal valueOf(long unscaledVal, int scale) {
-        ensureBdConstants();
         if (scale == 0)
             return valueOf(unscaledVal);
         else if (unscaledVal == 0) {
@@ -1013,7 +974,6 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
      * @return a {@code BigDecimal} whose value is {@code val}.
      */
     public static BigDecimal valueOf(long val) {
-        ensureBdConstants();
         if (val != INFLATED)
             return new BigDecimal(null, val, 0, 0);
         return new BigDecimal(BigInteger.valueOf(val), val, 0, 0);
@@ -1460,7 +1420,6 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
             res = new BigDecimal(null, (increment ? q + qsign : q), scale, 0);
         else {
             if (increment)
-                if (MutableBigInteger.ONE == null) MutableBigInteger.ONE = new MutableBigInteger(1);
                 mq.add(MutableBigInteger.ONE);
             res = mq.toBigDecimal(qsign, scale);
         }
@@ -2969,20 +2928,10 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
     }
 
     private static class LongOverflow {
-        // Lazy-initialized (JOP: clinit before GC)
-        private static BigInteger LONGMIN;
-        private static BigInteger LONGMAX;
-
-        private static void ensure() {
-            if (LONGMIN == null) {
-                BigInteger.ensureConstants();
-                LONGMIN = BigInteger.valueOf(Long.MIN_VALUE);
-                LONGMAX = BigInteger.valueOf(Long.MAX_VALUE);
-            }
-        }
+        private static final BigInteger LONGMIN = BigInteger.valueOf(Long.MIN_VALUE);
+        private static final BigInteger LONGMAX = BigInteger.valueOf(Long.MAX_VALUE);
 
         public static void check(BigDecimal num) {
-            ensure();
             num.inflate();
             if ((num.intVal.compareTo(LONGMIN) < 0) ||
                 (num.intVal.compareTo(LONGMAX) > 0))
@@ -3177,7 +3126,6 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
          * Note: intCompact must be greater or equal to zero.
          */
         int putIntCompact(long intCompact) {
-            ensureDigitArrays();
             // assert removed (JOP: ldc class constant not supported)
 
             long q;
@@ -3213,36 +3161,13 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
             return charPos;
         }
 
-        // Lazy-initialized (JOP: clinit before GC)
-        static char[] DIGIT_TENS;
-        static char[] DIGIT_ONES;
+        static final char[] DIGIT_TENS = new char[100];
+        static final char[] DIGIT_ONES = new char[100];
 
-        static void ensureDigitArrays() {
-            if (DIGIT_TENS == null) {
-                DIGIT_TENS = new char[] {
-                    '0', '0', '0', '0', '0', '0', '0', '0', '0', '0',
-                    '1', '1', '1', '1', '1', '1', '1', '1', '1', '1',
-                    '2', '2', '2', '2', '2', '2', '2', '2', '2', '2',
-                    '3', '3', '3', '3', '3', '3', '3', '3', '3', '3',
-                    '4', '4', '4', '4', '4', '4', '4', '4', '4', '4',
-                    '5', '5', '5', '5', '5', '5', '5', '5', '5', '5',
-                    '6', '6', '6', '6', '6', '6', '6', '6', '6', '6',
-                    '7', '7', '7', '7', '7', '7', '7', '7', '7', '7',
-                    '8', '8', '8', '8', '8', '8', '8', '8', '8', '8',
-                    '9', '9', '9', '9', '9', '9', '9', '9', '9', '9',
-                };
-                DIGIT_ONES = new char[] {
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                };
+        static {
+            for (int i = 0; i < 100; ++i) {
+                DIGIT_TENS[i] = (char) ('0' + i / 10);
+                DIGIT_ONES[i] = (char) ('0' + i % 10);
             }
         }
     }
@@ -3262,9 +3187,9 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
                 Long.toString(intCompact):
                 intVal.toString();
 
-        if (sbHelperInstance == null)
-            sbHelperInstance = new StringBuilderHelper();
-        StringBuilderHelper sbHelper = sbHelperInstance;
+        // One for each call. Java keeps one for each thread; until 2026-12-26 there was one
+        // for all, which two threads or cores would write at once (status item 224).
+        StringBuilderHelper sbHelper = new StringBuilderHelper();
         char[] coeff;
         int offset;  // offset is the starting index for coeff array
         // Get the significand as an absolute value
@@ -3407,17 +3332,20 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
         }
     }
 
-    // Lazy-initialized (JOP: clinit before GC — arrays are objects)
-    private static long[] LONG_TEN_POWERS_TABLE;
+    private static final long[] LONG_TEN_POWERS_TABLE = {
+        1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000,
+        1000000000, 10000000000L, 100000000000L, 1000000000000L,
+        10000000000000L, 100000000000000L, 1000000000000000L,
+        10000000000000000L, 100000000000000000L, 1000000000000000000L
+    };
 
-    // Lazy-initialized (JOP: clinit before GC)
+    // Made when first asked for: 19 numbers that few programs need.
     private static volatile BigInteger BIG_TEN_POWERS_TABLE[];
-    private static int BIG_TEN_POWERS_TABLE_INITLEN;
-    private static int BIG_TEN_POWERS_TABLE_MAX;
+    private static final int BIG_TEN_POWERS_TABLE_INITLEN = 19;
+    private static final int BIG_TEN_POWERS_TABLE_MAX = 16 * BIG_TEN_POWERS_TABLE_INITLEN;
 
     private static void ensureBigTenPowersTable() {
         if (BIG_TEN_POWERS_TABLE == null) {
-            BigInteger.ensureConstants();
             BIG_TEN_POWERS_TABLE = new BigInteger[] {BigInteger.ONE,
                 BigInteger.valueOf(10),       BigInteger.valueOf(100),
                 BigInteger.valueOf(1000),     BigInteger.valueOf(10000),
@@ -3434,12 +3362,19 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
                 BigInteger.valueOf(100000000000000000L),
                 BigInteger.valueOf(1000000000000000000L)
             };
-            BIG_TEN_POWERS_TABLE_INITLEN = BIG_TEN_POWERS_TABLE.length;
-            BIG_TEN_POWERS_TABLE_MAX = 16 * BIG_TEN_POWERS_TABLE_INITLEN;
         }
     }
 
-    private static long THRESHOLDS_TABLE[];
+    private static final long THRESHOLDS_TABLE[] = {
+        Long.MAX_VALUE, Long.MAX_VALUE/10L, Long.MAX_VALUE/100L,
+        Long.MAX_VALUE/1000L, Long.MAX_VALUE/10000L, Long.MAX_VALUE/100000L,
+        Long.MAX_VALUE/1000000L, Long.MAX_VALUE/10000000L, Long.MAX_VALUE/100000000L,
+        Long.MAX_VALUE/1000000000L, Long.MAX_VALUE/10000000000L,
+        Long.MAX_VALUE/100000000000L, Long.MAX_VALUE/1000000000000L,
+        Long.MAX_VALUE/10000000000000L, Long.MAX_VALUE/100000000000000L,
+        Long.MAX_VALUE/1000000000000000L, Long.MAX_VALUE/10000000000000000L,
+        Long.MAX_VALUE/100000000000000000L, Long.MAX_VALUE/1000000000000000000L
+    };
 
     /**
      * Compute val * 10 ^ n; return this product if it is

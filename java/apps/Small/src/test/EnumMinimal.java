@@ -12,7 +12,6 @@ import java.math.RoundingMode;
 public class EnumMinimal {
 	public static void main(String[] args) {
 		System.out.println("EnumMinimal start");
-		RoundingMode.ensureInstances();
 		RoundingMode rm = RoundingMode.HALF_UP;
 		System.out.print("rm=");
 		System.out.println(rm.ordinal());

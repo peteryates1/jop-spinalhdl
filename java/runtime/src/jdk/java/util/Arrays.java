@@ -2760,11 +2760,9 @@ public class Arrays {
      */
     @SuppressWarnings("unchecked")
     public static <T> T[] copyOf(T[] original, int newLength) {
-        Object[] copy = new Object[newLength];
-        int len = Math.min(original.length, newLength);
-        for (int i = 0; i < len; i++)
-            copy[i] = original[i];
-        return (T[]) copy;
+        T[] copy = (T[]) com.jopdesign.sys.JVMHelp.newArrayLike(original, newLength);
+        System.arraycopy(original, 0, copy, 0, Math.min(original.length, newLength));
+        return copy;
     }
 
     /**
@@ -3018,9 +3016,15 @@ public class Arrays {
      * @throws NullPointerException if <tt>original</tt> is null
      * @since 1.6
      */
-//     public static <T> T[] copyOfRange(T[] original, int from, int to) {
-//         return copyOfRange(original, from, to, (Class<T[]>) original.getClass());
-//     }
+    @SuppressWarnings("unchecked")
+    public static <T> T[] copyOfRange(T[] original, int from, int to) {
+        int newLength = to - from;
+        if (newLength < 0)
+            throw new IllegalArgumentException(from + " > " + to);
+        T[] copy = (T[]) com.jopdesign.sys.JVMHelp.newArrayLike(original, newLength);
+        System.arraycopy(original, from, copy, 0, Math.min(original.length - from, newLength));
+        return copy;
+    }
 
     /**
      * Copies the specified range of the specified array into a new array.

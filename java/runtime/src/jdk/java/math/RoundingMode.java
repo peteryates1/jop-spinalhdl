@@ -2,16 +2,12 @@
 // This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
 // Processor (Martin Schoeberl et al.). Authorship: see the git history.
 
-/*
- * Simplified RoundingMode for JOP.
- * Original was an enum, but JOP enum clinit creates objects before GC is ready.
- * Replaced with a plain class using lazy-initialized singleton instances.
- */
 package java.math;
 
 /**
  * Specifies a rounding behavior for numerical operations.
- * JOP version: plain class instead of enum to avoid clinit object allocation.
+ * JOP version: a plain class and not an enum, for Enum.valueOf needs a Class
+ * object to look in (status item 224).
  */
 public final class RoundingMode {
 
@@ -41,34 +37,19 @@ public final class RoundingMode {
         }
     }
 
-    // Lazy-initialized instances (JOP: clinit runs before GC)
-    public static RoundingMode UP;
-    public static RoundingMode DOWN;
-    public static RoundingMode CEILING;
-    public static RoundingMode FLOOR;
-    public static RoundingMode HALF_UP;
-    public static RoundingMode HALF_DOWN;
-    public static RoundingMode HALF_EVEN;
-    public static RoundingMode UNNECESSARY;
-
-    public static void ensureInstances() {
-        if (UP == null) {
-            UP          = new RoundingMode(0, 0);
-            DOWN        = new RoundingMode(1, 1);
-            CEILING     = new RoundingMode(2, 2);
-            FLOOR       = new RoundingMode(3, 3);
-            HALF_UP     = new RoundingMode(4, 4);
-            HALF_DOWN   = new RoundingMode(5, 5);
-            HALF_EVEN   = new RoundingMode(6, 6);
-            UNNECESSARY = new RoundingMode(7, 7);
-        }
-    }
+    public static final RoundingMode UP          = new RoundingMode(0, 0);
+    public static final RoundingMode DOWN        = new RoundingMode(1, 1);
+    public static final RoundingMode CEILING     = new RoundingMode(2, 2);
+    public static final RoundingMode FLOOR       = new RoundingMode(3, 3);
+    public static final RoundingMode HALF_UP     = new RoundingMode(4, 4);
+    public static final RoundingMode HALF_DOWN   = new RoundingMode(5, 5);
+    public static final RoundingMode HALF_EVEN   = new RoundingMode(6, 6);
+    public static final RoundingMode UNNECESSARY = new RoundingMode(7, 7);
 
     /**
      * Returns the RoundingMode with the given name.
      */
     public static RoundingMode valueOf(String name) {
-        ensureInstances();
         if ("UP".equals(name)) return UP;
         if ("DOWN".equals(name)) return DOWN;
         if ("CEILING".equals(name)) return CEILING;

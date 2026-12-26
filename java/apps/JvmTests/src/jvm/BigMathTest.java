@@ -20,12 +20,6 @@ public class BigMathTest extends TestCase {
 	}
 
 	public boolean test() {
-		// Initialize lazy constants (JOP: no clinit allocation)
-		BigInteger.ensureConstants();
-		RoundingMode.ensureInstances();
-		BigDecimal.ensureBdConstants();
-		MathContext.ensureConstants();
-
 		boolean ok = true;
 		ok = ok && bigIntCreate();
 		ok = ok && bigIntArith();

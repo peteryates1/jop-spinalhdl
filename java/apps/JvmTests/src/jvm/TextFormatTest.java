@@ -23,9 +23,6 @@ public class TextFormatTest extends TestCase {
 	}
 
 	public boolean test() {
-		// Initialize lazy constants (JOP: no clinit allocation)
-		java.math.RoundingMode.ensureInstances();
-
 		boolean ok = true;
 		ok = ok && formatInteger();
 		ok = ok && formatGrouping();

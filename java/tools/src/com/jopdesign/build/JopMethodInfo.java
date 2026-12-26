@@ -120,10 +120,8 @@ public class JopMethodInfo extends OldMethodInfo implements Serializable {
 			// naming the class. Measured when this changed: 46 <clinit> methods
 			// across four applications, largest 55 words against this 512-word
 			// limit, so nothing real was relying on the waiver. The fix for a
-			// future one is the same refactor already applied to
-			// BigInteger.ensureConstants and
-			// BigDecimal$StringBuilderHelper.ensureDigitArrays -- move the body
-			// into an ordinary method the initialiser calls.
+			// future one is to move part of the body into an ordinary method the
+			// initialiser calls.
 			// LIMITS COME FROM THE BUILD, NOT FROM A LITERAL -- status item 137.
 			// JOPizer.METHOD_MAX_SIZE was hardcoded at 2048 and correct only for
 			// a 2 KB cache; the default has been 8 KB (jpcWidth 13, limit 4092)
@@ -146,9 +144,8 @@ public class JopMethodInfo extends OldMethodInfo implements Serializable {
 						+ getCli().clazz.getClassName() + "." + methodId);
 				if (m.getName().equals("<clinit>")) {
 					System.err.println("  A <clinit> is invoked like any other method since"
-							+ " item 137 removed the interpreter. Move the body into an"
-							+ " ordinary method the initialiser calls -- as"
-							+ " BigInteger.ensureConstants already does.");
+							+ " item 137 removed the interpreter. Move part of the body into"
+							+ " an ordinary method that the initialiser calls.");
 				}
 				throw new Error();
 			}

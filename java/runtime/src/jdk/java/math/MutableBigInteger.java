@@ -73,8 +73,7 @@ class MutableBigInteger {
      * BigDecimal divideAndRound to increment the quotient. Use this constant
      * only when the method is not going to modify this object.
      */
-    // Lazy-initialized (JOP: clinit before GC)
-    static MutableBigInteger ONE;
+    static final MutableBigInteger ONE = new MutableBigInteger(1);
 
     // Constructors
 

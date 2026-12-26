@@ -14,6 +14,8 @@
 # argument null, "/ by zero" without its message, a class that makes its own subclass
 # refused (with INLINE= only: the inliner removes that call), Decimal without its last
 # rounding or without a power of two's nearer neighbour, and Character without toString.
+# And BigNumbers with BigInteger.toString's braces left out or a wrong digit table, and
+# with Arrays.copyOf as it was, an Object[] for any array.
 #
 # Usage: check-java8.sh [<program>...]      all of them when none is named
 #   JOP_PRESET  whose build of the runtime (default ep4cgx150Serial)

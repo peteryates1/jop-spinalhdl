@@ -538,7 +538,7 @@ wr(' ');
 	 * the half-initialised handle, and the GC's allocation paths (three
 	 * branches for scopes, generational and classic) stay untouched.
 	 */
-	public static int newArrayDesc(int count, int gcType, int desc) {
+	static int newArrayDesc(int count, int gcType, int desc) {
 		int ref = GC.newArray(count, gcType);
 		Native.wrMem(desc, ref + GC.OFF_ELEM);
 		return ref;
@@ -800,6 +800,16 @@ wr(' ');
 		wr("\n");
 		trace(sp);
 		System.exit(1);
+	}
+
+	/**
+	 * A new array of n elements, of the same type as this one: what Java's library asks
+	 * reflection for. For Object.clone and Arrays.copyOf (status item 224). At the end of
+	 * the class for the reason above.
+	 */
+	public static Object newArrayLike(Object array, int n) {
+		int ref = Native.toInt(array);
+		return Native.toObject(newArrayDesc(n, Native.rdMem(ref + GC.OFF_TYPE), Native.rdMem(ref + GC.OFF_ELEM)));
 	}
 }
 

@@ -176,11 +176,25 @@ unlocking the wrong object, only `SmpLockTest` sees: it waits for ever.
 **Checked:** the three programs and DoAll, 75 of 75, on the EP4CGX150 with the inliner on
 and off; `SmpLockTest` on the RTL with two and four cores.
 
-**Left: `java.math`'s constants.** `BigInteger.ZERO`, `ONE` and its tables are filled by
-`ensureConstants()`, which Java does not have: a program that does not call it dies on
-`new BigInteger("77")`. And printing one of more than 64 bits dies even then. It was done
-because the class initialisers ran before the collector was up; since then the collector
-starts first, so they can be ordinary constants again.
+### `java.math` and `Arrays.copyOf` (2026-12-26)
+
+- **Constants are constants.** `BigInteger.ZERO` and `ONE`, `BigDecimal`'s, the rounding
+  modes, the `MathContext`s and the tables behind them were null until a call that Java
+  does not have, `ensureConstants()`. A program without it died on `new
+  BigInteger("77")`. It was written so when the class initialisers ran before the
+  collector was up; they have not for a long time. The calls are gone.
+- **A `BigInteger` of more than 64 bits could not be printed,** unless some group of its
+  digits began with a zero: a pair of braces was missing.
+- **`BigDecimal.toString` had one buffer for the whole machine,** where Java keeps one for
+  each thread, so two cores printing decimals would have mixed them. It makes one for
+  each call now. Found by reading; no test has two cores print at once.
+- **`Arrays.copyOf` gave an `Object[]` for any array of references,** so `String[] b =
+  Arrays.copyOf(a, 3)` threw. The runtime can make an array like another one since the
+  cast check needed it (`JVMHelp.newArrayLike`); `copyOfRange` works by it too.
+  `toArray(T[])`, which the library leaves out, is left to 5.4.
+
+**Guard:** `check-java8.sh`: `BigNumbers`, 26 lines, and four more in `ArrayObjects`.
+**Proved red** with `copyOf` as it was, the braces left out, and a wrong digit table.
 
 **Left: class literals.** `Foo.class` is the address of the class's structure, not an
 object. It needs a real `Class` object, which `getClass()` and class names need too.

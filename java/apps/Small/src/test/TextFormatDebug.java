@@ -16,10 +16,6 @@ public class TextFormatDebug {
 	public static void main(String[] args) {
 		System.out.println("TF debug start");
 
-		System.out.print("1 ensureInst...");
-		RoundingMode.ensureInstances();
-		System.out.println("ok");
-
 		System.out.print("2 new DFS...");
 		DecimalFormatSymbols dfs = new DecimalFormatSymbols();
 		System.out.println("ok");

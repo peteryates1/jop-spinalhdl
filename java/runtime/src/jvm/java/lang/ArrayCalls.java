@@ -51,10 +51,8 @@ final class ArrayCalls {
 
 	public static Object clone(Object o) {
 		if (o == null) throw new NullPointerException();
-		int ref = Native.toInt(o);
-		int n = Native.rdMem(ref + GC.OFF_MTAB_ALEN);
-		Object copy = Native.toObject(
-			JVMHelp.newArrayDesc(n, Native.rdMem(ref + GC.OFF_TYPE), Native.rdMem(ref + GC.OFF_ELEM)));
+		int n = Native.rdMem(Native.toInt(o) + GC.OFF_MTAB_ALEN);
+		Object copy = JVMHelp.newArrayLike(o, n);
 		System.arraycopy(o, 0, copy, 0, n);
 		return copy;
 	}

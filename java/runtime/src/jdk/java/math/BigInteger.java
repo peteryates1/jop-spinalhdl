@@ -315,7 +315,7 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
             cursor++;
         if (cursor == len) {
             signum = 0;
-            mag = new int[0];  // avoid ZERO ref before lazy init
+            mag = ZERO.mag;
             return;
         }
 
@@ -370,7 +370,7 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
             cursor++;
         if (cursor == len) {
             signum = 0;
-            mag = new int[0];  // avoid ZERO ref before lazy init
+            mag = ZERO.mag;
             return;
         }
 
@@ -421,7 +421,6 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
 
     // bitsPerDigit in the given radix times 1024
     // Rounded up to avoid underallocation.
-    // Lazy-initialized (JOP: clinit before GC — arrays are objects)
     private static long bitsPerDigit[];
 
     // Multiply x array times word y in place, and add word z
@@ -941,7 +940,6 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
      * @return a BigInteger with the specified value.
      */
     public static BigInteger valueOf(long val) {
-        ensureConstants();
         // If -MAX_CONSTANT < val < MAX_CONSTANT, return stashed constant
         if (val == 0)
             return ZERO;
@@ -986,81 +984,72 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
 
     // Constants
 
-    /**
-     * Lazy-initialized constant arrays (JOP: clinit runs before GC).
-     */
     private final static int MAX_CONSTANT = 16;
-    private static BigInteger posConst[];
-    private static BigInteger negConst[];
+    private static final BigInteger posConst[] = new BigInteger[MAX_CONSTANT+1];
+    private static final BigInteger negConst[] = new BigInteger[MAX_CONSTANT+1];
 
     /** The BigInteger constant zero. @since 1.2 */
-    public static BigInteger ZERO;
+    public static final BigInteger ZERO;
     /** The BigInteger constant one. @since 1.2 */
-    public static BigInteger ONE;
+    public static final BigInteger ONE;
     /** The BigInteger constant two. (Not exported.) */
-    static BigInteger TWO;
+    private static final BigInteger TWO;
     /** The BigInteger constant ten. @since 1.5 */
-    public static BigInteger TEN;
+    public static final BigInteger TEN;
 
-    /** Lazy init of all BigInteger constants (JOP: clinit before GC). */
-    public static void ensureConstants() {
-        if (ZERO == null) {
-            // Primitive lookup tables (arrays are objects, need GC)
-            bitsPerDigit = new long[] { 0, 0,
-                1024, 1624, 2048, 2378, 2648, 2875, 3072, 3247, 3402, 3543, 3672,
-                3790, 3899, 4001, 4096, 4186, 4271, 4350, 4426, 4498, 4567, 4633,
-                4696, 4756, 4814, 4870, 4923, 4975, 5025, 5074, 5120, 5166, 5210,
-                                                   5253, 5295};
-            bnExpModThreshTable = new int[] {7, 25, 81, 241, 673, 1793,
-                                                    Integer.MAX_VALUE};
-            digitsPerLong = new int[] {0, 0,
-                62, 39, 31, 27, 24, 22, 20, 19, 18, 18, 17, 17, 16, 16, 15, 15, 15, 14,
-                14, 14, 14, 13, 13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12};
-            longRadixValues = new long[] {0, 0,
-                0x4000000000000000L, 0x383d9170b85ff80bL,
-                0x4000000000000000L, 0x6765c793fa10079dL,
-                0x41c21cb8e1000000L, 0x3642798750226111L,
-                0x1000000000000000L, 0x12bf307ae81ffd59L,
-                 0xde0b6b3a7640000L, 0x4d28cb56c33fa539L,
-                0x1eca170c00000000L, 0x780c7372621bd74dL,
-                0x1e39a5057d810000L, 0x5b27ac993df97701L,
-                0x1000000000000000L, 0x27b95e997e21d9f1L,
-                0x5da0e1e53c5c8000L,  0xb16a458ef403f19L,
-                0x16bcc41e90000000L, 0x2d04b7fdd9c0ef49L,
-                0x5658597bcaa24000L,  0x6feb266931a75b7L,
-                 0xc29e98000000000L, 0x14adf4b7320334b9L,
-                0x226ed36478bfa000L, 0x383d9170b85ff80bL,
-                0x5a3c23e39c000000L,  0x4e900abb53e6b71L,
-                 0x7600ec618141000L,  0xaee5720ee830681L,
-                0x1000000000000000L, 0x172588ad4f5f0981L,
-                0x211e44f7d02c1000L, 0x2ee56725f06e5c71L,
-                0x41c21cb8e1000000L};
-            digitsPerInt = new int[] {0, 0, 30, 19, 15, 13, 11,
-                11, 10, 9, 9, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6,
-                6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5};
-            intRadix = new int[] {0, 0,
-                0x40000000, 0x4546b3db, 0x40000000, 0x48c27395, 0x159fd800,
-                0x75db9c97, 0x40000000, 0x17179149, 0x3b9aca00, 0xcc6db61,
-                0x19a10000, 0x309f1021, 0x57f6c100, 0xa2f1b6f,  0x10000000,
-                0x18754571, 0x247dbc80, 0x3547667b, 0x4c4b4000, 0x6b5a6e1d,
-                0x6c20a40,  0x8d2d931,  0xb640000,  0xe8d4a51,  0x1269ae40,
-                0x17179149, 0x1cb91000, 0x23744899, 0x2b73a840, 0x34e63b41,
-                0x40000000, 0x4cfa3cc1, 0x5c13d840, 0x6d91b519, 0x39aa400};
+    static {
+        bitsPerDigit = new long[] { 0, 0,
+            1024, 1624, 2048, 2378, 2648, 2875, 3072, 3247, 3402, 3543, 3672,
+            3790, 3899, 4001, 4096, 4186, 4271, 4350, 4426, 4498, 4567, 4633,
+            4696, 4756, 4814, 4870, 4923, 4975, 5025, 5074, 5120, 5166, 5210,
+                                               5253, 5295};
+        bnExpModThreshTable = new int[] {7, 25, 81, 241, 673, 1793,
+                                                Integer.MAX_VALUE};
+        digitsPerLong = new int[] {0, 0,
+            62, 39, 31, 27, 24, 22, 20, 19, 18, 18, 17, 17, 16, 16, 15, 15, 15, 14,
+            14, 14, 14, 13, 13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12};
+        longRadixValues = new long[] {0, 0,
+            0x4000000000000000L, 0x383d9170b85ff80bL,
+            0x4000000000000000L, 0x6765c793fa10079dL,
+            0x41c21cb8e1000000L, 0x3642798750226111L,
+            0x1000000000000000L, 0x12bf307ae81ffd59L,
+             0xde0b6b3a7640000L, 0x4d28cb56c33fa539L,
+            0x1eca170c00000000L, 0x780c7372621bd74dL,
+            0x1e39a5057d810000L, 0x5b27ac993df97701L,
+            0x1000000000000000L, 0x27b95e997e21d9f1L,
+            0x5da0e1e53c5c8000L,  0xb16a458ef403f19L,
+            0x16bcc41e90000000L, 0x2d04b7fdd9c0ef49L,
+            0x5658597bcaa24000L,  0x6feb266931a75b7L,
+             0xc29e98000000000L, 0x14adf4b7320334b9L,
+            0x226ed36478bfa000L, 0x383d9170b85ff80bL,
+            0x5a3c23e39c000000L,  0x4e900abb53e6b71L,
+             0x7600ec618141000L,  0xaee5720ee830681L,
+            0x1000000000000000L, 0x172588ad4f5f0981L,
+            0x211e44f7d02c1000L, 0x2ee56725f06e5c71L,
+            0x41c21cb8e1000000L};
+        digitsPerInt = new int[] {0, 0, 30, 19, 15, 13, 11,
+            11, 10, 9, 9, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6,
+            6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5};
+        intRadix = new int[] {0, 0,
+            0x40000000, 0x4546b3db, 0x40000000, 0x48c27395, 0x159fd800,
+            0x75db9c97, 0x40000000, 0x17179149, 0x3b9aca00, 0xcc6db61,
+            0x19a10000, 0x309f1021, 0x57f6c100, 0xa2f1b6f,  0x10000000,
+            0x18754571, 0x247dbc80, 0x3547667b, 0x4c4b4000, 0x6b5a6e1d,
+            0x6c20a40,  0x8d2d931,  0xb640000,  0xe8d4a51,  0x1269ae40,
+            0x17179149, 0x1cb91000, 0x23744899, 0x2b73a840, 0x34e63b41,
+            0x40000000, 0x4cfa3cc1, 0x5c13d840, 0x6d91b519, 0x39aa400};
 
-            // BigInteger constant objects
-            ZERO = new BigInteger(new int[0], 0);
-            posConst = new BigInteger[MAX_CONSTANT+1];
-            negConst = new BigInteger[MAX_CONSTANT+1];
-            for (int i = 1; i <= MAX_CONSTANT; i++) {
-                int[] magnitude = new int[1];
-                magnitude[0] = i;
-                posConst[i] = new BigInteger(magnitude,  1);
-                negConst[i] = new BigInteger(magnitude, -1);
-            }
-            ONE = posConst[1];
-            TWO = posConst[2];
-            TEN = posConst[10];
+        // BigInteger constant objects
+        ZERO = new BigInteger(new int[0], 0);
+        for (int i = 1; i <= MAX_CONSTANT; i++) {
+            int[] magnitude = new int[1];
+            magnitude[0] = i;
+            posConst[i] = new BigInteger(magnitude,  1);
+            negConst[i] = new BigInteger(magnitude, -1);
         }
+        ONE = posConst[1];
+        TWO = posConst[2];
+        TEN = posConst[10];
     }
 
     // Arithmetic Operations
@@ -2671,9 +2660,10 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
         for (int i=numGroups-2; i>=0; i--) {
             // Prepend (any) leading zeros for this digit group
             int numLeadingZeros = digitsPerLong[radix]-digitGroup[i].length();
-            if (numLeadingZeros != 0)
+            if (numLeadingZeros != 0) {
                 ensureZeros();
                 buf.append(zeros[numLeadingZeros]);
+            }
             buf.append(digitGroup[i]);
         }
         return buf.toString();

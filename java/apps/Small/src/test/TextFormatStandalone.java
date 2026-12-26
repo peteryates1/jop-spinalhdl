@@ -46,12 +46,6 @@ public class TextFormatStandalone {
 	public static void main(String[] args) {
 		System.out.println("TextFormat standalone");
 
-		// Initialize lazy constants
-		RoundingMode.ensureInstances();
-		BigInteger.ensureConstants();
-		BigDecimal.ensureBdConstants();
-		MathContext.ensureConstants();
-
 		// --- BigMath tests ---
 		System.out.println("--- BigMath ---");
 		check("BI create", testBigIntCreate());
