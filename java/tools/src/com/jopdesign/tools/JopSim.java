@@ -1802,8 +1802,8 @@ public class JopSim {
 				System.out.println();
 				System.out.println("JopSim stopped");
 			}
-			if (quiet) return;
 			System.out.println();
+			if (quiet) return;
 			for (int j=0; j<nrCpus; ++j) {
 				if (i==0) js[j].stat();
 				js[j].cache.stat();

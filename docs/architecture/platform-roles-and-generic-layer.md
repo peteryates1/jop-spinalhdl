@@ -439,6 +439,10 @@ tested cores are declared ([item 220](../current-status.md#item-220)).
 
 ### Step 4 -- the platform and the newcomer path ([item 223](../current-status.md#item-223))
 
+**Closed 2026-12-26.** An archive with a JDK alone builds and simulates, and loads and runs
+the Colorlight i5; `docs/getting-started.md` starts from a clone
+([item 223](../current-status.md#item-223)).
+
 - **Goal:** `build/<config>/` exported as a self-describing platform, the hand-off
   from level 1 to level 2; JopSim, then the Colorlight i5, then vendor boards.
 - **Done when:** an app is built and run on JopSim and on an i5 from a platform

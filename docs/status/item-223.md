@@ -1,7 +1,17 @@
-# Item 223 — Platform plan step 4: a platform on its own, and the newcomer path
+# Item 223 — ~~Platform plan step 4: a platform on its own, and the newcomer path~~ — CLOSED 2026-12-26: a JDK and one archive build, simulate, load and run a program
 
-Journal split out of `docs/current-status.md` on 2026-12-26.
-Summary and current state: [item 223](../current-status.md#item-223).
+Moved out of `docs/current-status.md` on 2026-12-26 when it closed ([item 155](../current-status.md#item-155)): its entry in the index is [item 223](../current-status.md#item-223).
+
+> **CLOSED 2026-12-26.** Its "done when" is met: an app was built and run on JopSim and on
+> the Colorlight i5 from the folder alone, and `docs/getting-started.md` goes from a clone
+> to a running program.
+>
+> **Not done:** `jop run` on Windows, which has no `stty`; a plugged-in component's own
+> Java library in the archive; and `jop load` and `jop run` on the i5's own extension
+> board, which is not on the bench (the runs were on an i5 on another base board).
+>
+> **Guard:** `check-platform.sh`, `check-platform-run.py`, `PlatformManifestTest`,
+> `FpgaPartTest`, and CI's `platform`, `platform-alone` and guide steps.
 
 ---
 
@@ -140,4 +150,23 @@ silent on purpose. It found that a stalled port made `jop run` wait for ever.
 **Proved red:** each word sent low byte first; and the resend left out.
 
 **Not in it yet:** a plugged-in component's own Java library; Windows has no `stty`, so
-there `jop run` says so. **Next:** 4.5, the newcomer's guide.
+there `jop run` says so.
+
+## Step 4.5 — the newcomer's guide (2026-12-26)
+
+`docs/getting-started.md`: the platform from a clone, a program built and simulated in it,
+then the Colorlight i5. The README points a newcomer there first.
+
+**CI runs its commands as they stand,** steps 2 to 6, with the README's own runner. A
+command that the page says prints something must print it.
+
+**Followed from a fresh clone, steps 2 to 8,** it took three minutes here, bitstream
+included. The first try failed, and found two faults:
+- **The export needed an earlier build:** the linker is compiled against `Const.java`,
+  which a fresh clone has not generated.
+- **The linker's jar had this lab's `Const` class in it,** with a unit's name and MAC
+  address, from whichever build had made it. The check for that had opened the jars of two
+  folders and not the third. It opens every archive now, went red on this one, and the
+  export compiles its own linker.
+
+**Proved red:** the page's 5050 changed to 5051.
