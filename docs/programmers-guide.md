@@ -45,8 +45,9 @@ A device is present when the preset lists it among its devices, e.g. a
 generated `Const.java` gives every device an address, and each optional one a
 presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
 `HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`; `HAS_SD_CARD` and `HAS_VGA`
-are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), a
-block the allocator never hands out, so it decodes to nothing and reads 0. The
+are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), or
+`IO_ABSENT_WIDE` (-256..-129) for one described with RegIf: blocks the allocator
+never hands out, so they decode to nothing and read 0. The
 drivers check the flag: `getInstance()` returns null and `EthDriver.init()`
 false when the device is absent (status [item 121](current-status.md#item-121)).
 Const.java finds each device by its TYPE, whatever the preset names it, and a
@@ -682,7 +683,8 @@ example to copy.
 
 Every build then has `com.jopdesign.hw.Gpio`, `Const.IO_GPIO`, `HAS_GPIO` and
 `INT_GPIO`, and `GPIO_REG_OUT`, `GPIO_OUT_PINS_MASK` and so on. A build that has
-the device has `java/gen/jop.svd` too.
+the device has `java/gen/jop.svd` too. The device sits in the wide I/O window,
+-32768..-257, and may have up to 128 words.
 
 The bus takes a read's data in the cycle of its strobe and has no wait state,
 so a RegIf RAM or a halt is refused. A register's change made by the hardware
@@ -800,8 +802,10 @@ Native.wr(('H' & 0xFF) | ((0x0F & 0xFF) << 8), Const.IO_VGA + 2);  // write 'H'
 ### I/O Routing
 
 The memory controller detects I/O addresses by bits [31:30] = `11`. I/O reads
-and writes are single-cycle (no wait states). The 8-bit `ioAddr` is decoded
-by `JopIoSpace` predicates in `JopMemoryConfig.scala`.
+and writes are single-cycle (no wait states). `ioAddr` is the address's low 8
+bits, or its low 16 in a build with a device in the wide window
+([the address map](architecture/system-configuration.md#io-address-map)). It is
+decoded by `JopIoSpace` predicates in `JopMemoryConfig.scala`.
 
 Source files: `JopMemoryConfig.scala` (`JopIoSpace`), `JopCore.scala`.
 

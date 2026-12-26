@@ -12,7 +12,8 @@ import spinal.lib.bus.bmb._
  * Trait for I/O devices with a standard register bus interface.
  *
  * All I/O peripherals share the same bus pattern:
- *   - 4-bit sub-address (within the device's allocated address range)
+ *   - A sub-address, as wide as the device type's addrBits (1-4 bits in the
+ *     core's page, up to 7 in the wide window)
  *   - Read/write strobes
  *   - 32-bit read/write data
  *
@@ -32,7 +33,7 @@ import spinal.lib.bus.bmb._
  *   - busDmaBmb: BMB master port for DMA memory access (e.g., VGA framebuffer read)
  */
 trait HasBusIo { self: Component =>
-  /** 4-bit sub-address input */
+  /** Sub-address input */
   def busAddr: UInt
   /** Read strobe (active for one cycle) */
   def busRd: Bool

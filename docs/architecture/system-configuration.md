@@ -380,7 +380,10 @@ system devices, cores 1+ empty by default; `perCoreConfigs` with explicit device
 
 ### I/O Address Map
 
-Addresses are dynamically allocated by `IoAddressAllocator`. Fixed addresses:
+Addresses are dynamically allocated by `IoAddressAllocator`, in two places
+(status item 220, step 3.4).
+
+**The core's page,** word addresses -256..-1, written here as their low byte:
 
 | ioAddr Range | Peripheral | Notes |
 |:---:|---|---|
@@ -390,6 +393,20 @@ Addresses are dynamically allocated by `IoAddressAllocator`. Fixed addresses:
 | `0xE0–0xE7` | Card table | Fixed |
 | `0x80–0x8F` | `IO_ABSENT`: every device the build lacks | Never allocated |
 | `0x90–0xEB` | Other devices | Dynamically allocated, largest first, then by name |
+| `0x00–0x7F` | `IO_ABSENT_WIDE`: a wide device the build lacks | Never allocated |
+
+**The wide window,** word addresses -32768..-257 (`0x8000–0xFEFF`): every
+device described with RegIf, packed from the top down, largest first, then by
+name. The first is at -257 less its size. A device may have up to 128 words. The
+addresses cost its driver nothing: a hardware object keeps the base in its
+handle. A device here takes no room from the core's page and moves nothing in
+it.
+
+**A build decodes the wide window only if it has a device there**
+(`JopCoreConfig.ioAddrBits`, `Const.IO_ADDR_BITS`): 16 address bits then, and 8
+otherwise. With 8, an address in the window is an alias of one in the core's
+page, so every core of a build has the same width, and no Java address points
+into the window without a device.
 
 The allocation runs ONCE per build, over every system's devices
 (`JopConfig.ioAddressMap`, status item 122). Every core places its devices by

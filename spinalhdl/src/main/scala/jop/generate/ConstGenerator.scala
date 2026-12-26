@@ -102,9 +102,15 @@ object ConstGenerator {
     if (present.isEmpty) None
     else Some(SvdGenerator.generate(name, s"JOP: the RegIf devices of $name, at their word addresses", present.map { case (t, m) =>
       val base = config.ioAddressMap(DeviceTypes.nameOf(config.systems.flatMap(_.effectiveDevices).toMap, t).get)
-      SvdGenerator.Peripheral(m, BigInt(0xFFFFFF00L) + base, interruptNumber(config, t))
+      SvdGenerator.Peripheral(m, (BigInt(1) << 32) + JopIoSpace.wordAddress(base), interruptNumber(config, t))
     }, addressUnitBits = 32))
   }
+
+  /** An I/O address as Java source: an offset from IO_BASE in the core's page,
+    * the word address itself in the wide window (status item 220, step 3.4). */
+  private def javaAddress(addr: Int): String =
+    if (JopIoSpace.isWide(addr)) JopIoSpace.wordAddress(addr).toString
+    else s"IO_BASE + ${hexOffset(ioOffset(addr))}"
 
   /** Convert 8-bit I/O address to Java I/O offset from IO_BASE */
   private def ioOffset(addr8: Int): Int = addr8 - 0x80
@@ -231,7 +237,7 @@ object ConstGenerator {
       val of = supersetDevices.filter(_._2.deviceType == dt).keys.toSeq.sorted
       require(of.size <= 1,
         s"Const.java has one address for a $dt, and this build has ${of.size}: ${of.mkString(", ")}")
-      of.headOption.fold("IO_ABSENT")(n => s"IO_BASE + ${hexOffset(ioOffset(addrMap(n)))}")
+      of.headOption.fold(if (dt.wide) "IO_ABSENT_WIDE" else "IO_ABSENT")(n => javaAddress(addrMap(n)))
     }
 
     // Feature flags: true if ANY core uses Java (software) for that category
@@ -556,6 +562,12 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	/** Where every absent device is: a block the allocator never hands
          |	 *  out, so a driver for one reads 0 and writes nowhere (status item 121) */
          |	public static final int IO_ABSENT = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.ABSENT_BASE))};
+         |	/** The same for a device of the wide window, -32768..-257, where a
+         |	 *  generic device is (status item 220): 128 addresses nothing answers */
+         |	public static final int IO_ABSENT_WIDE = ${JopIoSpace.wordAddress(JopIoSpace.ABSENT_WIDE_BASE)};
+         |	/** The address bits this build's I/O decodes: 16 with a device in the
+         |	 *  wide window; with 8, an address there reaches the core's own page */
+         |	public static final int IO_ADDR_BITS = ${config.builtCoreConfig(config.systems.head, config.systems.head.coreConfigs.head).ioAddrBits};
 
          |	/** System device base (alias for IO_BASE + SYS offset) */
          |	public static final int IO_SYS_DEVICE = IO_BASE + ${hexOffset(ioOffset(JopIoSpace.SYS_BASE))};
@@ -621,9 +633,8 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
 
       for (ad <- devicesWithRegs) {
         val devName = ad.descriptor.name.toUpperCase
-        val baseOffset = ioOffset(ad.baseAddr)
         sb.append(s"\n\t/** ${ad.descriptor.name} base address */\n")
-        sb.append(s"\tpublic static final int IO_${devName} = IO_BASE + ${hexOffset(baseOffset)};\n")
+        sb.append(s"\tpublic static final int IO_${devName} = ${javaAddress(ad.baseAddr)};\n")
         for ((subAddr, regName) <- ad.descriptor.registerNames) {
           val constName = s"IO_${devName}_$regName"
           if (subAddr == 0)

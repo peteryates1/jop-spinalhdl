@@ -26,6 +26,10 @@ trait DeviceType {
   def addrBits: Int
   def interruptCount: Int
   def hasDma: Boolean = false
+  /** Placed in the wide I/O window rather than the core's page (status item
+    * 220, step 3.4): a device whose driver is a hardware object, to which the
+    * address costs nothing. */
+  def wide: Boolean = false
   def registerNames: Seq[(Int, String)] = Seq.empty
 
   /** The parameters it takes, each typed, with its values and its default. */
@@ -102,6 +106,7 @@ trait RegIfDeviceType extends DeviceType {
   /** The device, which needs only its parameters. */
   def component(p: Map[String, Any]): Component with RegIfDevice
   final def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext): Component with HasBusIo = component(p)
+  override def wide: Boolean = true
 
   private val maps = scala.collection.concurrent.TrieMap[Map[String, Any], RegIfMap]()
 

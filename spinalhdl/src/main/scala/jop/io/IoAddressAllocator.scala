@@ -7,20 +7,26 @@ package jop.io
 
 import spinal.core._
 import jop.config.{DeviceInstance, JopCoreConfig}
+import jop.memory.JopIoSpace
 
 /**
  * Result of address allocation for one device.
  *
  * @param descriptor The original device descriptor
- * @param baseAddr   Assigned base address in I/O space (0x80-0xFF)
+ * @param baseAddr   Assigned base address in I/O space: 0x80-0xFF in the core's
+ *                   page, 0x8000-0xFEFF in the wide window (JopIoSpace)
  */
 case class AllocatedDevice(
   descriptor: IoDeviceDescriptor,
   baseAddr:   Int
 ) {
-  /** Address-match predicate for this device (operates on 8-bit ioAddr) */
+  /** Address-match predicate for this device, on the whole ioAddr. A device in
+    * the wide window compares all of it. */
   def isSelected(ioAddr: UInt): Bool =
-    ioAddr(7 downto descriptor.addrBits) === (baseAddr >> descriptor.addrBits)
+    if (JopIoSpace.isWide(baseAddr)) {
+      require(ioAddr.getWidth == 16, s"'${descriptor.name}' is in the wide window, and this core decodes ${ioAddr.getWidth} bits")
+      ioAddr(15 downto descriptor.addrBits) === (baseAddr >> descriptor.addrBits)
+    } else JopIoSpace.inCorePage(ioAddr, ioAddr(7 downto descriptor.addrBits) === (baseAddr >> descriptor.addrBits))
 
   /** Extract sub-address for this device (width = addrBits) */
   def subAddr(ioAddr: UInt): UInt =
@@ -35,6 +41,10 @@ case class AllocatedDevice(
  *
  * Fixed devices (Sys, Uart) are placed first. Remaining devices
  * are packed downward from 0xED, largest first, respecting alignment.
+ *
+ * A generic device (`wide`; status item 220, step 3.4) is packed the same way
+ * from the top of the wide window, -257, so it takes nothing from the core's
+ * page and moves no device there.
  */
 object IoAddressAllocator {
 
@@ -45,7 +55,8 @@ object IoAddressAllocator {
    *  @throws IllegalArgumentException if allocation fails (overlap or out of space)
    */
   def allocate(descriptors: Seq[IoDeviceDescriptor]): Seq[AllocatedDevice] = {
-    val (fixed, auto) = descriptors.partition(_.fixedBase.isDefined)
+    val (wide, corePage) = descriptors.partition(_.wide)
+    val (fixed, auto) = corePage.partition(_.fixedBase.isDefined)
 
     // Track occupied addresses (128 slots: 0x80-0xFF)
     val occupied = Array.fill(128)(false)
@@ -109,7 +120,14 @@ object IoAddressAllocator {
       AllocatedDevice(d, base)
     }
 
-    fixedAllocated ++ autoAllocated
+    // The wide window, from its top down. Largest first, so each base is a
+    // multiple of its size with no search: the sizes are powers of two.
+    val wideSorted = wide.sortBy(d => (-d.size, d.name))
+    val wideEnds = wideSorted.scanLeft(JopIoSpace.WIDE_TOP + 1)(_ - _.size)
+    require(wideEnds.last >= JopIoSpace.WIDE_BASE, s"the wide I/O window is full: ${wide.map(_.name).mkString(", ")}")
+    val wideAllocated = wideSorted.zip(wideEnds.tail).map { case (d, base) => AllocatedDevice(d, base) }
+
+    fixedAllocated ++ autoAllocated ++ wideAllocated
   }
 
   /**

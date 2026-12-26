@@ -1391,15 +1391,23 @@ jobs:
       # the devices of ep4cgx150Gpio. RED with the RTL's interrupt wired to
       # another number than Const.java's, with it a level instead of a pulse,
       # and with JopSim's write-one-to-clear a plain write.
-      - name: JopSim against the RTL (GPIO)
+      #
+      # And the wide I/O window the GPIO is in (step 3.4). IoWindowTest reads and
+      # writes every address of it that is not the GPIO's: a core, a device or a
+      # memory controller that decoded the low byte alone would take them as the
+      # core's own registers. RED on each of the four that way.
+      - name: JopSim against the RTL (GPIO, and the wide I/O window)
         if: matrix.group == 'differentials'
         env:
           JOP_PRESET: ep4cgx150Gpio
         run: |
           make -C java tools runtime
           make -C java/apps/Small APP_NAME=GpioTest APP_PKG=test
+          make -C java/apps/Small APP_NAME=IoWindowTest APP_PKG=test
           .github/scripts/jopsim-differential.sh Small GpioTest "GPIO OK 24 checks" 2>&1 | tee differential-gpio.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-gpio.log
+          .github/scripts/jopsim-differential.sh Small IoWindowTest "IOWINDOW OK 8 checks" 2>&1 | tee differential-iowindow.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-iowindow.log
 
       # NO LEAK UNDER THE GENERATIONAL GC (status item 64). GcStressTest's free
       # memory falls ~0.4 B a round on every board and never recovers -- because

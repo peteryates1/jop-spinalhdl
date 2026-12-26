@@ -478,6 +478,14 @@ case class JopCoreConfig(
     DeviceTypes.toDescriptors(devs, DeviceTypes.bootDeviceName(devs), this, ctx)
   }
 
+  /** The width of the I/O address this core decodes (status item 220, step
+    * 3.4): 16 if the BUILD has a device in the wide window, whichever core has
+    * it, else 8. */
+  def ioAddrBits: Int = {
+    val bases = if (ioBases.nonEmpty) ioBases else jop.io.IoAddressAllocator.addressMap(Seq(effectiveDevices))
+    if (bases.values.exists(jop.memory.JopIoSpace.isWide)) 16 else 8
+  }
+
   /** Interrupt count from effectiveDevices */
   def effectiveNumIoInt: Int = DeviceTypes.interruptCount(effectiveDevices)
 

@@ -141,6 +141,14 @@ public class IOSimMin {
 		}
 	}
 
+	/** An address nothing answers, by design: below the core's own registers
+	 *  there are only the wide window's devices (GpioSim, asked first) and the
+	 *  block of an absent one (status item 220, step 3.4). It reads 0 and a write
+	 *  is lost, as in the RTL. JopSim.MIN_IO_ADDRESS bounds it. */
+	private static boolean unanswered(int addr) {
+		return addr < Const.IO_BASE;
+	}
+
 	/** The GPIO, in a build that has one (core 0's, as every device is). */
 	private final GpioSim gpio = new GpioSim();
 
@@ -150,6 +158,7 @@ public class IOSimMin {
 		int i;
 
 		if (GpioSim.at(addr)) return gpio.read(addr);
+		if (unanswered(addr)) return 0;
 
 		try {
 			switch (addr) {
@@ -237,6 +246,7 @@ public class IOSimMin {
 			if (gpio.write(addr, val)) interrupt |= 1 << Const.INT_GPIO;
 			return;
 		}
+		if (unanswered(addr)) return;
 		switch (addr) {
 		case Const.IO_UART:
 			if (JopSim.log)

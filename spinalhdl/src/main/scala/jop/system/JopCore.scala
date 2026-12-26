@@ -193,7 +193,8 @@ case class JopCore(
   // Memory Controller
   // ==========================================================================
 
-  val memCtrl = BmbMemoryController(config.memConfig, config.jpcWidth, config.blockBits, aoutDecodeIn = true)
+  val memCtrl = BmbMemoryController(config.memConfig, config.jpcWidth, config.blockBits, aoutDecodeIn = true,
+    ioAddrBits = config.ioAddrBits)
 
   // Connect BMB controller to external interface
   io.bmb <> memCtrl.io.bmb
@@ -289,7 +290,7 @@ case class JopCore(
   // Internal I/O Subsystem
   // ==========================================================================
 
-  // I/O address (8-bit, decoded by JopIoSpace match predicates)
+  // I/O address (8 or 16 bits, decoded by JopIoSpace match predicates)
   val ioAddr = memCtrl.io.ioAddr
 
   // Number of I/O interrupt sources

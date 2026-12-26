@@ -92,12 +92,12 @@ class RegIfGeneratorsTest extends AnyFunSuite {
     assert(c("GPIO_OUT_PINS_SHIFT") == "0" && c("GPIO_OUT_PINS_MASK") == "2047")
     assert(c("HAS_GPIO") == "true")
     val config = Presets("ep4cgx150Gpio")
-    assert(c("IO_GPIO") == f"IO_BASE + 0x${config.ioAddressMap("gpio") - 0x80}%02x", c("IO_GPIO"))
+    assert(c("IO_GPIO") == jop.memory.JopIoSpace.wordAddress(config.ioAddressMap("gpio")).toString)
   }
 
   test("a build without the device has its constants, at an address nothing answers") {
     val c = constants(ConstGenerator.generate(Presets("ep4cgx150Serial"))).toMap
-    assert(c("HAS_GPIO") == "false" && c("IO_GPIO") == "IO_ABSENT" && c("INT_GPIO") == "-1")
+    assert(c("HAS_GPIO") == "false" && c("IO_GPIO") == "IO_ABSENT_WIDE" && c("INT_GPIO") == "-1")
     assert(c("GPIO_REG_CHANGED") == "3")
   }
 
@@ -110,7 +110,7 @@ class RegIfGeneratorsTest extends AnyFunSuite {
 
   test("a RegIf type of a design's own gets its constants beside the built-in ones") {
     val c = constants(ConstGenerator.generate(withDevice("odd", DeviceInstance(OddType)))).toMap
-    assert(c("HAS_ODD") == "true" && c("IO_ODD").startsWith("IO_BASE + ") && c("HAS_GPIO") == "false")
+    assert(c("HAS_ODD") == "true" && c("IO_ODD") == "-264" && c("HAS_GPIO") == "false")
     assert(ConstGenerator.drivers(withDevice("odd", DeviceInstance(OddType))).map(_.device) == Seq("Gpio", "Odd"))
   }
 

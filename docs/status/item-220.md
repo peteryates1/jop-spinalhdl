@@ -974,3 +974,77 @@ The programmer's guide has the GPIO, and how to write a device with RegIf.
 
 **Step 3.3 is done,** and with it the second "done when": a RegIf peripheral
 runs on JOP.
+
+## Step 3.4 — the wider I/O window (2026-12-26)
+
+A generic device, one described with RegIf, now sits at a word address in
+-32768..-257: Java's `sipush` range, less the page -256..-1. That page stays
+the core's, with its own registers and the devices it had before. The GPIO is
+at -264.
+
+**The hazard is an alias.** `ioAddr` carried the low 8 bits, so -264 was -8,
+one of Sys's registers. Three choices follow from it:
+- **The width is the build's.** A build with a wide device decodes 16 bits,
+  in every core. The second core of an SMP build has no devices of its own; at
+  8 bits it would take a write meant for the GPIO as one to its own Sys.
+- **Every other build still decodes 8,** and its RTL is what it was. So no
+  existing board needs a new bitstream, and no tight build pays for the wider
+  compare.
+- **An absent wide device is at -256..-129** (`IO_ABSENT_WIDE`). Nothing is
+  ever placed there, and nothing answers it in either width. The block's 128
+  words are the most a wide device may have.
+
+**What changed:**
+- `JopIoSpace`'s predicates look at the whole `ioAddr`. A register of the
+  core's page needs the high bits to be all ones, in a build that has them.
+  `corePageAddress` gives the memory controller the exception register's
+  address, which it writes itself in four places.
+- `IoAddressAllocator` packs wide devices from -257 down, largest first,
+  then by name. They take nothing from the core's page and move nothing in it.
+- `DeviceType.wide` says which a type is: true for a `RegIfDeviceType`.
+- `Const.java` gives a wide device its address as a plain number, and has
+  `IO_ADDR_BITS` and `IO_ABSENT_WIDE`. The SVD's base follows.
+- JopSim stopped at any address below -128 as a wild one. It now stops below
+  what the build decodes.
+
+**Tests:**
+- `IoWindowTest` (Scala, 9 tests) compares the decode with plain numbers over
+  every address: all 65,536 in a 16-bit build, with few devices and with many,
+  and all 256 in an 8-bit one. It holds the placement in every design, and the
+  width of every core, in the configuration and in the elaborated RTL.
+- `IoWindowTest` (Java, 8 checks) reads and writes every address of the
+  window but the GPIO's, and aims the zero-fill registers' aliases at a live
+  array. JopSim and the RTL print the same 17 lines. CI runs it beside
+  GpioTest.
+
+**Proved red,** one part at a time looking at the low byte alone:
+
+| Break in the RTL | What failed |
+|---|---|
+| the memory controller's zero-fill registers | "nor starts the zero-fill" |
+| Sys | "every other address reads 0" |
+| a device of the core's page | "every other address reads 0" |
+| the exception register's address without its high bits | "the memory controller's exceptions arrive" |
+
+The last check was added for its break: nothing else in the app raises a
+hardware exception.
+
+A fifth break, a core taking its width from its own devices rather than the
+build's, gives a two-core build 16 and 8 bits. The app cannot see it, since it
+runs on core 0; the two Scala tests of the width both fail.
+
+**Held identical** against the capture before step 3.1: the normalised RTL of
+all 63 tops. Each `Const.java` differs from step 3.3's in the absent GPIO's
+address and the two new constants.
+
+**On the EP4CGX150** (2026-12-26), `ep4cgx150Gpio` at 80 MHz, each run's
+timing met:
+
+| Build | Logic elements | Worst setup / hold | Runs |
+|---|---|---|---|
+| one core | 11,189 | +0.210 / +0.110 ns | IoWindowTest 3 of 3, GpioTest, DoAll 73 of 73 |
+| `cores=2` | 27,105 | +0.192 / +0.097 ns | IoWindowTest, GpioTest, SmpGcTest |
+
+IoWindowTest's lines on the board were JopSim's.
+
+**Step 3.4 is done.** Next is 3.5, Fiber at the system level.

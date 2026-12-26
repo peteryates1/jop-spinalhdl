@@ -90,8 +90,12 @@ case class BmbMemoryController(
     * which JopCore makes beside the stack's A (status item 41). Off, the
     * controller decodes io.aout itself, combinationally -- for a harness that
     * drives io.aout directly and has no A register to register them with. */
-  aoutDecodeIn: Boolean = false
+  aoutDecodeIn: Boolean = false,
+  /** The width of io.ioAddr: 8, or 16 in a build with a device in the wide
+    * window (JopCoreConfig.ioAddrBits; status item 220, step 3.4). */
+  ioAddrBits: Int = 8
 ) extends Component {
+  require(ioAddrBits <= config.addressWidth, s"an I/O address of $ioAddrBits bits in ${config.addressWidth}")
 
   val io = new Bundle {
     // Interface to JOP core
@@ -117,7 +121,7 @@ case class BmbMemoryController(
     val fill      = if(config.hasBackendFill) Some(master(MemFill(config.addressWidth))) else None
 
     // I/O interface (directly exposed, not through BMB)
-    val ioAddr    = out UInt(8 bits)
+    val ioAddr    = out UInt(ioAddrBits bits)
     val ioRd      = out Bool()
     val ioWr      = out Bool()
     val ioWrData  = out Bits(32 bits)
@@ -392,7 +396,7 @@ case class BmbMemoryController(
   // I/O Interface Defaults
   // ==========================================================================
 
-  io.ioAddr := addrReg(7 downto 0)
+  io.ioAddr := addrReg(ioAddrBits - 1 downto 0)
   io.ioRd := False
   io.ioWr := False
   io.ioWrData := io.aout
@@ -712,7 +716,7 @@ case class BmbMemoryController(
         // first instruction it is not the arrayref any more. The machine did
         // not boot at all. The offset stays in microcode.
         when(rdfNullRef) {
-          io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
+          io.ioAddr := JopIoSpace.corePageAddress(JopIoSpace.SYS_EXC, ioAddrBits)
           io.ioWr := True
           io.ioWrData := B(ExcCode.NP, 32 bits)
           state := State.NP_EXC
@@ -726,7 +730,7 @@ case class BmbMemoryController(
           // (`ioRdPending`, removed 2026-10-11) handed the CPU the NEXT FIFO
           // entry: status item 68, every Ethernet frame one word late.
           // BmbMemoryControllerTest and JopUartBacklogTest pin it.
-          io.ioAddr := io.aout(7 downto 0).asUInt
+          io.ioAddr := io.aout(ioAddrBits - 1 downto 0).asUInt
           io.ioRd := True
           rdDataReg := io.ioRdData
         }.otherwise {
@@ -745,7 +749,7 @@ case class BmbMemoryController(
       }.elsewhen(io.memIn.wr || io.memIn.wrf) {
         // Memory write (stmwd/stmwf) - use addrReg for address, io.aout for data
         when(addrIsIo) {
-          when(JopIoSpace.isZero(addrReg(7 downto 0))) {
+          when(JopIoSpace.isZero(addrReg(ioAddrBits - 1 downto 0))) {
             // Zero-fill DMA registers — owned here, not forwarded to a slave.
             // Data (io.aout) is a word address.
             when(JopIoSpace.zeroSel(addrReg(7 downto 0)) === 0) {
@@ -766,7 +770,7 @@ case class BmbMemoryController(
               }
             }
           }.otherwise {
-            io.ioAddr := addrReg(7 downto 0)
+            io.ioAddr := addrReg(ioAddrBits - 1 downto 0)
             io.ioWr := True
             io.ioWrData := io.aout
           }
@@ -911,14 +915,14 @@ case class BmbMemoryController(
 
       // Handle I/O reads while waiting for BMB response
       when(memReadRequested && aoutIsIo) {
-        io.ioAddr := io.aout(7 downto 0).asUInt
+        io.ioAddr := io.aout(ioAddrBits - 1 downto 0).asUInt
         io.ioRd := True
         rdDataReg := io.ioRdData
       }
 
       // Handle I/O writes while waiting for BMB response
       when((io.memIn.wr || io.memIn.wrf) && addrIsIo) {
-        io.ioAddr := addrReg(7 downto 0)
+        io.ioAddr := addrReg(ioAddrBits - 1 downto 0)
         io.ioWr := True
         io.ioWrData := io.aout
       }
@@ -948,14 +952,14 @@ case class BmbMemoryController(
 
       // Handle I/O reads while waiting for BMB response
       when(memReadRequested && aoutIsIo) {
-        io.ioAddr := io.aout(7 downto 0).asUInt
+        io.ioAddr := io.aout(ioAddrBits - 1 downto 0).asUInt
         io.ioRd := True
         rdDataReg := io.ioRdData
       }
 
       // Handle I/O writes while waiting for BMB response
       when((io.memIn.wr || io.memIn.wrf) && addrIsIo) {
-        io.ioAddr := addrReg(7 downto 0)
+        io.ioAddr := addrReg(ioAddrBits - 1 downto 0)
         io.ioWr := True
         io.ioWrData := io.aout
       }
@@ -1177,12 +1181,12 @@ case class BmbMemoryController(
       // Sys's exception register, JopIoSpace.SYS_EXC -- the microcode's
       // io_excpt and Const.IO_EXCPT are generated from the same map (item 192).
       when(addrRegIsZero) {
-        io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
+        io.ioAddr := JopIoSpace.corePageAddress(JopIoSpace.SYS_EXC, ioAddrBits)
         io.ioWr := True
         io.ioWrData := B(ExcCode.NP, 32 bits)
         state := State.NP_EXC
       }.elsewhen(handleIsArray && handleIndex(config.addressWidth - 1)) {
-        io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
+        io.ioAddr := JopIoSpace.corePageAddress(JopIoSpace.SYS_EXC, ioAddrBits)
         io.ioWr := True
         io.ioWrData := B(ExcCode.AB, 32 bits)
         state := State.AB_EXC
@@ -1260,7 +1264,7 @@ case class BmbMemoryController(
       // have data pointers in I/O space, so addrReg may be an I/O address.
       when(addrIsIo) {
         // I/O access — route to I/O bus (combinational, one cycle)
-        io.ioAddr := addrReg(7 downto 0)
+        io.ioAddr := addrReg(ioAddrBits - 1 downto 0)
         when(handleIsWrite) {
           io.ioWr := True
           io.ioWrData := handleWriteData
@@ -1423,7 +1427,7 @@ case class BmbMemoryController(
         if(config.useAcache) { arrayLenReg := arrayLength }
         when(handleIndex >= arrayLength) {
           // Upper bounds violation — raise ExcCode.AB
-          io.ioAddr := U(JopIoSpace.SYS_EXC, 8 bits)
+          io.ioAddr := JopIoSpace.corePageAddress(JopIoSpace.SYS_EXC, ioAddrBits)
           io.ioWr := True
           io.ioWrData := B(ExcCode.AB, 32 bits)
           io.debug.abFire   := True

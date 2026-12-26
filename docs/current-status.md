@@ -433,7 +433,12 @@ RISC-V repository at its turn.
     peripheral runs on JOP.** `GpioTest`, 24 checks with the interrupt among
     them, prints the same lines in JopSim, on the RTL and on the EP4CGX150
     (5 runs of 5). CI runs the comparison.
-- **Next:** 3.4, the wider I/O window.
+- **Step 3.4 done (2026-12-26): the wider I/O window.** A device described with
+  RegIf sits at -32768..-257, and the page -256..-1 stays the core's. A build
+  with such a device decodes 16 address bits in every core; every other build
+  decodes 8, with its RTL unchanged. IoWindowTest reads and writes the whole
+  window, the same in JopSim, on the RTL and on the EP4CGX150.
+- **Next:** 3.5, Fiber at the system level.
 
 **[Full journal →](status/item-220.md)**
 

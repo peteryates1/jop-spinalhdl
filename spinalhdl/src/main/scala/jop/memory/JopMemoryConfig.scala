@@ -351,11 +351,41 @@ object JopIoSpace {
   def CARD_COUNT     = CARD_BASE + CardReg.COUNT
   def CARD_CLEAR     = CARD_BASE + CardReg.CLEAR
 
-  // Hardware address-match predicates for fixed devices (operate on 8-bit ioAddr)
-  def isSys(a: UInt): Bool   = a(7 downto 4) === (SYS_BASE >> 4)
-  def isUart(a: UInt): Bool  = a(7 downto 1) === (UART_BASE >> 1)
-  def isZero(a: UInt): Bool  = a(7 downto 1) === (ZERO_BASE >> 1)
-  def isCard(a: UInt): Bool  = a(7 downto 3) === (CARD_BASE >> 3)
+  // THE WIDE WINDOW (status item 220, step 3.4). A generic device, one
+  // described with RegIf, is at a word address in -32768..-257, which is Java's
+  // `sipush` range less the page -256..-1. That page is the core's: its own
+  // registers, and the devices it had before. An address here is written as the
+  // low bits of the word address: 0x80-0xFF in the core's page, as always, and
+  // 0x8000-0xFEFF in the window.
+  //
+  // A BUILD WITH A WIDE DEVICE DECODES 16 BITS, every other build 8, whose RTL
+  // is what it was. The width is the BUILD'S, so every core has it (JopCoreConfig.
+  // ioAddrBits): a core decoding 8 bits takes -264 for -8, its own Sys.
+  val WIDE_BASE = 0x8000
+  val WIDE_TOP  = 0xFEFF
+  def isWide(base: Int): Boolean = base >= 0x100
+
+  // Where a wide type a build lacks is (IO_ABSENT_WIDE): the core's page below
+  // the addresses it uses, -256..-129. Nothing is ever placed there, and in
+  // either width nothing answers it. Its size bounds a wide device's.
+  val ABSENT_WIDE_BASE = 0x00
+  val ABSENT_WIDE_SIZE = 128
+
+  /** The word address, as Java has it, of an I/O address as written above. */
+  def wordAddress(addr: Int): Int = if (isWide(addr)) addr - 0x10000 else addr - 0x100
+
+  /** `m` in the core's page alone. With 8 bits there is no other page. */
+  def inCorePage(a: UInt, m: Bool): Bool =
+    if (a.getWidth > 8) a(a.high downto 8).andR && m else m
+
+  /** An address in the core's page, as an ioAddr of `bits` bits. */
+  def corePageAddress(addr: Int, bits: Int): UInt = U(wordAddress(addr) & ((1 << bits) - 1), bits bits)
+
+  // Hardware address-match predicates for fixed devices (operate on the whole ioAddr)
+  def isSys(a: UInt): Bool   = inCorePage(a, a(7 downto 4) === (SYS_BASE >> 4))
+  def isUart(a: UInt): Bool  = inCorePage(a, a(7 downto 1) === (UART_BASE >> 1))
+  def isZero(a: UInt): Bool  = inCorePage(a, a(7 downto 1) === (ZERO_BASE >> 1))
+  def isCard(a: UInt): Bool  = inCorePage(a, a(7 downto 3) === (CARD_BASE >> 3))
 
   // Sub-address extraction for fixed devices
   def sysAddr(a: UInt): UInt  = a(3 downto 0)

@@ -55,6 +55,7 @@ object DeviceTypes {
         interruptCount = dt.interruptCount,
         fixedBase = if (bootDeviceName.contains(name)) Some(JopIoSpace.UART_BASE) else None,
         registerNames = dt.registerNames,
+        wide = dt.wide,
         factory = c => dt.create(c, inst.params, ctx)
       )
     }
@@ -93,6 +94,7 @@ object DeviceTypes {
         interruptCount = dt.interruptCount,
         fixedBase = if (bootDeviceName.contains(name)) Some(JopIoSpace.UART_BASE) else None,
         registerNames = dt.registerNames,
+        wide = dt.wide,
         factory = noop
       )
     }

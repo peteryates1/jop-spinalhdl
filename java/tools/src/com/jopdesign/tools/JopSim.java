@@ -71,7 +71,10 @@ public class JopSim {
 	static final int MEM_TEST_OFF = 256;
 	static final int MAX_SCRATCHPAD = 256;
 
-	static final int MIN_IO_ADDRESS = -128;
+	/** The lowest I/O address the build has: the wide window's in a build that
+	 *  decodes it, else the block of an absent wide device (status item 220,
+	 *  step 3.4). Anything below stops JopSim as a wild address. */
+	static final int MIN_IO_ADDRESS = Const.IO_ADDR_BITS == 16 ? -32768 : Const.IO_ABSENT_WIDE;
 
 	// The pseudo-bytecodes the RTL's jump table dispatches for an interrupt
 	// and an exception, by name from JopInstr's table (status item 192).

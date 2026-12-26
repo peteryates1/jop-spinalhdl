@@ -175,10 +175,10 @@ Wishbone adapter does), which JOP's I/O read needs.
 - **Room exists.** The top quarter of the word address space decodes as I/O,
   but `ioAddr` passes only the low 8 bits, so most of it is aliases.
 
-Proposed: keep -128..-1 for the core's own registers. Put generic peripherals in a
-wider window (the `sipush` range or more) by widening `ioAddr`; their
-hardware-object drivers lose nothing. The short window stays a JOP convention,
-known only to the JOP adapter and the allocator.
+Done 2026-12-26 ([item 220](../current-status.md#item-220), step 3.4): the core's
+page, -256..-1, keeps its registers and the devices it had, and a device
+described with RegIf sits at -32768..-257. `ioAddr` is 16 bits in a build with
+such a device and 8 in every other. The drivers, hardware objects, lose nothing.
 
 ## Board binding: the piece nobody has
 
