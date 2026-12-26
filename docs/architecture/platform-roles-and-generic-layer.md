@@ -437,7 +437,7 @@ tested cores are declared ([item 220](../current-status.md#item-220)).
   a declared set of tested combinations, since free composition makes the gaps
   of [items 18-20](../current-status.md#item-18) everyone's.
 
-### Step 4 -- the platform and the newcomer path
+### Step 4 -- the platform and the newcomer path ([item 223](../current-status.md#item-223))
 
 - **Goal:** `build/<config>/` exported as a self-describing platform, the hand-off
   from level 1 to level 2; JopSim, then the Colorlight i5, then vendor boards.
