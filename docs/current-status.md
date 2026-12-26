@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.4 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window. 3.5 and 3.6, the RISC-V system, are underway: parts 1 to 4 of six done. Then boards and assemblies as data files.**
+1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.4 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window. the RISC-V system on the i5, in its own repository. Boards and assemblies as data files, 3.7, are next.**
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -410,24 +410,18 @@ RISC-V repository at its turn.
   RegIf sits at -32768..-257, and the page -256..-1 stays the core's. A build
   with such a device decodes 16 address bits in every core; every other build
   decodes 8, with its RTL unchanged. `IoWindowTest` sweeps the window.
-- **Next:** 3.5 and 3.6 together (owner, 2026-12-26): the Fiber layer is built
-  with the RISC-V system that needs it, and JopTop stays as it is. Surveyed:
-  VexiiRiscv `219739a` runs in a system of ours, on our SpinalHDL 1.12.2, and
-  fits the i5. The plan is in the journal: the SDR controller and RegIf devices
-  freed of JOP first, then the new repository, `riscv-spinalhdl`.
-  - **Part 1 done (2026-12-26):** the SDR SDRAM controllers are in the
-    hardware project, as `hw.memory`. RTL identical on every top.
-  - **Found:** the i5's SDRAM has no byte masks, so a RISC-V core's byte
-    store needs a read-modify-write stage there.
-  - **Part 2 done (2026-12-26):** a RegIf peripheral takes its bus as a
-    parameter (`hw.periph`). The GPIO runs on JOP's bus, unchanged, and on
-    APB3; a new UART runs on both; a C header comes from the registers.
-  - **Part 3 done (2026-12-26):** a RegIf peripheral plugs into a TileLink
-    system with its address and interrupt, and asks the board for its pins.
-  - **Part 4 done (2026-12-26):** an SDR SDRAM behind TileLink takes byte
-    writes and bursts, and a master that pauses, on the i5's chip too, whose
-    byte masks are tied off.
-  - **Next:** part 5, the new repository: the RISC-V system on the i5.
+- **Steps 3.5 and 3.6 done (2026-12-26): the RISC-V system,** and with it the
+  third "done when". `riscv-spinalhdl`, a repository beside this one, runs C
+  programs from the Colorlight i5's SDRAM on VexiiRiscv, built from the
+  hardware layer alone: its pins, memory, UART and GPIO, C headers and SVD.
+  13 checks, the same in simulation and on the board.
+  - **The hardware layer gained** the SDRAM controllers (`hw.memory`),
+    peripherals on any bus with a new UART (`hw.periph`), Fiber wrappers, and
+    pins asked for from inside a system (`BoardPins`).
+  - **Byte writes and bursts work on the SDRAM controllers,** on the i5 too,
+    whose memory has no byte masks. JOP asks for neither.
+- **Next:** 3.7, boards and assemblies as data files; then 3.8, a component
+  from another repository end to end; then 3.9, tested combinations.
 
 **[Full journal →](status/item-220.md)**
 

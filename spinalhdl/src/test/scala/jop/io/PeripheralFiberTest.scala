@@ -112,6 +112,25 @@ class PeripheralFiberTest extends AnyFunSuite {
     assert(m.contains("port other is on") && m.contains("where port uart_txd already is"), m)
   }
 
+  // JOP lists its requests from its configuration; a fabric system asks as it is
+  // built. For the same chip on the same board they must come to the same pins.
+  test("an SDRAM asked for from inside a system is on the pins JOP binds, parked ones too") {
+    for (preset <- Seq("colorlightDbI5Sdram", "colorlightDbI9PlusSdram", "wukongSdram", "ep4cgx150Serial", "cyc5000Serial")) {
+      val jop = _root_.jop.config.Presets(preset)
+      val want = _root_.jop.generate.PinResolver.bindings(jop).filter(_.port.startsWith("sdram_"))
+      class Sdram extends Component {
+        val pins = new BoardPins(jop.assembly)
+        val (clock, interface) = pins.sdram()
+        clock := False
+        for ((_, d) <- interface.elements; b <- d.flatten if b.isOutput) b := b.getZero
+      }
+      var pins: BoardPins = null
+      SpinalConfig(targetDirectory = java.nio.file.Files.createTempDirectory("sdrampins").toString)
+        .generateVerilog { val s = new Sdram; pins = s.pins; s }
+      assert(pins.bindings.toSet == want.toSet, preset)
+    }
+  }
+
   test("the register maps read off the built system are the peripherals'") {
     assert(RegisterMap.read("Uart", compiled.dut.uart.logic.device) == RegisterMap.of("Uart")(new Uart(Apb3RegisterBus, 4, 1)))
     assert(RegisterMap.read("Gpio", compiled.dut.gpio.logic.device) == RegisterMap.of("Gpio")(new Gpio(Apb3RegisterBus, 3)))

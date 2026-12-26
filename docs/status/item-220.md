@@ -1300,3 +1300,52 @@ listening.
 
 The second break passed every test at first: the buffer alone was enough for a
 master that only hesitated. The master that stops listening was added for it.
+
+### Parts 5 and 6 — the RISC-V system, and what it exports (2026-12-26)
+
+**`riscv-spinalhdl`** is a repository beside this one (local; nothing on GitHub),
+and the third user the plan asked for. VexiiRiscv, RV32IM, unmodified, a submodule
+at `219739a`, with a boot memory, the board's SDRAM, the RegIf UART and GPIO, a
+timer and an interrupt controller, on TileLink. It depends on this repository's
+`hardware` project alone, so the compiler keeps it from naming a JOP type.
+
+**A C program built from the exported platform runs from SDRAM.** `soc.h`, the
+peripherals' headers, the linker's memory map and the SVD are read off the built
+fabric (`riscv.Platform`), and the programs are compiled against those files and
+nothing else. No pin, address or memory size is written in that repository.
+
+- **The boot program,** in block RAM, takes a program over the console, a byte
+  at a time into SDRAM, sums what the memory then holds, and runs it.
+- **The test program,** 13 checks: bytes, halves and words in memory, multiply
+  and divide, the LEDs' pins read back, the timer's interrupt and two through
+  the controller, and the faults for a byte store to a register and for an
+  address with nothing there.
+
+| Where | Result |
+|---|---|
+| simulation, with the i5's chip and its masks tied off | 13 checks; a damaged program is refused; reset starts it again |
+| the Colorlight i5, 40 MHz | the same lines, 6 loads of 6 |
+
+4,795 of the ECP5's 24,288 logic cells, 4 of 56 block RAMs, 64.1 MHz after
+routing at a 40 MHz clock, built in 41 s.
+
+**Proved red:**
+- With the i5's byte masks taken for wired, the boot program refuses every
+  program: the bytes it stores spoil each other, and the sum says so.
+- With the GPIO on another interrupt than `soc.h` gives, "a pin interrupts
+  once" fails.
+
+**What moved to the hardware layer for it:** the SDRAM's port requests
+(`hw.memory.SdramPorts`), the SDRAM as a Fiber node (`SdramFiber`), and the
+rules for the pull and the I/O standard a board states for a port
+(`SystemAssembly.portPull`, `portIoStandard`). `BoardPins.sdram` asks for the
+memory's pins from inside a system. A test holds what it gives equal, record for
+record, to what JOP binds for the same memory on five boards.
+
+`make check-users` found the new repository by itself, and runs its simulation.
+
+**With this the third "done when" of item 220 is met.** Left of the plan: 3.7,
+boards and assemblies as data; 3.8, a component from another repository; 3.9,
+tested combinations. For the RISC-V repository itself, later and only if wanted:
+CI of its own, the debugger, and VexiiRiscv's caches (the owner's thought of
+collecting writes, taken further).

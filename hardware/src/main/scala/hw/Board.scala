@@ -1271,6 +1271,28 @@ case class SystemAssembly(
   def memoryDevices: Seq[(BoardDevice, MemoryDevice)] =
     boards.flatMap(_.memoryDevices)
 
+  /** The I/O standard a board states for a top-level port itself, if any
+    * (`Board.portIoStandards`): by the port's own name, else by its bus (`led`
+    * for `led[2]`), else, for the design's reset port (`isReset`), whatever it
+    * is called, by the board's `reset` entry. Two boards that disagree are
+    * refused, not resolved by their order (status item 105). */
+  def portIoStandard(port: String, isReset: Boolean = false): Option[IoStandard] = {
+    val stds = boards.flatMap(_.portIoStandards).groupBy(_._1).map { case (p, kvs) =>
+      val distinct = kvs.map(_._2).distinct
+      require(distinct.size == 1, s"$name: its boards give port $p different I/O standards (${distinct.mkString(", ")})")
+      p -> distinct.head
+    }
+    stds.get(port).orElse(stds.get(port.takeWhile(_ != '['))).orElse(if (isReset) stds.get("reset") else None)
+  }
+
+  /** The internal pull the boards ask for on a top-level port, if any
+    * (`Board.portPulls`); two that disagree are refused. */
+  def portPull(port: String): Option[PortPull] = {
+    val asked = boards.flatMap(_.portPulls.get(port)).distinct
+    require(asked.size <= 1, s"$name: its boards ask for different pulls on port $port (${asked.mkString(", ")})")
+    asked.headOption
+  }
+
   /** Whether the SDR SDRAM can write part of a word: its board wires the chip's
     * DQM pins. The Colorlight modules tie them to ground, and there every write
     * stores the whole word (status item 220, step 3.6). It is read from the

@@ -44,18 +44,8 @@ object PinResolver {
     * The reset fallback is the A-E115FB's DDR2 exerciser, which calls its
     * reset `rst_n`: keyed only by name, the pin got no standard and inherited
     * the device-wide 3.3 V in a 1.8 V bank (Error 169029). */
-  def explicitIoStandard(design: BoardDesign, port: String): Option[IoStandard] = {
-    val stated = design.assembly.boards.flatMap(_.portIoStandards).groupBy(_._1)
-    val stds = stated.map { case (p, kvs) =>
-      val distinct = kvs.map(_._2).distinct
-      require(distinct.size == 1,
-        s"${design.assembly.name}: its boards give port $p different I/O standards (${distinct.mkString(", ")})")
-      p -> distinct.head
-    }
-    val bus = port.takeWhile(_ != '[')
-    val viaReset = if (design.resetInput.exists(_.port == port)) stds.get("reset") else None
-    stds.get(port).orElse(stds.get(bus)).orElse(viaReset)
-  }
+  def explicitIoStandard(design: BoardDesign, port: String): Option[IoStandard] =
+    design.assembly.portIoStandard(port, isReset = design.resetInput.exists(_.port == port))
 
   /** The I/O standard of a port no board states one for: the FPGA board's
     * default (status item 104). The FPGA's board, not the first board: on a
@@ -66,12 +56,7 @@ object PinResolver {
   /** The internal pull the boards ask for on top-level `port`, if any
     * (`Board.portPulls`). Two boards that disagree are refused, as for an I/O
     * standard, rather than resolved by board order. */
-  def pull(design: BoardDesign, port: String): Option[PortPull] = {
-    val asked = design.assembly.boards.flatMap(_.portPulls.get(port)).distinct
-    require(asked.size <= 1,
-      s"${design.assembly.name}: its boards ask for different pulls on port $port (${asked.mkString(", ")})")
-    asked.headOption
-  }
+  def pull(design: BoardDesign, port: String): Option[PortPull] = design.assembly.portPull(port)
 
   /** Resolve reset FPGA pin from SWITCH device's "reset" mapping */
   def resetFpgaPin(assembly: SystemAssembly): Option[String] =

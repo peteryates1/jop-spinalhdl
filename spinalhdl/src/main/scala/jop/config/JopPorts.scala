@@ -7,6 +7,7 @@ package jop.config
 
 import hw.{BoardClock, Manufacturer, PortPull}
 import hw.binding.{PortDir, PortRequest}
+import hw.memory.SdramPorts
 import spinal.lib.memory.sdram.SdramLayout
 
 /**
@@ -65,29 +66,11 @@ object JopPorts {
     PortRequest.bus("led", PortDir.Out, (0 until count).map(i => s"led$i"))
       .copy(drive = Some(4), defaultPull = Some(PortPull.Off))
 
-  /** The SDR SDRAM's clock output: the chip's CLK, on `sdram_clk`. */
-  val sdramClock: PortRequest = PortRequest.bool("CLK", "sdram_clk", PortDir.Out).copy(drive = Some(8))
-
-  /** The SDR SDRAM's ports: spinal.lib's SdramInterface, field by field in
-    * its own order, each named `sdram_<field>` and carried on the chip's
-    * signals (A<i>, BA<i>, DQ<i>, DQM<i>, CAS_n, CKE, CS_n, RAS_n, WE_n). The
-    * widths are the layout's: a 16-bit chip has DQ0-DQ15 and DQM0-DQM1.
-    * JopTop names its SdramInterface by these (`Request.adopt`). */
-  def sdram(layout: SdramLayout): Seq[(String, PortRequest)] = {
-    def bus(field: String, dir: PortDir, prefix: String, n: Int, mA: Int) =
-      field -> PortRequest.bus(s"sdram_$field", dir, (0 until n).map(i => s"$prefix$i")).copy(drive = Some(mA))
-    def one(field: String, signal: String, mA: Int) =
-      field -> PortRequest.bool(signal, s"sdram_$field", PortDir.Out).copy(drive = Some(mA))
-    // The bus and its strobes at 8 mA; DQM, CKE and CSn -- strapped off on
-    // the Colorlight modules, where they are parked -- at 4.
-    Seq(
-      bus("ADDR", PortDir.Out, "A", layout.chipAddressWidth, 8),
-      bus("BA", PortDir.Out, "BA", layout.bankWidth, 8),
-      bus("DQ", PortDir.InOut, "DQ", layout.dataWidth, 8),
-      bus("DQM", PortDir.Out, "DQM", layout.bytePerWord, 4),
-      one("CASn", "CAS_n", 8), one("CKE", "CKE", 4), one("CSn", "CS_n", 4), one("RASn", "RAS_n", 8),
-      one("WEn", "WE_n", 8))
-  }
+  /** The SDR SDRAM's clock output, `sdram_clk`, and its other ports, each named
+    * `sdram_<field>`: any design's on this hardware (hw.memory.SdramPorts).
+    * JopTop names its SdramInterface by them (`Request.adopt`). */
+  val sdramClock: PortRequest = SdramPorts.clock
+  def sdram(layout: SdramLayout): Seq[(String, PortRequest)] = SdramPorts.signals(layout)
 
   /** The Ethernet PHY's ports, `e_*`, as each mode has them (the parameters
     * are DeviceType.Ethernet's, and so is the width). Only the ports a mode uses are requested:
