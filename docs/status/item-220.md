@@ -1527,3 +1527,37 @@ was lost. START now acts in the write's own cycle.
 **With this step 3.8 is done.** Not covered: a component cannot bring a board, and one
 that writes memory waits for [item 221](../current-status.md#item-221). **Next:** 3.9,
 tested combinations declared, the last step of this item.
+
+## Step 3.9 — tested combinations, declared (design, 2026-12-26)
+
+**What CI runs today,** computed from the presets and the suites:
+
+| | |
+|---|---|
+| ways to choose how the 32 configurable bytecodes are done, one at a time | 68, and CI's DoAll suites execute all 68 |
+| different sets of those choices in the 58 presets | 9 |
+| sets that a CI suite runs whole | 3: every default, every microcode fallback, everything in hardware |
+| presets whose set is one of those | 14 of 58 |
+
+So each choice is tested, and most combinations are not. **The most used one has never
+run DoAll in CI:** `idiv` and `irem` in hardware and the rest at its default, which 29
+presets have, `ep4cgx150Serial` among them. Boards have run it often, by hand.
+Item 22's `lmul` fault was of this kind: each choice right, the pair wrong.
+
+**With the core's other options** (the DSP multiplier, the stack cache, the method cache's
+size, the object and array caches) the 58 presets come to **16 different cores.** That is
+few enough to run them all: DoAll on one takes 2 minutes 13 seconds here.
+
+**The proposal:**
+- **A file, `tested.toml`, names the cores a build may be,** each with its options and the
+  preset that is its example. It starts with the 16.
+- **CI runs DoAll on every one,** each with its own image, as a matrix read from the
+  file, at night. A new core in the file is tested by being there.
+- **Every build says which it is:** the summary has a line, `Core: tested, "div"`, or
+  `Core: NOT among the tested ones: closest "div", differs in fmul`. A preset whose core
+  is not in the file fails a test, so what this repository ships is always covered.
+- **Not in the set, and said so in the file:** boards, clocks, core counts and devices.
+  Those are a board's to test, and `hw_verify` records them.
+
+**Order:** the file and the test that holds the presets to it; the simulation taking any
+of them, the stack cache's harness included; the line in the summary; the CI job.
