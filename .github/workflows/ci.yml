@@ -1005,6 +1005,97 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # A PLATFORM (status item 223): the folder an application developer gets. First, that
+  # it builds byte for byte what this repository builds, and names none of the lab's
+  # units; then, below, that it is enough on its own.
+  platform:
+    needs: build-microcode
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up SBT
+        uses: sbt/setup-sbt@v1
+
+      - name: Cache SBT
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.sbt
+            ~/.cache/coursier
+          key: ${{ runner.os }}-sbt-${{ hashFiles('**/build.sbt') }}
+
+      - name: Download microcode
+        uses: actions/download-artifact@v4
+        with:
+          name: microcode
+          path: build/microcode
+
+      - name: A platform builds the images this repository builds
+        run: .github/scripts/check-platform.sh ep4cgx150Serial
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform
+          path: build/ep4cgx150Serial/platform.tar.gz
+
+  # No checkout, no sbt, no make: the archive and a JDK.
+  platform-alone:
+    needs: platform
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform
+
+      - name: Build and simulate a program with the platform alone
+        env:
+          JOP: ${{ runner.os == 'Windows' && './jop-ep4cgx150Serial/jop.bat' || './jop-ep4cgx150Serial/jop' }}
+        run: |
+          tar -xzf platform.tar.gz
+          mkdir -p src/demo
+          cat > src/demo/Hello.java <<'JAVA'
+          package demo;
+          public class Hello {
+              public static void main(String[] args) {
+                  int sum = 0;
+                  for (int i = 1; i <= 100; ++i) sum += i;
+                  System.out.println(Greeting.TEXT + sum);
+              }
+          }
+          JAVA
+          echo 'package demo; class Greeting { static final String TEXT = "Hello from a platform, "; }' > src/demo/Greeting.java
+          "$JOP" build src/demo/Hello.java
+          test -s Hello.jop
+          "$JOP" sim Hello.jop | tee sim.log
+          grep -q "Hello from a platform, 5050" sim.log
+          "$JOP" info | grep -q 'preset = "ep4cgx150Serial"'
+          # A class JOP's library lacks is a compile error, not a surprise later.
+          echo 'public class Bad { public static void main(String[] a) { java.util.stream.Stream.of(1); } }' > Bad.java
+          if "$JOP" build Bad.java > bad.log 2>&1; then cat bad.log; exit 1; fi
+          grep -q "Bad.java does not compile" bad.log
+
   # THE TESTED CORES (status item 220, step 3.9): DoAll on the RTL on every core in
   # tested.toml, with its own preset's image. jvm-suite-sims, above, runs each
   # choice a core offers on every push; this runs the COMBINATIONS the presets have,

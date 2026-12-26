@@ -55,3 +55,45 @@ and a JDK, a program compiled, linked and ran in JopSim in about a second and a 
   and works on any system; or a Makefile in the folder, which needs make and a shell.
 - **Sending an app to a board.** Today that is `download.py`, which needs Python and
   pyserial. The command could do it itself in Java, setting the port through `stty`.
+
+**The owner chose** (2026-12-26) the `jop` command, and sending an app to the board in
+Java, with no Python.
+
+## Steps 4.1 and 4.2 — the folder, and `jop build` and `jop sim` (2026-12-26)
+
+`make -C java platform JOP_PRESET=<preset>` writes `build/<config>/platform.tar.gz`, 3.3 MB
+in 17 seconds. It unpacks to the folder, `jop-<config>/`.
+
+```
+$ ./jop build src/demo/Hello.java
+Hello.jop  708 KB
+$ ./jop sim Hello.jop
+Hello from a platform, squares 385
+```
+
+- **An archive, and not a folder in `build/`:** it is what gets handed over, it is written
+  whole each time, and nothing has to be cleared before the next one.
+- **The command** (`java/platform/`) is one Java file, with a small script for Unix and
+  one for Windows. It compiles with the JDK it runs on, and refuses a mistake in one line.
+- **JopSim simulates the design:** its clock, its cores, its device models, and its memory
+  up to 16 MB. It prints the program's output alone.
+- **`platform.toml`** is read off the configuration, `jop info` prints it, and a test
+  holds it to every preset.
+
+**It builds what this repository builds.** `check-platform.sh` compares three images made
+both ways, DoAll's 3.4 MB among them: the same, byte for byte.
+
+**It names none of this lab's units.** An ordinary build's `Const.java` has the MAC
+address and the name of the one unit it finds for its board, and the first export would
+have carried them. A platform has the shared address unless a unit is asked for
+(`JOP_INSTANCE=`), and the check looks for every unit's name in it.
+
+**CI:** one job makes the platform and runs that check; the other has only the archive and
+a JDK, on Linux, Windows and macOS.
+
+**Proved red:** the platform's linker given another inlining size, "HelloWorld is another
+image on the platform"; and the exporter choosing the unit by itself, "names this lab's
+jop-ep4cgx150-1".
+
+**Not in it yet:** the bitstream and `jop run` (4.3), the sources for an editor, and a
+plugged-in component's own Java library.

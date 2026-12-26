@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of jop-spinalhdl, derived from JOP, the Java Optimized Processor
+// (Martin Schoeberl et al.).
+
+package com.jopdesign.platform;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
+
+/**
+ * The command of a platform folder (status item 223): builds a Java program into an
+ * image for this platform's JOP, and runs it in the simulator. It needs the folder
+ * and a JDK.
+ */
+public final class Jop {
+
+	private static final String USAGE = String.join("\n",
+		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]...",
+		"       jop sim <image.jop | Main.java> [--max <instructions>]",
+		"       jop info",
+		"",
+		"  build  compiles Main.java, with the classes it uses from its own source folder and",
+		"         any --src, and links them with the runtime into one image",
+		"  sim    runs an image in the simulator; given a source file, builds it first.",
+		"         --max stops it after that many instructions",
+		"  info   what this platform is");
+
+	/** A mistake of the user's, told in one line. */
+	private static final class Refused extends RuntimeException {
+		private static final long serialVersionUID = 1;
+
+		Refused(String why) {
+			super(why);
+		}
+	}
+
+	private final Path home;
+	private final Path tools;
+
+	private Jop(Path home) {
+		this.home = home;
+		this.tools = home.resolve("tools");
+	}
+
+	public static void main(String[] args) throws Exception {
+		String home = System.getProperty("jop.home");
+		if (home == null) {
+			System.err.println("jop: start it with the platform's own script, jop or jop.bat");
+			System.exit(2);
+		}
+		try {
+			System.exit(new Jop(Paths.get(home)).run(new ArrayList<>(List.of(args))));
+		} catch (Refused e) {
+			System.err.println("jop: " + e.getMessage());
+			System.exit(1);
+		}
+	}
+
+	private int run(List<String> args) throws Exception {
+		if (args.isEmpty()) {
+			System.err.println(USAGE);
+			return 2;
+		}
+		String command = args.remove(0);
+		switch (command) {
+		case "build": {
+			Path out = option(args, "-o").map(Paths::get).orElse(null);
+			Path main = source(args, options(args, "--src"), options(args, "--no-inline"));
+			System.out.println(built(main, out));
+			return 0;
+		}
+		case "sim": {
+			String max = option(args, "--max").orElse("0");
+			List<Path> src = options(args, "--src");
+			List<Path> noInline = options(args, "--no-inline");
+			if (args.size() == 1 && args.get(0).endsWith(".jop")) return simulate(existing(args.get(0)), max);
+			Path image = Files.createTempFile("jop", ".jop");
+			try {
+				build(source(args, src, noInline), image);
+				return simulate(image, max);
+			} finally {
+				Files.deleteIfExists(image);
+			}
+		}
+		case "info":
+			none(args);
+			System.out.print(new String(Files.readAllBytes(home.resolve("platform.toml")), StandardCharsets.UTF_8));
+			return 0;
+		case "help": case "-h": case "--help":
+			System.out.println(USAGE);
+			return 0;
+		default:
+			throw new Refused("no command '" + command + "'\n" + USAGE);
+		}
+	}
+
+	// ---- arguments ----
+
+	private static java.util.Optional<String> option(List<String> args, String name) {
+		int i = args.indexOf(name);
+		if (i < 0) return java.util.Optional.empty();
+		if (i + 1 == args.size()) throw new Refused(name + " needs a value");
+		args.remove(i);
+		return java.util.Optional.of(args.remove(i));
+	}
+
+	private static List<Path> options(List<String> args, String name) {
+		List<Path> all = new ArrayList<>();
+		while (args.contains(name)) all.add(Paths.get(option(args, name).get()));
+		return all;
+	}
+
+	private static void none(List<String> args) {
+		if (!args.isEmpty()) throw new Refused("what is '" + args.get(0) + "'?\n" + USAGE);
+	}
+
+	private static Path existing(String name) {
+		Path p = Paths.get(name);
+		if (!Files.isRegularFile(p)) throw new Refused("no file " + name);
+		return p;
+	}
+
+	// ---- building ----
+
+	private List<Path> src;
+	private List<Path> noInline;
+
+	private Path source(List<String> args, List<Path> src, List<Path> noInline) {
+		if (args.isEmpty()) throw new Refused("which program? Name the source file with its main method");
+		String name = args.remove(0);
+		none(args);
+		if (!name.endsWith(".java")) throw new Refused(name + " is not a .java file");
+		for (Path p : src) if (!Files.isDirectory(p)) throw new Refused("--src " + p + " is not a folder");
+		this.src = src;
+		this.noInline = noInline;
+		return existing(name);
+	}
+
+	private String built(Path main, Path out) throws Exception {
+		if (out == null) out = Paths.get(main.getFileName().toString().replace(".java", ".jop"));
+		build(main, out);
+		return out + "  " + Files.size(out) / 1024 + " KB";
+	}
+
+	private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+
+	private void build(Path main, Path out) throws Exception {
+		JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+		if (javac == null) throw new Refused("this Java has no compiler: a JDK is needed, not a JRE");
+
+		Matcher m = PACKAGE.matcher(new String(Files.readAllBytes(main), StandardCharsets.UTF_8));
+		String pkg = m.find() ? m.group(1) : "";
+		String simple = main.getFileName().toString().replace(".java", "");
+		String name = pkg.isEmpty() ? simple : pkg + "." + simple;
+		// The folder its packages start in.
+		Path root = main.toAbsolutePath().normalize().getParent();
+		if (!pkg.isEmpty()) {
+			Path folders = Paths.get(pkg.replace('.', '/'));
+			if (!root.endsWith(folders)) throw new Refused(main + " is in package " + pkg + ", so it belongs in a folder " + folders);
+			for (int i = 0; i < folders.getNameCount(); ++i) root = root.getParent();
+		}
+
+		Path work = Files.createTempDirectory("jop-build");
+		try {
+			Path classes = Files.createDirectory(work.resolve("classes"));
+			List<Path> libraries = jars(home.resolve("lib"));
+			List<Path> sources = new ArrayList<>(List.of(root));
+			sources.addAll(src);
+			// No platform classes: the runtime is the whole Java library a program sees.
+			int rc = javac.run(null, null, null, "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
+				"-Xlint:-options", "-classpath", path(libraries), "-sourcepath", path(sources), "-d", classes.toString(), main.toString());
+			if (rc != 0) throw new Refused(main + " does not compile");
+			for (Path library : libraries) unpack(library, classes);
+
+			List<String> flags = Files.readAllLines(tools.resolve("linker.flags"), StandardCharsets.UTF_8).stream()
+				.map(f -> f.replace("@tools@", tools.toString())).collect(Collectors.toList());
+			if (!noInline.isEmpty()) flags.add("-Djop.inline.exclude=" + noInline.stream().map(Path::toString).collect(Collectors.joining(",")));
+			List<Path> linker = jars(tools.resolve("linker"));
+			Path image = work.resolve(simple + ".jop");
+			java(work, "the linker", flags, linker, "com.jopdesign.build.PreLinker",
+				"-c", classes.toString(), "-o", work.resolve("pp").toString(), name.replace('.', '/'));
+			List<String> second = new ArrayList<>(flags);
+			second.add("-Dmgci=false");
+			java(work, "the linker", second, linker, "com.jopdesign.build.JOPizer",
+				"-cp", work.resolve("pp/classes").toString(), "-o", image.toString(), name);
+			if (!Files.isRegularFile(image)) throw new Refused("the linker made no image");
+			Files.copy(image, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			delete(work);
+		}
+	}
+
+	/** Runs a tool, whose output is shown only if it fails. */
+	private static void java(Path work, String what, List<String> flags, List<Path> jars, String main, String... args) throws Exception {
+		List<String> command = new ArrayList<>(List.of(java()));
+		command.addAll(flags);
+		command.addAll(List.of("-classpath", path(jars), main));
+		command.addAll(List.of(args));
+		Path log = work.resolve("tool.log");
+		int rc = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
+		if (rc != 0) {
+			System.err.write(Files.readAllBytes(log));
+			System.err.flush();
+			throw new Refused(what + " refused the program (above)");
+		}
+	}
+
+	// ---- running ----
+
+	/** The simulator with this platform's clock, cores and memory. */
+	private int simulate(Path image, String max) throws Exception {
+		List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true"));
+		command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
+		command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString(), max));
+		return new ProcessBuilder(command).inheritIO().start().waitFor();
+	}
+
+	// ---- files ----
+
+	/** The Java this runs on. */
+	private static String java() {
+		return Paths.get(System.getProperty("java.home"), "bin", "java").toString();
+	}
+
+	private static List<Path> jars(Path folder) throws IOException {
+		List<Path> all = new ArrayList<>();
+		try (DirectoryStream<Path> d = Files.newDirectoryStream(folder, "*.jar")) {
+			d.forEach(all::add);
+		}
+		Collections.sort(all);
+		return all;
+	}
+
+	private static String path(List<Path> parts) {
+		return parts.stream().map(Path::toString).collect(Collectors.joining(java.io.File.pathSeparator));
+	}
+
+	private static void unpack(Path jar, Path to) throws IOException {
+		try (JarFile j = new JarFile(jar.toFile())) {
+			for (JarEntry e : Collections.list(j.entries())) {
+				if (!e.getName().endsWith(".class")) continue;
+				Path file = to.resolve(e.getName()).normalize();
+				if (!file.startsWith(to)) throw new Refused(jar + " has an entry outside its folder: " + e.getName());
+				if (Files.exists(file)) continue;		// the program's own class stands
+				Files.createDirectories(file.getParent());
+				try (InputStream in = j.getInputStream(e)) {
+					Files.copy(in, file);
+				}
+			}
+		}
+	}
+
+	private static void delete(Path folder) throws IOException {
+		try (Stream<Path> all = Files.walk(folder)) {
+			all.sorted(Comparator.reverseOrder()).forEach(p -> {
+				try {
+					Files.delete(p);
+				} catch (IOException e) {
+					throw new UncheckedIOException(e);
+				}
+			});
+		}
+	}
+}

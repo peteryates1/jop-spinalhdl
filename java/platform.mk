@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# Part of jop-spinalhdl, derived from JOP, the Java Optimized Processor
+# (Martin Schoeberl et al.).
+#
+# A PLATFORM (status item 223): build/<config>/platform.tar.gz, which unpacks to the
+# folder an application developer needs with a JDK and nothing else -- no sbt, no
+# FPGA tools, no copy of this repository. Included by java/Makefile:
+#
+#   make -C java platform JOP_PRESET=ep4cgx150Serial
+#
+# Its Java is generated and compiled apart from the build's own tree, because a
+# platform is given to others: it has the shared MAC address, not this lab's unit's
+# (jop.generate.PlatformMain). JOP_INSTANCE=<unit> makes one for that unit,
+# platform-<unit>.tar.gz.
+#
+# Assembled whole each time, about 20 s, in a new directory from mktemp: what is
+# handed over must not hold something left from an earlier build. That directory
+# stays in the system's temporary folder, some 12 MB, for the system to clear.
+# Nothing here removes a directory.
+
+PLATFORM_NAME := $(notdir $(JOP_CFG_DIR))
+PLATFORM_TAR  := $(abspath $(PROJECT_ROOT)/$(JOP_CFG_DIR)/platform$(if $(JOP_INSTANCE),-$(JOP_INSTANCE)).tar.gz)
+# The oldest Java that can run the tools, whatever JDK built them.
+PLATFORM_JAVA := 17
+# The linker's flags as every build here has them, its settings where they land.
+PLATFORM_FLAGS = $(subst $(LINKER_PROPS),@tools@/jop-linker.properties,$(LINKER_FLAG))
+
+.PHONY: platform
+platform:
+	$(MAKE) -C tools jopizer
+	@mkdir -p $(dir $(PLATFORM_TAR))
+	@work=$$(mktemp -d) && $(MAKE) --no-print-directory platform-in PLATFORM_WORK="$$work"
+
+# In PLATFORM_WORK, a new and empty directory: gen/ and gen-sim/ from the design,
+# the classes, and jop-<config>/, which is the platform.
+PLATFORM_DIR = $(PLATFORM_WORK)/jop-$(PLATFORM_NAME)
+PLATFORM_SRC = find $(1) -name '*.java' $(CONST_EXCLUDE)
+
+.PHONY: platform-in
+platform-in:
+	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
+	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net sim jop)
+	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
+	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))"
+	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
+# The runtime with this design's constants and drivers, then each library.
+	$(call PLATFORM_SRC,$(RUNTIME_SRCS) $(PLATFORM_WORK)/gen) > $(PLATFORM_WORK)/runtime.txt
+	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -d $(PLATFORM_WORK)/classes/runtime @$(PLATFORM_WORK)/runtime.txt
+	for l in fat32 net; do $(call PLATFORM_SRC,$$l/src) > $(PLATFORM_WORK)/$$l.txt && \
+	  $(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -classpath $(PLATFORM_WORK)/classes/runtime:$(PLATFORM_WORK)/classes/fat32 \
+	    -d $(PLATFORM_WORK)/classes/$$l @$(PLATFORM_WORK)/$$l.txt || exit 1; done
+	for l in runtime fat32 net; do jar cf $(PLATFORM_DIR)/lib/jop-$$l.jar -C $(PLATFORM_WORK)/classes/$$l . || exit 1; done
+# The linker; the simulator, with this design's models; the command.
+	cp $(JOPIZER_JAR) $(addprefix lib/,$(LINKER_JARS)) $(PLATFORM_DIR)/tools/linker/
+	javac --release $(PLATFORM_JAVA) -encoding Latin1 -d $(PLATFORM_WORK)/classes/sim \
+	  -sourcepath tools/src:$(PLATFORM_WORK)/gen-sim:$(PLATFORM_WORK)/gen:runtime/src/jop tools/src/com/jopdesign/tools/JopSim.java
+	jar cf $(PLATFORM_DIR)/tools/jopsim.jar -C $(PLATFORM_WORK)/classes/sim .
+	javac --release $(PLATFORM_JAVA) -encoding UTF-8 -Xlint:all -Werror -d $(PLATFORM_WORK)/classes/jop \
+	  platform/src/com/jopdesign/platform/Jop.java
+	jar cf $(PLATFORM_DIR)/tools/jop.jar -C $(PLATFORM_WORK)/classes/jop .
+	cp $(PLATFORM_WORK)/gen/jop-linker.properties $(PLATFORM_WORK)/simulator.flags $(PLATFORM_DIR)/tools/
+	printf '%s\n' $(PLATFORM_FLAGS) > $(PLATFORM_DIR)/tools/linker.flags
+	cp platform/jop platform/jop.bat $(PLATFORM_WORK)/platform.toml $(PROJECT_ROOT)/LICENSE $(PLATFORM_DIR)/
+	if [ -f $(PLATFORM_WORK)/gen/jop.svd ]; then cp $(PLATFORM_WORK)/gen/jop.svd $(PLATFORM_DIR)/; fi
+# Whole or not at all: written beside its place, then moved onto it.
+	tar -C $(PLATFORM_WORK) -czf $(PLATFORM_TAR).new jop-$(PLATFORM_NAME)
+	mv $(PLATFORM_TAR).new $(PLATFORM_TAR)
+	@echo "=== $(PLATFORM_TAR): $$(du -h $(PLATFORM_TAR) | cut -f1), unpacks to jop-$(PLATFORM_NAME)/"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# The platform's command. It needs a JDK: $JAVA_HOME's, or the java on the path.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 2
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" "-Djop.home=$here" -cp "$here/tools/jop.jar" com.jopdesign.platform.Jop "$@"

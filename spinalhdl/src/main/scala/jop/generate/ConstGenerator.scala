@@ -127,6 +127,29 @@ object ConstGenerator {
     }, addressUnitBits = 32))
   }
 
+  /** Writes what a build's Java is made from under `dir`: gen/, compiled for the
+    * target -- Const.java, the RegIf devices' drivers -- with the linker's settings
+    * and the SVD beside them, and gen-sim/, the simulator's. */
+  def writeSources(config: JopConfig, preset: String, constJava: String, dir: String): Unit = {
+    def write(to: String, text: String): Unit = {
+      new java.io.File(to).getParentFile.mkdirs()
+      val out = new java.io.PrintWriter(to)
+      out.print(text)
+      out.close()
+      println(s"Wrote $to")
+    }
+    write(s"$dir/gen/com/jopdesign/sys/Const.java", constJava)
+    // The same facts as DATA, for the linker to read at runtime.
+    write(s"$dir/gen/jop-linker.properties", linkerProperties(config))
+    for (d <- drivers(config)) write(s"$dir/gen/${JavaDriver.path(d.map)}", JavaDriver.generate(d))
+    write(s"$dir/gen-sim/com/jopdesign/tools/SimDevices.java", simDevices(config))
+    val svdFile = s"$dir/gen/jop.svd"
+    svd(config, preset) match {
+      case Some(text) => write(svdFile, text)
+      case None => new java.io.File(svdFile).delete()
+    }
+  }
+
   /** SimDevices.java: the models of the build's devices in JopSim, each with its
     * address, its window and its interrupt (status item 220, step 3.8). A type
     * with none is left to JopSim, which knows some of JOP's own; a RegIf
@@ -824,35 +847,7 @@ object ConstGeneratorMain extends App {
     // is now the only layout, and every caller passes it, so the fallback was
     // unreachable from the build and survived only as a way back in.
     val javaDir = BuildLayout.default.instanceJavaDir(preset, cfgArgs.filterNot(_ == preset), instanceName)
-    val path = s"$javaDir/gen/com/jopdesign/sys/Const.java"
-    new java.io.File(path).getParentFile.mkdirs()
-    val writer = new java.io.PrintWriter(path)
-    writer.print(source)
-    writer.close()
-    println(s"Wrote $path")
-
-    // The same facts as DATA, for the linker to read at runtime.
-    val propsPath = s"$javaDir/gen/jop-linker.properties"
-    val pw = new java.io.PrintWriter(propsPath)
-    pw.print(ConstGenerator.linkerProperties(config))
-    pw.close()
-    println(s"Wrote $propsPath")
-
-    // The RegIf devices' drivers, and their SVD if this build has any.
-    def write(to: String, text: String): Unit = {
-      new java.io.File(to).getParentFile.mkdirs()
-      val out = new java.io.PrintWriter(to)
-      out.print(text)
-      out.close()
-      println(s"Wrote $to")
-    }
-    for (d <- ConstGenerator.drivers(config)) write(s"$javaDir/gen/${JavaDriver.path(d.map)}", JavaDriver.generate(d))
-    write(s"$javaDir/gen-sim/com/jopdesign/tools/SimDevices.java", ConstGenerator.simDevices(config))
-    val svdFile = s"$javaDir/gen/jop.svd"
-    ConstGenerator.svd(config, preset) match {
-      case Some(text) => write(svdFile, text)
-      case None => new java.io.File(svdFile).delete()
-    }
+    ConstGenerator.writeSources(config, preset, source, javaDir)
   } else {
     println(source)
   }

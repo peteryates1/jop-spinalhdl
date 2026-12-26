@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# DISCIPLINE: docs/testing-discipline.md — "verify against the artefact".
+#
+# A PLATFORM (status item 223) builds what this repository builds. It is the folder an
+# application developer gets, with a JDK and nothing else, so an image made there
+# must be the one made here, byte for byte: the same runtime, constants, compiler
+# flags, linker and linker flags, each of which is assembled a second time for it
+# (java/platform.mk).
+#
+# It is given to others, so an ordinary one must name none of this lab's units
+# either: an ordinary build's Const.java has the MAC address and name of the unit it
+# is for.
+#
+# Usage: .github/scripts/check-platform.sh [preset]      from anywhere
+# It works in new directories under the system's temporary folder, and leaves them.
+#
+# PROVED RED 2026-12-26 with the platform's linker given maxsize=32 for 48 ("HelloWorld
+# is another image on the platform"), and with PlatformMain taking the board's one
+# unit as an ordinary build does ("names this lab's jop-ep4cgx150-1"). Not every flag
+# shows: slack=8 for 16 changes no byte of these images, here or there.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 2
+preset=${1:-ep4cgx150Serial}
+fail() { echo "FAIL: $*"; exit 1; }
+# The preset's own build is for the one unit of its board, if setup/ has one.
+make -C java JOP_PRESET="$preset" tools runtime > /dev/null || fail "$preset's own tools do not build"
+gen="build/$preset/java/gen/com/jopdesign/sys/Const.java"
+unit=$(sed -n 's/.*ETH_HOSTNAME = "\(.*\)";/\1/p' "$gen")
+
+unpacked() {   # the archive's path; prints where it is
+  local to
+  to=$(mktemp -d) && tar -C "$to" -xzf "$1" && echo "$to/jop-$preset"
+}
+
+make -C java platform JOP_PRESET="$preset" > /dev/null || fail "no platform for $preset"
+plain=$(unpacked "build/$preset/platform.tar.gz") || fail "the platform does not unpack"
+[ -s "$plain/platform.toml" ] || fail "the platform does not say what it is"
+
+# 1. No unit of this lab's in it.
+classes=$(mktemp -d)
+for j in "$plain"/lib/*.jar "$plain"/tools/jop*.jar; do unzip -qo "$j" -d "$classes" || fail "$j does not open"; done
+[ -f "$classes/com/jopdesign/sys/Const.class" ] || fail "the runtime has no Const.class: this check asserts nothing"
+units=$(sed -n 's/^\[\(jop-[a-z0-9-]*\)\]$/\1/p' setup/units.toml 2>/dev/null)
+for u in $units; do
+  command grep -rqF "$u" "$classes" "$plain/platform.toml" && fail "an ordinary platform names this lab's $u"
+done
+echo "  names none of this lab's $(wc -w <<<"$units") units"
+
+# 2. The same images, from the platform made for the unit the build here is for.
+same=$plain
+if [ -n "$unit" ]; then
+  make -C java platform JOP_PRESET="$preset" JOP_INSTANCE="$unit" > /dev/null || fail "no platform for $unit"
+  same=$(unpacked "build/$preset/platform-$unit.tar.gz") || fail "$unit's platform does not unpack"
+fi
+out=$(mktemp -d)
+compare() {   # the app's folder, its package and its name
+  local made="$out/$3.jop" here="build/$preset/java/apps/$1/$3.jop"
+  make -C "java/apps/$1" JOP_PRESET="$preset" APP_PKG="$2" APP_NAME="$3" > /dev/null || fail "$1/$3 does not build here"
+  "$same/jop" build "java/apps/$1/src/$2/$3.java" -o "$made" > "$out/$3.log" 2>&1 ||
+    { cat "$out/$3.log"; fail "$1/$3 does not build on the platform"; }
+  cmp "$made" "$here" || fail "$1/$3 is another image on the platform"
+  echo "  $1/$3: the same image, $(stat -c %s "$made") bytes"
+}
+compare Smallest test HelloWorld
+compare Small test GcStressTest
+compare JvmTests jvm DoAll
+
+# 3. And it runs there. HelloWorld prints for ever, so it is given an end.
+timeout 120 "$plain/jop" sim java/apps/Smallest/src/test/HelloWorld.java --max 3000000 > "$out/sim.log" 2>&1
+command grep -aq "Hello World" "$out/sim.log" || { cat "$out/sim.log"; fail "jop sim did not run HelloWorld"; }
+echo "PASS: $preset's platform builds the images this repository builds"

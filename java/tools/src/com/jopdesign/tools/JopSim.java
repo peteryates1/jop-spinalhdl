@@ -116,6 +116,9 @@ public class JopSim {
 	// inliner could remove). `invokeKind` is set by each invoke bytecode just
 	// before invoke(); a call made any other way (boot, the JVM's own) is "sys".
 	static final boolean callStat = Boolean.getBoolean("callstat");
+	/** The program's own output alone, with no image sizes before it and no
+	 *  statistics after: a platform's `jop sim` (status item 223). */
+	private static final boolean quiet = Boolean.getBoolean("jopsim.quiet");
 	java.util.HashMap<String, long[]> callSites = new java.util.HashMap<String, long[]>();
 	String invokeKind = "sys";
 	int rdMemCnt;
@@ -165,9 +168,11 @@ public class JopSim {
 			}
 
 			int instr = mem_load[0];
-			System.out.println("Program: "+binaryFile);
-			System.out.println(instr + " instruction word ("+(instr*4/1024)+" KB)");
-			System.out.println(heap + " words mem read ("+(heap*4/1024)+" KB)");
+			if (!quiet) {
+				System.out.println("Program: "+binaryFile);
+				System.out.println(instr + " instruction word ("+(instr*4/1024)+" KB)");
+				System.out.println(heap + " words mem read ("+(heap*4/1024)+" KB)");
+			}
 			empty_heap = heap;
 
 			// Use JopInstr cycle counts instead of WCETInstruction
@@ -1797,6 +1802,7 @@ public class JopSim {
 				System.out.println();
 				System.out.println("JopSim stopped");
 			}
+			if (quiet) return;
 			System.out.println();
 			for (int j=0; j<nrCpus; ++j) {
 				if (i==0) js[j].stat();

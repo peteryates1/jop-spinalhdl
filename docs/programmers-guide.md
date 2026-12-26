@@ -663,6 +663,25 @@ Gpio leds = Gpio.getInstance(Const.IO_LEDS);    // another, by its address
 
 ---
 
+## Writing Java for JOP without this repository
+
+`make -C java platform JOP_PRESET=<preset>` writes `build/<config>/platform.tar.gz`: a
+folder for someone who writes Java for that design. They need a JDK, 17 or later, and
+nothing else.
+
+```bash
+tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
+./jop build Hello.java      # Hello.jop, the same image this repository makes
+./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
+./jop info                  # what the platform is
+```
+
+It has the network and FAT32 libraries. It carries the shared MAC address, and
+`JOP_INSTANCE=<unit>` makes one for a unit of `setup/units.toml`
+([status item 223](current-status.md#item-223)).
+
+---
+
 ## Writing a Device with RegIf
 
 SpinalHDL's RegIf describes registers and their fields once. A JOP device

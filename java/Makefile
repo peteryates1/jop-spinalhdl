@@ -318,3 +318,7 @@ clean:
 	$(MAKE) -C apps/Smallest clean
 	$(MAKE) -C apps/Small clean-all
 	$(MAKE) -C apps/InterruptTest clean
+
+# The folder an application developer needs, with a JDK and nothing else.
+include lib/jars.mk
+include platform.mk
