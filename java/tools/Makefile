@@ -140,6 +140,10 @@ $(JOPIZER_JAR): $(shell find $(SRC_DIR) -name '*.java')
 # SimDevices.java, which the build writes beside gen/ and not in it: it is the
 # simulator's, and gen/ is compiled for the target (status item 220, step 3.8).
 SIM_SRC := $(if $(GEN_SRC_HERE),$(GEN_SRC_HERE)-sim)
+# And the components' models, with the libraries they share (java/config.mk).
+sim_empty :=
+sim_space := $(sim_empty) $(sim_empty)
+SIM_PATH := $(subst $(sim_space),:,$(strip $(SIM_SRC) $(COMPONENT_SIM) $(COMPONENT_JAVA)))
 SIM_CP := $(TARGET_SRC_PATH)
 
 # CONST_JAVA_DEP HERE TOO. JopSim references Const -- compiling it alone puts
@@ -147,12 +151,13 @@ SIM_CP := $(TARGET_SRC_PATH)
 # jopizer is, and it was missing the prerequisite entirely: a preset switch
 # regenerated Const.java and this jar did not rebuild.
 $(JOPSIM_JAR): $(shell find $(SRC_DIR)/com/jopdesign/tools -name '*.java') $(CONST_JAVA_DEP) \
-               $(wildcard $(SIM_SRC)/com/jopdesign/tools/SimDevices.java)
+               $(wildcard $(SIM_SRC)/com/jopdesign/tools/SimDevices.java) \
+               $(if $(COMPONENT_SIM),$(shell find $(COMPONENT_SIM) $(COMPONENT_JAVA) -name '*.java'))
 	rm -rf $(JOPSIM_CLASSES)
 	mkdir -p $(JOPSIM_CLASSES) $(dir $@)
 	$(JAVAC) $(JAVAC_FLAGS) -d $(JOPSIM_CLASSES) \
 		-classpath $(SIM_CP) \
-		-sourcepath $(SRC_DIR):$(SIM_SRC):$(TARGET_SRC_PATH) \
+		-sourcepath $(SRC_DIR):$(SIM_PATH):$(TARGET_SRC_PATH) \
 		$(SRC_DIR)/com/jopdesign/tools/JopSim.java
 	$(JAR) cfe $@ com.jopdesign.tools.JopSim -C $(JOPSIM_CLASSES) .
 

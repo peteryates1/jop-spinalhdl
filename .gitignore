@@ -14,6 +14,10 @@ ENV/
 dist/
 /build/
 
+# Components plugged in: each is another repository's (status item 220, step 3.8)
+/components/*
+!/components/README.md
+
 # Scala/SBT
 **/target/
 project/project/

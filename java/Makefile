@@ -86,7 +86,8 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Gpio.scala \
                $(wildcard $(PROJECT_ROOT)/hardware/src/main/scala/hw/periph/*.scala) \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/JavaDriver.scala \
-               $(wildcard $(PROJECT_ROOT)/presets/*/*.toml) \
+               $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml) \
+               $(if $(wildcard $(JOP_COMPONENTS)/*/src/main/scala),$(shell find $(wildcard $(JOP_COMPONENTS)/*/src/main/scala) -name '*.scala')) \
                $(wildcard $(PROJECT_ROOT)/boards/*.toml $(PROJECT_ROOT)/boards/assemblies/*.toml) \
                $(PROJECT_ROOT)/hardware/src/main/scala/hw/BoardFiles.scala \
                $(wildcard $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup/*.scala) \

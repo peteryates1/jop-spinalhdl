@@ -52,7 +52,11 @@ LIB_CP := $(call linker_classpath,$(LIB_DIR))
 TOOLS_CP := $(JOPIZER_JAR):$(LIB_CP)
 
 # EXTRA_SRC can contain space-separated paths (e.g., EXTRA_SRC="../../net/src ../../fat32/src")
-SRCPATH := $(subst $() $(),:,$(strip $(APP_SRC) $(GEN_SRC) $(RUNTIME_SRCS) $(EXTRA_SRC)))
+SRCPATH := $(subst $() $(),:,$(strip $(APP_SRC) $(COMPONENT_APPS) $(GEN_SRC) $(RUNTIME_SRCS) $(COMPONENT_JAVA) $(EXTRA_SRC)))
+
+# The app's file: here, or in a component plugged in (status item 220, step 3.8).
+APP_FILE := $(firstword $(wildcard $(addsuffix /$(APP_PKG)/$(APP_NAME).java,$(APP_SRC) $(COMPONENT_APPS))) \
+              $(APP_SRC)/$(APP_PKG)/$(APP_NAME).java)
 
 # Runtime and generated sources are compiled WHOLESALE; the app is named. See
 # the comment on `classes` for why it is this way round.
@@ -86,7 +90,7 @@ classes:
 	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) \
 		-sourcepath $(SRCPATH) \
 		-d $(CLASSES_DIR) \
-		@$(APP_WORK_DIR)/sources.txt $(APP_SRC)/$(APP_PKG)/$(APP_NAME).java
+		@$(APP_WORK_DIR)/sources.txt $(APP_FILE)
 
 preprocess: classes
 	mkdir -p $(PP_DIR)

@@ -609,7 +609,7 @@ import os, re, subprocess
 root = os.getcwd()
 expected = set(subprocess.run(
     ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '--',
-     '*/src/main/scala/*.scala'], capture_output=True, text=True, check=True).stdout.split())
+     '*/src/main/scala/*.scala', ':!examples/*'], capture_output=True, text=True, check=True).stdout.split())
 hw = {p for p in expected if p.startswith('hardware/src/main/scala/')}
 # PRESETS AS DATA (status item 220, step 3.2.3): presets/<assembly>/<name>.toml is a
 # preset as the resolver reads it, so every rule that elaborates from Scala --
@@ -697,3 +697,38 @@ EOF
   exit 1
 fi
 echo "  $src_rules rules elaborate from Scala, each from every source sbt compiles, the microcode tables included"
+
+# A COMPONENT PLUGGED INTO components/ (status item 220, step 3.8) is an input
+# like the rest: its Scala and presets of whatever elaborates, its simulator model
+# of jopsim.jar. Read with JOP_COMPONENTS at examples/, whose `component` is one,
+# so this touches nothing.
+# PROVED RED 2026-12-26 with each make file's lines taken out, one file at a time:
+# fpga/scala.mk (the RTL), fpga/unit.mk (the descriptor), java/Makefile
+# (Const.java) and java/tools/Makefile (jopsim.jar), each naming the files missed.
+comp="$PWD/examples"
+comp_scala=examples/component/src/main/scala/example/Popcount.scala
+comp_preset=examples/component/presets/qmtech-ep4cgx150-db-v4/examplePopcount.toml
+comp_sim=examples/component/java/sim/example/PopcountSim.java
+for f in "$comp_scala" "$comp_preset" "$comp_sim"; do
+  [ -f "$f" ] || { echo "  FAIL the example component has no $f: this check asserts nothing"; exit 1; }
+done
+comp_fail=0
+comp_needs() {   # what, the database, a target's pattern, then the files it must list
+  local what=$1 db=$2 target=$3 rule f; shift 3
+  rule=$(command grep -E "^[^#[:space:]][^:=]*$target[^:=]*:( |\$)" <<<"$db")
+  for f in "$@"; do
+    command grep -qF "$f" <<<"$rule" || { echo "  FAIL $what does not depend on a component's $f"; comp_fail=1; }
+  done
+}
+java_db=$(make -C java -p -n JOP_COMPONENTS="$comp" JOP_PRESET=ep4cgx150Serial \
+               JOP_CFG_DIR=build/ep4cgx150Serial 2>/dev/null)
+comp_needs "Const.java" "$java_db" 'Const\.java' "$comp_scala" "$comp_preset"
+tools_db=$(make -C java/tools -p -n TOOLS_OUT=/nowhere COMPONENT_SIM="$comp/component/java/sim" COMPONENT_JAVA= jopizer 2>/dev/null)
+comp_needs "jopsim.jar" "$tools_db" 'jopsim\.jar' "$comp_sim"
+for b in qmtech-ep4cgx150-sdram qmtech-xc7a100t-wukong; do
+  board_db=$(make -C "fpga/$b" -p -n JOP_COMPONENTS="$comp" --eval '.jop-no-goal: ;' .jop-no-goal 2>/dev/null)
+  comp_needs "fpga/$b's RTL" "$board_db" '\.generated' "$comp_scala" "$comp_preset"
+  comp_needs "fpga/$b's unit descriptor" "$board_db" 'unit[^ ]*desc' "$comp_scala" "$comp_preset"
+done
+[ "$comp_fail" -eq 0 ] || { echo "  a changed component would leave the last build's output in place"; exit 1; }
+echo "  a component plugged in is an input of Const.java, jopsim.jar, the RTL and the unit descriptor"

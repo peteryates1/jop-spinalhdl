@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.7 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window; the RISC-V system on the i5, in its own repository; boards and assemblies as data files. A component from another repository, 3.8, is next.**
+1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.8 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window; the RISC-V system on the i5, in its own repository; boards and assemblies as data files; a component from another repository. Tested combinations, 3.9, are last.**
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -425,8 +425,12 @@ RISC-V repository at its turn.
   definitions are gone. JOP, the Atari 800 and the RISC-V system read the same
   ones. Every top's RTL and generated sources are identical, and no code tests a
   board's name.
-- **Next:** 3.8, a component from another repository end to end; then 3.9,
-  tested combinations.
+- **Step 3.8 done (2026-12-26): a component from its own repository.** Linked
+  into `components/`, it is built, simulated and run by the ordinary commands.
+  `jop-sha256` (local) is the first: 20 times as fast as software on the
+  EP4CGX150. A design may also hold several devices of a RegIf type
+  (`ep4cgx150TwoGpio`), and JopSim's device models are the design's own.
+- **Next:** 3.9, tested combinations declared, the last step.
 
 **[Full journal →](status/item-220.md)**
 

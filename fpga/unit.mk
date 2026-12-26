@@ -27,14 +27,17 @@ ifndef JOP_UNIT_MK
 JOP_UNIT_MK := 1
 
 JOP_SETUP_DIR = $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)
+JOP_COMPONENTS ?= $(PROJECT_ROOT)/components
 UNIT_DESC     = $(CFG_DIR)/unit$(if $(INSTANCE),.$(INSTANCE)).desc
 UNIT_DESC_SRC := $(wildcard $(JOP_SETUP_DIR)/units.toml) \
                  $(shell find $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config \
                               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup \
-                              $(PROJECT_ROOT)/hardware/src/main/scala -name '*.scala') \
+                              $(PROJECT_ROOT)/hardware/src/main/scala \
+                              $(wildcard $(JOP_COMPONENTS)/*/src/main/scala) -name '*.scala') \
                  $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/HwVerifyDescriptor.scala \
                  $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(PROJECT_ROOT)/boards/*.toml \
-                            $(PROJECT_ROOT)/boards/assemblies/*.toml)
+                            $(PROJECT_ROOT)/boards/assemblies/*.toml \
+                            $(JOP_COMPONENTS)/*/presets/*/*.toml)
 
 # The design described: the preset in CFG or, for a board design built by its
 # own main (the exercisers: GEN_MAIN=jop.system.XxxBuild), its design object,

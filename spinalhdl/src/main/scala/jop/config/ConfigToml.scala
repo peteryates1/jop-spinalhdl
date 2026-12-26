@@ -38,7 +38,7 @@ import jop.pipeline.JumpTableInitData
  * BY NAME, what is not plain data: the assembly (SystemAssembly.named), the
  * MIG profile, the jump table (simulation, serial, flash) and the
  * enumerations. A device is a table of its type's key (through a
- * DeviceRegistry), its board part, and its parameters, which its
+ * DeviceRegistry; a component's type is named by its Scala object), its board part, and its parameters, which its
  * type's DeviceParams read.
  *
  * TWO THINGS `==` DOES NOT SEE, and the design does:
@@ -241,7 +241,7 @@ object ConfigToml {
         val d = v.asInstanceOf[DeviceInstance]
         d.deviceType.parameters.map(_.name).filter(deviceKeys.contains).foreach(n =>
           cannot(s"device type ${d.deviceType.key}: its parameter '$n' is a device's own key"))
-        Table(Seq("type" -> Scalar(quote(d.deviceType.key))) ++
+        Table(Seq("type" -> Scalar(quote(DeviceRegistry.builtin.nameOf(d.deviceType)))) ++
           d.devicePart.map(p => "part" -> Scalar(quote(p))) ++
           d.params.toSeq.map {
             case (pk, b: Boolean) => pk -> Scalar(b.toString)

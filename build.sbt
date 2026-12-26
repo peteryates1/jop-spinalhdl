@@ -123,6 +123,11 @@ Test / scalaSource := baseDirectory.value / "spinalhdl" / "src" / "test" / "scal
 Compile / resourceDirectory := baseDirectory.value / "spinalhdl" / "src" / "main" / "resources"
 Test / resourceDirectory := baseDirectory.value / "spinalhdl" / "src" / "test" / "resources"
 
+// The components plugged in (status item 220, step 3.8): each folder of
+// components/, or link to one, is compiled with this project.
+Compile / unmanagedSourceDirectories ++=
+  ((baseDirectory.value / "components") * "*").get.map(_ / "src" / "main" / "scala").filter(_.isDirectory)
+
 // Microcode-generated Scala files. Keep in step with jop.config.MicrocodePaths.
 //
 // THREE boot modes, and only three: asm/Makefile has no other targets. Four more

@@ -33,7 +33,7 @@ to <config>/hw_verify.log as one line per run so a flake stays visible instead
 of being averaged into a boolean.
 """
 
-import argparse, os, re, subprocess, sys, time
+import argparse, glob, os, re, subprocess, sys, time
 import jop_setup  # this host's tools (setup/host.toml); same directory
 import run_session  # stops a console run's whole session (item 143); same directory
 from datetime import datetime, timezone
@@ -130,13 +130,18 @@ def linked_library_dirs(image):
     <image>.link.txt, names every class the image holds. Without one, every
     tree: a rebuild costs less than a run of code that is not in the image.
     """
+    trees = [(os.path.join(ROOT, d), pkgs) for d, pkgs in LIBRARY_SOURCES]
+    # A component plugged in (components/<name>, status item 220): its library
+    # and its applications, by the packages they are in.
+    for d in glob.glob(os.path.join(ROOT, "components", "*", "java", "*")):
+        if os.path.basename(d) in ("src", "apps"):
+            trees.append((d, [p + "." for p in os.listdir(d)]))
     try:
         with open(image + ".link.txt") as f:
             linked = f.read()
     except OSError:
-        return [os.path.join(ROOT, d) for d, _ in LIBRARY_SOURCES]
-    return [os.path.join(ROOT, d) for d, pkgs in LIBRARY_SOURCES
-            if any(p in linked for p in pkgs)]
+        return [d for d, _ in trees]
+    return [d for d, pkgs in trees if any(p in linked for p in pkgs)]
 
 
 def find_bitstream(cfg_dir, tool=None):

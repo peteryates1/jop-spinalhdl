@@ -93,6 +93,9 @@ for boards and flows, another processor for components and the platform.
 
 A component may live in its own repository as an sbt project depending on the
 core; sbt can depend on a git repository as source, so nothing is published.
+Since 2026-12-26 one is plugged in by a clone or a link in `components/`, and the
+ordinary commands build it ([how](../../components/README.md)). `jop-sha256` is the
+first.
 
 **The open extension point is the I/O device**, with DMA where it needs one
 (`IoDeviceDescriptor`, `HasBusIo`, `busDmaBmb`). Compute units stay inside the

@@ -20,14 +20,17 @@
 ifndef JOP_SCALA_MK
 JOP_SCALA_MK := 1
 
-SCALA_SRC_DIRS := $(wildcard $(PROJECT_ROOT)/*/src/main/scala)
+# A component plugged into components/ is compiled and read like the rest (status
+# item 220, step 3.8). The guard points JOP_COMPONENTS at the example.
+JOP_COMPONENTS ?= $(PROJECT_ROOT)/components
+SCALA_SRC_DIRS := $(wildcard $(PROJECT_ROOT)/*/src/main/scala $(JOP_COMPONENTS)/*/src/main/scala)
 # The presets that are data files (status item 220, step 3.2.3): a preset is
 # presets/<assembly>/<name>.toml as the resolver reads it, so it is an input of every
 # elaboration exactly as JopConfig.scala was. They ride in SCALA_SRC, which
 # every flow's generate stamp and the unit descriptor already take; a
 # wildcard, as no preset need be a file. The boards and assemblies too, which
 # Board.scala held until 2026-12-26 (step 3.7).
-PRESET_SRC     := $(wildcard $(PROJECT_ROOT)/presets/*/*.toml)
+PRESET_SRC     := $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml)
 BOARD_SRC      := $(wildcard $(PROJECT_ROOT)/boards/*.toml $(PROJECT_ROOT)/boards/assemblies/*.toml)
 SCALA_SRC      := $(shell find $(SCALA_SRC_DIRS) -name '*.scala') $(PRESET_SRC) $(BOARD_SRC)
 

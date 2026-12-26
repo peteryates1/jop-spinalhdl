@@ -1486,3 +1486,43 @@ one reads 0, and JopSim says so once.
 
 **Proved red:** with the module's name and the last phase taken out, three tests; with
 the second object built in the first one's handle, 8 of `TwoGpioTest`'s 9 checks.
+
+### Parts 2 and 3 — `components/`, and SHA-256 from its own repository (2026-12-26)
+
+**A component is plugged in by a link in `components/`,** and every ordinary command
+sees it: sbt compiles its Scala, a preset is found in it, JopSim takes its model, an
+application is built from it, and a board flow builds and programs its design.
+`components/README.md` says what one holds. With the folder empty nothing differs.
+
+- **A preset names the type by its Scala object,** `type = "sha256.Sha256Type"`. A name
+  nobody has is refused with what is plugged in.
+- **It is an input like any other:** a changed component rebuilds `Const.java`,
+  `jopsim.jar`, the RTL and the unit descriptor, and `hw_verify` refuses an application
+  older than the component's Java.
+- **`examples/component`** is a complete one of four short files, a count of the ones
+  in a word. CI plugs it in and compares JopSim with the RTL, since it cannot see a
+  repository that is only on this machine.
+
+**`jop-sha256`** is the real one, in a local repository: the unit on any `RegisterBus`,
+a Java library that falls back to software, a simulator model, two applications and a
+preset. No file of this repository names it but the guides' examples.
+
+| Where | Result |
+|---|---|
+| its own tests | 8, against Java's SHA-256 on 151 lengths |
+| `Sha256Test`, JopSim and the RTL | the same lines, 10 checks |
+| the EP4CGX150, 80 MHz, +0.087 ns | `Sha256Test` 5 of 5, DoAll |
+| 64 KB there | 19.5 ms, against 399 ms in software: 20 times as fast |
+| the same, from bytes | 120 ms against 450 ms: JOP's time goes into making words |
+
+The unit is 1,775 logic elements, no block RAM.
+
+**Its own tests found one fault in it:** RegIf's write pulse is a cycle after the write,
+so on a bus that writes in consecutive cycles the message's first word met START and
+was lost. START now acts in the write's own cycle.
+
+**Proved red:** each make file's lines taken out, one file at a time; the START fault.
+
+**With this step 3.8 is done.** Not covered: a component cannot bring a board, and one
+that writes memory waits for [item 221](../current-status.md#item-221). **Next:** 3.9,
+tested combinations declared, the last step of this item.

@@ -699,7 +699,8 @@ example to copy.
 2. **The device type** extends `RegIfDeviceType`: a key for the preset files, a
    Java name, the window's `addrBits`, `interruptCount`, its parameters, its
    ports and their wiring, and `component`. JOP's own go in
-   `DeviceRegistry.builtin`; one from another package is used as it is.
+   `DeviceRegistry.builtin`. One from another repository is plugged in, with
+   nothing here changed ([components](../components/README.md)).
 3. **Its JopSim model** is a class that implements `SimDevice`: a read and a
    write of a register, by its number. The type's `simModel` gives the Java that
    makes one (`new GpioSim(8)`), and the build writes `SimDevices.java` from the

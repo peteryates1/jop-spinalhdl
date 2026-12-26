@@ -22,6 +22,15 @@
 
 JOP_PRESET ?= ep4cgx150Serial
 
+# The components plugged into components/ (status item 220, step 3.8): their Scala
+# and presets decide Const.java, and their Java is there for an app or the
+# simulator that names it.
+JOP_COMPONENTS     ?= $(PROJECT_ROOT)/components
+COMPONENT_JAVA     := $(abspath $(wildcard $(JOP_COMPONENTS)/*/java/src))
+COMPONENT_APPS     := $(abspath $(wildcard $(JOP_COMPONENTS)/*/java/apps))
+COMPONENT_SIM      := $(abspath $(wildcard $(JOP_COMPONENTS)/*/java/sim))
+export COMPONENT_JAVA COMPONENT_SIM
+
 # BUILDTREE IS GONE, AND ITS ABSENCE IS THE POINT. It selected between this
 # layout and writing build products into the source tree, and it defaulted to
 # the SOURCE TREE -- so the correct layout needed a flag and everything that

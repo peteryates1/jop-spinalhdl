@@ -1422,6 +1422,21 @@ jobs:
           .github/scripts/jopsim-differential.sh Small TwoGpioTest "TWOGPIO OK 9 checks" 2>&1 | tee differential-twogpio.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-twogpio.log
 
+      # A component from outside (item 220, step 3.8): the example, plugged into
+      # components/ as one from another repository is, and built by the ordinary
+      # commands. Its device, preset, JopSim model and application are all its own.
+      - name: JopSim against the RTL (a component plugged in)
+        if: matrix.group == 'differentials'
+        env:
+          JOP_PRESET: examplePopcount
+        run: |
+          ln -s ../examples/component components/ci-example
+          trap 'rm components/ci-example' EXIT
+          make -C java tools runtime
+          make -C java/apps/Small APP_NAME=PopcountTest APP_PKG=example
+          .github/scripts/jopsim-differential.sh Small PopcountTest "POPCOUNT OK" 2>&1 | tee differential-component.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-component.log
+
       # NO LEAK UNDER THE GENERATIONAL GC (status item 64). GcStressTest's free
       # memory falls ~0.4 B a round on every board and never recovers -- because
       # freeMemory() is the OLD generation's gap, and each minor collection

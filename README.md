@@ -138,6 +138,8 @@ jop/
 │   ├── memory/                # Memory controller tests
 │   └── pipeline/              # Pipeline stage tests
 ├── boards/                     # The boards, and the assemblies of them, as data (boards/README.md)
+├── components/                 # Devices from other repositories, plugged in (components/README.md)
+├── examples/component/         # A complete one, to copy
 ├── hardware/src/main/scala/hw/ # The hardware layer, its own sbt project: boards and
 │                              # assemblies, FPGA devices and families, PLL builders
 │                              # (Board, Parts, PllSpec, PllVendor, MigProfile).

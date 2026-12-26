@@ -25,7 +25,8 @@ object Presets {
     * set of pins while the constraints named another. That is exactly how a
     * UART ends up wired to a header nobody connected. */
   def resolve(name: String, args: Array[String] = Array.empty,
-              presets: PresetFiles = PresetFiles.default): JopConfig = {
+              presets: PresetFiles = PresetFiles.default,
+              components: Components = Components.default): JopConfig = {
     // The build's own switches, which the overrides below apply. Until
     // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
     // profile), and these had to be stripped first or `wukongDualIndependent
@@ -51,9 +52,14 @@ object Presets {
       })
     }
     // Every preset is a data file, read as it is written (status item 220,
-    // step 3.2.4).
-    val base = PresetSwitches(presets.read(name).getOrElse(throw new IllegalArgumentException(
-      s"Unknown preset: '$name'. The presets (${presets.dir}): ${presets.names.mkString(", ")}")), args.toSeq)
+    // step 3.2.4): this repository's, or a component's (step 3.8).
+    val everywhere = presets +: components.presets
+    val base = PresetSwitches(everywhere.filter(_.find(name).isDefined) match {
+      case Seq(one) => one.read(name).get
+      case Seq() => throw new IllegalArgumentException(s"Unknown preset: '$name'. The presets " +
+        everywhere.filter(_.names.nonEmpty).map(p => s"(${p.dir}): ${p.names.mkString(", ")}").mkString("; "))
+      case many => throw new IllegalArgumentException(s"preset $name is in ${many.map(_.dir).mkString(" and ")}")
+    }, args.toSeq)
     val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
     val withUart = args.find(_.toLowerCase.startsWith("uart="))
       .map(a => UartPartOverride(withPerf, a.substring(5)))
