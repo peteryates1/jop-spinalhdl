@@ -4,7 +4,7 @@
 
 package java.lang;
 
-public class String implements CharSequence {
+public class String implements CharSequence, Comparable<String> {
 	
 	public static String valueOf(Object obj) {
 		return (obj == null) ? "null" : obj.toString();
@@ -225,6 +225,15 @@ public class String implements CharSequence {
 		while (end > start && value[end - 1] <= ' ') end--;
 		if (start == 0 && end == value.length) return this;
 		return substring(start, end);
+	}
+
+	public int compareTo(String other) {
+		int n = Math.min(length(), other.length());
+		for (int i = 0; i < n; ++i) {
+			int d = charAt(i) - other.charAt(i);
+			if (d != 0) return d;
+		}
+		return length() - other.length();
 	}
 
 	public int hashCode() {

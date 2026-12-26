@@ -193,9 +193,8 @@ public class ClinitOrder implements ClassVisitor {
             if (addDepends != null) {
                 for (Object addDepend : addDepends) {
                     ClassInfo addCli = (ClassInfo) addDepend;
-                    if (addCli.equals(method.getClassInfo())) {
-                        throw new JavaClassFormatError("cyclic indirect <clinit> dependency");
-                    }
+                    // itself, by way of another: see OldClinitOrder
+                    if (addCli.equals(method.getClassInfo())) continue;
                     depends.add(addCli);
                 }
             }

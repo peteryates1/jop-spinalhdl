@@ -381,7 +381,7 @@ the same day. Step 5 is [item 224](#item-224).
 | Step | What | State |
 |---|---|---|
 | 5.1 | Methods with a body in an interface | done 2026-12-26 |
-| 5.2 | What is wrong today: arrays as objects, printing, `main`'s argument, two refusals | next |
+| 5.2 | What is wrong today: arrays as objects, printing, boxed numbers, `main`'s argument, two refusals; class literals are left | in part |
 | 5.3 | Lambdas and method references, by the linker | |
 | 5.4 | The library: collections, functional interfaces, what the survey missed | |
 | 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | |

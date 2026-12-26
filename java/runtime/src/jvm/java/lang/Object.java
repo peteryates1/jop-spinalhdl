@@ -17,6 +17,6 @@ public class Object {
 	}
 
 	public String toString() {
-		return "Object " + hashCode();
+		return ArrayCalls.text(this);
 	}
 }

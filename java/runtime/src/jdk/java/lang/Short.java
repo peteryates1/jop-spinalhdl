@@ -182,8 +182,18 @@ public final class Short extends Number implements Comparable<Short> {
 	   * @return the <code>Short</code>
 	   * @since 1.5
 	   */
-	  public static Short valueOf(short val)
-	  {
-	      return new Short(val);
-	  }
+	// One object for each small one, as Integer has.
+	private static Short[] small;
+
+	public static Short valueOf(short v) {
+		if (v < -128 || v > 127) return new Short(v);
+		Short o = small == null ? null : small[v + 128];
+		return o != null ? o : make(v);
+	}
+
+	private static synchronized Short make(short v) {
+		if (small == null) small = new Short[256];
+		if (small[v + 128] == null) small[v + 128] = new Short(v);
+		return small[v + 128];
+	}
 }

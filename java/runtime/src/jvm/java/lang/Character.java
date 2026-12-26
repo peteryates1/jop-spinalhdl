@@ -4,11 +4,11 @@
 
 package java.lang;
 
-public class Character {
+public class Character implements Comparable<Character> {
 
 	public static final int MAX_RADIX = 36;
 
-	public static final char MAX_VALUE = '\u007F';
+	public static final char MAX_VALUE = '\uFFFF';
 
 	public static final int MIN_RADIX = 2;
 
@@ -22,6 +22,41 @@ public class Character {
 
 	public char charValue() {
 		return value;
+	}
+
+	// One object for each small one, as Integer has.
+	private static Character[] small;
+
+	public static Character valueOf(char v) {
+		if (v > 127) return new Character(v);
+		Character o = small == null ? null : small[v];
+		return o != null ? o : make(v);
+	}
+
+	private static synchronized Character make(char v) {
+		if (small == null) small = new Character[128];
+		if (small[v] == null) small[v] = new Character(v);
+		return small[v];
+	}
+
+	public String toString() {
+		return String.valueOf(value);
+	}
+
+	public static String toString(char ch) {
+		return String.valueOf(ch);
+	}
+
+	public boolean equals(Object obj) {
+		return obj instanceof Character && ((Character) obj).value == value;
+	}
+
+	public int hashCode() {
+		return value;
+	}
+
+	public int compareTo(Character other) {
+		return value - other.value;
 	}
 
 	public static char toUpperCase(char ch) {

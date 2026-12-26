@@ -45,6 +45,7 @@ public class PreLinker {
     }
 
     public static void preprocess(AppInfo ai) {
+        ai.iterate(new ArrayReceiver());
         ai.iterate(new ReplaceIinc());
         ai.iterate(new InsertSynchronized());
         ai.iterate(new InjectSwap());

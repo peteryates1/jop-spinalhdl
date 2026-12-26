@@ -4,7 +4,7 @@
 
 package java.lang;
 
-public class Long extends Number {
+public class Long extends Number implements Comparable<Long> {
 
 	private final long value;
 
@@ -32,8 +32,19 @@ public class Long extends Number {
 		return (double) value;
 	}
 
-	public static Long valueOf(long l) {
-		return new Long(l);
+	// One object for each small one, as Integer has.
+	private static Long[] small;
+
+	public static Long valueOf(long v) {
+		if (v < -128 || v > 127) return new Long(v);
+		Long o = small == null ? null : small[(int) v + 128];
+		return o != null ? o : make(v);
+	}
+
+	private static synchronized Long make(long v) {
+		if (small == null) small = new Long[256];
+		if (small[(int) v + 128] == null) small[(int) v + 128] = new Long(v);
+		return small[(int) v + 128];
 	}
 
 	public static Long valueOf(String s) {
@@ -45,6 +56,14 @@ public class Long extends Number {
 			return value == ((Long) obj).value;
 		}
 		return false;
+	}
+
+	public String toString() {
+		return toString(value);
+	}
+
+	public int compareTo(Long other) {
+		return value < other.value ? -1 : value == other.value ? 0 : 1;
 	}
 
 	public int hashCode() {

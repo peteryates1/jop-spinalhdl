@@ -126,7 +126,8 @@ public class Startup {
 			JVMHelp.wr("M0\n");
 			val = Native.rdMem(Const.IMAGE_SPECIAL);	// pointer to 'special' pointers
 			val = Native.rdMem(val+Const.SPECIAL_MAIN);	// pointer to main method structure
-			Native.invoke(0, val);		// call main (with null pointer on TOS
+			// main's argument is an empty array, as in Java, and not null (status item 224)
+			Native.invoke(Native.toInt(new String[0]), val);
 			exit();
 		} else {
 			// Non-zero cores: invoke main() directly.
@@ -134,7 +135,7 @@ public class Startup {
 			// so GC, clazzinit, and JVMHelp are initialized by core 0.
 			val = Native.rdMem(Const.IMAGE_SPECIAL);
 			val = Native.rdMem(val+Const.SPECIAL_MAIN);
-			Native.invoke(0, val);
+			Native.invoke(Native.toInt(new String[0]), val);
 			for (;;) {
 				;			// busy loop for other CPUs exit
 			}

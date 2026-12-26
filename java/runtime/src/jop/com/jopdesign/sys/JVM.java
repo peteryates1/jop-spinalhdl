@@ -831,9 +831,9 @@ public class JVM {
 			}
 			// do monitorexit if necessary
 			if (isSync != 0) {
-				// TODO: object to lock is found somewhere else for static methods, pass null for now
-				i = Native.rdIntMem(vp); // reference is first argument of caller
-				if (isStat != 0) i = 0;
+				// what the method locked (InsertSynchronized): `this`, its first
+				// argument, or its class, which the constant pool refers back to
+				i = isStat != 0 ? Native.rdMem(cp+Const.CP_CLASS) : Native.rdIntMem(vp);
  				Native.unlock(i);
 			}
 			// go up one frame

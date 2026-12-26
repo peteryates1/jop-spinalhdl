@@ -144,17 +144,11 @@ public class StringInfo {
 		out.println("\t"+string.length()+",\t//\tchar[] HANDLE_MTAB_ALEN: the length");
 		out.println("\t"+(addr+4)+",\t//\t`value` -> the char[] handle");
 			
-		byte chrsp[] = null;
-
-		try {
-		    chrsp = string.getBytes("ISO-8859-1");
-		} catch(java.io.UnsupportedEncodingException e) {
-		    System.err.println(e);
-		    System.exit(-1);
-		}
+		// One word for each character, as in a char[]. Until 2026-12-26 it was a signed
+		// Latin-1 byte: "\u00e9" was -23, and the euro sign a question mark (item 224).
 		out.print("\t");
-		for(int i=0;i<chrsp.length;i++) {
-			out.print(chrsp[i]+", ");
+		for(int i=0;i<string.length();i++) {
+			out.print((int) string.charAt(i)+", ");
 			if ((i&0x07)==7) {
 				out.println();
 				out.print("\t");

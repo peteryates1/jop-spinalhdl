@@ -45,6 +45,14 @@ public class StringBuilder {
 		return append(String.valueOf(lng));
 	}
 
+	public StringBuilder append(float f) {
+		return append(Float.toString(f));
+	}
+
+	public StringBuilder append(double d) {
+		return append(Double.toString(d));
+	}
+
 	public StringBuilder append(String str) {
 		if (str == null)
 			str = "null";

@@ -1010,6 +1010,47 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # JAVA 8 ON JOP (status item 224): java/apps/Java8's programs print the same on a
+  # desktop JDK and on JOP, in JopSim. At each of the inliner's levels, since it hides
+  # faults: with it, a call that went to a wild address was not made at all. On JDK 21
+  # for its Double.toString; older ones are now and then a digit too long.
+  java8:
+    needs: build-microcode
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up SBT
+        uses: sbt/setup-sbt@v1
+
+      - name: Cache SBT
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.sbt
+            ~/.cache/coursier
+          key: ${{ runner.os }}-sbt-${{ hashFiles('**/build.sbt') }}
+
+      - name: Download microcode
+        uses: actions/download-artifact@v4
+        with:
+          name: microcode
+          path: build/microcode
+
+      - name: The programs print what Java prints
+        run: |
+          for level in general simple ""; do
+            echo "=== INLINE=$level"
+            INLINE=$level .github/scripts/check-java8.sh || exit 1
+          done
+
   # A PLATFORM (status item 223): the folder an application developer gets. First, that
   # it builds byte for byte what this repository builds, and names none of the lab's
   # units; then, below, that it is enough on its own.

@@ -31,6 +31,10 @@ inner and local classes, `switch` on strings and enums, multi-catch, labelled lo
 | printing any `double` | seven digits, those of a `float`: `3.1415927` |
 | `main`'s argument | null, where Java has an empty array |
 | `1 / 0` | the exception has no message |
+| a character printed by itself | `Object 138424`: `Character` has no `toString`, nor has `Long` |
+| a string constant with a character above 127 | the character is negative, or a question mark |
+| boxed numbers from -128 to 127 | not the same object, as the language requires |
+| any method of a class literal, `Foo.class`, and so `assert` | a wild address, unless the inliner removes the call |
 
 **2. Refused by the linker:**
 
@@ -129,3 +133,54 @@ that the hardware makes the calls the inliner folds away. `check-linker-ab.sh` a
 whose new test the old linker crashes on. The programs of the survey that are about
 interfaces, 34 with those added for the faults above, print what desktop Java prints at
 each of the inliner's three levels.
+
+## 5.2, what is wrong today (2026-12-26)
+
+**The test came first:** `java/apps/Java8` holds programs that use nothing of JOP's.
+`.github/scripts/check-java8.sh` runs each on the desktop's Java and on JOP, in JopSim,
+and compares what they print. Three so far, 226 lines: `Language`, `ArrayObjects` and
+`Printing`. CI's job `java8` runs them with the inliner general, simple and off, for it
+hides faults.
+
+**Four more faults came out of writing them:** the last rows of the table above.
+
+- **Arrays as objects.** The linker sends the calls that can meet an array
+  (`ArrayReceiver`) to `java.lang.ArrayCalls`, which looks at the handle's type word.
+  They are the calls that name `Object` itself, and `clone` on an array type; javac names
+  another class in every other call. **What it costs,** on the EP4CGX150 at 80 MHz:
+
+  | | Before | As a call | Inlined |
+  |---|---|---|---|
+  | `HashMap.get`, 20,000 times | 307 ms | 393 ms | 321 ms |
+  | the same with string keys, 5,000 times | 327 ms | 349 ms | 331 ms |
+  | `ArrayList.indexOf`, 10,000 compared | 113 ms | 156 ms | 118 ms |
+
+  To be inlined they had to be outside `com.jopdesign.sys`, public, and within 48 bytes.
+- **Numbers.** `java.lang.Decimal` writes the shortest decimal that reads back as the same
+  number, exactly, with whole numbers only. Its code agrees with desktop Java 21 on 28.8
+  million doubles and floats and every power of two and ten. It takes half the time of
+  what it replaces (200 numbers in 458 ms, before 1,007), and adds most of the 5 KB that
+  `HelloWorld` has grown by, 51 to 56 KB.
+- **`static synchronized`** locks the class, by the address of its structure. An
+  exception that leaves the method must unlock the same, which `f_athrow` did not. With
+  one lock for everything nobody would have noticed; with a lock per object the class
+  would stay locked for ever.
+- **`BigInteger.modPow`** clones an array, so it stopped the machine; two powers now match
+  Java's.
+
+**Guard:** `check-java8.sh`; `StaticSyncTest` in DoAll, which reads the lock count; and
+`SmpLockTest` on two and four cores, where every fourth call of a static synchronized
+method throws. **Proved red** with each of twelve parts undone by itself. One of them,
+unlocking the wrong object, only `SmpLockTest` sees: it waits for ever.
+
+**Checked:** the three programs and DoAll, 75 of 75, on the EP4CGX150 with the inliner on
+and off; `SmpLockTest` on the RTL with two and four cores.
+
+**Left: `java.math`'s constants.** `BigInteger.ZERO`, `ONE` and its tables are filled by
+`ensureConstants()`, which Java does not have: a program that does not call it dies on
+`new BigInteger("77")`. And printing one of more than 64 bits dies even then. It was done
+because the class initialisers ran before the collector was up; since then the collector
+starts first, so they can be ordinary constants again.
+
+**Left: class literals.** `Foo.class` is the address of the class's structure, not an
+object. It needs a real `Class` object, which `getClass()` and class names need too.

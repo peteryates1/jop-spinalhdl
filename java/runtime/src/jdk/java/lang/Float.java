@@ -73,6 +73,9 @@ public final class Float // JDK 1.4 extends Number implements Comparable
    */
   public static final float MIN_VALUE = 1.4e-45f;
 
+  /** The smallest positive normal value, 2<sup>-126</sup>. */
+  public static final float MIN_NORMAL = 0x1.0p-126f;
+
   /**
    * The value of a float representation -1.0/0.0, negative infinity.
    */
@@ -181,30 +184,7 @@ public final class Float // JDK 1.4 extends Number implements Comparable
    */
   public static String toString(float f)
   {
-	  // Simple float-to-string: integer part + decimal part
-	  if (isNaN(f)) return "NaN";
-	  if (f == POSITIVE_INFINITY) return "Infinity";
-	  if (f == NEGATIVE_INFINITY) return "-Infinity";
-	  if (f == 0.0f) return (1.0f / f == NEGATIVE_INFINITY) ? "-0.0" : "0.0";
-	  boolean neg = false;
-	  if (f < 0) { neg = true; f = -f; }
-	  int intPart = (int) f;
-	  float frac = f - intPart;
-	  StringBuilder sb = new StringBuilder();
-	  if (neg) sb.append('-');
-	  sb.append(intPart);
-	  sb.append('.');
-	  if (frac == 0.0f) {
-		  sb.append('0');
-	  } else {
-		  for (int i = 0; i < 7 && frac != 0.0f; i++) {
-			  frac *= 10;
-			  int d = (int) frac;
-			  sb.append((char)('0' + d));
-			  frac -= d;
-		  }
-	  }
-	  return sb.toString();
+	  return Decimal.of(f);
   }
 
   /**

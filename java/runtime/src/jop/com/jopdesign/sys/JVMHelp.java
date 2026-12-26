@@ -253,7 +253,7 @@ wr(' ');
 		SOError = new StackOverflowError();
 		NPExc = new NullPointerException();
 		ABExc = new ArrayIndexOutOfBoundsException();
-		ArithExc = new ArithmeticException();
+		ArithExc = new ArithmeticException("/ by zero");
 		CCExc = new ClassCastException();
 		ASExc = new ArrayStoreException();
 
@@ -538,7 +538,7 @@ wr(' ');
 	 * the half-initialised handle, and the GC's allocation paths (three
 	 * branches for scopes, generational and classic) stay untouched.
 	 */
-	static int newArrayDesc(int count, int gcType, int desc) {
+	public static int newArrayDesc(int count, int gcType, int desc) {
 		int ref = GC.newArray(count, gcType);
 		Native.wrMem(desc, ref + GC.OFF_ELEM);
 		return ref;

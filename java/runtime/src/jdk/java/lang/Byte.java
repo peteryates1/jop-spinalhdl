@@ -200,4 +200,18 @@ public final class Byte extends Number implements Comparable<Byte> {
 	   {
 	     return String.valueOf(b);
 	   }
+
+	// One object for each small one, as Integer has.
+	private static Byte[] small;
+
+	public static Byte valueOf(byte v) {
+		Byte o = small == null ? null : small[v + 128];
+		return o != null ? o : make(v);
+	}
+
+	private static synchronized Byte make(byte v) {
+		if (small == null) small = new Byte[256];
+		if (small[v + 128] == null) small[v + 128] = new Byte(v);
+		return small[v + 128];
+	}
 }

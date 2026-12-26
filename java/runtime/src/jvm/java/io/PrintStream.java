@@ -80,8 +80,7 @@ public class PrintStream extends OutputStream {
 	 * @param ch The <code>char</code> value to be printed
 	 */
 	public synchronized void print(char c) {
-		Character ch = new Character(c);
-		print(ch.toString());
+		print(String.valueOf(c));
 	}
 
 	public void print(char[] charArray) {
@@ -102,6 +101,7 @@ public class PrintStream extends OutputStream {
 	}
 
 	private synchronized void print(String str) {
+		if (str == null) str = "null";
 		try {
 			writeChars(str);
 			flush();

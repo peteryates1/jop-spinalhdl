@@ -72,6 +72,9 @@ public final class Double extends Number implements Comparable
    */
   public static final double MIN_VALUE = 5e-324;
 
+  /** The smallest positive normal value, 2<sup>-1022</sup>. */
+  public static final double MIN_NORMAL = 0x1.0p-1022;
+
   /**
    * The value of a double representation -1.0/0.0, negative
    * infinity.
@@ -170,10 +173,7 @@ public final class Double extends Number implements Comparable
    */
   public static String toString(double d)
   {
-	  // return VMDouble.toString(d, false);
-	  // return "NYI";
-	  // TODO: a very quick hack:
-	  return Float.toString((float) d);
+	  return Decimal.of(d);
   }
 
   /**

@@ -24,10 +24,12 @@ import com.jopdesign.common.ClassInfo;
 import com.jopdesign.common.MethodCode;
 import com.jopdesign.common.MethodInfo;
 import com.jopdesign.common.graphutils.ClassVisitor;
-import com.jopdesign.common.misc.JavaClassFormatError;
 import org.apache.bcel.generic.ALOAD;
+import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.LDC;
+import org.apache.bcel.generic.LDC_W;
 import org.apache.bcel.generic.MONITORENTER;
 import org.apache.bcel.generic.MONITOREXIT;
 import org.apache.bcel.util.InstructionFinder;
@@ -62,6 +64,17 @@ public class InsertSynchronized implements ClassVisitor {
     public void finishClass(ClassInfo classInfo) {
     }
 
+    /**
+     * Pushes what the method locks: `this`, or of a static method its class, as
+     * Java does (status item 224). An exception that leaves the method unlocks the
+     * same in JVM.f_athrow.
+     */
+    private static Instruction lock(MethodInfo method) {
+        if (!method.isStatic()) return new ALOAD(0);
+        int c = method.getConstantPoolGen().addClass(method.getClassName());
+        return c < 256 ? new LDC(c) : new LDC_W(c);
+    }
+
     private void synchronize(MethodInfo method) {
 
         MethodCode mc = method.getCode();
@@ -70,12 +83,7 @@ public class InsertSynchronized implements ClassVisitor {
 
         // prepend monitorenter (reversed order of opcodes)
         il.insert(new MONITORENTER());
-        if (method.isStatic()) {
-            // il.insert(new GET_CURRENT_CLASS());
-            throw new JavaClassFormatError("synchronized on static methods not yet supported");
-        } else {
-            il.insert(new ALOAD(0));
-        }
+        il.insert(lock(method));
         il.setPositions();
 
         f = new InstructionFinder(il);
@@ -87,15 +95,10 @@ public class InsertSynchronized implements ClassVisitor {
             InstructionHandle ih = match[0];
             InstructionHandle newh; // handle for inserted sequence
 
-            if (method.isStatic()) {
-                // il.insert(ih, new GET_CURRENT_CLASS());
-                throw new JavaClassFormatError("synchronized on static methods not yet supported");
-            } else {
-                // TODO this could become a bug if JCopter ever reassigns local variable slots, then
-                // we could not be sure that slot 0 holds the this reference anymore.. To be on the safe side
-                // we should check if there is an xSTORE_0 somewhere in the code
-                newh = il.insert(ih, new ALOAD(0));
-            }
+            // TODO this could become a bug if JCopter ever reassigns local variable slots, then
+            // we could not be sure that slot 0 holds the this reference anymore.. To be on the safe side
+            // we should check if there is an xSTORE_0 somewhere in the code
+            newh = il.insert(ih, lock(method));
             il.insert(ih, new MONITOREXIT());
 
             // correct jumps

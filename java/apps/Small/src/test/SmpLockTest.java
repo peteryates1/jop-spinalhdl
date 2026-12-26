@@ -26,6 +26,7 @@ public class SmpLockTest {
 
 	static final Object lock = new Object();
 	static int counter;
+	static int classCounter;
 	static int sink;
 	static int[] done;
 
@@ -38,12 +39,31 @@ public class SmpLockTest {
 		}
 	}
 
+	/**
+	 * A static synchronized method locks its class, and must release THAT however it
+	 * ends (status item 224). Every fourth call ends in an exception: were its lock
+	 * not released, the other cores would wait for it for ever.
+	 */
+	static synchronized void count(int id, int i) {
+		int v = classCounter;
+		for (int j = 0; j < 8 + id; j++) sink += j;
+		classCounter = v + 1;
+		if ((i & 3) == 3) throw new IllegalStateException();
+	}
+
 	static void work(int id) {
 		for (int i = 0; i < ROUNDS; i++) {
 			synchronized (lock) {
 				int v = counter;
 				for (int j = 0; j < 8 + id; j++) sink += j;   // widen the window
 				counter = v + 1;
+			}
+		}
+		for (int i = 0; i < ROUNDS; i++) {
+			try {
+				count(id, i);
+			} catch (IllegalStateException e) {
+				sink++;
 			}
 		}
 		done[id] = 1;
@@ -63,7 +83,9 @@ public class SmpLockTest {
 			int want = cnt * ROUNDS;
 			JVMHelp.wr("count "); wrInt(counter);
 			JVMHelp.wr(" want "); wrInt(want); JVMHelp.wr("\n");
-			JVMHelp.wr(cnt > 1 && counter == want ? "SMPLOCK OK\n" : "SMPLOCK FAIL\n");
+			JVMHelp.wr("static "); wrInt(classCounter);
+			JVMHelp.wr(" want "); wrInt(want); JVMHelp.wr("\n");
+			JVMHelp.wr(cnt > 1 && counter == want && classCounter == want ? "SMPLOCK OK\n" : "SMPLOCK FAIL\n");
 			// "JVM exit!" ends a JopSim run at once instead of at its budget.
 			System.exit(0);
 		} else {

@@ -116,6 +116,7 @@ public class DoAll {
 				new ExceptionHierarchyTest(),
 				new ThrowNullTest(),
 				new InterfaceMethodTest(),
+				new StaticSyncTest(),
 
 				// Regression tests
 				new CachePersistence(),

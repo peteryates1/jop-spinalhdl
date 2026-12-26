@@ -202,9 +202,11 @@ public class OldClinitOrder extends AppVisitor {
 				Iterator itAddDep = addDepends.iterator();
 				while (itAddDep.hasNext()) {
 					OldClassInfo addCli = (OldClassInfo) itAddDep.next();
-					if (addCli==cli) {
-						throw new Error("cyclic indirect <clinit> dependency");
-					}
+					// Itself, by way of another: an initialiser that makes one of the
+					// class's own subclasses, as an enum's does for a constant with a
+					// body. Java lets it, for the class is being initialised already
+					// (status item 224). A cycle of two classes is found below.
+					if (addCli==cli) continue;
 					depends.add(addCli);
 				}
 			}

@@ -32,8 +32,21 @@ public class Integer extends Number implements Comparable<Integer> {
 		return (double) value;
 	}
 
-	public static Integer valueOf(int i) {
-		return new Integer(i);
+	// Small numbers are one object each, for `==` on boxed ones is true of those in
+	// Java (JLS 5.1.7; status item 224). Made when first asked for, not at start:
+	// most programs use few or none.
+	private static Integer[] small;
+
+	public static Integer valueOf(int v) {
+		if (v < -128 || v > 127) return new Integer(v);
+		Integer o = small == null ? null : small[v + 128];
+		return o != null ? o : make(v);
+	}
+
+	private static synchronized Integer make(int v) {
+		if (small == null) small = new Integer[256];
+		if (small[v + 128] == null) small[v + 128] = new Integer(v);
+		return small[v + 128];
 	}
 
 	public static Integer valueOf(String s) {
