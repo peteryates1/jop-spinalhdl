@@ -422,6 +422,11 @@ Wukong top builds from the same layer
 
 ### Step 3 -- devices and configuration as data ([item 220](../current-status.md#item-220))
 
+**Closed 2026-12-26.** Presets, boards and assemblies are data files; a device described
+with RegIf gets its Java, SVD and simulator model from its description; a component from
+another repository is plugged in by a link; the RISC-V system runs on the i5; and the
+tested cores are declared ([item 220](../current-status.md#item-220)).
+
 - **Goal:** an open device registry, a system configuration as a data file,
   Fiber at the system level, RegIf register maps with a JOP I/O-bus adapter and
   Java and SVD output, and a wider I/O window for generic peripherals.

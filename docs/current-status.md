@@ -54,28 +54,27 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#220](#item-220)** — Platform plan step 3: devices and configuration as data. An open device registry, a preset as a data file, RegIf peripherals on JOP's I/O bus in a wider window, Fiber at the system level, and a RISC-V core as the third user. **3.1 to 3.8 done (2026-12-26): open device types; presets as data files; a RegIf GPIO; the wide I/O window; the RISC-V system on the i5, in its own repository; boards and assemblies as data files; a component from another repository. Tested combinations, 3.9, are last.**
-2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design, and waits for item 220
+1. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+2. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+3. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+4. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+5. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+6. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+7. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+8. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+9. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+10. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+11. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+12. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+13. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+14. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+15. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+16. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+17. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+18. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+19. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+20. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+21. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 
 ## 2. All items — summary
 
@@ -134,9 +133,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
-- **[220](#item-220)** — Platform plan step 3: devices and configuration as data
 - **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
-- **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2, after item 220
+- **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 
 ### Closed
 
@@ -322,6 +320,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-217"></a>**[217](status/item-217.md)** — ~~the network stack does not watch the link after `init()`: a link that comes up later, or drops and returns, goes unused~~ — CLOSED 2026-12-25: `NetLoop.poll` reads BMSR every 500 ms (otherwise a clock read and a compare; once while up, so the latched-low bit shows a drop, twice while down); a change is printed, a drop stops DHCP and gives up the address, a link that comes up starts DHCP one look later -- started at once, its first DISCOVER went unanswered when the link was 29-162 ms old (measured on both boards) and the lease waited 4 s; NetTest, DhcpTest and HttpServer wait for a link. The Wukong (1000M) and the i9+ (100M), the link held down from software: late, 3 of 3 each, 518-538 ms from `Link UP` to the lease; drop and return, 10 of 10 each, 513-539 ms; normal, 4 of 4 each, 11-33 ms. Guard: `LinkWatchTest` (CI simulation-tests)
 - <a id="item-218"></a>**[218](status/item-218.md)** — ~~JOP's `RuntimeException` extends `Throwable`, not `Exception`: `catch (Exception)` misses runtime exceptions~~ — CLOSED 2026-12-25: `RuntimeException extends Exception`, as the original JOP's library and JLS 11.1.1 have it (the JDK class-library port, 309f4518, had changed it); ExceptionHierarchyTest (DoAll's 72nd) was red on probes A-F and is green; NullCheckInlineTest now also catches its NPE as an Exception. DoAll 73/73 twice on the EP4CGX150, Wukong DDR3, A-E115FB and i5, and on the 8-core Wukong with SmpGcTest; every image-linking CI job passes in a fresh worktree. Guard: `ExceptionHierarchyTest` (DoAll, CI jvm-suite-sims)
 - <a id="item-219"></a>**[219](status/item-219.md)** — ~~`throw null` raises no NullPointerException~~ — CLOSED 2026-12-25: `f_athrow` throws `JVMHelp.NPExc`, the microcode's own NullPointerException, for a null reference (JVMS 6.5), one statement and no method added to JVM.java; ThrowNullTest (DoAll's 73rd) was red on probes A-D and is green. DoAll 73/73 twice on four boards and on the 8-core Wukong. Guard: `ThrowNullTest` (DoAll, CI jvm-suite-sims)
+- <a id="item-220"></a>**[220](status/item-220.md)** — ~~Platform plan step 3: devices and configuration as data~~ — CLOSED 2026-12-26: presets, boards and assemblies are data files; device types are open, and one described with RegIf gets its Java driver, constants, SVD and JopSim model from its description; such devices sit in a wide I/O window, several of a type if wanted; a component from another repository is plugged in by a link (`jop-sha256`, 20 times as fast as software); a RISC-V system runs on the i5 from the hardware layer alone (`riscv-spinalhdl`); and the 18 cores the presets have are declared in `tested.toml` and run DoAll every night. The RTL of the 63 designs from before stayed identical throughout. Guard: `ConfigTomlTest`, `PresetFilesTest`, `BoardFilesTest`, `DeviceRegistryTest`, `RegIfGeneratorsTest`, `IoWindowTest`, `TwoDevicesTest`, `ComponentsTest`, `TestedCoresTest`, `check-generated-deps.sh`, CI's GPIO and component differentials and its `tested-cores` job; `make check-users` for the other repositories
 
 ### Records
 
@@ -361,78 +360,8 @@ The [platform plan](architecture/platform-roles-and-generic-layer.md#the-plan):
 one item per step, opened when the step starts. Step 1,
 [item 213](#item-213) (the toolchain to Java 8), closed 2026-12-23. Step 2,
 [item 216](#item-216) (boards as their own concern), closed 2026-12-25. Step 3,
-[item 220](#item-220), opened 2026-12-25.
-
-<a id="item-220"></a>
-
-### Item 220 — Platform plan step 3: devices and configuration as data
-
-**Opened 2026-12-25** (owner: the plan's next step, after item 216).
-
-- **Goal:** an open device registry, a system configuration as a data file,
-  Fiber at the system level, RegIf register maps with a JOP I/O-bus adapter and
-  Java and SVD output, and a wider I/O window for generic peripherals.
-- **Done when:** an existing preset written as a data file gives the same
-  design; a RegIf peripheral runs on JOP; the RISC-V core (the plan's third
-  user) runs in its own repository.
-- **Absorbs:** the design side of [item 56](#item-56), and a declared set of
-  tested combinations, since free composition makes the gaps of
-  [items 18-20](#item-18) everyone's.
-- **Rule** (as item 216's): before anything moves, every capability it
-  carries has a check that would notice its loss. The generic layer never
-  imports `jop.*`.
-
-**Where it stands.** The design is in the journal. The owner chose
-(2026-12-25): TOML; the designed order (registry, data, RegIf, window,
-Fiber, RISC-V); data files only, once every preset is converted; and the
-RISC-V repository at its turn.
-- **Step 3.1 done (2026-12-25): the registry is open.** A device type
-  states its ports, wiring and typed parameters, and `DeviceRegistry` names
-  types by key. A device's parameters are checked when it is made: an
-  unknown, retired, mistyped or out-of-range one is refused by name.
-- **Held identical on every top:** RTL, ports, constraints and the
-  generated Java constants.
-- **The case it opens:** a device type from a package of its own
-  (`thirdparty.gpio`) builds in a JopTop, bound to the board.
-- **Step 3.2 done (2026-12-25): every preset is a data file,**
-  `presets/<assembly>/<name>.toml`, names flat, and the Scala presets are gone.
-  Its arguments are named switches (`cores=`, `mhz=`, `mig=`, `mshrs=`, `mem=`,
-  `cmpsync`); the positional form is refused with its translation. `ConfigToml`
-  reads and writes a configuration. RTL and generated sources are identical on
-  every top, and with it the first "done when" is met.
-- **Step 3.3 done (2026-12-26): RegIf on JOP's I/O bus.** `JopIoBusInterface`
-  answers a read in the strobe's cycle. The GPIO (`ep4cgx150Gpio`, on the
-  DB_FPGA V4's seven-segment display) is the first device described with RegIf:
-  its Java driver, constants, interrupt number and SVD are generated. `GpioTest`
-  prints the same in JopSim, on the RTL and on the EP4CGX150. That is the second
-  "done when".
-- **Step 3.4 done (2026-12-26): the wider I/O window.** A device described with
-  RegIf sits at -32768..-257, and the page -256..-1 stays the core's. A build
-  with such a device decodes 16 address bits in every core; every other build
-  decodes 8, with its RTL unchanged. `IoWindowTest` sweeps the window.
-- **Steps 3.5 and 3.6 done (2026-12-26): the RISC-V system,** and with it the
-  third "done when". `riscv-spinalhdl`, a repository beside this one, runs C
-  programs from the Colorlight i5's SDRAM on VexiiRiscv, built from the
-  hardware layer alone: its pins, memory, UART and GPIO, C headers and SVD.
-  13 checks, the same in simulation and on the board.
-  - **The hardware layer gained** the SDRAM controllers (`hw.memory`),
-    peripherals on any bus with a new UART (`hw.periph`), Fiber wrappers, and
-    pins asked for from inside a system (`BoardPins`).
-  - **Byte writes and bursts work on the SDRAM controllers,** on the i5 too,
-    whose memory has no byte masks. JOP asks for neither.
-- **Step 3.7 done (2026-12-26): every board and assembly is a data file,**
-  `boards/<name>.toml` and `boards/assemblies/<name>.toml`, and the Scala
-  definitions are gone. JOP, the Atari 800 and the RISC-V system read the same
-  ones. Every top's RTL and generated sources are identical, and no code tests a
-  board's name.
-- **Step 3.8 done (2026-12-26): a component from its own repository.** Linked
-  into `components/`, it is built, simulated and run by the ordinary commands.
-  [`jop-sha256`](https://github.com/peteryates1/jop-sha256) is the first: 20 times as fast as software on the
-  EP4CGX150. A design may also hold several devices of a RegIf type
-  (`ep4cgx150TwoGpio`), and JopSim's device models are the design's own.
-- **Next:** 3.9, tested combinations declared, the last step.
-
-**[Full journal →](status/item-220.md)**
+[item 220](#item-220) (devices and configuration as data), closed 2026-12-26.
+Step 4, the platform and the newcomer path, has no item yet.
 
 <a id="item-221"></a>
 
@@ -470,7 +399,8 @@ on SpinalHDL 1.12.2 (April 2025); 1.15.0 is out.
 - **The cost:** the generated Verilog of every design can change, so identical
   RTL cannot guard it. It needs the simulations, the formal proofs, timing on
   the tight builds, and the boards.
-- **When:** after item 220, so that one thing changes at a time.
+- **When:** it waited for item 220, so that one thing changed at a time; that
+  closed 2026-12-26.
 - **First step:** build with the newest release and count what differs, the
   normalised RTL included.
 

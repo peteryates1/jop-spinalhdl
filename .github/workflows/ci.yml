@@ -1005,6 +1005,79 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # THE TESTED CORES (status item 220, step 3.9): DoAll on the RTL on every core in
+  # tested.toml, with its own preset's image. jvm-suite-sims, above, runs each
+  # choice a core offers on every push; this runs the COMBINATIONS the presets have,
+  # of whose 18 one had been run whole. At night (the owner's choice, 2026-12-26):
+  # one job a core, and a core added to the file is tested by being there. By hand,
+  # .github/scripts/run-tested-core.sh <core>.
+  tested-cores-list:
+    needs: check-recent-commits
+    if: github.event_name != 'push' && github.event_name != 'pull_request' && needs.check-recent-commits.outputs.should-run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      cores: ${{ steps.list.outputs.cores }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The cores, from tested.toml
+        id: list
+        run: |
+          cores=$(.github/scripts/run-tested-core.sh --list)
+          echo "$cores"
+          [ "${#cores}" -gt 20 ]
+          echo "cores=$cores" >> "$GITHUB_OUTPUT"
+
+  tested-cores:
+    needs: [build-microcode, tested-cores-list]
+    name: tested core ${{ matrix.core }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ${{ fromJson(needs.tested-cores-list.outputs.cores) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up SBT
+        uses: sbt/setup-sbt@v1
+
+      - name: Cache SBT
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.sbt
+            ~/.cache/coursier
+          key: ${{ runner.os }}-sbt-${{ hashFiles('**/build.sbt') }}
+
+      - name: Download microcode
+        uses: actions/download-artifact@v4
+        with:
+          name: microcode
+          path: build/microcode
+
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+
+      # The script checks for the PASS line, never sbt's exit status.
+      - name: DoAll on core ${{ matrix.core }}
+        run: .github/scripts/run-tested-core.sh ${{ matrix.core }}
+
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-core-${{ matrix.core }}
+          path: build/sim-logs/tested-core-*
+
   # ---------------------------------------------------------------------------
   # Card-table tests (status item 131).
   #

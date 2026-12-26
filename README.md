@@ -144,6 +144,7 @@ jop/
 │                              # assemblies, FPGA devices and families, PLL builders
 │                              # (Board, Parts, PllSpec, PllVendor, MigProfile).
 │                              # Depends on SpinalHDL and a TOML reader; JOP depends on it.
+├── tested.toml                # The 18 cores CI runs the JVM test suite on, every night
 ├── setup/                     # This lab's units, probes, consoles and tool paths (TOML)
 ├── asm/
 │   └── src/                   # Microcode source (jvm.asm, echo.asm)

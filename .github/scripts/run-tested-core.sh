@@ -9,7 +9,10 @@
 #
 # Usage: .github/scripts/run-tested-core.sh <core>     from anywhere
 #        .github/scripts/run-tested-core.sh --list     the cores, as a JSON array
-# PROVED RED: PROOF_HERE
+#
+# PROVED RED 2026-12-26 with IntegerComputeUnit taking the remainder's sign from the
+# divisor, on `int-dsp`: "IntArithmetic failed!", 72 ok of 73, exit 1. And on a core
+# that is not in the file.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 

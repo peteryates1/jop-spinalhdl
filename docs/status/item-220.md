@@ -1,7 +1,92 @@
-# Item 220 — Platform plan step 3: devices and configuration as data
+# Item 220 — ~~Platform plan step 3: devices and configuration as data~~ — CLOSED 2026-12-26: a design is data, a component plugs in, and the cores that are tested are declared
 
-Journal split out of `docs/current-status.md` on 2026-12-25.
-Summary and current state: [item 220](../current-status.md#item-220).
+Moved out of `docs/current-status.md` on 2026-12-26 when it closed ([item 155](../current-status.md#item-155)): its entry in the index is [item 220](../current-status.md#item-220).
+
+> **CLOSED 2026-12-26.** Its three "done when" are met:
+> - **A preset as a data file gives the same design:** every preset, board and
+>   assembly is one, with the RTL identical.
+> - **A RegIf peripheral runs on JOP:** the GPIO, and since then two in one design
+>   and a SHA-256 unit from its own repository.
+> - **The RISC-V core runs in its own repository,** `riscv-spinalhdl`, on the i5.
+>
+> **Not done, each with its place:** a component that writes memory by itself
+> ([item 221](../current-status.md#item-221)); SpinalHDL's upgrade
+> ([item 222](../current-status.md#item-222)); a component that brings a board.
+>
+> **Guard:** `ConfigTomlTest`, `PresetFilesTest`, `BoardFilesTest`,
+> `DeviceRegistryTest`, `RegIfGeneratorsTest`, `IoWindowTest`, `TwoDevicesTest`,
+> `ComponentsTest`, `TestedCoresTest`, `check-generated-deps.sh`, CI's GPIO and
+> component differentials and its `tested-cores` job; `make check-users` for the
+> other repositories.
+
+## The item, as it stood when it closed
+
+**Opened 2026-12-25** (owner: the plan's next step, after item 216).
+
+- **Goal:** an open device registry, a system configuration as a data file,
+  Fiber at the system level, RegIf register maps with a JOP I/O-bus adapter and
+  Java and SVD output, and a wider I/O window for generic peripherals.
+- **Done when:** an existing preset written as a data file gives the same
+  design; a RegIf peripheral runs on JOP; the RISC-V core (the plan's third
+  user) runs in its own repository.
+- **Absorbs:** the design side of [item 56](../current-status.md#item-56), and a declared set of
+  tested combinations, since free composition makes the gaps of
+  [items 18-20](../current-status.md#item-18) everyone's.
+- **Rule** (as item 216's): before anything moves, every capability it
+  carries has a check that would notice its loss. The generic layer never
+  imports `jop.*`.
+
+**Where it stands.** The design is in the journal. The owner chose
+(2026-12-25): TOML; the designed order (registry, data, RegIf, window,
+Fiber, RISC-V); data files only, once every preset is converted; and the
+RISC-V repository at its turn.
+- **Step 3.1 done (2026-12-25): the registry is open.** A device type
+  states its ports, wiring and typed parameters, and `DeviceRegistry` names
+  types by key. A device's parameters are checked when it is made: an
+  unknown, retired, mistyped or out-of-range one is refused by name.
+- **Held identical on every top:** RTL, ports, constraints and the
+  generated Java constants.
+- **The case it opens:** a device type from a package of its own
+  (`thirdparty.gpio`) builds in a JopTop, bound to the board.
+- **Step 3.2 done (2026-12-25): every preset is a data file,**
+  `presets/<assembly>/<name>.toml`, names flat, and the Scala presets are gone.
+  Its arguments are named switches (`cores=`, `mhz=`, `mig=`, `mshrs=`, `mem=`,
+  `cmpsync`); the positional form is refused with its translation. `ConfigToml`
+  reads and writes a configuration. RTL and generated sources are identical on
+  every top, and with it the first "done when" is met.
+- **Step 3.3 done (2026-12-26): RegIf on JOP's I/O bus.** `JopIoBusInterface`
+  answers a read in the strobe's cycle. The GPIO (`ep4cgx150Gpio`, on the
+  DB_FPGA V4's seven-segment display) is the first device described with RegIf:
+  its Java driver, constants, interrupt number and SVD are generated. `GpioTest`
+  prints the same in JopSim, on the RTL and on the EP4CGX150. That is the second
+  "done when".
+- **Step 3.4 done (2026-12-26): the wider I/O window.** A device described with
+  RegIf sits at -32768..-257, and the page -256..-1 stays the core's. A build
+  with such a device decodes 16 address bits in every core; every other build
+  decodes 8, with its RTL unchanged. `IoWindowTest` sweeps the window.
+- **Steps 3.5 and 3.6 done (2026-12-26): the RISC-V system,** and with it the
+  third "done when". `riscv-spinalhdl`, a repository beside this one, runs C
+  programs from the Colorlight i5's SDRAM on VexiiRiscv, built from the
+  hardware layer alone: its pins, memory, UART and GPIO, C headers and SVD.
+  13 checks, the same in simulation and on the board.
+  - **The hardware layer gained** the SDRAM controllers (`hw.memory`),
+    peripherals on any bus with a new UART (`hw.periph`), Fiber wrappers, and
+    pins asked for from inside a system (`BoardPins`).
+  - **Byte writes and bursts work on the SDRAM controllers,** on the i5 too,
+    whose memory has no byte masks. JOP asks for neither.
+- **Step 3.7 done (2026-12-26): every board and assembly is a data file,**
+  `boards/<name>.toml` and `boards/assemblies/<name>.toml`, and the Scala
+  definitions are gone. JOP, the Atari 800 and the RISC-V system read the same
+  ones. Every top's RTL and generated sources are identical, and no code tests a
+  board's name.
+- **Step 3.8 done (2026-12-26): a component from its own repository.** Linked
+  into `components/`, it is built, simulated and run by the ordinary commands.
+  [`jop-sha256`](https://github.com/peteryates1/jop-sha256) is the first: 20 times as fast as software on the
+  EP4CGX150. A design may also hold several devices of a RegIf type
+  (`ep4cgx150TwoGpio`), and JopSim's device models are the design's own.
+- **Step 3.9 done (2026-12-26): the tested cores are declared.** `tested.toml`
+  names the 18 the presets have; CI runs DoAll on each every night, and a build
+  says whether its core is one.
 
 ---
 
@@ -1561,3 +1646,38 @@ few enough to run them all: DoAll on one takes 2 minutes 13 seconds here.
 
 **Order:** the file and the test that holds the presets to it; the simulation taking any
 of them, the stack cache's harness included; the line in the summary; the CI job.
+
+### Done (2026-12-26)
+
+**The owner chose** all the cores, every night, and a build that says so rather than one
+that refuses.
+
+**The count is 18, not 16.** The design left out the card table, which decides which
+collector runs. Counted with it, CI had run one of the 18 whole, `default-classic-gc`:
+its fallback and all-hardware suites have no card table, and no preset has their cores.
+
+**All 18 pass DoAll on the RTL, 73 of 73,** each with its own preset's image. No fault was
+in the untested combinations. What the options are worth, in the suite's cycles (from
+block RAM, so not a board's time):
+
+| Core | Million cycles |
+|---|---|
+| `default`, `default-classic-gc` | 45.3, 45.2 |
+| `div`, with or without the stack cache, the caches, `fcmp` | 44.5 to 44.6 |
+| `int`, `int-dsp`, `int-dsp-stack-cache` | 32.9, 32.6, 32.5 |
+| `float`, `float-stack-cache` | 31.8 |
+| `microcode` | 26.3 |
+| `long-stack-cache` | 16.0 |
+| `no-double`, and with the stack cache | 13.1, 13.0 |
+| `all`, `all-stack-cache` | 6.4, 6.3 |
+
+- **`tested.toml`** names each core by a preset that has it, and says what a run does not
+  cover: the memory, the clock, more than one core, the devices, the boot microcode.
+- **`JopTestedCoreSim`** takes any of them, and refuses to run if the core it made is not
+  the one listed.
+- **The summary's line** is about the core as built, so a board's rule or a switch that
+  changes it shows: `wukongDdr3Smp cores=8` has a method cache no tested core has.
+- **CI's `tested-cores` job** takes its matrix from the file, at night and by hand.
+
+**Proved red:** a core taken off the list, naming the preset that has it; and the
+remainder's sign taken from the divisor, `int-dsp`: 72 of 73, `IntArithmetic failed!`.

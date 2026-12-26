@@ -463,6 +463,18 @@ System I/O device at base address `0xFFFFFF80` (`Const.IO_BASE`).
 All board configurations are presets: data files, `presets/<assembly>/<name>.toml`, each a whole `JopConfig` as `ConfigToml` reads it (status item 220).
 The `<assembly>` is one of `boards/assemblies/`: the boards plugged together. A board's
 pins, devices and clocks are its file in `boards/` ([format](../../boards/README.md)).
+
+**Which cores are tested.** `tested.toml` names 18 cores, each by a preset that has it,
+and CI runs DoAll on every one, every night. A build's summary has a line for it:
+
+```
+  Core:        tested, "div": idiv and irem in hardware: what most presets use
+  Core:        NOT among the tested ones (tested.toml). Closest is "div"; here fmul is hardware, not java
+```
+
+A core that is not there still builds. To test one, add it to the file and run
+`.github/scripts/run-tested-core.sh <name>` (about three minutes). A new preset whose
+core is not there fails `TestedCoresTest`.
 The unified `JopTop(config)` component handles all boards — no per-board top files needed.
 
 ### QMTECH EP4CGX150 — SDR SDRAM (Primary)
