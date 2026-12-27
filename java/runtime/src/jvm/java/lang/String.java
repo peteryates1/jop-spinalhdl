@@ -98,6 +98,10 @@ public class String implements CharSequence, Comparable<String> {
 
 	}
 	
+	public boolean isEmpty() {
+		return value.length == 0;
+	}
+
 	public int length() {
 		return value.length;
 	}

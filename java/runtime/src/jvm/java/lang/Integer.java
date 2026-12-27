@@ -57,6 +57,26 @@ public class Integer extends Number implements Comparable<Integer> {
 		return valueOf(parseInt(s, radix));
 	}
 
+	public static int compare(int a, int b) {
+		return a < b ? -1 : a == b ? 0 : 1;
+	}
+
+	public static int sum(int a, int b) {
+		return a + b;
+	}
+
+	public static int max(int a, int b) {
+		return Math.max(a, b);
+	}
+
+	public static int min(int a, int b) {
+		return Math.min(a, b);
+	}
+
+	public static int hashCode(int value) {
+		return value;
+	}
+
 	public int compareTo(Integer anotherInteger) {
 		int thisVal = this.value;
 		int anotherVal = anotherInteger.value;

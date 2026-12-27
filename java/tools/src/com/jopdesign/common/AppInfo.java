@@ -56,6 +56,7 @@ import org.apache.bcel.generic.Type;
 import org.apache.bcel.util.ClassPath;
 import com.jopdesign.common.bcel.Bcel5Attributes;
 import com.jopdesign.common.bcel.JopClassPath;
+import com.jopdesign.common.bcel.LambdaClasses;
 import org.apache.bcel.util.ClassPath.ClassFile;
 import org.apache.log4j.Logger;
 
@@ -72,6 +73,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -1569,13 +1571,19 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
         return cls;
     }
 
+    /** The classes that LambdaClasses made for the lambdas read so far, until they are loaded. */
+    private final Map<String, JavaClass> lambdaClasses = new HashMap<String, JavaClass>();
+
     private ClassInfo tryLoadClass(String className) throws IOException {
 
         loadLogger.debug("Loading class "+className);
 
-        InputStream is = classPath.getInputStream(className);
-        JavaClass javaClass = new ClassParser(is, className).parse();
-        is.close();
+        JavaClass javaClass = lambdaClasses.remove(className);
+        if (javaClass == null) {
+            InputStream is = classPath.getInputStream(className);
+            javaClass = LambdaClasses.translate(new ClassParser(is, className).parse(), lambdaClasses);
+            is.close();
+        }
         Bcel5Attributes.downgrade(javaClass);
         checkClassFileVersion(javaClass);
 
@@ -1594,9 +1602,8 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
      * <li>The constant-pool entries of invokedynamic (MethodHandle, MethodType,
      *     InvokeDynamic; Dynamic, Module and Package come later). JOP has no
      *     invokedynamic. javac emits them at -target 8 only for lambdas and
-     *     method references, which do not compile against JOP's runtime anyway
-     *     (it has no java.lang.invoke), so they arrive only in a class file
-     *     compiled elsewhere.</li>
+     *     method references, which {@link LambdaClasses} has translated by now
+     *     (status item 224), so what is left is of another language.</li>
      * <li>New attributes, such as MethodParameters, are turned into unknown
      *     attributes by {@link Bcel5Attributes#downgrade}, as before; the linker
      *     reads none of them.</li>
@@ -1624,8 +1631,8 @@ public final class AppInfo implements ImplementationFinder, CFGProvider {
                 case Const.CONSTANT_Package:
                     throw new JavaClassFormatError("Class " + javaClass.getClassName()
                             + " has a " + Const.getConstantName(c.getTag())
-                            + " constant (entry " + i + "): it uses invokedynamic"
-                            + " (a lambda or a method reference), which JOP cannot run.");
+                            + " constant (entry " + i + ") that is of no lambda or method reference:"
+                            + " JOP cannot run it.");
                 default:
                     break;
             }

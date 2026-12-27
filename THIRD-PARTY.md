@@ -31,7 +31,7 @@ contradicts them.
 
 | Files | Origin | Licence |
 |---|---|---|
-| `java/runtime/src/jdk/java/{io,lang,lang/annotation,util,text,math}` with a Sun or Oracle header (77 files), and `java/runtime/src/jvm/java/lang/UnsupportedOperationException.java` | OpenJDK class library | GPL-2.0-only WITH Classpath-exception-2.0 |
+| `java/runtime/src/jdk/java/{io,lang,lang/annotation,util,util/function,text,math}` with a Sun or Oracle header (124 files), and `java/runtime/src/jvm/java/lang/UnsupportedOperationException.java` | OpenJDK class library | GPL-2.0-only WITH Classpath-exception-2.0 |
 | `java/runtime/src/jdk/java/lang/{Boolean,Byte,Double,Enum,Float,Runtime,Short,StringBuffer}.java`, `java/runtime/src/jdk/java/util/Random.java`, `java/runtime/src/jvm/java/lang/{ArithmeticException,IllegalMonitorStateException,StackOverflowError,VirtualMachineError}.java` | GNU Classpath | GPL-2.0-or-later WITH Classpath-exception-2.0 |
 | `java/runtime/src/jop/com/jopdesign/sys/{SoftFloat32,SoftFloat64,BitUtils}.java` | David Clausen (soft float) | GPL-2.0-or-later |
 | the fdlibm routines inside `SoftFloat64.java` | Sun Microsystems fdlibm (1993) | fdlibm's notice: free use, copy, modification and distribution, the notice preserved |

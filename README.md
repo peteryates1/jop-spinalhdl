@@ -611,7 +611,7 @@ Lower-priority or longer-term items:
 - Interrupt handling — timer interrupts verified; UART RX/TX interrupts exercised in simulation; scheduler preemption not tested
 - DDR3 burst optimization — method cache fills could use burst reads through the cache bridge
 - Debug tooling — host-side debug client connecting to on-chip debug controller over UART
-- Java 8 language features — the toolchain compiles at `-target 8` since item 213, but lambdas and method references need `invokedynamic`, which JOP does not have (the linker refuses them by name). Default and static interface methods work since 2026-12-26 (`InterfaceMethodTest`). What else is wrong or missing, and the plan for it, is [item 224](docs/current-status.md#item-224). The class library is JDK 6's (Phases 0-8 complete: foundation interfaces, collections, extended lang/IO, extended collections, utility classes, BigInteger/BigDecimal, DecimalFormat)
+- Java 8 language features — the toolchain compiles at `-target 8` since item 213, and since 2026-12-27 lambdas, method references, default and static interface methods all work: seven programs print the same on JOP as on desktop Java (`.github/scripts/check-java8.sh`). What is missing is library, and the plan for it is [item 224](docs/current-status.md#item-224). The class library is JDK 6's, with JDK 8's `Math` and `java.util.function` (Phases 0-8 complete: foundation interfaces, collections, extended lang/IO, extended collections, utility classes, BigInteger/BigDecimal, DecimalFormat)
 - Performance measurement / benchmarking
 
 ## Key Technical Details

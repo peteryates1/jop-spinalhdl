@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, held by six programs that CI compares with desktop Java; next are lambdas, then the library, debugging and Eclipse
+1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, lambdas included, held by seven programs that CI compares with desktop Java; next is the library, then debugging and Eclipse
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -382,8 +382,8 @@ the same day. Step 5 is [item 224](#item-224).
 |---|---|---|
 | 5.1 | Methods with a body in an interface | done 2026-12-26 |
 | 5.2 | What was wrong: arrays as objects, printing, boxed numbers, class literals, `java.math`'s constants, `Math`, two refusals; and the linker leaves out what nothing calls | done 2026-12-27 |
-| 5.3 | Lambdas and method references, by the linker | next |
-| 5.4 | The library: collections, functional interfaces, what the survey missed | |
+| 5.3 | Lambdas and method references, by the linker | done 2026-12-27 |
+| 5.4 | The library: collections, what the survey missed | next |
 | 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | |
 | 5.6 | The same against a board, over a UART | |
 | 5.7 | Eclipse without a plugin | |

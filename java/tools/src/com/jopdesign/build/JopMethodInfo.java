@@ -136,18 +136,25 @@ public class JopMethodInfo extends OldMethodInfo implements Serializable {
 			if (len >= methodMaxWords
 					|| mreallocals > LinkerConfig.methodMaxLocals()
 					|| margs > LinkerConfig.methodMaxArgs()) {
-				System.err.println("len(max:"
-						+ methodMaxWords + ")=" + len
-						+ " mreallocals(max:" + LinkerConfig.methodMaxLocals() + ")=" + mreallocals
-						+ " margs(max:" + LinkerConfig.methodMaxArgs() + ")=" + margs);
-				System.err.println("wrong size: "
-						+ getCli().clazz.getClassName() + "." + methodId);
+				String what = getCli().clazz.getClassName() + "." + m.getName() + m.getSignature();
+				if (len >= methodMaxWords) {
+					System.err.println(what + " has " + 4 * len + " bytes of code; a method on this JOP can have "
+							+ 4 * (methodMaxWords - 1) + " (its method cache). Split it.");
+				}
+				if (mreallocals > LinkerConfig.methodMaxLocals()) {
+					System.err.println(what + " needs " + mreallocals + " words for local variables (a long or a double is two)"
+							+ " besides its arguments; a method on JOP can have " + LinkerConfig.methodMaxLocals() + ". Split it.");
+				}
+				if (margs > LinkerConfig.methodMaxArgs()) {
+					System.err.println(what + " has " + margs + " words of arguments; a method on JOP can have "
+							+ LinkerConfig.methodMaxArgs() + ".");
+				}
 				if (m.getName().equals("<clinit>")) {
 					System.err.println("  A <clinit> is invoked like any other method since"
 							+ " item 137 removed the interpreter. Move part of the body into"
 							+ " an ordinary method that the initialiser calls.");
 				}
-				throw new Error();
+				throw new Error("a method is too large for JOP: see above");
 			}
 			// System.out.println((mstack+m.getCode().getMaxLocals())+" "+
 			// m.getName()+" maxStack="+mstack+"

@@ -310,3 +310,39 @@ proofs were void, for they ran a program that failed anyway, and were done again
 
 **Checked:** the five programs, 284 lines, and DoAll, 75 of 75, on the EP4CGX150 with the
 inliner on and off. Speed is unchanged.
+
+## 5.3, lambdas and method references (2026-12-27)
+
+javac puts a lambda's body in an ordinary method, and leaves making the object that calls
+it to the machine: an `invokedynamic`, whose bootstrap is `LambdaMetafactory`. JOP has
+none, so the linker writes the class that `LambdaMetafactory` would make.
+
+- **It is done as a class file is read** (`LambdaClasses`), so nothing after it knows of
+  lambdas: the inliner, the tables and the initialiser order see one small class more.
+- **A lambda that captures nothing is one object,** made by its class's initialiser; one
+  that captures is a new object each time, with a field for each value.
+- **Conversions are `LambdaMetafactory`'s:** a cast, boxing, unboxing, and widening, so
+  `Function<Integer, Long> f = X::ofIntToLong` works. Bridges and marker interfaces too.
+- **The library** has JDK 8's `java.util.function`, all 43, its `Objects` and
+  `Comparator`, and the six classes of `java.lang.invoke` that javac names, only declared.
+- **No change of RTL or microcode,** and no other tool.
+
+**Not there:** a serialisable lambda is an ordinary one, for JOP reads no objects from a
+stream. Another language's `invokedynamic` is refused, by name.
+
+**The limit a Java programmer meets:** a method on JOP can have 31 words of local
+variables, and the test's own `main` had 48. The linker says that in words now.
+
+**Guard:** `Lambdas`, 29 lines: each kind of reference, every type captured and passed,
+`super::m`, a lambda in a lambda, in an interface, in an enum and in an initialiser,
+composed functions, null and wrong types. **Proved red** with each of eight parts of the
+translation undone. Seven were red at once; the bridges needed a case of their own, an
+interface that inherits two forms of its method.
+
+**Checked:** the seven programs, 645 lines, and DoAll, 75 of 75, in JopSim at each level of
+the inliner, and on the EP4CGX150 with it on and off. On the Wukong with every math unit in
+hardware: DoAll, `MathFunctions`, `BigNumbers` and `Lambdas`, the last before its 29th line.
+
+**A simulation kept its length:** `JopSmpBramSim` runs until the heap is full, so a program
+of half the size took it past its budget. It now starts the heap at a fixed place, by the
+image's first word, whatever the program's size ([item 147](../current-status.md#item-147)).

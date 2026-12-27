@@ -233,6 +233,18 @@ object JopSmpBramSim extends App {
   val heapBytes = sys.env.get("JOP_SMP_GC_HEAP").map(Integer.decode(_).toInt)
                     .getOrElse(64 * 1024)
 
+  // THE SAME HEAP WHATEVER THE PROGRAM'S SIZE. The heap was what the image leaves of the
+  // memory, so each change of the image moved the first collection: item 137's cleanup
+  // by 28 rounds, and item 224's, which halved the image, past the budget. The program
+  // learns where its heap may start from the image's first word, its length; so on the
+  // default memory that word says 12,984, which leaves what this test was tuned to.
+  val image = {
+    val length = mainMemData.head.toInt
+    val start = if (heapBytes == 64 * 1024) 12984 else length
+    require(length <= start, s"the image is $length words, and the heap is to start at $start: raise it")
+    mainMemData.updated(0, BigInt(start))
+  }
+
   // A BUDGET, NOT A CEILING. This was a flat 100M cycles -- 37x more than the
   // default heap needs -- so a test that drifted slower did not fail, it ran
   // until CI's wall killed the job and the only log line was "The operation was
@@ -244,7 +256,7 @@ object JopSmpBramSim extends App {
           (if (heapBytes > 64 * 1024) "  (SOAK)" else ""))
 
   JopSimDefaults.config
-    .compile(JopSmpTestHarness(cpuCnt, romData, ramData, mainMemData, memSize = heapBytes))
+    .compile(JopSmpTestHarness(cpuCnt, romData, ramData, image, memSize = heapBytes))
     .doSim { dut =>
       val log = { new java.io.File(logFilePath).getParentFile.mkdirs(); new PrintWriter(logFilePath) }
       var uartOutput = new StringBuilder

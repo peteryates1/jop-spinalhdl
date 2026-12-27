@@ -62,8 +62,28 @@ public class Long extends Number implements Comparable<Long> {
 		return toString(value);
 	}
 
+	public static int compare(long a, long b) {
+		return a < b ? -1 : a == b ? 0 : 1;
+	}
+
+	public static long sum(long a, long b) {
+		return a + b;
+	}
+
+	public static long max(long a, long b) {
+		return Math.max(a, b);
+	}
+
+	public static long min(long a, long b) {
+		return Math.min(a, b);
+	}
+
+	public static int hashCode(long value) {
+		return (int) (value ^ value >>> 32);
+	}
+
 	public int compareTo(Long other) {
-		return value < other.value ? -1 : value == other.value ? 0 : 1;
+		return compare(value, other.value);
 	}
 
 	public int hashCode() {
