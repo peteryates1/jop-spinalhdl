@@ -55,28 +55,30 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)); next is debugging, then Eclipse
-2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-23. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
+2. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
+3. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+4. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+5. **[#227](#item-227)** — A deeper stack: its size as a preset's setting, a stack cache on the A-E115FB's DDR2 to try more than 64K words on, and spills in bursts
+6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+25. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 
 ## 2. All items — summary
 
@@ -139,6 +141,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 - **[224](#item-224)** — Platform plan step 5: Java 8's language and library, debugging, Eclipse
 - **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
+- **[226](#item-226)** — The Pico programmers have to run unattended
+- **[227](#item-227)** — A deeper stack: a preset's setting, on DDR2 too, and spills in bursts
 
 ### Closed
 
@@ -394,6 +398,70 @@ the same day. Step 5 is [item 224](#item-224).
 
 - **A caution for 5.6:** the debug hardware's breakpoints name a position in the method
   cache and not a method, so they stop in whatever method is there.
+
+<a id="item-226"></a>
+
+### Item 226 — The Pico programmers have to run unattended
+
+**Opened 2026-12-27** (owner). It covers every probe that is a Pico: `pico-dirtyJtag` on
+the XC7A100T's DB V5, the Wukong and both Colorlight base boards, and `pico-usb-blaster` on
+the A-E115FB's carrier. Each is in a repository of its own.
+
+**What happened.** On 2026-12-27 the DB V5's probe refused every USB request, even for its
+own name, at once and not after a timeout. It had been attached again 40 hours earlier,
+when nothing else was. `usb_serial_map --reset` brought it back whole: the FPGA's ID, and
+DoAll 75 of 75 over its serial bridge. What put it in that state is not known. On
+2026-12-10 the same probe had needed the power switched.
+
+**What the firmware can do to itself,** by reading it:
+- **A command that is unknown or cut short is never dropped** (`cmd_handle`). It stays in
+  the buffer, and all that follows waits behind it.
+- **Then the serial bridge stops as well:** the main loop serves it only while no JTAG data
+  waits, and once that buffer is full some always does.
+- **A new USB connection clears nothing.** `pico-usb-blaster` does start afresh.
+- **Answers can run past their buffer:** 512 bytes for commands of up to 1,024.
+- **Waits without an end:** the JTAG shift in both, and the SWD probe in the blaster.
+- **Neither has a watchdog,** and dirtyJtag's command to enter the boot loader is empty, so
+  a new firmware needs a hand on the board or an SWD probe.
+
+**Steps:**
+1. A stress test that needs no hands: transfers killed half-way, random bytes, both serial
+   ports flooded, opened and closed. Red on today's firmware, on the spare Pico.
+2. The faults above, in both repositories.
+3. The watchdog, fed only while USB is really being served; and the probe says its version,
+   how long it has been up and why it last started.
+4. New firmware over USB alone.
+5. On this side, a check of all probes that says which does not answer, and resets that
+   one. `jtag_probe_map` tells a dead probe from a dead board since 2026-12-27.
+
+**Done when** the stress test runs for a night on each kind of probe, and one that is
+stopped on purpose comes back by itself.
+
+<a id="item-227"></a>
+
+### Item 227 — A deeper stack
+
+**Opened 2026-12-27** (owner), from regular expressions on the stack cache
+([item 224](#item-224)). With it a core has 8,192 words of stack, against 512, and that is
+a constant in `JopConfig`.
+- **Its size as a setting of the preset.** It costs heap, and each `RtThread` keeps room for
+  a whole stack.
+- **The A-E115FB first,** which has 1 GB. No DDR2 build has a stack cache today
+  (`effectiveUseStackCache`), so that comes before.
+- **More than 64K words.** The stack pointer's width is a parameter (`virtualSpWidth`) with
+  a limit of 16 in a `require`. With 18 bits DeepAll passes in the RTL, 4 of 4, though it
+  goes no deeper than 16 bits reach. The collector needs no change: with a stack cache it
+  reads another core's stack from memory, not through the port with the 16-bit index.
+- **Bigger banks are not the lever.** Measured in the RTL with three banks of 448 words in
+  place of 192, and a fast memory behind them: 25 fills in place of 67, and 2 to 4 % fewer
+  cycles in what is deep, none in what is not. A deep program moves the same words either
+  way.
+- **Bursts may be.** A build with one core spills and fills word by word (`burstLen = 0`).
+  On the Wukong a further step of a recursion takes about twice as long once it is off the
+  chip.
+- **Free on Cyclone:** a bank uses 192 of its memory's 256 words.
+- **Done when** a program goes deeper than 65,536 words on the A-E115FB, with the collector
+  running, and the size is a preset's setting.
 
 <a id="item-225"></a>
 

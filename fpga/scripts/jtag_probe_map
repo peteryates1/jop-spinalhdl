@@ -166,7 +166,9 @@ scan_backend() {
   esac
 }
 
-# openFPGALoader scan. Returns the 8-hex IDCODE on stdout, empty on failure.
+# openFPGALoader scan. Returns the 8-hex IDCODE on stdout, empty on failure: 1 when no
+# device is on the chain, 2 when the PROBE does not answer, which says nothing about the
+# board (status item 226).
 #
 # --busdev-num works for dirtyJtag only (the patched build in /usr/local/bin);
 # the cmsis-dap driver ignores it, so with two CMSIS-DAP probes attached this
@@ -182,6 +184,7 @@ ofl_scan() {
     cmsis-dap) out=$(timeout 90 openFPGALoader -c cmsisdap --detect 2>&1) || true ;;
     *) return 1 ;;
   esac
+  grep -qE 'Fail to get version|usb bulk (read|write) failed' <<<"$out" && return 2
   # "	idcode 0x3631093" -> 03631093
   local id
   id=$(grep -oE 'idcode 0x[0-9A-Fa-f]+' <<<"$out" | head -1 | grep -oE '[0-9A-Fa-f]+$') || true
@@ -210,8 +213,16 @@ assert_device() {
   # genuine fault rather than report it. Raise it here if one proves marginal.
   local backend; backend=$(scan_backend "$want")
   if [ "$backend" = ofl ]; then
-    local got
-    if ! got=$(ofl_scan "$want"); then
+    local got rc=0
+    got=$(ofl_scan "$want") || rc=$?
+    if [ "$rc" = 2 ]; then
+      echo "THE PROBE of '$want' does not answer, though it is on the USB bus." >&2
+      echo "  That says nothing about the board. Reset its USB link by one of its ports:" >&2
+      echo "    fpga/scripts/usb_serial_map --reset <its console>     (setup/consoles.toml)" >&2
+      echo "  and power the probe off and on if that does not help (status item 226)." >&2
+      return 1
+    fi
+    if [ "$rc" != 0 ]; then
       echo "JTAG chain scan for '$want' found no device (openFPGALoader)." >&2
       echo "  Usual cause is the BOARD being powered off; then an unplugged or" >&2
       echo "  reversed JTAG header. The probe enumerating on USB proves only" >&2
