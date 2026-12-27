@@ -26,7 +26,8 @@ import java.util.concurrent.LinkedBlockingQueue;
  *     breakpoint of type 2, on such an address. A position in the method cache, which is
  *     what 1.0 has, is another method's a moment later.
  * <li>07, run until the core is at a bytecode with VP at or below the one given: back in
- *     that frame or further out, however it came there, by a return or an exception.
+ *     that frame or further out, however it came there, by a return or an exception; or,
+ *     with a range of memory, at the start of a method whose code is in it.
  * <li>16, write a word of the stack; and stack positions of 32 bits.
  * <li>a core that is told to go on does the bytecode it was halted at, breakpoint or not.
  * </ul>
@@ -52,6 +53,8 @@ final class DebugPort {
 		int why;
 		/** Halt with VP here or below; -1 for never. */
 		int frame = -1;
+		/** Or at the start of a method whose code is from here on and before there, in words. */
+		int from, to;
 		final int[] at = new int[SLOTS];		// 0 for a free slot
 		int used;
 
@@ -197,11 +200,16 @@ final class DebugPort {
 				}
 			}
 		}
-		if (c.stepping || c.sim.getVP() <= c.frame) {
+		if (c.stepping || c.sim.getVP() <= c.frame || c.to > 0 && begins(c)) {
 			halt(core, STEPPED, NO_SLOT);
 			return true;
 		}
 		return false;
+	}
+
+	private static boolean begins(Core c) {
+		int code = c.sim.getMemValue(c.sim.getMP()) >>> 10;
+		return code >= c.from && code < c.to && address(c.sim) == 4 * code;
 	}
 
 	/** Where in memory the bytecode is that the core runs next, in bytes. */
@@ -214,6 +222,7 @@ final class DebugPort {
 		c.halted = true;
 		c.toHalt = c.stepping = false;
 		c.frame = -1;
+		c.to = 0;
 		c.why = why;
 		send(HALTED, core, (byte) why, (byte) slot);
 	}
@@ -264,7 +273,7 @@ final class DebugPort {
 			stop(c.core);
 			return;
 		case QUERY_STATUS:
-			send(STATUS, c.core, (byte) (!JopSim.started(c.core) ? 2 : core.halted ? 1 : 0), (byte) core.why);
+			send(STATUS, c.core, (byte) ((JopSim.started(c.core) ? 0 : 2) | (core.halted ? 1 : 0)), (byte) core.why);
 			return;
 		case SET_BREAKPOINT: {
 			int at = c.data.length == 5 && c.data[0] == BY_ADDRESS ? c.data[1] << 24 | (c.data[2] & 0xff) << 16 | (c.data[3] & 0xff) << 8 | c.data[4] & 0xff : 0;
@@ -314,6 +323,8 @@ final class DebugPort {
 		case RUN_TO_FRAME:
 			send(ACK, c.core);
 			go(core, false, c.word(0));
+			core.from = c.data.length == 12 ? c.word(4) : 0;
+			core.to = c.data.length == 12 ? c.word(8) : 0;
 			return;
 		case READ_REGISTERS: {
 			int[] r = new int[16];
@@ -343,7 +354,8 @@ final class DebugPort {
 		}
 		case WRITE_STACK: {
 			int at = c.word(0);
-			if (at < 0 || at > s.getSP()) {
+			// Its two top words are in registers, where nothing a debugger may change is.
+			if (at < 0 || at > s.getSP() - 2) {
 				nak(c, INVALID_ADDR);
 				return;
 			}

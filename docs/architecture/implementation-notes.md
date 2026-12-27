@@ -190,17 +190,13 @@ QMTECH XC7A100T Wukong V3 board, exploiting both on-board DDR3 and SDR SDRAM.
 - **Future**: Phase 3 (message queues via `StreamFifoCC`), Phase 4 (watchdog FSM).
   See `docs/architecture/dual-subsystem-design.md` for full design document.
 
-## Debug Subsystem (`jop.debug` package)
+## The debugger's hardware (`jop.debug` package)
 
-- **DebugConfig**: numBreakpoints (0-8), baudRate, hasMemAccess
-- **DebugTransport**: Stream[Bits(8)] byte-stream abstraction (UART or sim direct-drive)
-- **DebugUart**: Dedicated UART with 16-byte FIFOs for debug transport (separate from main UART)
-- **DebugProtocol**: Framed binary protocol with CRC-8/MAXIM. RX: SYNC(0xA5) + TYPE + LEN_HI + LEN_LO + CORE + PAYLOAD + CRC → parsed command. TX: response fields → framed bytes. Streaming payload mode for WRITE_MEMORY_BLOCK.
-- **DebugController**: Command FSM handling halt/resume, micro/bytecode step, register/stack/memory read/write, breakpoint management, async HALTED notifications. One instance serves all cores. BMB master for memory access.
-- **DebugBreakpoints**: Per-core hardware breakpoint comparators (PC or JPC), first-free-slot allocation, hit detection gated by halted state.
-- **Crc8Maxim**: CRC-8/MAXIM (polynomial 0x31, reflected 0x8C) hardware calculator + combinational helper.
-- **Integration**: Optional in JopCluster via `debugConfig` parameter. `None` = zero cost. `Some(DebugConfig(...))` adds DebugProtocol + DebugController + per-core DebugBreakpoints. Debug BMB master added to arbiter when `hasMemAccess=true`.
-- **Test**: `JopDebugProtocolSim` — 39 automated tests covering PING, QUERY_INFO, HALT, QUERY_STATUS, READ_REGISTERS, READ_STACK, READ_MEMORY, WRITE_MEMORY, SET/QUERY/CLEAR_BREAKPOINT, STEP_MICRO, RESUME. `JopDebugSim` — TCP bridge for Eclipse debugger (manual).
+[How debugging works](serial-remote-debug.md) describes it: `DebugLink`, `DebugProtocol`,
+`DebugController` and, in each core, `DebugStop`. It is there if `JopCoreConfig.debug` is set
+(the switch `debug`). Notes 14 to 16 above are about the version before 2026-12-27.
+- **Tests:** `jop.debug.*`; the part in the stack stage in `StackCacheArAccessTest`, the part in
+  the fetch stage in `BytecodeFetchStageFormal`; whole sessions in `check-debug-rtl.sh`.
 
 ## JVM Test Suite (`java/apps/JvmTests/`)
 

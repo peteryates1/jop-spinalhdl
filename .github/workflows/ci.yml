@@ -497,7 +497,7 @@ jobs:
       # outside JOP's packages (status item 220, step 3.1).
       - name: Run simulation tests
         run: |
-          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* jop.net.* jop.setup.* jop.utils.* jop.system.JopCoreTest jop.system.JopCoreWithSdramTest thirdparty.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
+          sbt -J-Xmx4g "hardware/testOnly hw.* -- -u target/scalatest-reports" "testOnly jop.core.* jop.io.* jop.pipeline.* jop.memory.* jop.ddr3.* jop.config.* jop.sim.* jop.net.* jop.setup.* jop.utils.* jop.debug.* jop.system.JopCoreTest jop.system.JopCoreWithSdramTest thirdparty.* -- -u target/scalatest-reports" 2>&1 | tee suite.log
           exit ${PIPESTATUS[0]}
 
       # THE FILTER MATCHING NOTHING EXITS 0 -- status item 111.
@@ -1129,6 +1129,45 @@ jobs:
         with:
           name: platform
           path: build/ep4cgx150Serial/platform.tar.gz
+
+  # THE DEBUGGER ON THE HARDWARE'S DESCRIPTION (status item 224, step 5.6): the sessions
+  # of the step above with the RTL in JopSim's place, with the classic stack and with the
+  # stack cache, one core and two; and JopSim and the RTL stepped side by side.
+  debugger-rtl:
+    needs: build-microcode
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up SBT
+        uses: sbt/setup-sbt@v1
+
+      - name: Cache SBT
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.sbt
+            ~/.cache/coursier
+          key: ${{ runner.os }}-sbt-${{ hashFiles('**/build.sbt') }}
+
+      - name: Download microcode
+        uses: actions/download-artifact@v4
+        with:
+          name: microcode
+          path: build/microcode
+
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+
+      - name: A debugger finds a program on the RTL as on desktop Java
+        run: .github/scripts/check-debug-rtl.sh
 
   # No checkout, no sbt, no make: the archive and a JDK. macOS at night and by hand
   # only: on 2026-12-26 GitHub had no such machine for 15 minutes and gave the job up,

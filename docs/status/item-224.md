@@ -98,6 +98,8 @@ one loop, not for a program. Two ways out:
 
 The first is less to get wrong. To be decided at 5.6, with its cost measured.
 
+**Decided 2026-12-27:** the first, [below](#56-jop-debug-on-a-board-2026-12-27).
+
 ---
 
 ## 5.1, methods with a body in an interface (2026-12-26)
@@ -469,3 +471,70 @@ cache.
 
 **Not done:** running a method for the debugger, so `print` of an object shows no
 `toString`; `RtThread`s as threads of their own; Eclipse itself, which is 5.7.
+
+## 5.6, `jop debug` on a board (2026-12-27)
+
+`jop debug Main.java --port /dev/ttyUSB0` does on a board what it does with the simulator.
+[How it is made](../architecture/serial-remote-debug.md) has the hardware and the protocol.
+
+**Decided on the way:**
+- **The debugger shares the console's line.** Of the boards here only the Wukong has a
+  second one wired, and who gets a board should need one cable. A break and a letter ask for
+  the line, as they ask for the reset. The owner's decision of 2026-12-23 was all three,
+  the console's UART, a second one and Ethernet, with the UARTs first; a second UART is
+  not done, and nothing needs it.
+- **Any preset can have it:** the switch `debug`. It is not in any by itself. It costs one
+  core on the EP4CGX150 1,729 logic elements on top of 11,319, two on the Wukong 1,441 LUTs
+  on 17,338, and one on the i5 1,376 cells on 13,902.
+- **A breakpoint is an address in memory,** eight to a core. Where it lies in the method
+  cache is worked out anew at every call and return.
+- **A core stops as the collector stops it,** between two bytecodes, which needed no new
+  microcode. The first version had halted at whatever `wait` came next, in the middle of a
+  call as well.
+- **A step into the library** may come into the program's own code again, a lambda's or a
+  `compareTo`. JopSim was given a breakpoint on every method of the program for that, up to
+  64. The hardware has eight, so message `07` can now name a range of memory instead, and
+  JopSim does it the same way.
+
+**What was thrown out:** the first version of `jop.debug`, 1,641 lines that no preset had. The
+new one has 1,030, and no 64-byte answer in registers, twice. jop-eclipse speaks its
+protocol; what of it was for the microcode is still there for step 5.8, as
+`DebugConfig(microcode = true)`, but reading the stack takes other numbers now.
+
+**The test is that of 5.5, with the hardware in JopSim's place.** `JopDebugSim` lets `jop debug`
+start the simulated RTL instead, and `--port` a board.
+
+| | |
+|---|---|
+| RTL, simulated, with the classic stack and with the stack cache | the 112 commands and 450 lines are desktop Java's; two cores; 100 halts by hand of two cores that make garbage and want one lock, each time between two calls; frames that are off the chip, read and changed; an IDE's questions; a debugger that leaves |
+| JopSim and the RTL side by side | 20,000 bytecodes from `main`, through 54 methods: the same bytecode, stack pointer and frame after each |
+| EP4CGX150, `ep4cgx150Serial debug` | the same sessions; `DoAll` 75 of 75 |
+| Wukong, `wukongSdrSmp cores=2 mhz=75 debug`: two cores, stack cache | all of it, the two cores and the frames off the chip as well; `DeepAll`, `SmpGcTest` |
+| Colorlight i5, `colorlightDbI5Sdram debug`, made with free tools | the same sessions; `DoAll` 75 of 75 |
+
+Timing is met on all three: 0.082 ns to spare on the EP4CGX150 at 80 MHz, with fitter seed 2 (seed 1
+missed by 0.158, on the path from the adder to the memory controller that this does not
+touch); 0.439 on the Wukong; 49.6 MHz for 40 on the i5.
+
+**What it found:**
+- **[Item 230](../current-status.md#item-230)**, interrupts lost for good on every design with the
+  stack cache, by reading the fetch stage for a place to stop.
+- **In the new hardware,** a word of the stack from off the chip was fetched a second time, and
+  the next one read took the old word if it came soon enough. Over a serial line it never
+  does. `StackCacheArAccessTest` found it.
+- **A deadlock on paper:** a core may not be kept from halting because it wants to collect,
+  since the lock it waits for may be with one that is halted. Only a collection under way,
+  with all the others stopped, is let finish.
+
+**Guard:** `check-debug-rtl.sh`, a job of its own in CI; `DebugStopTest`, 60,000 random steps
+against the protocol's rules; `DebugProtocolTest`, `DebugLinkTest`; `StackCacheArAccessTest` and
+two properties of `BytecodeFetchStageFormal` for the pipeline's part. **Proved red** with each of
+56 breaks. Thirteen went past the unit tests at first: three showed lines that did nothing,
+which are gone, and the others have a test now or are seen by the sessions on the RTL.
+
+**And in the build:** the i5's Makefiles could not take a switch after the preset's name. One
+called itself 6,239 times and used up the machine's memory. They take switches now, and
+`fpga/unit.mk` stops any flow that is ten makes deep.
+
+**Not done:** more than eight breakpoints; a program's input while it is debugged; a design
+whose platform has `debug` without being asked.

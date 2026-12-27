@@ -29,8 +29,17 @@ ROOT          := ../..
 PROJECT_ROOT   = ../..
 # Assigned before any rule uses them: Make expands a rule's prerequisites when
 # it reads the rule (see ../colorlight-i5/Makefile).
-CFG_DIR       := $(ROOT)/build/$(CFG)
-CFG_NAME      := $(CFG)
+# A preset alone is its folder's name; with switches ("colorlightDbI5Sdram debug") the
+# build says what that is.
+ifeq ($(words $(CFG)),1)
+  CFG_NAME    := $(CFG)
+else
+  CFG_NAME    := $(shell $(ROOT)/fpga/scripts/build_layout_dir $(CFG))
+  ifeq ($(CFG_NAME),)
+    $(error no folder for "$(CFG)" -- build_layout_dir named its log above)
+  endif
+endif
+CFG_DIR       := $(ROOT)/build/$(CFG_NAME)
 include ../unit.mk
 include ../ecp5.mk
 GENDIR        := $(CFG_DIR)/rtl
@@ -51,7 +60,7 @@ SEED          := 1
 # Built here, not assumed -- ASK EVERY TIME, as in ../colorlight-i5/Makefile.
 APP           := $(CFG_DIR)/java/apps/Smallest/HelloWorld.jop
 $(APP): FORCE
-	cd $(ROOT)/java && $(MAKE) all JOP_PRESET=$(CFG) BUILDTREE=1
+	cd $(ROOT)/java && $(MAKE) all JOP_PRESET="$(CFG)" BUILDTREE=1
 
 .PHONY: all generate synth pnr bitstream program clean FORCE
 
@@ -60,8 +69,8 @@ all: bitstream
 # --- 1. SpinalHDL -> Verilog, the LPF and the PLL, all from the preset -------
 generate: $(APP)
 	cd $(ROOT) && sbt "runMain jop.system.JopTopVerilog $(CFG) buildtree"
-	cd $(ROOT) && sbt "runMain jop.generate.LpfGeneratorMain $(CFG) --write build/$(CFG)/nextpnr/$(TOP).lpf"
-	cd $(ROOT) && sbt "runMain jop.generate.PllGenMain $(CFG) --module pll_jop_i5 --out build/$(CFG)/ip"
+	cd $(ROOT) && sbt "runMain jop.generate.LpfGeneratorMain $(CFG) --write build/$(CFG_NAME)/nextpnr/$(TOP).lpf"
+	cd $(ROOT) && sbt "runMain jop.generate.PllGenMain $(CFG) --module pll_jop_i5 --out build/$(CFG_NAME)/ip"
 
 # SCALA_SRC: every sbt project's sources.
 include ../scala.mk

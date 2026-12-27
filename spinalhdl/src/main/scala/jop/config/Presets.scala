@@ -83,8 +83,11 @@ object Presets {
     val withStackCache = args.find(_.toLowerCase.startsWith("stackcache="))
       .map(a => StackCacheOverride(withBaud, a.substring(11)))
       .getOrElse(withBaud)
-    args.find(_.toLowerCase.startsWith("stack="))
+    val withStack = args.find(_.toLowerCase.startsWith("stack="))
       .map(a => StackOverride(withStackCache, a.substring(6)))
       .getOrElse(withStackCache)
+    args.find(a => a.equalsIgnoreCase("debug") || a.toLowerCase.startsWith("debug="))
+      .map(a => DebugOverride(withStack, a.drop(6)))
+      .getOrElse(withStack)
   }
 }

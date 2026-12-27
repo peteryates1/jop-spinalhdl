@@ -81,6 +81,14 @@ The program goes on with your number and prints it. `next`, `step`, `where`, `du
 What does not: having JOP run a method for you, as `print` does with an object's
 `toString`; `dump` shows its fields.
 
+On a board it is the same, with the port its console is on, if its design has the part for
+it. On the i5 below that is `SWITCHES=debug` in step 7 and
+`JOP_PRESET="colorlightI5Sdram debug"` in step 8; elsewhere `debug` after the preset's name.
+
+```
+$ ./jop debug Hello.java --port /dev/ttyACM0
+```
+
 ## On a Colorlight i5
 
 You need a Colorlight i5 module on its extension board, a USB cable, and Linux. The design is made with free tools. On Debian or Ubuntu:

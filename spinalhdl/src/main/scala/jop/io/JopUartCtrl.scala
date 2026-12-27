@@ -32,12 +32,16 @@ import spinal.lib.com.uart._
  * @param clkFreq  clock feeding this controller
  * @param generics oversampling; JOP uses 5 samples per bit
  * @param accWidth phase accumulator width
+ * @param dropInBreak what is to be sent during a break from the other side is
+ *                    dropped, as `UartCtrl` does; else it goes out, which a line
+ *                    that a debugger asks for with a break needs (jop.debug.DebugLink)
  */
 case class JopUartCtrl(baudRate: Int = 1000000,
                        clkFreq: HertzNumber = HertzNumber(100000000),
                        generics: UartCtrlGenerics = UartCtrlGenerics(
                          preSamplingSize = 1, samplingSize = 3, postSamplingSize = 1),
-                       accWidth: Int = 24) extends Component {
+                       accWidth: Int = 24,
+                       dropInBreak: Boolean = true) extends Component {
 
   val io = new Bundle {
     val write      = slave Stream (Bits(8 bits))
@@ -68,7 +72,7 @@ case class JopUartCtrl(baudRate: Int = 1000000,
   // throwWhen(break) is UartCtrl's own behaviour, kept deliberately: it is what
   // makes a host break visible as suppressed TX, which is how the CP2102N's
   // missing break support was diagnosed (see download.py send_reset).
-  tx.io.write << io.write.throwWhen(rx.io.break)
+  if (dropInBreak) tx.io.write << io.write.throwWhen(rx.io.break) else tx.io.write << io.write
   rx.io.read >> io.read
 
   io.txd := tx.io.txd

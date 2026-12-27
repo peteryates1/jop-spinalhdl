@@ -4,325 +4,150 @@
 // (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
 
 package jop.system
-import jop.config._
+
+import java.io.{BufferedReader, InputStreamReader}
+import java.net.{InetAddress, ServerSocket, Socket}
+import java.util.concurrent.LinkedBlockingQueue
 
 import spinal.core._
 import spinal.core.sim._
-import spinal.lib._
 import spinal.lib.bus.bmb._
-import jop.utils.{JopFileLoader, JopSimDefaults}
+
+import jop.config._
+import jop.debug.DebugConfig
 import jop.memory.JopMemoryConfig
-import jop.debug.{DebugConfig, DebugTransport}
-import java.net.{ServerSocket, Socket}
-import java.io.{InputStream, OutputStream}
+import jop.utils.{JopFileLoader, JopSimDefaults}
 
-/**
- * Debug Sim Test Harness: JOP core(s) with BRAM + debug controller.
- *
- * Exposes the debug transport byte-stream as io pins so the SpinalHDL sim
- * can bridge them to/from a TCP socket. Eclipse connects to localhost:4567
- * and uses the same protocol as FPGA hardware.
- *
- * @param cpuCnt      Number of CPU cores
- * @param debugConfig Debug subsystem configuration
- * @param romInit     Microcode ROM data
- * @param ramInit     Stack RAM data
- * @param mainMemInit Main memory (BRAM) data
- */
-case class JopDebugTestHarness(
-  cpuCnt: Int = 1,
-  debugConfig: DebugConfig = DebugConfig(),
-  romInit: Seq[BigInt],
-  ramInit: Seq[BigInt],
-  mainMemInit: Seq[BigInt],
-  memSize: Int = 128 * 1024
-) extends Component {
-    require(cpuCnt >= 1)
-
-    // ONE config object: the io bundle below and the JopCluster further down
-    // must agree on every width, and they cannot if each writes its own.
-    val harnessConfig = JopCoreConfig(memConfig = JopMemoryConfig(mainMemSize = memSize))
+/** JOP with what a debugger needs, on block RAM, the debugger's bytes at its pins. */
+case class JopDebugHarness(cpuCnt: Int = 1, stackWords: Int = 0, debug: DebugConfig = DebugConfig(console = false),
+    memSize: Int = 1 << 20) extends Component {
+  val config = JopCoreConfig(cpuCnt = cpuCnt, debug = Some(debug), useStackCache = stackWords > 0,
+    memConfig = JopMemoryConfig(mainMemSize = memSize, stackRegionWordsPerCore = stackWords, hasCardTable = true,
+      cardTableBudgetBytes = 16 * 1024))
 
   val io = new Bundle {
-    // Per-core pipeline outputs
-      // WIDTHS FROM THE CONFIG, not literals. These were 11 and 12; pcWidth is
-      // 12 (4K microcode ROM) and jpcWidth 13, so the harness no longer matched
-      // the cluster and elaboration failed with
-      //   WIDTH MISMATCH (11 bits <- 12 bits) on (toplevel/io_pc_0 ...)
-      // once the NullPointerException in front of it was cleared. A literal
-      // here silently goes stale every time a width in JopCoreConfig moves.
-      val pc  = out Vec(UInt(harnessConfig.pcWidth bits), cpuCnt)
-      // jpcWidth + 1: the cluster exposes one bit more than the configured Java
-      // PC width, as JopCoreWithSdramTestHarness also declares it.
-      val jpc = out Vec(UInt((harnessConfig.jpcWidth + 1) bits), cpuCnt)
-    val aout = out Vec(Bits(32 bits), cpuCnt)
-    val bout = out Vec(Bits(32 bits), cpuCnt)
-    val memBusy = out Vec(Bool(), cpuCnt)
+    val rxData, txData = Bits(8 bits)
+    val rxValid, txValid = Bool()
+    in(rxData, rxValid)
+    out(txData, txValid)
     val halted  = out Vec(Bool(), cpuCnt)
-
-    // UART output (from core 0)
     val uartTxData  = out Bits(8 bits)
     val uartTxValid = out Bool()
-
-    // Debug transport: byte-stream to/from debug controller
-    // These are directly driven from the sim thread (TCP bridge)
-    val dbgRxData  = in Bits(8 bits)   // Byte from host
-    val dbgRxValid = in Bool()
-    val dbgRxReady = out Bool()
-
-    val dbgTxData  = out Bits(8 bits)  // Byte to host
-    val dbgTxValid = out Bool()
-    val dbgTxReady = in Bool()
   }
 
-  // Extract JBC init from main memory (same as other harnesses)
-  val mpAddr = if (mainMemInit.length > 1) mainMemInit(1).toInt else 0
-  val bootMethodStructAddr = if (mainMemInit.length > mpAddr) mainMemInit(mpAddr).toInt else 0
-  val bootMethodStartLen = if (mainMemInit.length > bootMethodStructAddr) mainMemInit(bootMethodStructAddr).toLong else 0
-  val bootCodeStart = (bootMethodStartLen >> 10).toInt
-  val bytecodeStartWord = if (bootCodeStart > 0) bootCodeStart else 35
-  val bytecodeWords = mainMemInit.slice(bytecodeStartWord, bytecodeStartWord + 512)
-  val jbcInit = bytecodeWords.flatMap { word =>
-    val w = word.toLong & 0xFFFFFFFFL
-    Seq(BigInt((w >> 24) & 0xFF), BigInt((w >> 16) & 0xFF),
-        BigInt((w >> 8) & 0xFF), BigInt((w >> 0) & 0xFF))
-  }.padTo(JopCoreConfig().jbcDepth, BigInt(0))   // baseConfig below does not override jpcWidth
-
-  // ====================================================================
-  // JOP Cluster with debug enabled
-  // ====================================================================
-
-  val cluster = JopCluster(
-    cpuCnt = cpuCnt,
-    baseConfig = JopCoreConfig(
-      memConfig = JopMemoryConfig(mainMemSize = memSize)
-    ),
-    debugConfig = Some(debugConfig),
-    romInit = Some(romInit),
-    ramInit = Some(ramInit),
-    jbcInit = Some(jbcInit)
-  )
-
-  // ====================================================================
-  // BRAM (shared memory)
-  // ====================================================================
-
-  val ram = BmbOnChipRam(
-    p = cluster.bmbParameter,
-    size = memSize,
-    hexInit = null
-  )
-  val memWords = memSize / 4
-  val initData = mainMemInit.take(memWords).padTo(memWords, BigInt(0))
-  ram.ram.init(initData.map(v => B(v, 32 bits)))
+  val cluster = JopCluster(cpuCnt = cpuCnt, baseConfig = config,
+    romInit = Some(JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)),
+    ramInit = Some(JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)),
+    jbcInit = Some(Seq.fill(config.jbcDepth)(BigInt(0))))
+  val ram = BmbOnChipRam(p = cluster.bmbParameter, size = memSize, hexInit = null)
   ram.io.bus << cluster.io.bmb
-
-  // ====================================================================
-  // UART (core 0 only)
-  // ====================================================================
-
-  if (cluster.devicePins.contains("uart")) cluster.devicePin[Bool]("uart", "rxd") := True  // No serial RX in debug sim
-
-  // ====================================================================
-  // Debug transport wiring: io pins <-> cluster.debugTransport
-  // ====================================================================
+  ram.ram.simPublic()
+  /** Core 0's: it is at its first bytecode or past it; it is asked to halt. */
+  val started = cluster.cores(0).io.dbg.started.simPublic()
+  cluster.cores.foreach { c => c.io.pc.simPublic(); c.io.jpc.simPublic() }
+  val asked   = cluster.cores(0).io.dbg.halt.simPublic()
 
   val transport = cluster.io.debugTransport.get
+  transport.rxByte.valid := io.rxValid
+  transport.rxByte.payload := io.rxData
+  io.txData := transport.txByte.payload
+  io.txValid := transport.txByte.valid
+  transport.txByte.ready := True
 
-  // RX: sim -> transport.rxByte (host-to-target)
-  transport.rxByte.valid := io.dbgRxValid
-  transport.rxByte.payload := io.dbgRxData
-  io.dbgRxReady := transport.rxByte.ready
-
-  // TX: transport.txByte -> sim (target-to-host)
-  io.dbgTxData := transport.txByte.payload
-  io.dbgTxValid := transport.txByte.valid
-  transport.txByte.ready := io.dbgTxReady
-
-  // ====================================================================
-  // Output routing
-  // ====================================================================
-
-  for (i <- 0 until cpuCnt) {
-    io.pc(i)      := cluster.io.pc(i)
-    io.jpc(i)     := cluster.io.jpc(i)
-    io.aout(i)    := cluster.io.aout(i)
-    io.bout(i)    := cluster.io.bout(i)
-    io.memBusy(i) := cluster.io.memBusy(i)
-    io.halted(i)  := cluster.io.halted(i)
-  }
-
-  io.uartTxData  := cluster.io.uartTxData
+  io.halted := cluster.io.halted
+  io.uartTxData := cluster.io.uartTxData
   io.uartTxValid := cluster.io.uartTxValid
+
+  /** Puts an image where the boot loader would. */
+  def load(image: String): Unit =
+    for ((w, i) <- JopFileLoader.loadJopFile(image).words.zipWithIndex) ram.ram.setBigInt(i, w)
 }
 
-
 /**
- * Debug simulation with TCP socket bridge.
+ * The RTL in the simulator's place, for `jop debug` (status item 224, step 5.6).
  *
- * Runs JOP with debug enabled and opens a TCP server on port 4567.
- * Eclipse connects to localhost:4567 and uses the same debug protocol
- * as FPGA hardware.
+ * `runMain jop.system.JopDebugSim <port>` waits on this port. A client says in one line
+ * `<image> <port of jop debug> [cores=<n>] [stackcache=<words>]`, and gets what the
+ * program prints until it ends; `quit` ends this. A design is compiled when it is first
+ * asked for. check-debug.py --rtl has jop debug start such a client,
+ * .github/scripts/rtl-simulator.py, where it would start JopSim, so that the same
+ * sessions run on both.
  *
- * Usage: sbt "Test / runMain jop.system.JopDebugSim"
+ * As JopSim it is halted when it starts: until the debugger has asked for that, the
+ * clock runs only while a command is being answered, and then until core 0 is at its
+ * first bytecode. While every core is halted it does not run either.
  */
 object JopDebugSim extends App {
-  val tcpPort = if (args.nonEmpty) args(0).toInt else 4567
-  val cpuCnt = if (args.length > 1) args(1).toInt else 1
-  val maxCycles = if (args.length > 2) args(2).toLong else 100000000L  // 100M cycles
-
-  // Load ROM, RAM, and .jop
-  val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
-  val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
-  val jopData = JopFileLoader.loadJopFile(jop.utils.SimApp.jop("Smallest", "HelloWorld"))
-
-  println(s"JOP Debug Sim: $cpuCnt core(s), TCP port $tcpPort, max $maxCycles cycles")
-  println(s"ROM: ${romData.length} words, RAM: ${ramData.length} words, JOP: ${jopData.length} words")
-
-  val simConfig = JopSimDefaults.config
+  private val designs = scala.collection.mutable.Map[(Int, Int), SimCompiled[JopDebugHarness]]()
+  private def design(cores: Int, stackWords: Int) = designs.getOrElseUpdate((cores, stackWords), JopSimDefaults.config
     .withConfig(SpinalConfig(defaultClockDomainFrequency = FixedFrequency(100 MHz)))
-    //.withWave
     .allOptimisation
+    .compile(JopDebugHarness(cores, stackWords)))
+  private val door = new ServerSocket(args(0).toInt, 1, InetAddress.getLoopbackAddress)
+  println("JopDebugSim: ready")
 
-  simConfig.compile(JopDebugTestHarness(
-    cpuCnt = cpuCnt,
-    debugConfig = DebugConfig(numBreakpoints = 4),
-    romInit = romData,
-    ramInit = ramData,
-    mainMemInit = jopData.words
-  )).doSim("JopDebugSim") { dut =>
+  while (true) {
+    val client = door.accept()
+    try {
+      val line = new BufferedReader(new InputStreamReader(client.getInputStream)).readLine()
+      if (line == "quit") sys.exit()
+      val said = line.split(" ")
+      val image = said(0)
+      def option(name: String, otherwise: Int) =
+        said.find(_.startsWith(name + "=")).fold(otherwise)(_.drop(name.length + 1).toInt)
+      val on = design(option("cores", 1), option("stackcache", 0))
+      val cycles = run(on, image, new Socket(InetAddress.getLoopbackAddress, said(1).toInt), client)
+      println(s"JopDebugSim: $image, $cycles cycles")
+    } catch {
+      case e: java.io.IOException => println(s"JopDebugSim: $e")
+    } finally client.close()
+  }
 
-    dut.clockDomain.forkStimulus(period = 10)
+  private def run(design: SimCompiled[JopDebugHarness], image: String, debugger: Socket, console: Socket): Long = {
+    var cycles = 0L
+    debugger.setTcpNoDelay(true)
+    val bytes = new LinkedBlockingQueue[Integer]()  // not Int, whose null is 0
+    val reader = new Thread(() => {
+      try { for (b <- Iterator.continually(debugger.getInputStream.read()).takeWhile(_ >= 0)) bytes.put(b) }
+      catch { case _: java.io.IOException => }
+      bytes.put(-1)
+    })
+    reader.setDaemon(true)
+    reader.start()
 
-    // Default: no debug byte from host
-    dut.io.dbgRxValid #= false
-    dut.io.dbgRxData #= 0
-    dut.io.dbgTxReady #= true
-
-    // ================================================================
-    // TCP Server Thread
-    // ================================================================
-
-    @volatile var tcpSocket: Socket = null
-    @volatile var tcpIn: InputStream = null
-    @volatile var tcpOut: OutputStream = null
-    @volatile var tcpConnected = false
-
-    val serverThread = new Thread {
-      override def run(): Unit = {
-        val server = new ServerSocket(tcpPort)
-        server.setReuseAddress(true)
-        println(s"[DEBUG] TCP server listening on port $tcpPort")
-        println(s"[DEBUG] Connect Eclipse debugger to localhost:$tcpPort")
-        try {
-          tcpSocket = server.accept()
-          tcpIn = tcpSocket.getInputStream
-          tcpOut = tcpSocket.getOutputStream
-          tcpConnected = true
-          println(s"[DEBUG] Client connected from ${tcpSocket.getRemoteSocketAddress}")
-        } catch {
-          case _: Exception => // Server closed
-        }
-      }
-    }
-    serverThread.setDaemon(true)
-    serverThread.start()
-
-    // ================================================================
-    // RX bridge: TCP -> debug transport (fork thread)
-    // ================================================================
-
-    // Queue for bytes from TCP to send to DUT
-    val rxQueue = new java.util.concurrent.LinkedBlockingQueue[Int](256)
-
-    val rxBridgeThread = new Thread {
-      override def run(): Unit = {
-        while (true) {
-          if (tcpConnected && tcpIn != null) {
-            try {
-              val b = tcpIn.read()
-              if (b >= 0) {
-                rxQueue.put(b)
-              } else {
-                // Connection closed
-                tcpConnected = false
-                println("[DEBUG] TCP connection closed by client")
-                return
-              }
-            } catch {
-              case _: Exception =>
-                tcpConnected = false
-                return
-            }
-          } else {
-            Thread.sleep(10)
-          }
-        }
-      }
-    }
-    rxBridgeThread.setDaemon(true)
-    rxBridgeThread.start()
-
-    // ================================================================
-    // Main simulation loop
-    // ================================================================
-
-    var cycle = 0L
-    var uartBuf = new StringBuilder()
-    var lastPrintCycle = 0L
-
-    while (cycle < maxCycles) {
+    try design.doSim(image) { dut =>
+      dut.io.rxValid #= false
+      dut.io.rxData #= 0
+      dut.load(image)
+      dut.clockDomain.forkStimulus(10)
       dut.clockDomain.waitSampling()
-      cycle += 1
 
-      // --- RX bridge: send queued bytes to DUT ---
-      if (!rxQueue.isEmpty && dut.io.dbgRxReady.toBoolean) {
-        val b = rxQueue.poll()
-        if (b != null) {
-          dut.io.dbgRxValid #= true
-          dut.io.dbgRxData #= b
-        }
-      } else {
-        dut.io.dbgRxValid #= false
-      }
-
-      // --- TX bridge: read bytes from DUT and send to TCP ---
-      if (dut.io.dbgTxValid.toBoolean) {
-        val b = dut.io.dbgTxData.toInt & 0xFF
-        dut.io.dbgTxReady #= true
-        if (tcpConnected && tcpOut != null) {
-          try {
-            tcpOut.write(b)
-            tcpOut.flush()
-          } catch {
-            case _: Exception =>
-              tcpConnected = false
+      var begun, over = false
+      var quiet = 0
+      val line = new StringBuilder
+      while (!over) {
+        val b: Integer = if (quiet > 80) bytes.take() else bytes.poll()
+        if (b != null && b == -1) over = true
+        else {
+          dut.io.rxValid #= b != null
+          if (b != null) dut.io.rxData #= b.intValue
+          dut.clockDomain.waitSampling()
+          cycles += 1
+          begun ||= dut.asked.toBoolean
+          // Since when there is nothing to do: no core runs, and nothing is said.
+          val runs = begun && !(dut.started.toBoolean && dut.io.halted.forall(_.toBoolean))
+          quiet = if (b != null || runs || dut.io.txValid.toBoolean) 0 else quiet + 1
+          if (dut.io.txValid.toBoolean) debugger.getOutputStream.write(dut.io.txData.toInt)
+          if (dut.io.uartTxValid.toBoolean) {
+            val c = dut.io.uartTxData.toInt
+            console.getOutputStream.write(c)
+            if (c == '\n') line.clear() else line.append(c.toChar)
+            // Where JopSim ends as well.
+            if (line.toString.endsWith("JVM exit!")) over = true
           }
         }
       }
-
-      // --- UART output capture ---
-      if (dut.io.uartTxValid.toBoolean) {
-        val ch = dut.io.uartTxData.toInt & 0xFF
-        if (ch == '\n') {
-          println(s"[UART] ${uartBuf.toString}")
-          uartBuf.clear()
-        } else if (ch >= 32 && ch < 127) {
-          uartBuf.append(ch.toChar)
-        }
-      }
-
-      // --- Periodic status ---
-      if (cycle - lastPrintCycle >= 1000000) {
-        val pc0 = dut.io.pc(0).toInt
-        val jpc0 = dut.io.jpc(0).toInt
-        val connected = if (tcpConnected) "connected" else "waiting"
-        println(f"[DEBUG] cycle=$cycle%,d PC=$pc0%04x JPC=$jpc0%04x TCP=$connected")
-        lastPrintCycle = cycle
-      }
-    }
-
-    println(s"[DEBUG] Simulation ended after $cycle cycles")
-    if (tcpSocket != null) tcpSocket.close()
+    } finally debugger.close()
+    cycles
   }
 }

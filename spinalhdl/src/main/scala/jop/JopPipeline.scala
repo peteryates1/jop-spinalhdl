@@ -81,6 +81,8 @@ case class JopPipeline(
     /** Held on a `wait` with nothing of the pipeline's own in flight. JopCore
       * adds the memory controller and the devices to make `stopped`. */
     val waitHeld    = out Bool()
+    /** The debugger's hold on this core (jop.debug.DebugStop). */
+    val dbg         = config.debug.isDefined generate slave(jop.debug.DebugPipelinePort(config.stackConfig.spWidth))
     val jpc        = out UInt((config.jpcWidth + 1) bits)
     val instr      = out Bits(config.instrWidth bits)
     val jfetch     = out Bool()
@@ -209,6 +211,18 @@ case class JopPipeline(
   bcfetch.io.ena := io.irqEna
   bcfetch.io.irqPending := io.irqPending
   bcfetch.io.gcStop := io.gcStop
+  if (config.debug.isDefined) {
+    bcfetch.io.dbgStop := io.dbg.stop
+    bcfetch.io.dbgFirst := io.dbg.first
+    io.dbg.stopped := bcfetch.io.dbgStopped
+    io.dbg.bytecode := bcfetch.io.dbgBytecode
+    stack.io.dbgAt := io.dbg.at
+    stack.io.dbgRead := io.dbg.read
+    stack.io.dbgWrite := io.dbg.write
+    stack.io.dbgData := io.dbg.data
+    io.dbg.word := stack.io.dbgWord
+    io.dbg.done := stack.io.dbgDone
+  }
   io.ackIrq := bcfetch.io.ack_irq
   io.ackExc := bcfetch.io.ack_exc
 

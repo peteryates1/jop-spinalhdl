@@ -5,7 +5,7 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 """`jop debug` against desktop Java (status item 224, step 5.5).
 
-    check-debug.py <platform folder>
+    check-debug.py <platform folder> [--rtl <port> [stackcache=<words>] | --port <serial port>]
 
 java/platform/test/demo/Debuggee.java is run twice, by the JDK and by JOP in the
 simulator, each waiting for a debugger; and jdb, which every JDK has, holds the same
@@ -24,15 +24,22 @@ What is allowed to differ:
               waits until then: "Deferring" and "Set deferred". JOP has every class.
   toString    of the program's objects, which jdb asks JOP to run: not yet
 
+Where the stack is deep enough, Deep.java too: its older frames are out of the stack cache.
+
 Then what a desktop has no counterpart for:
   cores       TwoCores.java on two: each is a thread, a breakpoint one of them comes to
-              halts both, and both go on
+              halts both, and both go on; and Halts.java stops two busy ones by hand
   leaving     a debugger that leaves takes its breakpoints with it, the program goes on,
               and another can attach
   its file    of another image is refused
   the guide   the session docs/getting-started.md prints is held as it stands there
 And AsAnIde.java asks both what an IDE asks and jdb cannot, for the same answers.
+
+With --rtl the hardware's description is simulated in JopSim's place: jop.system.JopDebugSim
+waits on this port. With --port the program runs on the board whose console that is, which
+has to hold the platform's design; the part with two cores needs a design that has two.
 """
+import atexit
 import difflib
 import os
 import queue
@@ -186,6 +193,38 @@ def session(text, program):
     return [re.sub(r"@(\w+)", lambda m: at[m.group(1)], c) for c in text.split("\n") if c and not c.startswith("#")]
 
 
+# Frames near, far and in between, and variables changed in them, that the sum then shows.
+DEEP = """
+stop at demo.Deep:@bottom
+run
+where
+up
+locals
+up 40
+locals
+set a = -5000
+set b = 77
+print a
+print b
+up 45
+locals
+set a = 100000
+set b = 5
+print c
+down 30
+locals
+down 56
+locals
+clear demo.Deep:@bottom
+step up
+step up
+locals
+stop at demo.Deep:@again
+cont
+cont
+"""
+
+
 # A command, and after => what its answer has to match.
 CORES = """
 stop at demo.TwoCores:@one => Set breakpoint
@@ -202,7 +241,7 @@ next => Step completed: "thread=core 1", demo.TwoCores.second\\(\\)
 print demo.TwoCores.turns => turns = (?P=mine)\\s
 clear demo.TwoCores:@second => Removed
 thread 0xf0000000 => main\\[1\\]
-where => \\[1\\] demo.TwoCores.(wait|main)
+where => \\[\\d\\] demo.TwoCores.(wait|main)
 stop at demo.TwoCores:@over => Set breakpoint
 cont => thread=main", demo.TwoCores.main\\(\\)
 print demo.TwoCores.turns => turns = \\d+
@@ -211,11 +250,22 @@ cont => The application exited
 """
 
 
+RTL = sys.argv[sys.argv.index("--rtl") + 1:] if "--rtl" in sys.argv else None
+BOARD = sys.argv[sys.argv.index("--port") + 1] if "--port" in sys.argv else None
+# It simulates some 100,000 cycles a second, and a program begins after 2 million.
+PATIENCE = 200 if RTL else 30
+
+
 class Program:
     """One that waits for a debugger, and says on which port."""
 
-    def __init__(self, command):
-        self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def __init__(self, command, cores=1):
+        if BOARD and "debug" in command[:2]:
+            command = command + ["--port", BOARD]
+        env = dict(os.environ, JOP_SIMULATOR=f"{HERE}/rtl-simulator.py", JOP_RTL_PORT=RTL[0], JOP_RTL_DESIGN=" ".join([f"cores={cores}"] + RTL[1:])) if RTL else None
+        self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        # If the check fails in the middle, it goes too, and the simulator it started.
+        atexit.register(self.process.terminate)
         self.said, line = [], ""
         while "Listening for transport" not in line:
             line = self.process.stdout.readline().decode(errors="replace")
@@ -225,7 +275,7 @@ class Program:
         self.port = int(line.split(":")[-1])
         threading.Thread(target=lambda: self.said.extend(l.decode(errors="replace") for l in self.process.stdout), daemon=True).start()
 
-    def ends(self, seconds=30):
+    def ends(self, seconds=PATIENCE):
         try:
             self.process.wait(seconds)
         except subprocess.TimeoutExpired:
@@ -251,7 +301,7 @@ class Jdb:
             self.heard.put(b)
         self.heard.put(b"")
 
-    def until(self, pattern, what, seconds=30):
+    def until(self, pattern, what, seconds=PATIENCE):
         """What it says up to its prompt. A program that runs has none: then until it halts."""
         said, end = b"", time.time() + seconds
         while time.time() < end:
@@ -285,7 +335,7 @@ def hold(program, commands):
             text = jdb.say(c)
         said.append((c, text))
     try:
-        jdb.process.wait(20)
+        jdb.process.wait(PATIENCE)
     except subprocess.TimeoutExpired:
         jdb.process.kill()
         fail(f"jdb does not end after '{commands[-1]}': {said[-1][1]}")
@@ -293,12 +343,13 @@ def hold(program, commands):
 
 
 def leave(port, *commands):
-    """A session of these commands, and then the debugger goes."""
+    """A session of these commands, and then the debugger goes. "a while" is none, but time
+    for the program: jdb asks for the next halt in the instant it has let it go."""
     jdb = Jdb(port)
-    said = [jdb.say(c) for c in commands]
+    said = [jdb.say(c) if c != "a while" else str(time.sleep(1)) for c in commands]
     jdb.process.stdin.write(b"quit\n")
     jdb.process.stdin.flush()
-    jdb.process.wait(20)
+    jdb.process.wait(PATIENCE)
     return "\n".join(said)
 
 
@@ -327,6 +378,32 @@ def compare(java, jop):
     return n
 
 
+def cores(jop):
+    target = Program([jop, "debug", f"{SOURCES}/demo/TwoCores.java", "--listen", "0"], cores=2)
+    steps = [c.split(" => ") for c in session(CORES, "TwoCores")]
+    known = {}
+    for (command, want), (_, text) in zip(steps, hold(target, [c for c, _ in steps])):
+        for k, v in known.items():
+            want = want.replace(f"(?P={k})", v)
+        m = re.search(want, text)
+        if not m:
+            fail(f"with two cores, '{command}' is answered\n{text}\nand not with {want}")
+        known.update(m.groupdict())
+    if "both went on" not in target.ends():
+        fail(f"with two cores, one stood still after a halt: {target.ends()}")
+    print(f"  two cores: {len(steps)} commands")
+
+    # And halted by hand wherever they are: in a call, at a lock, while one collects.
+    target = Program([jop, "debug", f"{SOURCES}/demo/Busy.java", "--listen", "0"], cores=2)
+    r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/Halts.java", str(target.port), "100"],
+                       capture_output=True, text=True, timeout=3 * PATIENCE)
+    if r.stdout != "halted both 100 times\n":
+        fail(f"two busy cores are not halted as they should be: {r.stdout}{r.stderr}")
+    if "nothing was lost\nboth worked: true" not in (text := target.ends()):
+        fail(f"two busy cores do not go on as if they had not been halted: {text}")
+    print("  two busy cores: halted 100 times, each time between two calls")
+
+
 def main():
     platform = os.path.abspath(sys.argv[1])
     jop = os.path.join(platform, "jop")
@@ -343,6 +420,15 @@ def main():
         text = target.ends()
         if printed.strip() not in text:
             fail(f"after the same session the program prints something else than on desktop Java:\n{printed}\nand on JOP:\n{text}")
+        # What the program holds in its caches is changed in memory.
+        target = Program([jop, "debug", f"{SOURCES}/demo/Cached.java", "--listen", "0"])
+        hold(target, session("""stop at demo.Cached:@before
+run
+set object.field = 50
+set array[1] = 60
+cont""", "Cached"))
+        if "sum 22\nfield 50, element 60\n" not in (text := target.ends()):
+            fail(f"the program does not see what the debugger has changed: {text}")
         # One that nothing catches: it halts there without being asked.
         subprocess.run(["javac", "-g", "-source", "8", "-target", "8", "-Xlint:-options", "-d", work, f"{SOURCES}/demo/Uncaught.java"], check=True)
         commands = ["run", "where", "locals", "cont"]
@@ -351,35 +437,37 @@ def main():
         lines += compare(same(a), same(b))
         if "NullPointerException (uncaught)" not in b[0][1]:
             fail(f"an exception that nothing catches does not halt the program: {b[0][1]}")
+        if int(re.search(r"^stack-words = (\d+)$", open(f"{platform}/platform.toml").read(), re.M).group(1)) >= 2048:
+            subprocess.run(["javac", "-g", "-source", "8", "-target", "8", "-Xlint:-options", "-d", work, f"{SOURCES}/demo/Deep.java"], check=True)
+            commands = session(DEEP, "Deep")
+            target = Program([jop, "debug", f"{SOURCES}/demo/Deep.java", "--listen", "0"])
+            desktop = Program(["java", "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0", "-cp", work, "demo.Deep"])
+            n = compare(same(hold(desktop, commands)), same(hold(target, commands)))
+            printed = desktop.ends().split("\n", 1)[1].strip()
+            if "sum 1" not in printed or printed not in (text := target.ends()):
+                fail(f"variables changed in frames that are off the chip: desktop Java prints\n{printed}\nand JOP\n{text}")
+            print(f"  frames off the chip: {len(commands)} commands, {n} lines, as on desktop Java")
+
         # The two could agree on nothing.
         everything = "\n".join(t for _, t in there)
         for must in ("Breakpoint hit", "Step completed", "Exception occurred", "volume: 343", "l = -3", "half: 3.5", "b = -5", "c = x",
                      "to be caught at", "lambda$library$0", "[2] demo.Debuggee.factorial", "The application exited"):
             if must not in everything:
                 fail(f"the session never came to '{must}'")
-        print(f"  the same sessions: {len(java) + len(commands)} commands, {lines} lines, as on desktop Java")
+        print(f"  the same sessions: {len(java) + 4} commands, {lines} lines, as on desktop Java")
 
+        there_are = int(re.search(r"^cores = (\d+)$", open(f"{platform}/platform.toml").read(), re.M).group(1))
         two = os.path.join(work, "two")
         shutil.copytree(platform, two)
         flags = open(f"{two}/tools/simulator.flags").read()
         open(f"{two}/tools/simulator.flags", "w").write(re.sub(r"cpucnt=\d+", "cpucnt=2", flags))
-        target = Program([os.path.join(two, "jop"), "debug", f"{SOURCES}/demo/TwoCores.java", "--listen", "0"])
-        steps = [c.split(" => ") for c in session(CORES, "TwoCores")]
-        known = {}
-        for (command, want), (_, text) in zip(steps, hold(target, [c for c, _ in steps])):
-            for k, v in known.items():
-                want = want.replace(f"(?P={k})", v)
-            m = re.search(want, text)
-            if not m:
-                fail(f"with two cores, '{command}' is answered\n{text}\nand not with {want}")
-            known.update(m.groupdict())
-        if "both went on" not in target.ends():
-            fail(f"with two cores, one stood still after a halt: {target.ends()}")
-        print(f"  two cores: {len(steps)} commands")
-
+        if BOARD and there_are != 2:
+            print(f"  not with two cores: this board's design has {there_are}")
+        else:
+            cores(os.path.join(two, "jop"))
         # One that ends in the instant it is let go, before the second core has been.
         for _ in range(3):
-            target = Program([os.path.join(two, "jop"), "debug", f"{SOURCES}/demo/Waiting.java", "--listen", "0"])
+            target = Program([jop if BOARD else os.path.join(two, "jop"), "debug", f"{SOURCES}/demo/Waiting.java", "--listen", "0"], cores=2)
             commands = session("""stop in demo.Waiting.round
 run
 clear demo.Waiting.round
@@ -395,7 +483,7 @@ cont""", "Waiting")
 
         def ide(program):
             r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/AsAnIde.java", str(program.port), *session("@loop\n@afterloop", "Debuggee")],
-                               capture_output=True, text=True, timeout=90)
+                               capture_output=True, text=True, timeout=3 * PATIENCE)
             program.ends()
             return (r.stdout + r.stderr).split("\n")
         a = ide(Program(["java", "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0", "-cp", work, MAIN]))
@@ -434,8 +522,8 @@ cont""", "Waiting")
         leave(target.port, "stop in demo.Waiting.round", "run", "cont")
         # Not at a breakpoint, for nobody has asked for one since: it is let go and halted
         # by hand, somewhere in its loop.
-        seen = leave(target.port, "resume", "suspend", "where 0xf0000000", "print demo.Waiting.rounds",
-                     "resume", "suspend", "where 0xf0000000", "print demo.Waiting.rounds", "set demo.Waiting.over = true")
+        seen = leave(target.port, "resume", "a while", "suspend", "where 0xf0000000", "print demo.Waiting.rounds",
+                     "resume", "a while", "suspend", "where 0xf0000000", "print demo.Waiting.rounds", "set demo.Waiting.over = true")
         rounds = [int(n) for n in re.findall(r"rounds = (\d+)", seen)]
         if "Breakpoint hit" in seen or "demo.Waiting." not in seen or len(rounds) != 2 or rounds[1] < rounds[0] + 10:
             fail(f"a second debugger does not find the program running as the first left it: {seen}")

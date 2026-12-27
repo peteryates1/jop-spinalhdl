@@ -27,9 +27,9 @@ These exist in jop-spinalhdl but NOT in the original:
   auto-capture optimization: 1 I/O write + 1 I/O read per operation
   (original needed 3 writes + 1 read, 22 microcode instructions vs 9).
   Core also has CMP/I2F/F2I/SQRT hardware not yet exposed to JOP.
-- **Hardware debug subsystem** — halt/resume, single-step, 8 HW
-  breakpoints per core, register/memory read, UART debug transport
-  (`DebugController.scala`, `DebugBreakpoints.scala`)
+- **Debugging with a Java debugger** — `jdb` or an IDE on a program in the
+  simulator or on a board, over its console's line; 8 breakpoints per core
+  ([how it works](serial-remote-debug.md))
 - **DDR3 support** — 4-way LRU write-back cache + Xilinx MIG integration
 - **Gigabit Ethernet** — GMII (1 Gbps) MAC, not just 100 Mbps MII
 - **SD Native 4-bit mode** — original only had SPI-mode SD via MMC

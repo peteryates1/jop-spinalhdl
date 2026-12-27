@@ -9,6 +9,7 @@ import spinal.core._
 import spinal.lib._
 import spinal.lib.bus.bmb._
 import jop.config._
+import jop.debug.DebugStop
 import jop.pipeline._
 import jop.memory._
 import jop.io._
@@ -118,12 +119,9 @@ case class JopCore(
     val debugIoRdCount = out UInt(16 bits)
     val debugIoWrCount = out UInt(16 bits)
 
-    // Debug: halted by CmpSync (from internal Sys)
-    val debugHalted = out Bool()
-
     // Halted by the LOCK MANAGER (Sys.io.halted <- syncIn.halted: Ihlu or
-    // CmpSync, plus gcHalt during a stop-the-world). Distinct from debugHalted,
-    // which is the debug controller's freeze.
+    // CmpSync, plus gcHalt during a stop-the-world). Distinct from the
+    // debugger's hold (DebugStop).
     //
     // Exposed because the cluster cannot read a grandchild's port — reaching for
     // `cores(i).sys.io.halted` there is a HIERARCHY VIOLATION. An OUTPUT is safe
@@ -132,8 +130,10 @@ case class JopCore(
     // NO DRIVER.
     val debugSyncHalted = out Bool()
 
-    // Debug controller interface
-    val debugHalt = in Bool()             // Freeze pipeline (from debug controller)
+    /** The debugger's hold on this core, and the console it shares (core 0's). */
+    val dbg       = config.debug.isDefined generate slave(jop.debug.DebugCorePort(config.stackConfig.spWidth))
+    val debugLink = config.sharesConsole generate master(jop.debug.DebugLink())
+
     val debugSp   = out UInt(config.stackConfig.spWidth bits)
 
     // Cross-core GC root access (see Sys.io.rootSel). `rootSel` is this core's
@@ -365,7 +365,9 @@ case class JopCore(
   // `Native.wr(-1, IO_CARD_CLEAR)` returns only once the table is clear. Same
   // treatment the zero-fill DMA gets via notBusy. Status item 131.
   val cardBusy = io.card.map(_.busy).getOrElse(False)
-  pipeline.io.memBusy := memCtrl.io.memOut.busy || sys.io.halted || io.debugHalt || pipeline.io.hwBusy || extBusy || cardBusy
+  val dbgHold = config.debug.isDefined generate Bool()
+  pipeline.io.memBusy := (if (config.debug.isDefined) memCtrl.io.memOut.busy || sys.io.halted || dbgHold || pipeline.io.hwBusy || extBusy || cardBusy
+    else memCtrl.io.memOut.busy || sys.io.halted || pipeline.io.hwBusy || extBusy || cardBusy)
   // STOPPED, for the collector's acknowledgement (item 165): held on a wait
   // with nothing of THIS core's in flight. A core can be halted and still
   // running toward its next wait; only a stopped one can be scanned.
@@ -420,6 +422,39 @@ case class JopCore(
       is(JopIoSpace.CardReg.SHIFT) { cardRdData := B(mc.cardShift, 32 bits) }
       is(JopIoSpace.CardReg.COUNT) { cardRdData := B(mc.cardWords32, 32 bits) }  // in 32-card words
     }
+  }
+
+  // ---------- The debugger (jop.debug.DebugStop) ----------
+  for (cfg <- config.debug) {
+    val stop = DebugStop(cfg, config.pcWidth, config.jpcWidth, config.stackConfig.spWidth, config.memConfig.addressWidth)
+    stop.io.port <> io.dbg
+    stop.io.pipe <> pipeline.io.dbg
+    stop.io.pc := pipeline.io.pc
+    stop.io.jpc := pipeline.io.jpc
+    stop.io.sp := pipeline.io.debugSp
+    stop.io.vp := pipeline.io.debugVp
+    stop.io.a := pipeline.io.aout
+    stop.io.b := pipeline.io.bout
+    // From the word `stbcrd` was given, start and length: bcFillAddr goes up with the fill.
+    stop.io.method := (memCtrl.io.debug.bcRdCapture.asUInt >> 10).resize(config.memConfig.addressWidth)
+    stop.io.cached := memCtrl.io.memOut.bcStart
+    stop.io.locked := sys.io.halted
+    stop.io.collecting := (sys.io.syncOut.gcHalt || io.syncIn.gcHaltActive) && !io.syncIn.haltViolated
+    stop.io.stopped := sys.io.coreStopped
+    dbgHold := stop.io.hold
+    // What is written behind the caches goes the way of an atomic section's start.
+    memCtrl.io.memIn.cinval.allowOverride()
+    memCtrl.io.memIn.cinval := pipeline.io.memCtrl.cinval || io.dbg.forget
+    if (cfg.microcode) stop.io.inner := Vec(
+      pipeline.io.debugAr.asBits.resize(32), pipeline.io.debugMulResult.resize(32),
+      memCtrl.io.debug.addrReg.asBits.resize(32), memCtrl.io.debug.addrReg.asBits.resize(32),
+      memCtrl.io.debug.rdDataReg.resize(32), pipeline.io.aout.resize(32),
+      pipeline.io.debugFlags.resize(32), pipeline.io.instr.resize(32), pipeline.io.bcopd.resize(32))
+  }
+  if (config.sharesConsole) {
+    val uarts = ioDevices.values.collect { case u: jop.io.Uart => u }.toSeq
+    require(uarts.size == 1, s"the debugger shares the console's UART, and this core has ${uarts.size} UARTs")
+    uarts.head.link <> io.debugLink
   }
 
   // I/O read mux (Sys + all allocated devices + card table)
@@ -550,7 +585,6 @@ case class JopCore(
   io.debugIoRdCount := ioRdCounter
   io.debugIoWrCount := ioWrCounter
 
-  io.debugHalted := io.debugHalt
   io.debugSyncHalted := sys.io.halted
 
   // Debug controller register passthrough
@@ -669,7 +703,6 @@ case class JopCoreWithBram(
 
   // Tie unused debug inputs
   jopCore.io.debugRamAddr := 0
-  jopCore.io.debugHalt := False
 
   // Tie off snoop (single-core, no other cores to snoop from)
   jopCore.io.snoopIn.foreach { si =>

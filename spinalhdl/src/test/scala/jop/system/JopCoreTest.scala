@@ -146,7 +146,6 @@ case class JopCoreTestHarness(
   // which causes the StackStage readSync address MUX to corrupt pipeline reads.
   jopCore.io.debugRamAddr := 0
   io.debugRamData := jopCore.io.debugRamData
-  jopCore.io.debugHalt := False
   jopCore.io.snoopIn.foreach { si =>
     si.valid := False; si.isArray := False; si.handle := 0; si.index := 0
   }

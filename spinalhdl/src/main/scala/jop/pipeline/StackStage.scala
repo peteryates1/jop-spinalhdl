@@ -125,7 +125,8 @@ case class StackConfig(
   useDspMul: Boolean = false,
   useSyncRam: Boolean = false,  // true = readSync (BRAM inference), false = readAsync
   memoryStyle: MemoryStyle = MemoryStyle.Generic,  // AlteraLpm = lpm_ram_dp BlackBox with .mif
-  overflowMargin: Int = 16
+  overflowMargin: Int = 16,
+  debug: Boolean = false
 ) {
   require(width == 32, "Data width must be 32 bits")
   require(jpcWidth >= 10 && jpcWidth <= 16, "JPC width must be between 10 and 16 bits")
@@ -141,6 +142,9 @@ case class StackConfig(
     * (item 197). 16 does not; JopCoreConfig picks 64 for a RAM of 512 words
     * or more. */
   def stackOverflowThreshold: Int = (1 << ramWidth) - 1 - overflowMargin
+
+  /** The positions there are, the microcode's 64 included. */
+  def words: Int = cacheConfig.fold(1 << ramWidth)(cc => cc.scratchSize + cc.spillWords)
 
   /** The SP at which this core raises spOv, in either mode -- `Const.STACK_LIMIT`. */
   def overflowLimit: Int = cacheConfig match {
@@ -325,6 +329,18 @@ case class StackStage(
     val debugRamDoutVal = out Bits(config.width bits)
     val debugLmuxVal    = out Bits(config.width bits)
 
+    /** The debugger's way to a word of the stack, wherever it is: the RAM, a bank, or
+      * the spill region. Only while the core is on a `wait`, where the pipeline itself
+      * asks for nothing. `dbgRead` is held until `dbgDone`, a cycle in which `dbgWord` is
+      * the word; `dbgWrite` until `dbgDone` too, and what it writes has landed once
+      * `writesQuiet` and not `rotationBusy`. */
+    val dbgAt    = config.debug generate in(UInt(spWidth bits))
+    val dbgRead  = config.debug generate in(Bool())
+    val dbgWrite = config.debug generate in(Bool())
+    val dbgData  = config.debug generate in(Bits(config.width bits))
+    val dbgWord  = config.debug generate out(Bits(config.width bits))
+    val dbgDone  = config.debug generate out(Bool())
+
     // DSP multiply trigger (only when useDspMul enabled)
     val dspMulTrigger = if (config.useDspMul) Some(in Bool()) else None
   }
@@ -433,6 +449,21 @@ case class StackStage(
     mmux := b
   }
 
+  // The debugger's accesses take the program's own way, a cycle after they are asked for:
+  // a read is one by AR, a write one by `stmi`, whose data comes a cycle after its address.
+  // Nothing is asked for in the cycle of `dbgDone` and the next, by when it is known that
+  // there is no more to do: a word off the chip would be fetched again, for the next read.
+  val dbgOver   = config.debug generate (io.dbgDone || RegNext(io.dbgDone).init(False))
+  val dbgReads  = config.debug generate (io.dbgRead && RegNext(io.dbgRead).init(False) && !dbgOver)
+  val dbgWrites = config.debug generate (io.dbgWrite && !rotBusy && !dbgOver)
+  if (config.debug) {
+    val read = RegNext(dbgReads && !rotBusy) init(False)
+    val written = RegNext(dbgWrites) init(False)
+    io.dbgDone := read || written
+    when(written) { mmux := io.dbgData }
+  }
+  val wrEna = if (config.debug) io.wrEna || dbgWrites else io.wrEna
+
   // Write delay (1 cycle, matching VHDL aram.vhd)
   // Gate during rotation to preserve the in-flight write from the previous
   // instruction.  Without gating, wrEnaDly advances during the stall,
@@ -443,10 +474,10 @@ case class StackStage(
   wrEnaDly.simPublic()
   wrAddrDly.simPublic()
   when(!rotBusy) {
-    wrEnaDly := io.wrEna
+    wrEnaDly := wrEna
     wrAddrDly := wraddr
   }
-  io.writesQuiet := !io.wrEna && !wrEnaDly
+  io.writesQuiet := !wrEna && !wrEnaDly
 
   // ==========================================================================
   // Stack RAM Subsystem (conditional: single-RAM or multi-bank)
@@ -454,6 +485,7 @@ case class StackStage(
 
   val ramDout = Bits(config.width bits)
   ramDout.simPublic()
+  if (config.debug) io.dbgWord := ramDout
   val ramRdaddrReg = Reg(UInt(spWidth bits)) init(0)
   ramRdaddrReg.simPublic()
   // Gate during rotation: keeps registered read address aligned with the gated
@@ -473,7 +505,7 @@ case class StackStage(
     val (ramOut, debugOut) = config.memoryStyle.createRam(
       width = config.width, addrWidth = config.ramWidth,
       spWidth = spWidth, useSyncRam = config.useSyncRam,
-      wrAddr = wraddr, wrEna = io.wrEna,
+      wrAddr = wraddr, wrEna = wrEna,
       wrAddrDly = wrAddrDly, wrEnaDly = wrEnaDly,
       wrData = mmux,
       rdAddr = rdaddr, rdAddrReg = ramRdaddrReg,
@@ -736,7 +768,7 @@ case class StackStage(
     val pipeWrLocalOrAr = Reg(Bool()) init(False)
     when(!rotBusy) {
       pipeWrIsScratch := wrIsScratchComb
-      pipeWrLocalOrAr := io.selWra.asUInt < 6
+      pipeWrLocalOrAr := (if (config.debug) io.selWra.asUInt < 6 || dbgWrites else io.selWra.asUInt < 6)
       for (i <- 0 until cc.numBanks) {
         pipeWrBankPhys(i) := wrBankPhysComb(i)
         pipeWrBankHit(i) := wrBankHitComb(i)
@@ -1093,7 +1125,10 @@ case class StackStage(
     val rdSel = io.selRda.asUInt
     val rdResident = Vec(rdSrcs.map(resident) ++ Seq(True, True))(rdSel)
     val rdOutside = Vec(rdSrcs.map(outsideRegion) ++ Seq(False, False))(rdSel)
-    val rdAroundNeed = rdLocalOrAr && !rdResident && !rdOutside && !rdAroundValid
+    val rdAroundNeed =
+      if (config.debug) (rdLocalOrAr && !rdResident && !rdOutside ||
+        dbgReads && RegNext(!resident(io.dbgAt)).init(False)) && !rdAroundValid
+      else rdLocalOrAr && !rdResident && !rdOutside && !rdAroundValid
 
     val pipeWrLocalOrArNow = pipeWrEn && pipeWrLocalOrAr
     val pipeWrOutside = outsideRegion(pipeWrAddr)
@@ -1538,6 +1573,7 @@ case class StackStage(
     is(B"3'b110") { rdaddr := sp }
     default       { rdaddr := io.dirAddr.resize(spWidth) }
   }
+  if (config.debug) when(io.dbgRead) { rdaddr := io.dbgAt }
 
   // ==========================================================================
   // Write Address Mux (sel_wra) — widened for stack cache
@@ -1553,6 +1589,7 @@ case class StackStage(
     is(B"3'b110") { wraddr := spp }
     default       { wraddr := io.dirAddr.resize(spWidth) }
   }
+  if (config.debug) when(dbgWrites) { wraddr := io.dbgAt }
 
   // ==========================================================================
   // Combinational Flag Outputs

@@ -182,19 +182,74 @@ final class Board implements AutoCloseable {
 		write(new byte[] { (byte) b }, 0, 1);
 	}
 
-	/**
-	 * Resets the JOP, so that whatever it was running its boot loader is waiting.
-	 * The board resets on a break followed by an R within a tenth of a second. The
-	 * break is an ordinary zero at a sixteenth of the speed, which every USB bridge
-	 * can send; not every one can send a real break.
-	 */
+	/** Resets the JOP, so that whatever it was running its boot loader is waiting. */
 	void reset() throws Trouble, InterruptedException {
+		escape('R');
+		Thread.sleep(400);
+	}
+
+	/**
+	 * A break, and this letter within a tenth of a second: what the program can be sent
+	 * is neither. The break is an ordinary zero at a sixteenth of the speed, which every
+	 * USB bridge can send; not every one can send a real break.
+	 */
+	private void escape(char letter) throws Trouble, InterruptedException {
 		speed(Math.min(9600, baud / 16));
 		write(0);
 		Thread.sleep(10);
 		speed(baud);
-		write('R');
-		Thread.sleep(400);
+		write(letter);
+	}
+
+	/** Asks for the line for the debugger: the board's side is jop.debug.DebugLink. */
+	Line debugger() throws Trouble, InterruptedException {
+		arrived.clear();
+		escape('D');
+		return new Line();
+	}
+
+	/** The bytes of the debug protocol, until this is closed. */
+	final class Line extends InputStream {
+
+		private volatile boolean closed;
+
+		final OutputStream out = new OutputStream() {
+			@Override
+			public void write(int b) throws IOException {
+				write(new byte[] { (byte) b }, 0, 1);
+			}
+
+			@Override
+			public void write(byte[] b, int off, int n) throws IOException {
+				try {
+					Board.this.write(b, off, n);
+				} catch (Trouble e) {
+					throw new IOException(e.getMessage());
+				} catch (InterruptedException e) {
+					throw new IOException("interrupted");
+				}
+			}
+		};
+
+		@Override
+		public int read() throws IOException {
+			try {
+				while (!closed) {
+					int b = next(50);
+					if (b >= 0) return b;
+				}
+				return -1;
+			} catch (Trouble e) {
+				throw new IOException(e.getMessage());
+			} catch (InterruptedException e) {
+				throw new IOException("interrupted");
+			}
+		}
+
+		@Override
+		public void close() {
+			closed = true;
+		}
 	}
 
 	/** Sends the image, and starts it. */

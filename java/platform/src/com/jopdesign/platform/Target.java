@@ -24,8 +24,12 @@ final class Target {
 	private static final int SYNC = 0xa5, ALL = 0xff;
 	private static final int HALT = 0x01, RESUME = 0x02, STEP_BYTECODE = 0x04, QUERY_STATUS = 0x06, RUN_TO_FRAME = 0x07;
 	private static final int READ_REGISTERS = 0x10, READ_STACK = 0x11, READ_MEMORY = 0x12, WRITE_MEMORY = 0x14, WRITE_STACK = 0x16;
-	private static final int SET_BREAKPOINT = 0x20, CLEAR_BREAKPOINT = 0x21, QUERY_INFO = 0xf1;
-	private static final int NAK = 0x81, HALTED = 0xc0;
+	private static final int SET_BREAKPOINT = 0x20, CLEAR_BREAKPOINT = 0x21, QUERY_INFO = 0xf1, LEAVE = 0xf2;
+	private static final int NAK = 0x81, HALTED = 0xc0, CONSOLE = 0xc1;
+	/** The most data an answer has. */
+	private static final int MOST = 64;
+	/** Of a core's status. */
+	private static final int HELD = 1, IDLE = 2;
 	private static final int SECONDS = 10;
 
 	/** It said no, or has gone. */
@@ -63,6 +67,10 @@ final class Target {
 			try {
 				for (;;) {
 					Frame f = frame(data);
+					if (f.type == CONSOLE) {
+						if (prints(f.data)) throw new IOException("the program is over");
+						continue;
+					}
 					if (f.type != HALTED) {
 						answers.add(f);
 						continue;
@@ -84,11 +92,38 @@ final class Target {
 		}, "target");
 		reader.setDaemon(true);
 		reader.start();
-		java.util.Arrays.fill(halted, true);
 		byte[] info = ask(QUERY_INFO, 0).data;
 		int n = 1;
 		for (int i = 0; i < info.length; i += 2 + info[i + 1]) if (info[i] == 1) n = info[i + 2] & 0xff;
 		cores = n;
+		for (int i = 0; i < cores; ++i) {
+			boolean is = (status(i) & HELD) != 0;
+			synchronized (halted) {
+				halted[i] |= is;
+			}
+		}
+		haltAll();
+	}
+
+	private int status(int core) throws IOException {
+		return ask(QUERY_STATUS, core).data[0];
+	}
+
+	private final StringBuilder line = new StringBuilder();
+
+	/** What the program prints comes on the same line as the answers of a board. True once
+	 *  it has said that it is over; the simulator ends there. */
+	private boolean prints(byte[] text) {
+		System.out.write(text, 0, text.length);
+		System.out.flush();
+		for (byte b : text) {
+			if (b == '\n') line.setLength(0); else if (line.length() < 80) line.append((char) b);
+			if (line.toString().equals("JVM exit!")) {
+				System.out.println();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int crc(int crc, int b) {
@@ -102,7 +137,9 @@ final class Target {
 			while (in.readUnsignedByte() != SYNC) { }
 			byte[] head = in.readNBytes(4);
 			if (head.length < 4) throw new IOException("gone");
-			byte[] data = in.readNBytes((head[1] & 0xff) << 8 | head[2] & 0xff);
+			int size = (head[1] & 0xff) << 8 | head[2] & 0xff;
+			if (size > MOST) continue;		// it was no frame, but what went before
+			byte[] data = in.readNBytes(size);
 			int crc = 0;
 			for (byte b : head) crc = crc(crc, b);
 			for (byte b : data) crc = crc(crc, b);
@@ -132,11 +169,21 @@ final class Target {
 		try {
 			Frame answer = answers.poll(SECONDS, TimeUnit.SECONDS);
 			if (answer == null) throw new Refusal("JOP does not answer");
-			if (answer.type == NAK) throw new Refusal(answer.data.length == 0 ? "JOP has gone" : "JOP refused message " + type + ", for reason " + answer.data[0]);
+			if (answer.type == NAK) throw new Refusal(answer.data.length == 0 ? "JOP has gone" : "JOP refuses message " + type + ": " + reason(answer.data[0]));
 			return answer;
 		} catch (InterruptedException e) {
 			throw new Refusal("interrupted");
 		}
+	}
+
+	private static String reason(int code) {
+		return switch (code) {
+			case 1 -> "the core is not halted";
+			case 2 -> "all the breakpoints it has are in use";
+			case 4 -> "there is no such address";
+			case 5 -> "there is no such breakpoint";
+			default -> "it does not know it";
+		};
 	}
 
 	private static int[] words(Frame f) {
@@ -152,11 +199,23 @@ final class Target {
 		}
 	}
 
+	/** Gives the line back to the program. */
+	void leave() throws IOException {
+		ask(LEAVE, 0);
+	}
+
 	// ---- running ----
+
+	/** Waits until core 0, halted before it had begun, is at its program's first bytecode. */
+	void awaitStart() throws IOException, InterruptedException {
+		for (long end = System.nanoTime() + SECONDS * 1_000_000_000L; !started(0); Thread.sleep(20)) {
+			if (System.nanoTime() > end) throw new Refusal("the program does not start");
+		}
+	}
 
 	/** Has this core been started? Core 0 starts the others. */
 	boolean started(int core) throws IOException {
-		return ask(QUERY_STATUS, core).data[0] != 2;
+		return (status(core) & IDLE) == 0;
 	}
 
 	/** Halts every core, and returns once they are. */
@@ -196,6 +255,11 @@ final class Target {
 	/** Until it is back in the frame with this VP, or further out. */
 	void runToFrame(int core, int vp) throws IOException {
 		go(RUN_TO_FRAME, core, vp);
+	}
+
+	/** Or until a method begins whose code is from here on and before there, in words. */
+	void runToFrameOrInto(int core, int vp, int from, int to) throws IOException {
+		go(RUN_TO_FRAME, core, vp, from, to);
 	}
 
 	/** On every core; the slots it took, for clearing it. */

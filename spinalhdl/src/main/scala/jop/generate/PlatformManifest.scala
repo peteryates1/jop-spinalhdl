@@ -40,8 +40,11 @@ object PlatformManifest {
       line(s"cores = ${s.cpuCnt}")
       line(s"clock-hz = ${s.clkFreq.toBigDecimal.toBigInt}")
       config.resolveMemory(s).foreach { m => entry("memory", m.name); line(s"memory-bytes = ${m.sizeBytes}") }
+      line(s"stack-words = ${config.builtCoreConfig(s, s.coreConfigs.head).stackConfig.words}")
       entry("boot", s.bootMode.toString.toLowerCase)
       devices.values.find(_.deviceType == DeviceType.Uart).foreach(u => line(s"console-baud = ${ConsoleRate.of(u)}"))
+      // `jop debug` on the board; the simulator needs nothing.
+      for (d <- s.coreConfig.debug) line(s"debug-breakpoints = ${d.breakpoints}")
       entry("core", TestedCores.describe(config.builtCoreConfig(s, s.coreConfigs.head)))
       val at = config.ioAddressMap
       val interrupts = DeviceTypes.interruptNumbers(devices)

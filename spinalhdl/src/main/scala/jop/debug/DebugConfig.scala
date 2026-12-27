@@ -6,17 +6,19 @@
 package jop.debug
 
 /**
- * Debug subsystem configuration.
+ * What a design has for a debugger: docs/architecture/serial-remote-debug.md.
  *
- * @param numBreakpoints Hardware breakpoint slots per core (0 = no breakpoints)
- * @param baudRate       Debug UART baud rate in Hz
- * @param hasMemAccess   Enable BMB master for READ/WRITE_MEMORY commands
+ * @param breakpoints Breakpoints each core has, 1 to 8
+ * @param console     The debugger shares the console's UART, whose line every board has
+ *                    (DebugLink). Without, the cluster has a port of its own for it, which
+ *                    is what the simulations use.
+ * @param microcode   Also what is for debugging the microcode: steps of a
+ *                    microinstruction, breakpoints on its addresses, all sixteen registers
  */
 case class DebugConfig(
-  numBreakpoints: Int = 4,
-  baudRate: Int = 1000000,
-  hasMemAccess: Boolean = true
+  breakpoints: Int = 8,
+  console: Boolean = true,
+  microcode: Boolean = false
 ) {
-  require(numBreakpoints >= 0 && numBreakpoints <= 8, "numBreakpoints must be 0-8")
-  require(baudRate > 0, "baudRate must be positive")
+  require(breakpoints >= 1 && breakpoints <= 8, s"breakpoints is 1 to 8, not $breakpoints")
 }

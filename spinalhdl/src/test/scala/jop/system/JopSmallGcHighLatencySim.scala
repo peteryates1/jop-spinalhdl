@@ -335,7 +335,6 @@ case class JopCoreWithHighLatencyMigHarness(
   SyncOut.tieOff(jopCore.io.syncIn)
   if (jopCore.devicePins.contains("uart")) jopCore.devicePin[Bool]("uart", "rxd") := True
   jopCore.io.debugRamAddr := 0
-  jopCore.io.debugHalt := False
 
   // Tie off snoop (single-core, no other cores to snoop from)
   jopCore.io.snoopIn.foreach { si =>

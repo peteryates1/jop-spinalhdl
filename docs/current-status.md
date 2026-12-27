@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)), and `jop debug` lets `jdb` or an IDE debug one in the simulator; next is a board, then Eclipse
+1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)), and `jop debug` lets `jdb` or an IDE debug one, in the simulator and on a board; next is Eclipse
 2. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
 3. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 4. **[#229](#item-229)** — A real-time mission cannot start on several cores: the threads of the others are put into an array that nothing makes
@@ -396,13 +396,12 @@ the same day. Step 5 is [item 224](#item-224).
 | 5.3 | Lambdas and method references, by the linker | done 2026-12-27 |
 | 5.4 | The library: Java 8's own, but for streams, files, threads and dates | done 2026-12-27 |
 | 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | done 2026-12-27 |
-| 5.6 | The same against a board, over a UART | next |
-| 5.7 | Eclipse without a plugin | |
+| 5.6 | The same against a board, over its console's line; the switch `debug` | done 2026-12-27 |
+| 5.7 | Eclipse without a plugin | next |
 | 5.8 | jop-eclipse, in its own repository | |
 
-- **For 5.6** the debug hardware has to come to version 1.1 of its protocol, which JopSim
-  has: [what it lacks](architecture/serial-remote-debug.md#the-debug-protocol-version-11).
-  Its breakpoints name a position in the method cache, whatever method is there.
+- **For 5.8:** jop-eclipse speaks version 1.0 of the debug protocol, which is gone; what is for
+  debugging microcode is in 1.1 ([the table](architecture/serial-remote-debug.md#the-debug-protocol-version-11)).
 
 <a id="item-226"></a>
 

@@ -174,7 +174,6 @@ class ParkLoopStallReadTest extends AnyFunSuite {
 
     if (jopCore.devicePins.contains("uart")) jopCore.devicePin[Bool]("uart", "rxd") := True
     jopCore.io.debugRamAddr := 0
-    jopCore.io.debugHalt := False
     jopCore.io.snoopIn.foreach { si =>
       si.valid := False; si.isArray := False; si.handle := 0; si.index := 0
     }

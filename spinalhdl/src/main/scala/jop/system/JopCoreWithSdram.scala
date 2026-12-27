@@ -173,7 +173,6 @@ case class JopCoreWithSdram(
 
   // Tie unused debug inputs
   jopCore.io.debugRamAddr := 0
-  jopCore.io.debugHalt := False
 
   // Tie off snoop (single-core, no other cores to snoop from)
   jopCore.io.snoopIn.foreach { si =>

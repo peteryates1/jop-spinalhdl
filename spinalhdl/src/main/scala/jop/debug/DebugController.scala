@@ -10,911 +10,349 @@ import spinal.lib._
 import spinal.lib.bus.bmb._
 
 /**
- * Per-core debug signals exposed from JopCore.
- */
-case class DebugCoreSignals(pcWidth: Int, jpcWidth: Int, dataWidth: Int, ramWidth: Int, addrWidth: Int = 24) extends Bundle {
-  val pc      = UInt(pcWidth bits)
-  val jpc     = UInt((jpcWidth + 1) bits)
-  val aout    = Bits(dataWidth bits)      // TOS (A register)
-  val bout    = Bits(dataWidth bits)      // NOS (B register)
-  val sp      = UInt(ramWidth bits)
-  val vp      = UInt(ramWidth bits)
-  val ar      = UInt(ramWidth bits)
-  val flags   = Bits(4 bits)              // zf##nf##eq##lt
-  val mulResult = Bits(dataWidth bits)
-  val addrReg = UInt(addrWidth bits)      // Memory controller address register
-  val rdDataReg = Bits(dataWidth bits)    // Memory controller read data register
-  val instr   = Bits(10 bits)             // Current microcode instruction
-  val bcopd   = Bits(16 bits)             // Decoded bytecode operand
-  val jfetch  = Bool()                    // Bytecode fetch strobe
-  val memBusy = Bool()                    // Memory controller busy
-
-  // Stack RAM async read result (address driven via DebugController.io.debugRamAddr)
-  val debugRamData = Bits(dataWidth bits)
-}
-
-/**
- * Debug Controller
+ * Does what the debugger's commands say, and tells it when a core has halted
+ * (status item 224). One for all the cores; each has its DebugStop.
  *
- * Handles all debug protocol commands: halt/resume, stepping, register read,
- * breakpoints, memory access, stack read, and SMP core selection.
+ * It takes a command, answers it, and takes the next. A core that has halted is told
+ * between two answers. An answer's data goes out as it is fetched, a word at a time: at
+ * 2 Mbaud a word takes 20 us.
  *
- * One instance serves all cores in JopCluster.
+ * MEMORY is read and written on the shared bus, as one more core does, so the collector's
+ * card table sees what is written. The caches of the cores do not, so they are told to
+ * forget what they hold.
  *
- * @param config   Debug configuration
- * @param cpuCnt   Number of CPU cores
- * @param pcWidth  Microcode PC width
- * @param jpcWidth Java PC width
- * @param dataWidth Data path width
- * @param ramWidth Stack RAM address width
- * @param bmbParameter BMB parameter for memory access (when hasMemAccess)
+ * @param stackWords The positions a core's stack has
+ * @param memWords   The words of memory there are
  */
 case class DebugController(
   config: DebugConfig,
   cpuCnt: Int,
-  pcWidth: Int = 11,
-  jpcWidth: Int = 11,
-  dataWidth: Int = 32,
-  ramWidth: Int = 8,
-  addrWidth: Int = 24,
-  bmbParameter: Option[BmbParameter] = None
+  spWidth: Int,
+  stackWords: Int,
+  memWords: BigInt,
+  bmbParameter: BmbParameter
 ) extends Component {
-  require(cpuCnt >= 1)
+  import DebugMsgType._
 
   val io = new Bundle {
-    // Protocol interface
-    val cmdValid     = in Bool()
-    val cmdType      = in Bits(8 bits)
-    val cmdCore      = in UInt(8 bits)
-    val cmdPayload   = in Vec(Bits(8 bits), 8)
-    val cmdPayloadLen = in UInt(16 bits)
-    val cmdReady     = out Bool()
-
-    // Streaming payload (WRITE_MEMORY_BLOCK)
-    val streamByte   = in Bits(8 bits)
-    val streamValid  = in Bool()
-    val streamReady  = out Bool()
-
-    // Response output
-    val rspValid     = out Bool()
-    val rspType      = out Bits(8 bits)
-    val rspCore      = out UInt(8 bits)
-    val rspPayload   = out Vec(Bits(8 bits), 64)
-    val rspPayloadLen = out UInt(16 bits)
-    val rspReady     = in Bool()
-    val txBusy       = in Bool()
-
-    // Per-core debug halt output
-    val debugHalt    = out Vec(Bool(), cpuCnt)
-
-    // Per-core debug signals
-    val coreSignals  = in Vec(DebugCoreSignals(pcWidth, jpcWidth, dataWidth, ramWidth, addrWidth), cpuCnt)
-
-    // Per-core stack RAM address (directly driven)
-    val debugRamAddr = out Vec(UInt(ramWidth bits), cpuCnt)
-
-    // Per-core breakpoint hit signals (from DebugBreakpoints, active when enabled)
-    val bpHit        = in Vec(Bool(), cpuCnt)
-    val bpHitSlot    = in Vec(UInt(3 bits), cpuCnt)
-
-    // Breakpoint management (active for 1 cycle during PROCESS_CMD)
-    val bpTargetCore = out UInt(8 bits)       // Target core for bp operation
-    val bpSetValid   = out Bool()             // Set breakpoint
-    val bpSetType    = out Bits(8 bits)       // PC (0x00) or JPC (0x01)
-    val bpSetAddr    = out UInt(32 bits)      // Breakpoint address
-    val bpSetOk      = in Bool()              // Set succeeded (muxed from target core)
-    val bpSetSlot    = in UInt(3 bits)        // Assigned slot (muxed from target core)
-    val bpClearValid = out Bool()             // Clear breakpoint
-    val bpClearSlot  = out UInt(3 bits)       // Slot to clear
-    // Breakpoint query data (muxed from target core by JopCluster)
-    val bpQueryCount = in UInt(4 bits)
-    val bpQuerySlotData    = in Vec(Bits(48 bits), config.numBreakpoints.max(1))
-    val bpQuerySlotEnabled = in Vec(Bool(), config.numBreakpoints.max(1))
-
-    // BMB master for memory access (optional)
-    val bmb = if (config.hasMemAccess) Some(master(Bmb(bmbParameter.get))) else None
-
-    // Configuration info for TARGET_INFO
-    val stackDepth   = in UInt(16 bits)
-    val memorySize   = in UInt(32 bits)
+    val command = slave(Stream(DebugCommand()))
+    val answer  = master(Stream(DebugAnswer()))
+    val data    = master(Stream(Bits(8 bits)))
+    /** It is going: the line is the program's again. */
+    val leave   = out Bool()
+    val cores   = Vec(master(DebugCorePort(spWidth)), cpuCnt)
+    val bmb     = master(Bmb(bmbParameter))
   }
 
-  // ==========================================================================
-  // Per-core State
-  // ==========================================================================
+  object At extends SpinalEnum {
+    val IDLE, DO, SAY, NEXT, REGISTER, STACK, MEMORY, MEMORY_ANSWER, PUSH, SETTLE, STORE, STORE_ANSWER = newElement()
+  }
+  object From extends SpinalEnum { val NOWHERE, INFO, REGISTERS, STACK, MEMORY = newElement() }
 
-  val coreHalted = Vec(Reg(Bool()) init(False), cpuCnt)
-  val haltReason = Vec(Reg(Bits(8 bits)) init(0), cpuCnt)
-  val haltSlot = Vec(Reg(Bits(8 bits)) init(0xFF), cpuCnt)
+  val state  = Reg(At()) init(At.IDLE)
+  val from   = Reg(From()) init(From.NOWHERE)
+  val answer = Reg(DebugAnswer())
+  /** The answer is to a command, not a word that a core has halted. */
+  val asked  = Reg(Bool()) init(False)
+  /** The bytes of it that are here, the first on top; and how many are still to go. */
+  val word   = Reg(Bits(32 bits)) init(0)
+  val have   = Reg(UInt(3 bits)) init(0)
+  val left   = Reg(UInt(7 bits)) init(0)
+  /** The next word's number; and its address. */
+  val index  = Reg(UInt(4 bits)) init(0)
+  val place  = Reg(UInt(32 bits)) init(0)
+  val pause  = Reg(UInt(3 bits)) init(0)
 
-  // Drive debug halt outputs
+  // ---- the command ----
+
+  val command = io.command.payload
+  val first   = Cat(command.data.take(4).reverse)
+  val second  = Cat(command.data.slice(4, 8).reverse)
+  val third   = Cat(command.data.drop(8).reverse)
+  val core    = command.core.resize(log2Up(cpuCnt) max 1)
+  val all     = command.core === ALL
+  /** For a core there is, or for all of them, or it matters not. */
+  val meant   = command.core < cpuCnt || all && (command.kind === HALT || command.kind === RESUME) ||
+    command.kind === PING || command.kind === QUERY_INFO || command.kind === LEAVE
+
+  private def of[T <: Data](what: DebugCorePort => T, which: UInt = core): T =
+    if (cpuCnt == 1) what(io.cores(0)) else Vec(io.cores.map(what))(which)
+  /** Halted, and with something to look at in it. */
+  val halted = of(_.halted) && of(_.started)
+
+  for (c <- io.cores) {
+    c.halt := False
+    c.go := False
+    c.set := False
+    c.clear := False
+    c.forget := False
+    c.read := False
+    c.write := False
+    c.how := DebugHow.Run
+    c.kind := command.data(0).asUInt.resized
+    c.data := Mux(command.kind === SET_BREAKPOINT, Cat(command.data.slice(1, 5).reverse),
+      Mux(command.kind === WRITE_STACK, second, first))
+    c.at := Mux(command.kind === CLEAR_BREAKPOINT, command.data(0).asUInt.resize(32), place).resized
+    c.from := second.asUInt
+    c.to := third.asUInt
+    c.index := index
+  }
+  private def tell(what: DebugCorePort => Unit): Unit =
+    for ((c, i) <- io.cores.zipWithIndex) when(command.core === i) { what(c) }
+
+  // ---- the answer ----
+
+  io.answer.valid := False
+  io.answer.payload := answer
+  io.data.valid := have =/= 0 && left =/= 0
+  io.data.payload := word(31 downto 24)
+  when(io.data.fire) {
+    word := word |<< 8
+    have := have - 1
+    left := left - 1
+  }
+  io.command.ready := io.answer.fire && asked
+  io.leave := io.answer.fire && asked && command.kind === LEAVE
+
+  private def say(kind: Int, size: UInt, data: Bits, source: SpinalEnumElement[From.type] = From.NOWHERE,
+      news: Option[UInt] = None): Unit = {
+    answer.kind := kind
+    answer.core := news.fold(command.core)(_.resize(8))
+    answer.size := size.resized
+    left := size.resized
+    word := data.resizeLeft(32)
+    have := (if (source == From.NOWHERE) U(4, 3 bits) else U(0, 3 bits))
+    from := source
+    index := 0
+    asked := Bool(news.isEmpty)
+    state := At.SAY
+  }
+  private def yes(): Unit = say(ACK, U(0), B(0, 8 bits))
+  private def no(why: Int): Unit = say(NAK, U(1), B(why, 8 bits))
+
+  private val info: Seq[Bits] = {
+    val depth = stackWords min 0xffff
+    val bytes = Seq(1, 1, cpuCnt, 2, 1, config.breakpoints, 3, 2, depth >> 8, depth & 0xff, 4, 4) ++
+      (3 to 0 by -1).map(i => ((memWords >> 8 * i) & 0xff).toInt) ++ Seq(8, 2, 1, 1) ++
+      (if (config.microcode) Seq(9, 1, 1) else Nil)
+    bytes.grouped(4).map(b => B(b.padTo(4, 0).foldLeft(BigInt(0))((w, x) => w << 8 | x), 32 bits)).toSeq
+  }
+  private val infoSize = if (config.microcode) 23 else 20
+
+  // ---- what a core has to say by itself ----
+
+  val news = Vec(Reg(Bool()) init(False), cpuCnt)
   for (i <- 0 until cpuCnt) {
-    io.debugHalt(i) := coreHalted(i)
-    io.debugRamAddr(i) := 0  // Default, overridden during READ_STACK
+    when(io.cores(i).halted.rise(False)) { news(i) := True }
+    // Let go before the debugger was told: then it is not halted any more.
+    when(io.cores(i).go) { news(i) := False }
   }
+  val whose = OHToUInt(OHMasking.first(news.asBits)).resize(log2Up(cpuCnt) max 1)
 
-  // ==========================================================================
-  // HALTED Notification Queue
-  // ==========================================================================
+  // ---- the bus ----
 
-  // Pending HALTED notifications (one per core)
-  val haltedPending = Vec(Reg(Bool()) init(False), cpuCnt)
-  val haltedReason = Vec(Reg(Bits(8 bits)) init(0), cpuCnt)
-  val haltedSlot = Vec(Reg(Bits(8 bits)) init(0xFF), cpuCnt)
+  io.bmb.cmd.valid := False
+  io.bmb.cmd.last := True
+  io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
+  io.bmb.cmd.fragment.address := (place << 2).resized
+  io.bmb.cmd.fragment.length := 3
+  io.bmb.cmd.fragment.source := 0
+  io.bmb.cmd.fragment.context := 0
+  io.bmb.cmd.fragment.data := second
+  io.bmb.cmd.fragment.mask := B"1111"
+  io.bmb.rsp.ready := True
 
-  // ==========================================================================
-  // Stepping State
-  // ==========================================================================
+  // ---- the work ----
 
-  val stepping = Vec(Reg(Bool()) init(False), cpuCnt)
-  val stepIsBytecode = Vec(Reg(Bool()) init(False), cpuCnt)
-  val stepJpcSnapshot = Vec(Reg(UInt((jpcWidth + 1) bits)) init(0), cpuCnt)
-  val stepPcSnapshot = Vec(Reg(UInt(pcWidth bits)) init(0), cpuCnt)
-  // For micro step: track that we've seen the pipeline execute (PC changed)
-  val stepSeenRunning = Vec(Reg(Bool()) init(False), cpuCnt)
+  /** How many words are asked for; an answer holds sixteen. */
+  val count = Mux(second.asUInt > 16, U(16, 5 bits), second(4 downto 0).asUInt)
+  private def within(words: BigInt): Bool =
+    count =/= 0 && (first.asUInt +^ count) <= words
 
-  // ==========================================================================
-  // Breakpoint Detection
-  // ==========================================================================
-
-  for (i <- 0 until cpuCnt) {
-    // Breakpoint hit while running (not halted, not stepping)
-    when(!coreHalted(i) && !stepping(i) && io.bpHit(i)) {
-      coreHalted(i) := True
-      haltReason(i) := DebugHaltReason.BREAKPOINT
-      haltSlot(i) := io.bpHitSlot(i).asBits.resized
-      haltedPending(i) := True
-      haltedReason(i) := DebugHaltReason.BREAKPOINT
-      haltedSlot(i) := io.bpHitSlot(i).asBits.resized
-    }
+  /** The size of this kind's data; 15 for a kind there is not. */
+  val size = UInt(4 bits)
+  switch(command.kind) {
+    is(PING, QUERY_INFO, LEAVE, HALT, RESUME, STEP_BYTECODE, QUERY_STATUS, READ_REGISTERS) { size := 0 }
+    is(CLEAR_BREAKPOINT) { size := 1 }
+    is(RUN_TO_FRAME) { size := Mux(command.size === 12, U(12, 4 bits), U(4, 4 bits)) }
+    is(SET_BREAKPOINT) { size := 5 }
+    is(READ_STACK, READ_MEMORY, WRITE_STACK, WRITE_MEMORY) { size := 8 }
+    if (config.microcode) is(STEP_MICRO) { size := 0 }
+    default { size := 15 }
   }
+  val wantsHalted = command.kind(7 downto 5) === 0 && command.kind =/= HALT && command.kind =/= QUERY_STATUS
+  val wantsRest   = command.kind(4) && wantsHalted
 
-  // ==========================================================================
-  // Stepping Logic (runs independently per core)
-  // ==========================================================================
-
-  for (i <- 0 until cpuCnt) {
-    when(stepping(i)) {
-      when(stepIsBytecode(i)) {
-        // STEP_BYTECODE: wait for jfetch with different JPC
-        when(io.coreSignals(i).jfetch && io.coreSignals(i).jpc =/= stepJpcSnapshot(i)) {
-          // Bytecode completed — re-halt
-          coreHalted(i) := True
-          stepping(i) := False
-          haltReason(i) := DebugHaltReason.STEP
-          haltSlot(i) := 0xFF
-          haltedPending(i) := True
-          haltedReason(i) := DebugHaltReason.STEP
-          haltedSlot(i) := 0xFF
-        }
-      }.otherwise {
-        // STEP_MICRO: release halt, wait for pipeline to execute one instruction.
-        // The pipeline stalls at wait instructions (every bytecode ends with wait pair).
-        // We release debugHalt, let the pipeline execute past the wait pair,
-        // then when the pipeline settles, re-halt.
-        when(!stepSeenRunning(i)) {
-          // Phase 1: wait for PC to change from snapshot (pipeline started executing)
-          when(io.coreSignals(i).pc =/= stepPcSnapshot(i)) {
-            stepSeenRunning(i) := True
-          }
-        }.otherwise {
-          // Phase 2: wait for memBusy=False (no active memory operation = safe to halt)
-          when(!io.coreSignals(i).memBusy) {
-            coreHalted(i) := True
-            stepping(i) := False
-            stepSeenRunning(i) := False
-            haltReason(i) := DebugHaltReason.STEP
-            haltSlot(i) := 0xFF
-            haltedPending(i) := True
-            haltedReason(i) := DebugHaltReason.STEP
-            haltedSlot(i) := 0xFF
-          }
-        }
-      }
-    }
-  }
-
-  // ==========================================================================
-  // Main Command FSM
-  // ==========================================================================
-
-  object CmdState extends SpinalEnum {
-    val IDLE, PROCESS_CMD, WAIT_RSP_DONE,
-        // Memory access states
-        MEM_READ_CMD, MEM_READ_WAIT, MEM_READ_NEXT,
-        MEM_WRITE_CMD, MEM_WRITE_WAIT,
-        MEM_BLOCK_WRITE_ACCUM, MEM_BLOCK_WRITE_CMD, MEM_BLOCK_WRITE_WAIT,
-        // Stack read states
-        STACK_READ_WORD, STACK_READ_NEXT = newElement()
-  }
-
-  val cmdState = Reg(CmdState()) init(CmdState.IDLE)
-
-  // Response registers
-  val rspType = Reg(Bits(8 bits)) init(0)
-  val rspCore = Reg(UInt(8 bits)) init(0)
-  val rspPayload = Vec(Reg(Bits(8 bits)) init(0), 64)
-  val rspPayloadLen = Reg(UInt(16 bits)) init(0)
-  val rspValid = Reg(Bool()) init(False)
-
-  // Memory access registers
-  val memAddr = Reg(UInt(32 bits)) init(0)
-  val memCount = Reg(UInt(32 bits)) init(0)
-  val memIdx = Reg(UInt(32 bits)) init(0)
-
-  // Block write accumulator
-  val blockAccumBytes = Reg(UInt(2 bits)) init(0)
-  val blockAccumWord = Reg(Bits(32 bits)) init(0)
-
-  // Stack read registers
-  val stackOffset = Reg(UInt(16 bits)) init(0)
-  val stackCount = Reg(UInt(16 bits)) init(0)
-  val stackIdx = Reg(UInt(16 bits)) init(0)
-
-  // Target core for current command
-  val targetCore = Reg(UInt(8 bits)) init(0)
-
-  // Wire outputs
-  io.cmdReady := False
-  io.streamReady := False
-  io.rspValid := rspValid
-  io.rspType := rspType
-  io.rspCore := rspCore
-  for (i <- 0 until 64) io.rspPayload(i) := rspPayload(i)
-  io.rspPayloadLen := rspPayloadLen
-
-  // Breakpoint management defaults
-  io.bpTargetCore := targetCore
-  io.bpSetValid := False
-  io.bpSetType := 0
-  io.bpSetAddr := 0
-  io.bpClearValid := False
-  io.bpClearSlot := 0
-
-  // BMB defaults
-  if (config.hasMemAccess) {
-    val bmb = io.bmb.get
-    bmb.cmd.valid := False
-    bmb.cmd.last := True
-    bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-    bmb.cmd.fragment.address := 0
-    bmb.cmd.fragment.length := 3
-    bmb.cmd.fragment.source := 0
-    bmb.cmd.fragment.context := 0
-    if (bmbParameter.get.access.canWrite) {
-      bmb.cmd.fragment.data := 0
-      bmb.cmd.fragment.mask := B"1111"
-    }
-    bmb.rsp.ready := True
-  }
-
-  // Clear rspValid when protocol layer accepts the response
-  when(io.rspReady && rspValid) {
-    rspValid := False
-  }
-
-  // Helper: check if target core is valid
-  def coreValid(core: UInt): Bool = core < cpuCnt
-
-  // Helper: check if target core is halted
-  def coreIsHalted(core: UInt): Bool = coreHalted(core.resized)
-
-  // Helper: pack 32-bit value into payload at given byte offset (big-endian)
-  def packWord(offset: Int, value: Bits): Unit = {
-    rspPayload(offset)     := value(31 downto 24)
-    rspPayload(offset + 1) := value(23 downto 16)
-    rspPayload(offset + 2) := value(15 downto 8)
-    rspPayload(offset + 3) := value(7 downto 0)
-  }
-
-  // Helper: unpack 32-bit value from command payload (big-endian)
-  def unpackWord(offset: Int): Bits = {
-    io.cmdPayload(offset) ## io.cmdPayload(offset + 1) ##
-    io.cmdPayload(offset + 2) ## io.cmdPayload(offset + 3)
-  }
-
-  // Helper: send simple ACK
-  def sendAck(core: UInt): Unit = {
-    rspType := DebugMsgType.ACK
-    rspCore := core
-    rspPayloadLen := 0
-    rspValid := True
-    cmdState := CmdState.WAIT_RSP_DONE
-  }
-
-  // Helper: send NAK with error code
-  def sendNak(core: UInt, code: Int): Unit = {
-    rspType := DebugMsgType.NAK
-    rspCore := core
-    rspPayload(0) := code
-    rspPayloadLen := 1
-    rspValid := True
-    cmdState := CmdState.WAIT_RSP_DONE
-  }
-
-  switch(cmdState) {
-
-    is(CmdState.IDLE) {
-      // Priority 1: send pending HALTED notifications
-      // Find first pending core (reverse loop: lowest index wins via last-assignment-wins)
-      val haltedCoreIdx = UInt(log2Up(cpuCnt.max(2)) bits)
-      val hasHaltedPending = Bool()
-      haltedCoreIdx := 0
-      hasHaltedPending := False
-      for (i <- (cpuCnt - 1) to 0 by -1) {
-        when(haltedPending(i) && !io.txBusy && !rspValid) {
-          haltedCoreIdx := i
-          hasHaltedPending := True
-        }
-      }
-
-      when(hasHaltedPending) {
-        rspType := DebugMsgType.HALTED
-        rspCore := haltedCoreIdx.resized
-        rspPayload(0) := haltedReason(haltedCoreIdx.resized)
-        rspPayload(1) := haltedSlot(haltedCoreIdx.resized)
-        rspPayloadLen := 2
-        rspValid := True
-        haltedPending(haltedCoreIdx.resized) := False
-        cmdState := CmdState.WAIT_RSP_DONE
-      }.elsewhen(io.cmdValid) {
-        // Priority 2: process incoming commands
-        targetCore := io.cmdCore
-        io.cmdReady := True
-        cmdState := CmdState.PROCESS_CMD
+  switch(state) {
+    is(At.IDLE) {
+      when(news.asBits.orR) {
+        val c = of(_.why, whose)
+        val s = of(_.slot, whose)
+        for (i <- 0 until cpuCnt) when(whose === i) { news(i) := False }
+        say(HALTED, U(2), c.asBits.resize(8) ## Mux(c === DebugHaltReason.BREAKPOINT, s.asBits.resize(8), B(0xff, 8 bits)),
+          news = Some(whose))
+      }.elsewhen(io.command.valid) {
+        place := first.asUInt
+        state := At.DO
       }
     }
 
-    is(CmdState.PROCESS_CMD) {
-      val core = targetCore
-      val isBroadcast = (core === 0xFF)
-
-      switch(io.cmdType) {
-
-        // ================================================================
-        // PING
-        // ================================================================
-        is(DebugMsgType.PING) {
-          rspType := DebugMsgType.PONG
-          rspCore := core
-          rspPayloadLen := 0
-          rspValid := True
-          cmdState := CmdState.WAIT_RSP_DONE
-        }
-
-        // ================================================================
-        // QUERY_INFO
-        // ================================================================
-        is(DebugMsgType.QUERY_INFO) {
-          // Build TARGET_INFO with tag-value pairs
-          var idx = 0
-
-          // 0x01: NUM_CORES
-          rspPayload(idx) := 0x01; idx += 1
-          rspPayload(idx) := 1; idx += 1  // tag length
-          rspPayload(idx) := cpuCnt; idx += 1
-
-          // 0x02: NUM_BREAKPOINTS
-          rspPayload(idx) := 0x02; idx += 1
-          rspPayload(idx) := 1; idx += 1
-          rspPayload(idx) := config.numBreakpoints; idx += 1
-
-          // 0x03: STACK_DEPTH (2 bytes BE)
-          rspPayload(idx) := 0x03; idx += 1
-          rspPayload(idx) := 2; idx += 1
-          rspPayload(idx) := io.stackDepth(15 downto 8).asBits
-          idx += 1
-          rspPayload(idx) := io.stackDepth(7 downto 0).asBits
-          idx += 1
-
-          // 0x04: MEMORY_SIZE (4 bytes BE)
-          rspPayload(idx) := 0x04; idx += 1
-          rspPayload(idx) := 4; idx += 1
-          rspPayload(idx) := io.memorySize(31 downto 24).asBits; idx += 1
-          rspPayload(idx) := io.memorySize(23 downto 16).asBits; idx += 1
-          rspPayload(idx) := io.memorySize(15 downto 8).asBits; idx += 1
-          rspPayload(idx) := io.memorySize(7 downto 0).asBits; idx += 1
-
-          // 0x05: MICRO_PIPELINE_DEPTH
-          rspPayload(idx) := 0x05; idx += 1
-          rspPayload(idx) := 1; idx += 1
-          rspPayload(idx) := 3; idx += 1  // bcfetch -> fetch -> decode
-
-          // 0x06: BYTECODE_PIPELINE_DEPTH
-          rspPayload(idx) := 0x06; idx += 1
-          rspPayload(idx) := 1; idx += 1
-          rspPayload(idx) := 3; idx += 1
-
-          // 0x08: PROTOCOL_VERSION (1.0)
-          rspPayload(idx) := 0x08; idx += 1
-          rspPayload(idx) := 2; idx += 1
-          rspPayload(idx) := 1; idx += 1  // major
-          rspPayload(idx) := 0; idx += 1  // minor
-
-          // 0x09: EXTENDED_REGISTERS (bit 0 = FLAGS/INSTR/JOPD present)
-          rspPayload(idx) := 0x09; idx += 1
-          rspPayload(idx) := 1; idx += 1
-          rspPayload(idx) := 0x01; idx += 1  // bit 0 set
-
-          rspType := DebugMsgType.TARGET_INFO
-          rspCore := core
-          rspPayloadLen := idx
-          rspValid := True
-          cmdState := CmdState.WAIT_RSP_DONE
-        }
-
-        // ================================================================
-        // HALT
-        // ================================================================
-        is(DebugMsgType.HALT) {
-          when(isBroadcast) {
-            for (i <- 0 until cpuCnt) {
-              when(!coreHalted(i)) {
-                coreHalted(i) := True
-                haltReason(i) := DebugHaltReason.MANUAL
-                haltSlot(i) := 0xFF
-                haltedPending(i) := True
-                haltedReason(i) := DebugHaltReason.MANUAL
-                haltedSlot(i) := 0xFF
-              }
-            }
-          }.otherwise {
-            when(coreValid(core)) {
-              when(!coreIsHalted(core)) {
-                coreHalted(core.resized) := True
-                haltReason(core.resized) := DebugHaltReason.MANUAL
-                haltSlot(core.resized) := 0xFF
-                haltedPending(core.resized) := True
-                haltedReason(core.resized) := DebugHaltReason.MANUAL
-                haltedSlot(core.resized) := 0xFF
-              }
+    is(At.DO) {
+      when(size =/= command.size || !meant) {
+        no(DebugNakCode.UNKNOWN)
+      }.elsewhen(wantsHalted && !(all && command.kind === RESUME) && !Mux(command.kind === RESUME, of(_.halted), halted)) {
+        no(DebugNakCode.NOT_HALTED)
+      }.elsewhen(!wantsRest || of(_.rest)) {
+        switch(command.kind) {
+          is(PING) { say(PONG, U(0), B(0, 8 bits)) }
+          is(QUERY_INFO) { say(TARGET_INFO, U(infoSize), B(0, 8 bits), From.INFO) }
+          is(LEAVE) { yes() }
+          is(HALT) {
+            for (c <- io.cores) when(all) { c.halt := True }
+            tell(_.halt := True)
+            yes()
+          }
+          is(RESUME) {
+            for (c <- io.cores) when(all && c.halted) { c.go := True }
+            tell(_.go := True)
+            yes()
+          }
+          is(STEP_BYTECODE) {
+            tell { c => c.how := DebugHow.Bytecode; c.go := True }
+            yes()
+          }
+          is(RUN_TO_FRAME) {
+            when(first.asUInt >> spWidth =/= 0) { no(DebugNakCode.INVALID_ADDR) }.otherwise {
+              tell { c => c.how := Mux(command.size === 12, U(DebugHow.Into, 3 bits), U(DebugHow.ToFrame, 3 bits)); c.go := True }
+              yes()
             }
           }
-          sendAck(core)
-        }
-
-        // ================================================================
-        // RESUME
-        // ================================================================
-        is(DebugMsgType.RESUME) {
-          when(isBroadcast) {
-            for (i <- 0 until cpuCnt) {
-              coreHalted(i) := False
-            }
-          }.otherwise {
-            when(coreValid(core)) {
-              coreHalted(core.resized) := False
-            }
+          if (config.microcode) is(STEP_MICRO) {
+            tell { c => c.how := DebugHow.Microcode; c.go := True }
+            yes()
           }
-          sendAck(core)
-        }
-
-        // ================================================================
-        // STEP_MICRO
-        // ================================================================
-        is(DebugMsgType.STEP_MICRO) {
-          when(coreValid(core) && coreIsHalted(core)) {
-            // Snapshot PC, release halt, start micro-step tracking
-            stepPcSnapshot(core.resized) := io.coreSignals(core.resized).pc
-            coreHalted(core.resized) := False
-            stepping(core.resized) := True
-            stepIsBytecode(core.resized) := False
-            stepSeenRunning(core.resized) := False
-            sendAck(core)
-          }.otherwise {
-            sendNak(core, DebugNakCode.NOT_HALTED)
+          is(QUERY_STATUS) {
+            say(STATUS, U(2), B(0, 6 bits) ## !of(_.started) ## of(_.halted) ## of(_.why).asBits.resize(8))
           }
-        }
-
-        // ================================================================
-        // STEP_BYTECODE
-        // ================================================================
-        is(DebugMsgType.STEP_BYTECODE) {
-          when(coreValid(core) && coreIsHalted(core)) {
-            // Snapshot JPC, release halt
-            stepJpcSnapshot(core.resized) := io.coreSignals(core.resized).jpc
-            coreHalted(core.resized) := False
-            stepping(core.resized) := True
-            stepIsBytecode(core.resized) := True
-            sendAck(core)
-          }.otherwise {
-            sendNak(core, DebugNakCode.NOT_HALTED)
-          }
-        }
-
-        // ================================================================
-        // QUERY_STATUS
-        // ================================================================
-        is(DebugMsgType.QUERY_STATUS) {
-          when(coreValid(core)) {
-            rspPayload(0) := Mux(coreIsHalted(core), B(0x01, 8 bits), B(0x00, 8 bits))
-            rspPayload(1) := Mux(coreIsHalted(core), haltReason(core.resized), B(0x00, 8 bits))
-            rspType := DebugMsgType.STATUS
-            rspCore := core
-            rspPayloadLen := 2
-            rspValid := True
-            cmdState := CmdState.WAIT_RSP_DONE
-          }.otherwise {
-            sendNak(core, DebugNakCode.UNKNOWN)
-          }
-        }
-
-        // ================================================================
-        // READ_REGISTERS
-        // ================================================================
-        is(DebugMsgType.READ_REGISTERS) {
-          when(coreValid(core) && coreIsHalted(core)) {
-            val sig = io.coreSignals(core.resized)
-
-            // Architectural registers (48 bytes = 12 registers)
-            // 0x00: PC
-            packWord(0, sig.pc.asBits.resize(32 bits))
-            // 0x01: JPC
-            packWord(4, sig.jpc.asBits.resize(32 bits))
-            // 0x02: A (TOS)
-            packWord(8, sig.aout)
-            // 0x03: B (NOS)
-            packWord(12, sig.bout)
-            // 0x04: SP
-            packWord(16, sig.sp.asBits.resize(32 bits))
-            // 0x05: VP
-            packWord(20, sig.vp.asBits.resize(32 bits))
-            // 0x06: AR
-            packWord(24, sig.ar.asBits.resize(32 bits))
-            // 0x07: MUL_RESULT
-            packWord(28, sig.mulResult)
-
-            // Implementation-specific (registers 0x08-0x0B)
-            // 0x08: MEM_RD_ADDR (using addrReg)
-            packWord(32, sig.addrReg.asBits.resize(32 bits))
-            // 0x09: MEM_WR_ADDR (same register, different context)
-            packWord(36, sig.addrReg.asBits.resize(32 bits))
-            // 0x0A: MEM_RD_DATA
-            packWord(40, sig.rdDataReg)
-            // 0x0B: MEM_WR_DATA (same as TOS for writes)
-            packWord(44, sig.aout)
-
-            // Extended registers (0x0C-0x0E, 12 bytes)
-            // 0x0C: FLAGS (zf##nf##eq##lt in lower 4 bits)
-            packWord(48, sig.flags.resize(32 bits))
-            // 0x0D: INSTR
-            packWord(52, sig.instr.resize(32 bits))
-            // 0x0E: JOPD (bytecode operand)
-            packWord(56, sig.bcopd.resize(32 bits))
-
-            rspType := DebugMsgType.REGISTERS
-            rspCore := core
-            rspPayloadLen := 60  // 15 registers * 4 bytes
-            rspValid := True
-            cmdState := CmdState.WAIT_RSP_DONE
-          }.otherwise {
-            sendNak(core, DebugNakCode.NOT_HALTED)
-          }
-        }
-
-        // ================================================================
-        // READ_STACK
-        // ================================================================
-        is(DebugMsgType.READ_STACK) {
-          when(coreValid(core) && coreIsHalted(core)) {
-            // Payload: OFFSET(16 BE) + COUNT(16 BE)
-            stackOffset := (io.cmdPayload(0) ## io.cmdPayload(1)).asUInt
-            stackCount := (io.cmdPayload(2) ## io.cmdPayload(3)).asUInt
-            stackIdx := 0
-            memIdx := 0
-            cmdState := CmdState.STACK_READ_WORD
-          }.otherwise {
-            sendNak(core, DebugNakCode.NOT_HALTED)
-          }
-        }
-
-        // ================================================================
-        // READ_MEMORY
-        // ================================================================
-        is(DebugMsgType.READ_MEMORY) {
-          if (config.hasMemAccess) {
-            when(coreValid(core) && coreIsHalted(core)) {
-              // Payload: ADDR(32 BE) + COUNT(32 BE)
-              memAddr := unpackWord(0).asUInt
-              memCount := unpackWord(4).asUInt
-              memIdx := 0
-              cmdState := CmdState.MEM_READ_CMD
+          is(SET_BREAKPOINT) {
+            val kind = command.data(0)
+            val none = Cat(command.data.slice(1, 5)) === 0
+            when(kind =/= DebugKind.Memory && (if (config.microcode) kind.asUInt > DebugKind.Memory else True) || none && kind === DebugKind.Memory) {
+              no(DebugNakCode.INVALID_ADDR)
+            }.elsewhen(!of(_.room)) {
+              no(DebugNakCode.NO_FREE_SLOTS)
             }.otherwise {
-              sendNak(core, DebugNakCode.NOT_HALTED)
+              tell(_.set := True)
+              say(ACK, U(1), of(_.next).asBits.resize(8))
             }
-          } else {
-            sendNak(core, DebugNakCode.INVALID_ADDR)
           }
-        }
-
-        // ================================================================
-        // WRITE_MEMORY
-        // ================================================================
-        is(DebugMsgType.WRITE_MEMORY) {
-          if (config.hasMemAccess) {
-            when(coreValid(core) && coreIsHalted(core)) {
-              // Payload: ADDR(32 BE) + VALUE(32 BE)
-              memAddr := unpackWord(0).asUInt
-              blockAccumWord := unpackWord(4)
-              cmdState := CmdState.MEM_WRITE_CMD
-            }.otherwise {
-              sendNak(core, DebugNakCode.NOT_HALTED)
+          is(CLEAR_BREAKPOINT) {
+            val slot = command.data(0).asUInt
+            when(slot > 7 || !of(_.used)(slot.resize(3))) { no(DebugNakCode.INVALID_SLOT) }.otherwise {
+              tell(_.clear := True)
+              yes()
             }
-          } else {
-            sendNak(core, DebugNakCode.INVALID_ADDR)
           }
-        }
-
-        // ================================================================
-        // WRITE_MEMORY_BLOCK
-        // ================================================================
-        is(DebugMsgType.WRITE_MEMORY_BLOCK) {
-          if (config.hasMemAccess) {
-            when(coreValid(core) && coreIsHalted(core)) {
-              // First 8 bytes of payload: ADDR(32 BE) + COUNT(32 BE)
-              memAddr := unpackWord(0).asUInt
-              memCount := unpackWord(4).asUInt
-              memIdx := 0
-              blockAccumBytes := 0
-              blockAccumWord := 0
-              cmdState := CmdState.MEM_BLOCK_WRITE_ACCUM
-            }.otherwise {
-              sendNak(core, DebugNakCode.NOT_HALTED)
-            }
-          } else {
-            sendNak(core, DebugNakCode.INVALID_ADDR)
+          is(READ_REGISTERS) { say(REGISTERS, U(64), B(0, 8 bits), From.REGISTERS) }
+          is(READ_STACK) {
+            when(within(stackWords)) { say(STACK_DATA, count << 2, B(0, 8 bits), From.STACK) }.otherwise { no(DebugNakCode.INVALID_ADDR) }
           }
-        }
-
-        // ================================================================
-        // SET_BREAKPOINT
-        // ================================================================
-        is(DebugMsgType.SET_BREAKPOINT) {
-          if (config.numBreakpoints > 0) {
-            when(coreValid(core)) {
-              // Payload: TYPE(1) + ADDR(4) = 5 bytes
-              // Assert set signals (combinational, JopCluster routes to target core)
-              io.bpSetValid := True
-              io.bpSetType := io.cmdPayload(0)
-              io.bpSetAddr := (io.cmdPayload(1) ## io.cmdPayload(2) ##
-                               io.cmdPayload(3) ## io.cmdPayload(4)).asUInt
-              when(io.bpSetOk) {
-                // Success — return assigned slot number
-                rspPayload(0) := io.bpSetSlot.asBits.resized
-                rspType := DebugMsgType.ACK
-                rspCore := core
-                rspPayloadLen := 1
-                rspValid := True
-                cmdState := CmdState.WAIT_RSP_DONE
-              }.otherwise {
-                sendNak(core, DebugNakCode.NO_FREE_SLOTS)
-              }
-            }.otherwise {
-              sendNak(core, DebugNakCode.UNKNOWN)
-            }
-          } else {
-            sendNak(core, DebugNakCode.NO_FREE_SLOTS)
+          is(READ_MEMORY) {
+            when(within(memWords)) { say(MEMORY_DATA, count << 2, B(0, 8 bits), From.MEMORY) }.otherwise { no(DebugNakCode.INVALID_ADDR) }
           }
-        }
-
-        // ================================================================
-        // CLEAR_BREAKPOINT
-        // ================================================================
-        is(DebugMsgType.CLEAR_BREAKPOINT) {
-          if (config.numBreakpoints > 0) {
-            when(coreValid(core)) {
-              // Payload: SLOT(1)
-              io.bpClearValid := True
-              io.bpClearSlot := io.cmdPayload(0).asUInt.resized
-              sendAck(core)
-            }.otherwise {
-              sendNak(core, DebugNakCode.UNKNOWN)
-            }
-          } else {
-            sendNak(core, DebugNakCode.INVALID_SLOT)
+          is(WRITE_STACK) {
+            // Its two top words are in registers, where nothing a debugger may change is.
+            when(first.asUInt >> spWidth =/= 0 || !of(_.inRam)) { no(DebugNakCode.INVALID_ADDR) }.otherwise { state := At.PUSH }
           }
-        }
-
-        // ================================================================
-        // QUERY_BREAKPOINTS
-        // ================================================================
-        is(DebugMsgType.QUERY_BREAKPOINTS) {
-          if (config.numBreakpoints > 0) {
-            when(coreValid(core)) {
-              // Build response: all slots, 6 bytes each
-              // Format: SLOT_INFO(1) + TYPE(1) + ADDR(4) per slot
-              // SLOT_INFO: bit 7 = enabled, bits 2:0 = slot index
-              for (slot <- 0 until config.numBreakpoints) {
-                val base = slot * 6
-                val data = io.bpQuerySlotData(slot)  // SLOT(8) ## TYPE(8) ## ADDR(32)
-                val slotByte = Mux(io.bpQuerySlotEnabled(slot),
-                  B(0x80 | slot, 8 bits), B(slot, 8 bits))
-                rspPayload(base + 0) := slotByte
-                rspPayload(base + 1) := data(39 downto 32)  // type
-                rspPayload(base + 2) := data(31 downto 24)  // addr[31:24]
-                rspPayload(base + 3) := data(23 downto 16)  // addr[23:16]
-                rspPayload(base + 4) := data(15 downto 8)   // addr[15:8]
-                rspPayload(base + 5) := data(7 downto 0)    // addr[7:0]
-              }
-              rspType := DebugMsgType.BREAKPOINT_LIST
-              rspCore := core
-              rspPayloadLen := config.numBreakpoints * 6
-              rspValid := True
-              cmdState := CmdState.WAIT_RSP_DONE
-            }.otherwise {
-              sendNak(core, DebugNakCode.UNKNOWN)
-            }
-          } else {
-            rspType := DebugMsgType.BREAKPOINT_LIST
-            rspCore := core
-            rspPayloadLen := 0
-            rspValid := True
-            cmdState := CmdState.WAIT_RSP_DONE
+          is(WRITE_MEMORY) {
+            when(first.asUInt >= memWords) { no(DebugNakCode.INVALID_ADDR) }.otherwise { state := At.STORE }
           }
-        }
-
-        default {
-          sendNak(core, DebugNakCode.UNKNOWN)
+          default { no(DebugNakCode.UNKNOWN) }
         }
       }
     }
 
-    // ================================================================
-    // Wait for response to be sent
-    // ================================================================
-    is(CmdState.WAIT_RSP_DONE) {
-      when(!rspValid) {
-        // Response was consumed by protocol layer
-        cmdState := CmdState.IDLE
+    is(At.SAY) {
+      io.answer.valid := True
+      when(have === 0 && left =/= 0) { state := At.NEXT }
+      when(io.answer.fire) { state := At.IDLE }
+    }
+
+    is(At.NEXT) {
+      io.answer.valid := True
+      pause := 2
+      switch(from) {
+        is(From.INFO) {
+          word := Vec(info ++ Seq.fill(8 - info.size)(B(0, 32 bits)))(index(2 downto 0))
+          have := 4
+          index := index + 1
+          state := At.SAY
+        }
+        is(From.REGISTERS) { state := At.REGISTER }
+        is(From.STACK) { state := At.STACK }
+        default { state := At.MEMORY }
       }
     }
 
-    // ================================================================
-    // Stack Read States
-    // ================================================================
-    is(CmdState.STACK_READ_WORD) {
-      // Drive async read address for target core
-      io.debugRamAddr(targetCore.resized) := (stackOffset + stackIdx).resized
-      // Combinational read — data available same cycle
-      cmdState := CmdState.STACK_READ_NEXT
-    }
-
-    is(CmdState.STACK_READ_NEXT) {
-      // Capture read data (still driving address)
-      io.debugRamAddr(targetCore.resized) := (stackOffset + stackIdx).resized
-      val word = io.coreSignals(targetCore.resized).debugRamData
-      val byteOff = (stackIdx << 2).resize(16 bits)
-      rspPayload(byteOff.resized) := word(31 downto 24)
-      rspPayload((byteOff + 1).resized) := word(23 downto 16)
-      rspPayload((byteOff + 2).resized) := word(15 downto 8)
-      rspPayload((byteOff + 3).resized) := word(7 downto 0)
-      stackIdx := stackIdx + 1
-
-      when(stackIdx + 1 >= stackCount || (stackIdx + 1) >= 16) {
-        // Done (cap at 16 words = 64 bytes to fit response payload)
-        rspType := DebugMsgType.STACK_DATA
-        rspCore := targetCore
-        rspPayloadLen := ((stackIdx + 1) << 2).resized
-        rspValid := True
-        cmdState := CmdState.WAIT_RSP_DONE
-      }.otherwise {
-        cmdState := CmdState.STACK_READ_WORD
+    is(At.REGISTER) {
+      io.answer.valid := True
+      pause := pause - 1
+      when(pause === 0) {
+        word := of(_.shown)
+        have := 4
+        index := index + 1
+        state := At.SAY
       }
     }
 
-    // ================================================================
-    // Memory Read States (BMB)
-    // ================================================================
-    if (config.hasMemAccess) {
-      is(CmdState.MEM_READ_CMD) {
-        val bmb = io.bmb.get
-        bmb.cmd.valid := True
-        bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-        bmb.cmd.fragment.address := (memAddr << 2).resized
-        when(bmb.cmd.fire) {
-          cmdState := CmdState.MEM_READ_WAIT
-        }
+    is(At.STACK) {
+      io.answer.valid := True
+      tell(_.read := True)
+      when(of(_.done)) {
+        word := of(_.word)
+        have := 4
+        place := place + 1
+        state := At.SAY
       }
+    }
 
-      is(CmdState.MEM_READ_WAIT) {
-        val bmb = io.bmb.get
-        when(bmb.rsp.fire) {
-          val word = bmb.rsp.fragment.data
-          val byteOff = (memIdx << 2).resize(16 bits)
-          rspPayload(byteOff.resized) := word(31 downto 24)
-          rspPayload((byteOff + 1).resized) := word(23 downto 16)
-          rspPayload((byteOff + 2).resized) := word(15 downto 8)
-          rspPayload((byteOff + 3).resized) := word(7 downto 0)
-          memIdx := memIdx + 1
-          memAddr := memAddr + 1
-          cmdState := CmdState.MEM_READ_NEXT
-        }
+    is(At.MEMORY) {
+      io.answer.valid := True
+      io.bmb.cmd.valid := True
+      when(io.bmb.cmd.ready) { state := At.MEMORY_ANSWER }
+    }
+
+    is(At.MEMORY_ANSWER) {
+      io.answer.valid := True
+      when(io.bmb.rsp.valid) {
+        word := io.bmb.rsp.fragment.data
+        have := 4
+        place := place + 1
+        state := At.SAY
       }
+    }
 
-      is(CmdState.MEM_READ_NEXT) {
-        when(memIdx >= memCount || memIdx >= 16) {
-          // Done (cap at 16 words = 64 bytes to fit response payload)
-          rspType := DebugMsgType.MEMORY_DATA
-          rspCore := targetCore
-          rspPayloadLen := (memIdx << 2).resized
-          rspValid := True
-          cmdState := CmdState.WAIT_RSP_DONE
-        }.otherwise {
-          cmdState := CmdState.MEM_READ_CMD
-        }
-      }
+    is(At.PUSH) {
+      tell(_.write := True)
+      pause := 7
+      when(of(_.done)) { state := At.SETTLE }
+    }
 
-      // ================================================================
-      // Memory Write States (BMB)
-      // ================================================================
+    is(At.SETTLE) {
+      // It lands a cycle later, or goes out to memory if it is in none of the banks.
+      when(pause =/= 0) { pause := pause - 1 }.elsewhen(of(_.rest)) { yes() }
+    }
 
-      is(CmdState.MEM_WRITE_CMD) {
-        val bmb = io.bmb.get
-        bmb.cmd.valid := True
-        bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.WRITE
-        bmb.cmd.fragment.address := (memAddr << 2).resized
-        if (bmbParameter.get.access.canWrite) {
-          bmb.cmd.fragment.data := blockAccumWord
-        }
-        when(bmb.cmd.fire) {
-          cmdState := CmdState.MEM_WRITE_WAIT
-        }
-      }
+    is(At.STORE) {
+      io.bmb.cmd.valid := True
+      io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.WRITE
+      when(io.bmb.cmd.ready) { state := At.STORE_ANSWER }
+    }
 
-      is(CmdState.MEM_WRITE_WAIT) {
-        val bmb = io.bmb.get
-        when(bmb.rsp.fire) {
-          sendAck(targetCore)
-        }
-      }
-
-      // ================================================================
-      // Block Write States (streaming)
-      // ================================================================
-
-      is(CmdState.MEM_BLOCK_WRITE_ACCUM) {
-        // Accumulate 4 bytes from stream into one 32-bit word
-        io.streamReady := True
-        when(io.streamValid) {
-          switch(blockAccumBytes) {
-            is(0) { blockAccumWord(31 downto 24) := io.streamByte }
-            is(1) { blockAccumWord(23 downto 16) := io.streamByte }
-            is(2) { blockAccumWord(15 downto 8)  := io.streamByte }
-            is(3) { blockAccumWord(7 downto 0)   := io.streamByte }
-          }
-          blockAccumBytes := blockAccumBytes + 1
-          when(blockAccumBytes === 3) {
-            // Full word accumulated — issue BMB write
-            cmdState := CmdState.MEM_BLOCK_WRITE_CMD
-          }
-        }
-      }
-
-      is(CmdState.MEM_BLOCK_WRITE_CMD) {
-        val bmb = io.bmb.get
-        bmb.cmd.valid := True
-        bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.WRITE
-        bmb.cmd.fragment.address := (memAddr << 2).resized
-        if (bmbParameter.get.access.canWrite) {
-          bmb.cmd.fragment.data := blockAccumWord
-        }
-        when(bmb.cmd.fire) {
-          cmdState := CmdState.MEM_BLOCK_WRITE_WAIT
-        }
-      }
-
-      is(CmdState.MEM_BLOCK_WRITE_WAIT) {
-        val bmb = io.bmb.get
-        when(bmb.rsp.fire) {
-          memAddr := memAddr + 1
-          memIdx := memIdx + 1
-          blockAccumBytes := 0
-          when(memIdx + 1 >= memCount) {
-            sendAck(targetCore)
-          }.otherwise {
-            cmdState := CmdState.MEM_BLOCK_WRITE_ACCUM
-          }
-        }
+    is(At.STORE_ANSWER) {
+      when(io.bmb.rsp.valid) {
+        io.cores.foreach(_.forget := True)
+        yes()
       }
     }
   }

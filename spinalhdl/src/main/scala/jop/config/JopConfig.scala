@@ -444,6 +444,23 @@ object StackCacheOverride {
   }
 }
 
+/** `debug`, or `debug=<breakpoints>`: what a Java debugger needs, `jop debug` on a board
+  * (status item 224, step 5.6; jop.debug). It shares the line of the console, so a
+  * system has to have one. */
+object DebugOverride {
+  def apply(c: JopConfig, spec: String): JopConfig = {
+    val breakpoints = if (spec.isEmpty) jop.debug.DebugConfig().breakpoints else spec.toIntOption.getOrElse(0)
+    require(breakpoints >= 1 && breakpoints <= 8, s"debug=$spec: breakpoints are 1 to 8")
+    for (s <- c.resolvedSystems) {
+      val uarts = s.effectiveDevices.values.count(_.deviceType == DeviceType.Uart)
+      require(uarts == 1, s"debug: the debugger shares the console's UART, and system '${s.name}' of " +
+        s"${c.designName} has " + (if (uarts == 0) "none" else s"$uarts UARTs"))
+    }
+    c.copy(systems = c.systems.map(sys => PresetSwitches.onCores(sys)(_.copy(
+      debug = Some(jop.debug.DebugConfig(breakpoints = breakpoints))))))
+  }
+}
+
 object MCacheOverride {
   def apply(c: JopConfig, spec: String): JopConfig = {
     val parts = spec.split("/")

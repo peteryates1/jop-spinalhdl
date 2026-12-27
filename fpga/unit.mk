@@ -26,6 +26,14 @@
 ifndef JOP_UNIT_MK
 JOP_UNIT_MK := 1
 
+# A MAKE THAT CALLS ITSELF FOR EVER takes the machine with it. On 2026-12-27 a
+# folder's name with a space in it became two targets, each of which made the
+# other: 6,239 makes deep, and the kernel killed the whole login session for
+# memory. No flow here is ten deep.
+ifneq ($(filter-out 0 1 2 3 4 5 6 7 8 9,$(MAKELEVEL)),)
+  $(error make has called itself $(MAKELEVEL) times for CFG="$(CFG)": some rule makes what it needs itself)
+endif
+
 JOP_SETUP_DIR = $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)
 JOP_COMPONENTS ?= $(PROJECT_ROOT)/components
 UNIT_DESC     = $(CFG_DIR)/unit$(if $(INSTANCE),.$(INSTANCE)).desc

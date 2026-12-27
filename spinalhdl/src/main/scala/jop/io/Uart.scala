@@ -8,6 +8,7 @@ package jop.io
 import spinal.core._
 import spinal.lib._
 import spinal.lib.com.uart._
+import jop.debug.DebugLink
 
 /**
  * UART I/O device — matches VHDL sc_uart.vhd
@@ -23,8 +24,10 @@ import spinal.lib.com.uart._
  *
  * @param baudRate UART baud rate in Hz
  * @param clkFreq Clock frequency (avoids dependency on ClockDomain frequency)
+ * @param debug   Its line can be the debugger's (jop.debug.DebugLink)
  */
-case class Uart(baudRate: Int = 1000000, clkFreq: HertzNumber = HertzNumber(100000000)) extends Component with HasBusIo {
+case class Uart(baudRate: Int = 1000000, clkFreq: HertzNumber = HertzNumber(100000000), debug: Boolean = false)
+    extends Component with HasBusIo {
   val bus = new Bundle {
     val addr   = in UInt(1 bits)
     val rd     = in Bool()
@@ -39,6 +42,7 @@ case class Uart(baudRate: Int = 1000000, clkFreq: HertzNumber = HertzNumber(1000
     val txd = out Bool()
     val rxd = in  Bool()
   }
+  val link = debug generate master(DebugLink())
 
   // UART controller with 5x oversampling.
   //
@@ -50,14 +54,16 @@ case class Uart(baudRate: Int = 1000000, clkFreq: HertzNumber = HertzNumber(1000
   // underneath, same 8N1 frame.
   val uartCtrl = JopUartCtrl(baudRate, clkFreq, UartCtrlGenerics(
     preSamplingSize = 1, samplingSize = 3, postSamplingSize = 1
-  ))
+  ), dropInBreak = !debug)
   uartCtrl.io.writeBreak := False
 
   // TX FIFO
   val txFifo = StreamFifo(Bits(8 bits), 16)
-  uartCtrl.io.write.valid := txFifo.io.pop.valid
-  uartCtrl.io.write.payload := txFifo.io.pop.payload
-  txFifo.io.pop.ready := uartCtrl.io.write.ready
+  if (!debug) {
+    uartCtrl.io.write.valid := txFifo.io.pop.valid
+    uartCtrl.io.write.payload := txFifo.io.pop.payload
+    txFifo.io.pop.ready := uartCtrl.io.write.ready
+  }
 
   // RX FIFO: UartCtrl.read.valid is a ONE-CYCLE PULSE (RegNext(False)),
   // so we must buffer it. Matches VHDL sc_uart which uses a FIFO for RX.
@@ -65,9 +71,37 @@ case class Uart(baudRate: Int = 1000000, clkFreq: HertzNumber = HertzNumber(1000
   // overflow during DDR3 write stalls where the microcode blocks on 'wait'
   // while the host continues streaming.
   val rxFifo = StreamFifo(Bits(8 bits), 512)
-  rxFifo.io.push.valid := uartCtrl.io.read.valid
+  if (!debug) rxFifo.io.push.valid := uartCtrl.io.read.valid
   rxFifo.io.push.payload := uartCtrl.io.read.payload
   uartCtrl.io.read.ready := rxFifo.io.push.ready
+
+  if (debug) {
+    val escape = UartEscape(uartCtrl, clkFreq)
+    val enter  = escape.asked('D')
+    val active = Reg(Bool()) init(False)
+    when(link.leave) { active := False }
+    when(enter) { active := True }
+    link.active := active
+    link.enter := enter
+
+    // What comes in: to the one or to the other.
+    rxFifo.io.push.valid := uartCtrl.io.read.valid && !active && !enter
+    link.transport.rxByte.valid := uartCtrl.io.read.valid && active
+    link.transport.rxByte.payload := uartCtrl.io.read.payload
+
+    // What goes out. The transmitter reads a byte while it sends it, so the line changes
+    // hands between two.
+    val theirs = Reg(Bool()) init(False)
+    val write  = uartCtrl.io.write
+    when(!write.valid || write.ready) { theirs := active }
+    write.valid := Mux(theirs, link.transport.txByte.valid, txFifo.io.pop.valid)
+    write.payload := Mux(theirs, link.transport.txByte.payload, txFifo.io.pop.payload)
+    link.transport.txByte.ready := theirs && write.ready
+    link.console.valid := theirs && txFifo.io.pop.valid
+    link.console.payload := txFifo.io.pop.payload
+    link.waiting := Mux(theirs, txFifo.io.occupancy, U(0))
+    txFifo.io.pop.ready := Mux(theirs, link.console.ready, write.ready)
+  }
 
   // UART pins
   io.txd := uartCtrl.io.txd

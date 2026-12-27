@@ -42,7 +42,7 @@ public final class Jop {
 	private static final String USAGE = String.join("\n",
 		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]... [--debug]",
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
-		"       jop debug <image.jop | Main.java> [--listen <port>]",
+		"       jop debug <image.jop | Main.java> [--port <serial port>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
 		"       jop info",
@@ -53,8 +53,9 @@ public final class Jop {
 		"         image what a debugger needs",
 		"  sim    runs an image in the simulator; given a source file, builds it first.",
 		"         --max stops it after that many instructions",
-		"  debug  runs a program in the simulator and lets a Java debugger attach to it, jdb or",
-		"         an IDE, on this computer's port 8000 or the one named; it waits for one first",
+		"  debug  runs a program in the simulator, or on the board whose console is on this",
+		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
+		"         computer's port 8000 or the one named; it waits for one first",
 		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
@@ -113,8 +114,9 @@ public final class Jop {
 		}
 		case "debug": {
 			int port = number("--listen", option(args, "--listen").orElse("8000"));
+			String board = option(args, "--port").orElse(null);
 			debug = true;
-			return withImage(args, image -> debug(image, port));
+			return withImage(args, image -> board == null ? debug(image, port) : debugOnBoard(image, board, port));
 		}
 		case "load":
 			return load(args);
@@ -301,9 +303,12 @@ public final class Jop {
 			List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true", "-Djopsim.debug=" + door.getLocalPort()));
 			command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 			command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString()));
+			// For the repository's own tests: the hardware's description, simulated, in its place.
+			String other = System.getenv("JOP_SIMULATOR");
+			if (other != null) command = List.of(other, image.toAbsolutePath().toString(), Integer.toString(door.getLocalPort()));
 			Process simulator = new ProcessBuilder(command).inheritIO().start();
 			Runtime.getRuntime().addShutdownHook(new Thread(simulator::destroy));
-			door.setSoTimeout(20_000);
+			door.setSoTimeout(other == null ? 20_000 : 300_000);
 			try (Socket jop = door.accept(); ServerSocket server = Debugger.listen(port)) {
 				jop.setTcpNoDelay(true);
 				debugger.serve(new Target(jop.getInputStream(), jop.getOutputStream(), debugger), server);
@@ -311,6 +316,48 @@ public final class Jop {
 				throw new Refused("the simulator does not start");
 			} finally {
 				if (!simulator.waitFor(1, TimeUnit.SECONDS)) simulator.destroy();
+			}
+			return 0;
+		}
+	}
+
+	/**
+	 * The same on a board. The debugger shares the console's line, and the boot loader takes
+	 * a program over that line as well: so the cores are asked to halt, which they do at
+	 * their first bytecode; then the line is the boot loader's until it has the program.
+	 */
+	private int debugOnBoard(Path file, String port, int listen) throws Exception {
+		if (!Pattern.compile("(?m)^debug-breakpoints = ").matcher(Files.readString(home.resolve("platform.toml"))).find()) {
+			throw new Refused("this platform's design has no part for a debugger. Whoever makes it adds debug to the preset, "
+				+ "as in JOP_PRESET=\"" + fact("preset") + " debug\"; without, jop debug works in the simulator, with no --port");
+		}
+		Debugger debugger = new Debugger(new Symbols(file));
+		int[] image = Board.image(file);
+		int baud = Integer.parseInt(fact("console-baud"));
+		try (Board board = new Board(port, baud)) {
+			board.reset();
+			try (Board.Line line = board.debugger()) {
+				new Target(line, line.out, new Target.Listener() {
+					@Override
+					public void halted(int core, int why) {
+						// All of them, and not yet at anything.
+					}
+
+					@Override
+					public void gone() {
+						// The line is closed; so it should be.
+					}
+				}).leave();
+			} catch (Target.Refusal e) {
+				throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + port + " its console?");
+			}
+			board.load(image);
+			try (Board.Line line = board.debugger()) {
+				Target target = new Target(line, line.out, debugger);
+				target.awaitStart();
+				try (ServerSocket server = Debugger.listen(listen)) {
+					debugger.serve(target, server);
+				}
 			}
 			return 0;
 		}

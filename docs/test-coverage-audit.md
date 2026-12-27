@@ -395,9 +395,9 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | 6 | BmbSdramCtrl32 burst read corruption (isBurst flag) | Partial - SDRAM sims | HIGH - Affects all SDRAM reads |
 | 7 | SdramCtrl CKE gating (SdramCtrlNoCke) | Partial - SDRAM sims under load | HIGH - Multi-core backpressure |
 | 8 | CmpSync GC halt deadlock (lock owner exempt) | Partial - JopSmpBramSim (GC) | CRITICAL - Deadlock in SMP GC |
-| 9 | DebugProtocol GOT_CORE payload length | T - JopDebugProtocolSim | MEDIUM - Debug protocol broken |
-| 10 | DebugController packWord resize | T - JopDebugProtocolSim | MEDIUM - Debug protocol broken |
-| 11 | JopCore debugHalted wiring | T - JopDebugProtocolSim | LOW - Debug only |
+| 9 | DebugProtocol GOT_CORE payload length | T - jop.debug.DebugProtocolTest | MEDIUM - Debug protocol broken |
+| 10 | DebugController packWord resize | T - jop.debug.DebugProtocolTest | MEDIUM - Debug protocol broken |
+| 11 | JopCore debugHalted wiring | T - jop.debug.DebugProtocolTest | LOW - Debug only |
 | 12 | readArrayCache/readObjectCache persistence | No dedicated test | HIGH - Stale cache data on I/O reads |
 | 13 | Array cache SMP coherency (snoop bus) | Partial - SMP sims with A$ | HIGH - Stale array data in SMP |
 | 14 | A$ fill interleaving corruption (burst read) | Partial - SDRAM SMP sims | CRITICAL - Data corruption in 4-core SDRAM |
@@ -483,8 +483,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 
 | Harness | Memory | App | Cycles | What it Tests |
 |---|---|---|---|---|
-| JopDebugProtocolSim | BRAM | Smallest | 250k | Debug protocol commands (39 checks) |
-| JopDebugSim | BRAM | Smallest | - | TCP debug server (port 4567, Eclipse) |
+| JopDebugSim | BRAM | any | - | The RTL in JopSim's place for `jop debug` (`check-debug-rtl.sh`) |
 | JopInterruptSim | BRAM (2MB) | InterruptTest | 4M | Timer interrupt chain |
 | JopGcTraceCaptureSim | BRAM + cache | Small (GC) | - | BMB trace capture to gc_bmb_trace.hex |
 | JopStackCacheWaveSim | BRAM (512KB) | JvmTests | - | Stack cache with waveform (.vcd) |

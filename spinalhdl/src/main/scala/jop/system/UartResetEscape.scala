@@ -8,7 +8,7 @@ package jop.system
 import spinal.core._
 import spinal.lib._
 import spinal.lib.com.uart._
-import jop.io.JopUartCtrl
+import jop.io.{JopUartCtrl, UartEscape}
 
 /**
  * Out-of-band reset trigger on the UART receive line.
@@ -87,38 +87,6 @@ case class UartResetEscape(baudRate: Int,
   ctrl.io.rxd := io.rxd
   ctrl.io.read.ready := True
 
-  // Finite, so a stray break cannot leave the trigger armed indefinitely
-  // waiting for an unrelated 'R' from a later application. See the note above
-  // on why this is milliseconds and not bit-times.
-  val windowCycles = (clkFreq.toBigDecimal * BigDecimal(windowMs) / 1000).toBigInt
-  val timeout = Reg(UInt(log2Up(windowCycles + 1) bits)) init(0)
-
-  val armed = Reg(Bool()) init(False)
-  val sawBreak = Reg(Bool()) init(False)
-  val fire = False
-  io.resetRequest := fire
-
-  // UartCtrlRx gates start-bit detection on !break, so no frames are decoded
-  // while the line is held low; `read.valid` below is always a real byte.
-  when(ctrl.io.readBreak) {
-    sawBreak := True
-    armed := False
-  } elsewhen(sawBreak) {
-    // Break released and the line is idle again -- now accept one byte.
-    sawBreak := False
-    armed := True
-    timeout := windowCycles
-  }
-
-  when(armed) {
-    when(timeout === 0) {
-      armed := False
-    } otherwise {
-      timeout := timeout - 1
-    }
-    when(ctrl.io.read.valid) {
-      armed := False
-      when(ctrl.io.read.payload === magic) { fire := True }
-    }
-  }
+  val escape = UartEscape(ctrl, clkFreq, windowMs)
+  io.resetRequest := escape.asked(magic)
 }

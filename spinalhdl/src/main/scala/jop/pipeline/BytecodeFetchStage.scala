@@ -17,7 +17,8 @@ import spinal.core.sim._
 case class BytecodeFetchConfig(
   jpcWidth:  Int              = 11,
   pcWidth:   Int              = 11,
-  jumpTable: JumpTableInitData = JumpTableInitData.simulation
+  jumpTable: JumpTableInitData = JumpTableInitData.simulation,
+  debug:     Boolean          = false
 ) {
   require(jpcWidth > 0, "JPC width must be positive")
   require(pcWidth > 0, "PC width must be positive")
@@ -89,6 +90,15 @@ case class BytecodeFetchStage(
       * A LEVEL, not a pulse: every dispatch while it is high goes to
       * `sys_gcstop`, which waits until the halt is released (item 165). */
     val gcStop = in Bool()
+    /** The debugger's stop (jop.debug.DebugStop), which goes the same way. It is for
+      * the fetch in its own cycle, since it depends on which bytecode that is of. */
+    val dbgStop  = config.debug generate in(Bool())
+    /** The core was just let go: the bytecode it was halted at comes before any
+      * interrupt, or it would be halted there again when the handler returns. */
+    val dbgFirst = config.debug generate in(Bool())
+    /** A fetch that was stopped, and one that takes the bytecode at jpc. */
+    val dbgStopped  = config.debug generate out(Bool())
+    val dbgBytecode = config.debug generate out(Bool())
 
     // Outputs
     val jpaddr   = out UInt(config.pcWidth bits)      // Microcode address from jump table
@@ -418,14 +428,19 @@ case class BytecodeFetchStage(
   // A stack-cache rotation freezes for thousands of cycles, and does so on a
   // fetch whenever one-cycle bytecodes push across a bank's end.
   val fetches = io.jfetch && !io.stall
+  val stops = if (config.debug) io.gcStop || io.dbgStop else io.gcStop
   doAckExc := excPendImmediate && fetches
-  doAckGcStop := io.gcStop && !excPendImmediate && fetches
+  doAckGcStop := stops && !excPendImmediate && fetches
   // ...and only while Sys still reports a source pending (status item 188):
   // the latch below can outlive the request it caught -- IO_INTCLEARALL or a
   // mask write in between -- and acting on it then dispatched sys_int with
   // nothing pending, so intNr read 0 and the scheduler ran uninvited.
-  val intReq = intPend && io.irqPending
-  doAckIrq := intReq && io.ena && !excPendImmediate && !io.gcStop && fetches
+  val intReq = if (config.debug) intPend && io.irqPending && !io.dbgFirst else intPend && io.irqPending
+  doAckIrq := intReq && io.ena && !excPendImmediate && !stops && fetches
+  if (config.debug) {
+    io.dbgStopped := doAckGcStop
+    io.dbgBytecode := fetches && !doAckExc && !doAckGcStop && !doAckIrq
+  }
 
   // Update pending latches
   when(doAckExc) {
@@ -457,7 +472,7 @@ case class BytecodeFetchStage(
   // This means the interrupt handler address is only output when interrupts are enabled
   jumpTable.io.intPend := intReq && io.ena
   jumpTable.io.excPend := excPendImmediate
-  jumpTable.io.gcStopPend := io.gcStop
+  jumpTable.io.gcStopPend := stops
   io.jpaddr := jumpTable.io.jpaddr
 }
 

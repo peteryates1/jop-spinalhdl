@@ -63,7 +63,9 @@ final class Debugger implements Target.Listener {
 		boolean byLine;
 		int depth, vp, line;
 		Symbols.Method method;
-		List<Integer> entries = List.of();								// breakpoints on where it can come back into the program
+		/** Where in memory, in words, the methods are that it can stop in. Others can lie
+		 *  between them; it comes to a halt there too, and goes on. */
+		int from = Integer.MAX_VALUE, to;
 
 		void from(Frame f) {
 			vp = f.vp;
@@ -224,7 +226,12 @@ final class Debugger implements Target.Listener {
 	}
 
 	private void want(int address) throws IOException {
-		if (wanted.merge(address, 1, Integer::sum) == 1) slots.put(address, jop.setBreakpoint(address));
+		if (wanted.containsKey(address)) {
+			wanted.merge(address, 1, Integer::sum);
+			return;
+		}
+		slots.put(address, jop.setBreakpoint(address));
+		wanted.put(address, 1);
 	}
 
 	private void unwant(int address) throws IOException {
@@ -308,7 +315,6 @@ final class Debugger implements Target.Listener {
 
 	private void end(Core c) throws IOException {
 		if (c.step == null) return;
-		for (int a : c.step.entries) unwant(a);
 		c.step = null;
 	}
 
@@ -337,11 +343,13 @@ final class Debugger implements Target.Listener {
 		Step s = c.step;
 		Symbols.Method m = symbols.at(c.state.address());
 		int vp = c.state.vp();
-		for (int a : s.entries) unwant(a);
-		s.entries = List.of();
 		if (vp > s.vp) {
-			if (s.depth == INTO && m != null && !m.owner.hidden()) enter(s);
-			run(c, s.vp);
+			// The library's, say: that can call the program's own, and there it stops.
+			if (s.depth == INTO && s.to > 0 && m != null && !m.owner.hidden()) {
+				c.state = null;
+				c.frames = null;
+				jop.runToFrameOrInto(c.number, s.vp, s.from, s.to);
+			} else run(c, s.vp);
 		} else if (s.depth == OUT || vp < s.vp) {
 			// Out of this frame: to the one that called it.
 			int up = m == null ? -1 : jop.stack(c.number, c.state, vp + m.args + m.locals + 2, 1)[0];
@@ -357,16 +365,6 @@ final class Debugger implements Target.Listener {
 		c.state = null;
 		c.frames = null;
 		jop.runToFrame(c.number, vp);
-	}
-
-	/** A step into code it does not stop in, the library's say: that can call the
-	 *  program's own, and there it stops. */
-	private void enter(Step s) throws IOException {
-		List<Integer> all = new ArrayList<>();
-		for (Symbols.Method m : symbols.methods) if (m.bytes > 0 && stoppable(s.wish, m)) all.add(m.address());
-		if (all.size() > 64) return;
-		for (int a : all) want(a);
-		s.entries = all;
 	}
 
 	// ---- exceptions ----
@@ -1064,6 +1062,11 @@ final class Debugger implements Target.Listener {
 			Core c = heldCore(stepping);
 			List<Frame> f = frames(c);
 			step.wish = w;
+			for (Symbols.Method m : symbols.methods) {
+				if (m.bytes == 0 || !stoppable(w, m)) continue;
+				step.from = Math.min(step.from, m.code);
+				step.to = Math.max(step.to, m.code + 1);
+			}
 			if (f.isEmpty()) {
 				step.vp = c.state.vp();
 			} else {

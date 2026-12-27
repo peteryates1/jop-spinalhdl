@@ -8,395 +8,201 @@ package jop.debug
 import spinal.core._
 import spinal.lib._
 
-/**
- * Debug protocol message types (host -> target requests).
- */
+/** The messages, docs/architecture/serial-remote-debug.md; the simulator's end of them is
+  * com.jopdesign.tools.DebugPort. */
 object DebugMsgType {
-  // Requests (host -> target)
-  def HALT            = 0x01
-  def RESUME          = 0x02
-  def STEP_MICRO      = 0x03
-  def STEP_BYTECODE   = 0x04
-  def RESET           = 0x05
-  def QUERY_STATUS    = 0x06
-  def READ_REGISTERS  = 0x10
-  def READ_STACK      = 0x11
-  def READ_MEMORY     = 0x12
-  def WRITE_REGISTER  = 0x13
-  def WRITE_MEMORY    = 0x14
-  def WRITE_MEMORY_BLOCK = 0x15
-  def SET_BREAKPOINT  = 0x20
+  def SYNC             = 0xA5
+
+  def HALT             = 0x01
+  def RESUME           = 0x02
+  def STEP_MICRO       = 0x03
+  def STEP_BYTECODE    = 0x04
+  def QUERY_STATUS     = 0x06
+  def RUN_TO_FRAME     = 0x07
+  def READ_REGISTERS   = 0x10
+  def READ_STACK       = 0x11
+  def READ_MEMORY      = 0x12
+  def WRITE_MEMORY     = 0x14
+  def WRITE_STACK      = 0x16
+  def SET_BREAKPOINT   = 0x20
   def CLEAR_BREAKPOINT = 0x21
-  def QUERY_BREAKPOINTS = 0x22
-  def PING            = 0xF0
-  def QUERY_INFO      = 0xF1
+  def PING             = 0xF0
+  def QUERY_INFO       = 0xF1
+  def LEAVE            = 0xF2
 
-  // Responses (target -> host)
-  def ACK             = 0x80
-  def NAK             = 0x81
-  def REGISTERS       = 0x82
-  def STACK_DATA      = 0x83
-  def MEMORY_DATA     = 0x84
-  def STATUS          = 0x85
-  def BREAKPOINT_LIST = 0x86
-  def TARGET_INFO     = 0x87
-  def PONG            = 0x88
+  def ACK              = 0x80
+  def NAK              = 0x81
+  def REGISTERS        = 0x82
+  def STACK_DATA       = 0x83
+  def MEMORY_DATA      = 0x84
+  def STATUS           = 0x85
+  def TARGET_INFO      = 0x87
+  def PONG             = 0x88
 
-  // Async notifications
-  def HALTED          = 0xC0
+  /** These two come by themselves. */
+  def HALTED           = 0xC0
+  def CONSOLE          = 0xC1
 
-  // Framing
-  def SYNC            = 0xA5
+  /** In place of a core: every one. */
+  def ALL              = 0xFF
 }
 
-/**
- * NAK error codes.
- */
 object DebugNakCode {
   def NOT_HALTED      = 0x01
   def NO_FREE_SLOTS   = 0x02
-  def INVALID_REG     = 0x03
   def INVALID_ADDR    = 0x04
   def INVALID_SLOT    = 0x05
   def UNKNOWN         = 0xFF
 }
 
-/**
- * Halt reason codes (used in STATUS and HALTED responses).
- */
 object DebugHaltReason {
   def MANUAL          = 0x00
   def BREAKPOINT      = 0x01
   def STEP            = 0x02
   def RESET           = 0x03
-  def FAULT           = 0x04
+}
+
+case class DebugCommand() extends Bundle {
+  val kind = Bits(8 bits)
+  val core = UInt(8 bits)
+  val size = UInt(4 bits)
+  /** In the order they came. */
+  val data = Vec(Bits(8 bits), 12)
+}
+
+case class DebugAnswer() extends Bundle {
+  val kind = Bits(8 bits)
+  val core = UInt(8 bits)
+  val size = UInt(7 bits)
 }
 
 /**
- * Parsed command from host.
- */
-case class DebugCommand(maxPayloadBytes: Int = 1032) extends Bundle {
-  val valid    = Bool()
-  val msgType  = Bits(8 bits)
-  val coreId   = UInt(8 bits)
-  val payloadLen = UInt(16 bits)
-  val payload  = Vec(Bits(8 bits), maxPayloadBytes.min(8))  // First 8 bytes of payload
-}
-
-/**
- * Debug Protocol Layer
+ * Bytes to commands, and answers to bytes. A frame is A5, the kind, the size in two
+ * bytes, the core, the data, and a CRC-8/MAXIM of all but the A5.
  *
- * Parses incoming byte stream into commands and builds framed response messages.
- *
- * RX (host -> target): Detects SYNC, parses TYPE+LEN+CORE, buffers payload (up to 8 bytes
- * for header fields; streaming for WRITE_MEMORY_BLOCK), validates CRC, outputs parsed command.
- *
- * TX (target -> host): Accepts response fields, builds framed message with CRC, streams bytes.
- *
- * Streaming payload: For WRITE_MEMORY_BLOCK, payload bytes beyond the 8-byte header
- * are streamed directly to DebugController via streamByte/streamValid, 1 byte per clock.
+ * One that is damaged is dropped, and one that is longer than any command at once: the
+ * bytes it speaks of would be the next commands.
  */
 case class DebugProtocol() extends Component {
   val io = new Bundle {
-    // Byte transport
     val transport = slave(DebugTransport())
-
-    // Parsed command output
-    val cmdValid   = out Bool()
-    val cmdType    = out Bits(8 bits)
-    val cmdCore    = out UInt(8 bits)
-    val cmdPayload = out Vec(Bits(8 bits), 8)  // First 8 bytes
-    val cmdPayloadLen = out UInt(16 bits)
-    val cmdReady   = in Bool()  // Controller consumed the command
-
-    // Streaming payload (for WRITE_MEMORY_BLOCK)
-    val streamByte  = out Bits(8 bits)
-    val streamValid = out Bool()
-    val streamReady = in Bool()
-
-    // Response output: controller fills these, protocol builds and sends the frame
-    val rspValid    = in Bool()
-    val rspType     = in Bits(8 bits)
-    val rspCore     = in UInt(8 bits)
-    val rspPayload  = in Vec(Bits(8 bits), 64)  // Up to 64 bytes payload
-    val rspPayloadLen = in UInt(16 bits)
-    val rspReady    = out Bool()  // Frame fully sent
-
-    // Busy: protocol layer is sending a response (don't issue new one)
-    val txBusy      = out Bool()
+    /** The line is the debugger's. Without, what the program prints is not put in frames,
+      * and an answer waits at its first byte. */
+    val active    = in Bool()
+    /** The debugger has just come: a command that was cut short is not waited for. */
+    val enter     = in Bool()
+    val command   = master(Stream(DebugCommand()))
+    /** Taken when its frame has gone. */
+    val answer    = slave(Stream(DebugAnswer()))
+    val data      = slave(Stream(Bits(8 bits)))
+    /** What the program prints, sent as frames of its own between the answers; and how
+      * many bytes of it there are. */
+    val console   = slave(Stream(Bits(8 bits)))
+    val waiting   = in UInt(5 bits)
+    /** Between two frames. */
+    val idle      = out Bool()
   }
 
-  // ==========================================================================
-  // RX State Machine: Parse incoming bytes
-  // ==========================================================================
+  // ---- receiving ----
 
-  object RxState extends SpinalEnum {
-    val WAIT_SYNC, GOT_TYPE, GOT_LEN_HI, GOT_LEN_LO, GOT_CORE,
-        PAYLOAD, PAYLOAD_STREAM, CHECK_CRC = newElement()
-  }
+  object Rx extends SpinalEnum { val SYNC, KIND, SIZE_HIGH, SIZE, CORE, DATA, CRC = newElement() }
+  val rx      = Reg(Rx()) init(Rx.SYNC)
+  val command = Reg(DebugCommand())
+  val got     = Reg(UInt(4 bits)) init(0)
+  val whole   = Reg(Bool()) init(False)
+  val rxCrc   = Crc8Maxim()
 
-  val rxState = Reg(RxState()) init(RxState.WAIT_SYNC)
+  io.command.valid := whole
+  io.command.payload := command
+  when(io.command.ready) { whole := False }
 
-  val rxType = Reg(Bits(8 bits)) init(0)
-  val rxLenHi = Reg(Bits(8 bits)) init(0)
-  val rxLenLo = Reg(Bits(8 bits)) init(0)
-  val rxLen = (rxLenHi ## rxLenLo).asUInt
-  val rxCore = Reg(UInt(8 bits)) init(0)
-  val rxPayload = Vec(Reg(Bits(8 bits)) init(0), 8)
-  val rxPayloadIdx = Reg(UInt(16 bits)) init(0)
-  val rxCmdValid = Reg(Bool()) init(False)
-
-  // CRC over TYPE+LEN+CORE+PAYLOAD
-  val rxCrc = Crc8Maxim()
-  rxCrc.io.clear := False
-  rxCrc.io.enable := False
-  rxCrc.io.data := 0
-
-  // Stream payload
-  val streamByteReg = Reg(Bits(8 bits)) init(0)
-  val streamValidReg = Reg(Bool()) init(False)
-  io.streamByte := streamByteReg
-  io.streamValid := streamValidReg
-
-  // Command output
-  io.cmdValid := rxCmdValid
-  io.cmdType := rxType
-  io.cmdCore := rxCore
-  io.cmdPayloadLen := rxLen
-  for (i <- 0 until 8) {
-    io.cmdPayload(i) := rxPayload(i)
-  }
-
-  // RX: always ready to accept bytes (backpressure only during stream)
-  val rxReady = Bool()
-  io.transport.rxByte.ready := rxReady
-  rxReady := True  // Default, overridden in PAYLOAD_STREAM
-
-  // Clear command valid when controller consumes it
-  when(io.cmdReady && rxCmdValid) {
-    rxCmdValid := False
-  }
-
-  // Clear stream valid when controller consumes it
-  when(io.streamReady && streamValidReg) {
-    streamValidReg := False
-  }
-
-  when(io.transport.rxByte.fire) {
-    val byte = io.transport.rxByte.payload
-
-    switch(rxState) {
-      is(RxState.WAIT_SYNC) {
-        when(byte === DebugMsgType.SYNC) {
-          rxCrc.io.clear := True
-          rxPayloadIdx := 0
-          rxState := RxState.GOT_TYPE
-        }
+  val heard = io.transport.rxByte
+  heard.ready := True
+  rxCrc.io.clear := rx === Rx.SYNC
+  rxCrc.io.enable := heard.valid && rx =/= Rx.SYNC && rx =/= Rx.CRC
+  rxCrc.io.data := heard.payload
+  when(heard.valid) {
+    switch(rx) {
+      is(Rx.SYNC) { when(heard.payload === DebugMsgType.SYNC) { rx := Rx.KIND } }
+      is(Rx.KIND) { command.kind := heard.payload; rx := Rx.SIZE_HIGH }
+      is(Rx.SIZE_HIGH) { rx := Mux(heard.payload === 0, Rx.SIZE(), Rx.SYNC()) }
+      is(Rx.SIZE) {
+        command.size := heard.payload.asUInt.resized
+        rx := Mux(heard.payload.asUInt <= 12, Rx.CORE(), Rx.SYNC())
       }
-
-      is(RxState.GOT_TYPE) {
-        rxType := byte
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        rxState := RxState.GOT_LEN_HI
+      is(Rx.CORE) {
+        command.core := heard.payload.asUInt
+        got := 0
+        rx := Mux(command.size === 0, Rx.CRC(), Rx.DATA())
       }
-
-      is(RxState.GOT_LEN_HI) {
-        rxLenHi := byte
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        rxState := RxState.GOT_LEN_LO
+      is(Rx.DATA) {
+        command.data(got.resized) := heard.payload
+        got := got + 1
+        when(got + 1 === command.size) { rx := Rx.CRC }
       }
-
-      is(RxState.GOT_LEN_LO) {
-        rxLenLo := byte
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        rxState := RxState.GOT_CORE
-      }
-
-      is(RxState.GOT_CORE) {
-        rxCore := byte.asUInt
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        // rxLen reads from rxLenHi/rxLenLo registers (updated in prior states)
-        when(rxLen === 0) {
-          rxState := RxState.CHECK_CRC
-        }.otherwise {
-          // First 8 bytes always go to header buffer (PAYLOAD state).
-          // WRITE_MEMORY_BLOCK switches to streaming after byte 7 (in PAYLOAD).
-          rxState := RxState.PAYLOAD
-        }
-      }
-
-      is(RxState.PAYLOAD) {
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        when(rxPayloadIdx < 8) {
-          rxPayload(rxPayloadIdx.resized) := byte
-        }
-        rxPayloadIdx := rxPayloadIdx + 1
-
-        when(rxPayloadIdx + 1 >= rxLen) {
-          // All payload received
-          rxState := RxState.CHECK_CRC
-        }.elsewhen(rxType === DebugMsgType.WRITE_MEMORY_BLOCK && rxPayloadIdx >= 7) {
-          // Switch to streaming mode after 8-byte header
-          rxState := RxState.PAYLOAD_STREAM
-        }
-      }
-
-      is(RxState.PAYLOAD_STREAM) {
-        // Stream payload bytes to controller (with backpressure)
-        rxCrc.io.enable := True
-        rxCrc.io.data := byte
-        streamByteReg := byte
-        streamValidReg := True
-        rxPayloadIdx := rxPayloadIdx + 1
-
-        when(rxPayloadIdx + 1 >= rxLen) {
-          rxState := RxState.CHECK_CRC
-        }
-      }
-
-      is(RxState.CHECK_CRC) {
-        // byte is the CRC byte from host
-        when(rxCrc.io.crc === byte) {
-          // CRC valid - command ready
-          rxCmdValid := True
-        }
-        // Always clear stream valid (may be stale from PAYLOAD_STREAM)
-        streamValidReg := False
-        // Always return to waiting for next sync
-        rxState := RxState.WAIT_SYNC
+      is(Rx.CRC) {
+        when(heard.payload === rxCrc.io.crc) { whole := True }
+        rx := Rx.SYNC
       }
     }
   }
+  when(io.enter) { rx := Rx.SYNC }
 
-  // Backpressure during stream: only accept next byte when stream byte consumed
-  when(rxState === RxState.PAYLOAD_STREAM && streamValidReg && !io.streamReady) {
-    rxReady := False
-  }
+  // ---- sending ----
 
-  // ==========================================================================
-  // TX State Machine: Build and send response frames
-  // ==========================================================================
+  object Tx extends SpinalEnum { val IDLE, SYNC, KIND, SIZE_HIGH, SIZE, CORE, DATA, CRC = newElement() }
+  val tx      = Reg(Tx()) init(Tx.IDLE)
+  /** This frame is the program's. */
+  val prints  = Reg(Bool()) init(False)
+  val left    = Reg(UInt(7 bits)) init(0)
+  val txCrc   = Crc8Maxim()
 
-  object TxState extends SpinalEnum {
-    val IDLE, SEND_SYNC, SEND_TYPE, SEND_LEN_HI, SEND_LEN_LO,
-        SEND_CORE, SEND_PAYLOAD, SEND_CRC = newElement()
-  }
+  io.idle := tx === Tx.IDLE
+  io.answer.ready := False
+  io.data.ready := False
+  io.console.ready := False
 
-  val txState = Reg(TxState()) init(TxState.IDLE)
-  val txPayloadIdx = Reg(UInt(16 bits)) init(0)
+  val said = io.transport.txByte
+  val data = Mux(prints, io.console.payload, io.data.payload)
+  said.valid := tx =/= Tx.IDLE && (tx =/= Tx.DATA || Mux(prints, io.console.valid, io.data.valid))
+  said.payload := tx.mux(
+    Tx.KIND -> Mux(prints, B(DebugMsgType.CONSOLE, 8 bits), io.answer.kind),
+    Tx.SIZE_HIGH -> B(0, 8 bits),
+    Tx.SIZE -> left.asBits.resize(8),
+    Tx.CORE -> Mux(prints, B(0, 8 bits), io.answer.core.asBits),
+    Tx.DATA -> data,
+    Tx.CRC -> txCrc.io.crc,
+    default -> B(DebugMsgType.SYNC, 8 bits))
+  txCrc.io.clear := tx === Tx.SYNC
+  txCrc.io.enable := said.fire && tx =/= Tx.SYNC && tx =/= Tx.CRC
+  txCrc.io.data := said.payload
 
-  // Latch response parameters
-  val txType = Reg(Bits(8 bits)) init(0)
-  val txCore = Reg(UInt(8 bits)) init(0)
-  val txPayloadLen = Reg(UInt(16 bits)) init(0)
-  val txPayload = Vec(Reg(Bits(8 bits)) init(0), 64)
-
-  // TX CRC
-  val txCrc = Crc8Maxim()
-  txCrc.io.clear := False
-  txCrc.io.enable := False
-  txCrc.io.data := 0
-
-  io.transport.txByte.valid := False
-  io.transport.txByte.payload := 0
-  io.rspReady := False
-  io.txBusy := (txState =/= TxState.IDLE)
-
-  switch(txState) {
-    is(TxState.IDLE) {
-      when(io.rspValid) {
-        // Latch response parameters
-        txType := io.rspType
-        txCore := io.rspCore
-        txPayloadLen := io.rspPayloadLen
-        for (i <- 0 until 64) {
-          txPayload(i) := io.rspPayload(i)
-        }
-        txPayloadIdx := 0
-        txCrc.io.clear := True
-        txState := TxState.SEND_SYNC
-      }
+  when(tx === Tx.IDLE) {
+    when(io.answer.valid) {
+      prints := False
+      left := io.answer.size
+      tx := Tx.SYNC
+    }.elsewhen(io.active && io.waiting =/= 0) {
+      prints := True
+      left := Mux(io.waiting > 16, U(16, 5 bits), io.waiting).resized
+      tx := Tx.SYNC
     }
-
-    is(TxState.SEND_SYNC) {
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := DebugMsgType.SYNC
-      when(io.transport.txByte.fire) {
-        txState := TxState.SEND_TYPE
+  }.elsewhen(said.fire) {
+    switch(tx) {
+      is(Tx.SYNC) { tx := Tx.KIND }
+      is(Tx.KIND) { tx := Tx.SIZE_HIGH }
+      is(Tx.SIZE_HIGH) { tx := Tx.SIZE }
+      is(Tx.SIZE) { tx := Tx.CORE }
+      is(Tx.CORE) { tx := Mux(left === 0, Tx.CRC(), Tx.DATA()) }
+      is(Tx.DATA) {
+        io.console.ready := prints
+        io.data.ready := !prints
+        left := left - 1
+        when(left === 1) { tx := Tx.CRC }
       }
-    }
-
-    is(TxState.SEND_TYPE) {
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := txType
-      txCrc.io.enable := io.transport.txByte.fire
-      txCrc.io.data := txType
-      when(io.transport.txByte.fire) {
-        txState := TxState.SEND_LEN_HI
-      }
-    }
-
-    is(TxState.SEND_LEN_HI) {
-      val lenHi = txPayloadLen(15 downto 8).asBits
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := lenHi
-      txCrc.io.enable := io.transport.txByte.fire
-      txCrc.io.data := lenHi
-      when(io.transport.txByte.fire) {
-        txState := TxState.SEND_LEN_LO
-      }
-    }
-
-    is(TxState.SEND_LEN_LO) {
-      val lenLo = txPayloadLen(7 downto 0).asBits
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := lenLo
-      txCrc.io.enable := io.transport.txByte.fire
-      txCrc.io.data := lenLo
-      when(io.transport.txByte.fire) {
-        txState := TxState.SEND_CORE
-      }
-    }
-
-    is(TxState.SEND_CORE) {
-      val coreByte = txCore.asBits.resized
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := coreByte
-      txCrc.io.enable := io.transport.txByte.fire
-      txCrc.io.data := coreByte
-      when(io.transport.txByte.fire) {
-        when(txPayloadLen === 0) {
-          txState := TxState.SEND_CRC
-        }.otherwise {
-          txState := TxState.SEND_PAYLOAD
-        }
-      }
-    }
-
-    is(TxState.SEND_PAYLOAD) {
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := txPayload(txPayloadIdx.resized)
-      txCrc.io.enable := io.transport.txByte.fire
-      txCrc.io.data := txPayload(txPayloadIdx.resized)
-      when(io.transport.txByte.fire) {
-        txPayloadIdx := txPayloadIdx + 1
-        when(txPayloadIdx + 1 >= txPayloadLen) {
-          txState := TxState.SEND_CRC
-        }
-      }
-    }
-
-    is(TxState.SEND_CRC) {
-      io.transport.txByte.valid := True
-      io.transport.txByte.payload := txCrc.io.crc
-      when(io.transport.txByte.fire) {
-        io.rspReady := True
-        txState := TxState.IDLE
+      is(Tx.CRC) {
+        io.answer.ready := !prints
+        tx := Tx.IDLE
       }
     }
   }

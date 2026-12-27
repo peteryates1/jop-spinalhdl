@@ -448,7 +448,9 @@ case class JopCoreConfig(
     * written from (status item 122). Empty for a core built alone, which then
     * allocates over its own devices. */
   ioBases:      Map[String, Int] = Map.empty,
-  bytecodes:    Map[String, String] = Map.empty
+  bytecodes:    Map[String, String] = Map.empty,
+  /** What a debugger needs: `debug` (status item 224, step 5.6). */
+  debug:        Option[jop.debug.DebugConfig] = None
 ) {
   import Implementation._
 
@@ -461,6 +463,9 @@ case class JopCoreConfig(
 
   /** Get the resolved Implementation for a bytecode by name */
   def impl(name: String): Implementation = resolved(name)
+
+  /** Core 0's console is the debugger's line as well (jop.debug.DebugLink). */
+  def sharesConsole: Boolean = debug.exists(_.console) && cpuId == 0
 
   // --- Device map ---
   lazy val effectiveDevices: Map[String, DeviceInstance] = devices
@@ -631,6 +636,7 @@ case class JopCoreConfig(
 
   def stackConfig = StackConfig(dataWidth, jpcWidth, ramWidth,
     overflowMargin = stackOverflowMargin,
+    debug = debug.isDefined,
     useDspMul = useDspMul,
     useSyncRam = useSyncRam.getOrElse(true),
     memoryStyle = resolvedMemoryStyle,
@@ -653,5 +659,5 @@ case class JopCoreConfig(
       }
     )) else None
   )
-  def bcfetchConfig = BytecodeFetchConfig(jpcWidth, pcWidth, resolveJumpTable)
+  def bcfetchConfig = BytecodeFetchConfig(jpcWidth, pcWidth, resolveJumpTable, debug.isDefined)
 }

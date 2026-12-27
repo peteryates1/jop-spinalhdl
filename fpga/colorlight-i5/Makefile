@@ -31,6 +31,11 @@ else
   $(error STAGE must be 'bram' or 'sdram', got '$(STAGE)')
 endif
 
+# The preset's switches, as `make SWITCHES=debug` for a design that a debugger
+# finds its way into (docs/getting-started.md).
+SWITCHES   ?=
+PRESET     := $(strip $(PRESET) $(SWITCHES))
+
 ROOT       := ../..
 # Everything generated goes under build/<config>/, keyed by the PRESET rather
 # than by the stage: see jop.generate.BuildLayout. Stronger than the old
@@ -40,7 +45,17 @@ ROOT       := ../..
 # CFG_DIR must be assigned before GENDIR and BUILD are used in any rule: Make
 # expands a rule's prerequisites when it READS the rule, so a later assignment
 # would silently yield paths like "/rtl/JopSdramI5Top.v".
-CFG_DIR    := $(ROOT)/build/$(PRESET)
+# A preset alone is its folder's name; with switches ("colorlightI5Sdram debug") the
+# build says what that is.
+ifeq ($(words $(PRESET)),1)
+  CFG_NAME    := $(PRESET)
+else
+  CFG_NAME    := $(shell $(ROOT)/fpga/scripts/build_layout_dir $(PRESET))
+  ifeq ($(CFG_NAME),)
+    $(error no folder for "$(PRESET)" -- build_layout_dir named its log above)
+  endif
+endif
+CFG_DIR       := $(ROOT)/build/$(CFG_NAME)
 GENDIR     := $(CFG_DIR)/rtl
 BUILD      := $(CFG_DIR)/nextpnr
 
@@ -74,7 +89,6 @@ LOADER_BRD := colorlight-i5
 # download refuses rather than guessing.
 PROJECT_ROOT := $(ROOT)
 CFG        := $(PRESET)
-CFG_NAME   := $(PRESET)
 include ../unit.mk
 include ../ecp5.mk
 # The first rule make reads is its default goal, included files and all:
@@ -102,7 +116,7 @@ APP        := $(CFG_DIR)/java/apps/Smallest/HelloWorld.jop
 # java/'s own dependency graph. The sub-make is incremental, so the cost when
 # nothing changed is one sbt start, against a board build measured in minutes.
 $(APP): FORCE
-	cd $(ROOT)/java && $(MAKE) all JOP_PRESET=$(PRESET) BUILDTREE=1
+	cd $(ROOT)/java && $(MAKE) all JOP_PRESET="$(PRESET)" BUILDTREE=1
 
 .PHONY: all generate synth pnr bitstream program clean
 
@@ -115,8 +129,8 @@ all: bitstream
 # listed in their .qsf or synthesis fails on undefined entities.
 generate: $(APP)
 	cd $(ROOT) && sbt "runMain jop.system.JopTopVerilog $(PRESET) buildtree"
-	cd $(ROOT) && sbt "runMain jop.generate.LpfGeneratorMain $(PRESET) --write build/$(PRESET)/nextpnr/$(TOP).lpf"
-	cd $(ROOT) && sbt "runMain jop.generate.PllGenMain $(PRESET) --module pll_jop_i5 --out build/$(PRESET)/ip"
+	cd $(ROOT) && sbt "runMain jop.generate.LpfGeneratorMain $(PRESET) --write build/$(CFG_NAME)/nextpnr/$(TOP).lpf"
+	cd $(ROOT) && sbt "runMain jop.generate.PllGenMain $(PRESET) --module pll_jop_i5 --out build/$(CFG_NAME)/ip"
 
 # The .v MUST depend on the Scala sources and the microcode. Without this the
 # generated Verilog silently goes stale whenever the preset changes, and the

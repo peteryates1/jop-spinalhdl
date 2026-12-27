@@ -127,6 +127,9 @@ object ConfigToml {
     "hasPerfCounters" -> BoolK, "cardTableBudgetBytes" -> IntK, "l2SetCount" -> IntK,
     "broadcastStores" -> BoolK, "registerCmdReady" -> BoolK, "l2MshrCount" -> IntK))
 
+  val debugSpec = Spec(classOf[jop.debug.DebugConfig], Seq(
+    "breakpoints" -> IntK, "console" -> BoolK, "microcode" -> BoolK))
+
   val coreSpec = Spec(classOf[JopCoreConfig], Seq(
     "dataWidth" -> IntK, "pcWidth" -> IntK, "instrWidth" -> IntK, "jpcWidth" -> IntK, "ramWidth" -> IntK,
     "stackOverflowMarginOverride" -> OptionK(IntK), "blockBits" -> IntK, "fixedMethodCache" -> BoolK,
@@ -134,7 +137,7 @@ object ConfigToml {
     "cpuId" -> IntK, "cpuCnt" -> IntK, "clkFreq" -> HertzK, "useCmpSync" -> BoolK, "useStackCache" -> BoolK,
     "spillBaseAddrOverride" -> OptionK(IntK), "spillWordsOverride" -> OptionK(IntK), "useDspMul" -> BoolK,
     "useSyncRam" -> OptionK(BoolK), "memoryStyle" -> OptionK(MemoryStyleK), "devices" -> MapK(DeviceK),
-    "ioBases" -> MapK(IntK), "bytecodes" -> MapK(StringK)))
+    "ioBases" -> MapK(IntK), "bytecodes" -> MapK(StringK), "debug" -> OptionK(Klass(debugSpec))))
 
   val systemSpec = Spec(classOf[JopSystem], Seq(
     "name" -> StringK, "memory" -> StringK, "bootMode" -> EnumK[BootMode]("boot mode", () => bootModes, _.toString),

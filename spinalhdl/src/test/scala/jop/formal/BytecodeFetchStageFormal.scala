@@ -57,6 +57,10 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
     anyseq(dut.io.ena)
     anyseq(dut.io.irqPending)
     anyseq(dut.io.gcStop)
+    if (dut.config.debug) {
+      anyseq(dut.io.dbgStop)
+      anyseq(dut.io.dbgFirst)
+    }
   }
 
   /**
@@ -404,6 +408,78 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
             assert(dut.io.ack_irq && dut.io.jpaddr === at(table.sysIntAddr))
           }
         }
+      })
+  }
+
+  /**
+   * THE DEBUGGER'S STOP (status item 224, step 5.6) is the collector's: a fetch that it
+   * stops dispatches `sys_gcstop` and leaves jpc on the bytecode, whose turn comes when the
+   * core is let go. And it says what became of a fetch, since DebugStop counts by that.
+   */
+  test("a stop of the debugger's dispatches sys_gcstop, leaves jpc on the bytecode, and is told") {
+    formalConfig
+      .withBMC(4)
+      .doVerify(new Component {
+        val dut = FormalDut(BytecodeFetchStage(BytecodeFetchConfig(debug = true)))
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupAllInputs(dut)
+        assume(!dut.io.jbr)
+        assume(!dut.io.jpc_wr)
+        val table = JumpTableInitData.simulation
+        def goesTo(a: BigInt) = dut.io.jpaddr === U(a, dut.io.jpaddr.getWidth bits)
+        val fetches = dut.io.jfetch && !dut.io.stall
+
+        when(pastValidAfterReset()) {
+          when(fetches && dut.io.dbgStop && !dut.io.ack_exc) {
+            assert(goesTo(table.sysGcStopAddr) && dut.io.dbgStopped && !dut.io.ack_irq && !dut.io.dbgBytecode)
+          }
+          // Of a fetch exactly one thing becomes; without one, none.
+          val became = dut.io.dbgStopped ## dut.io.dbgBytecode ## dut.io.ack_irq ## dut.io.ack_exc
+          assert(became === 0 || became === 1 || became === 2 || became === 4 || became === 8)
+          assert((became =/= 0) === fetches)
+          when(past(dut.io.dbgStopped)) { assert(stable(dut.io.jpc_out)) }
+          when(past(dut.io.dbgBytecode)) { assert(dut.io.jpc_out === past(dut.io.jpc_out) + 1) }
+        }
+      })
+  }
+
+  /**
+   * A CORE THAT WAS LET GO DOES ITS BYTECODE FIRST. An interrupt before it would come back
+   * to the same bytecode, and to the breakpoint on it. It is not lost: it is next.
+   */
+  test("no interrupt comes between a core that was let go and its bytecode, and it comes after") {
+    formalConfig
+      .withBMC(8)
+      .doVerify(new Component {
+        val dut = FormalDut(BytecodeFetchStage(BytecodeFetchConfig(debug = true)))
+        assumeInitial(ClockDomain.current.isResetActive)
+        dut.io.jpc_wr := False
+        dut.io.din := B(0, 32 bits)
+        dut.io.jopdfetch := False
+        dut.io.jbr := False
+        dut.io.zf := False
+        dut.io.nf := False
+        dut.io.eq := False
+        dut.io.lt := False
+        dut.io.jbcWrAddr := U(0)
+        dut.io.jbcWrData := B(0)
+        dut.io.jbcWrEn := False
+        dut.io.stall := False
+        dut.io.exc := False
+        dut.io.ena := True
+        dut.io.jfetch := True
+        dut.io.irqPending := True
+        dut.io.gcStop := False
+        dut.io.dbgStop := False
+
+        val cycle = Reg(UInt(4 bits)) init (0)
+        when(cycle =/= cycle.maxValue) { cycle := cycle + 1 }
+        dut.io.dbgFirst := cycle <= 4
+        dut.io.irq := cycle === 2                   // Sys's one-cycle pulse, before it
+
+        val sysInt = U(JumpTableInitData.simulation.sysIntAddr, dut.io.jpaddr.getWidth bits)
+        when(cycle >= 1 && cycle <= 4) { assert(!dut.io.ack_irq && dut.io.dbgBytecode && dut.io.jpaddr =/= sysInt) }
+        when(cycle === 5) { assert(dut.io.ack_irq && dut.io.jpaddr === sysInt) }
       })
   }
 }

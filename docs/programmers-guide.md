@@ -673,7 +673,8 @@ nothing else; for a board, openFPGALoader, and Linux or macOS.
 tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
 ./jop build Hello.java      # Hello.jop, the same image this repository makes
 ./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
-./jop debug Hello.java      # the same, for jdb or an IDE to attach to on port 8000
+./jop debug Hello.java      # the same, for jdb or an IDE to attach to on port 8000;
+                            # with --port /dev/ttyACM0 on the board, if its design has debug
 ./jop load -c cmsisdap      # the design into the FPGA; needs openFPGALoader
 ./jop run Hello.jop --port /dev/ttyACM0
 ./jop info                  # what the platform is

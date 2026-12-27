@@ -4,23 +4,19 @@ The JOP SpinalHDL implementation includes comprehensive formal verification usin
 
 ## Overview
 
-**142 properties verified** across **23 test suites** covering all major components.
+**159 properties verified** across **22 test suites** covering all major components.
 
-Counted 2026-10-13 by running the suite, not by reading: the full `sbt test`
-run reports 142 tests in the 23 `jop.formal` suites. It was 133 when first
-counted on 2026-08-31; items 128, 133, 157 and 158 added the nine since.
-ScalaTest says "Suites: completed 24" because it also counts
-`SpinalFormalFunSuite`, the shared base class, which registers no properties of
-its own — and grepping for `test(` over-counts for the same reason, since the
-base class DEFINES the helper. Three different numbers were in circulation
-before this was first measured.
+Counted 2026-12-27 in the sources: 159 `test(` in the 22 suites that hold properties.
+`FormalDepthGuardTest` beside them has two that need no solver: they hold every proof to a
+depth at which it checks something ([item 180](current-status.md#item-180)). It was 133
+when first counted on 2026-08-31.
 
 | Category | Suite | Tests | Properties |
 |----------|-------|:-----:|------------|
 | **Core Arithmetic** | ShiftFormal | 4 | USHR/SHL/SHR correctness, zero shift identity |
 | **Pipeline Stages** | JumpTableFormal | 3 | Exception > interrupt > normal priority chain |
 | | FetchStageFormal | 4 | PC priority (jfetch > br > jmp), pipeline freeze on wait+busy, default increment |
-| | BytecodeFetchStageFormal | 5 | No double-ack, exception/interrupt ack preconditions, interrupt latching |
+| | BytecodeFetchStageFormal | 12 | No double-ack, exception/interrupt ack preconditions, interrupt latching; what a freeze, a stop of the collector's and one of the debugger's leave as it was |
 | | StackStageFormal | 6 | Flag computation (zf, nf, eq), SP increment/decrement/hold |
 | | DecodeStageFormal | 3 | Memory op mutual exclusion, field op mutual exclusion, br/jmp exclusion |
 | **Memory Subsystem** | MethodCacheFormal | 9 | State machine, rdy, find trigger, tag uniqueness, FIFO advance, tag write, hit-after-miss, clear mask |
@@ -38,7 +34,6 @@ before this was first measured.
 | | UartFormal | 4 | TX push gating, RX pop gating, no spurious TX, status register accuracy |
 | | SdNativeFormal | 6 | FIFO occupancy coherence, clock divider toggle, CMD state transitions, DATA state transitions, cmdBusy correctness, FIFO bounded |
 | **Debug** | Crc8MaximFormal | 3 | Clear resets CRC, CRC stable when disabled, non-zero byte from zero CRC produces non-zero CRC |
-| | DebugBreakpointsFormal | 5 | queryCount matches enabled sum, halted suppresses hit, hit implies matching slot, set allocates slot, clear disables slot |
 | **BMB Protocol** | BmbProtocolFormal | 4 | rsp.ready always true, cmd.last always true, cmd.valid held until ready, cmd stability while not accepted |
 
 ## Toolchain
@@ -60,7 +55,7 @@ cd /tmp/sby && sudo make install PREFIX=/usr/local
 ## Running
 
 ```bash
-# Run all 142 formal properties (~7 minutes)
+# Run all 159 formal properties (~7 minutes)
 sbt "testOnly jop.formal.*"
 
 # Run a specific suite
@@ -96,7 +91,6 @@ spinalhdl/src/test/scala/jop/formal/
 ├── UartFormal.scala             # UART I/O slave
 ├── SdNativeFormal.scala         # SD Native controller (FIFO, clk, CMD/DATA FSM)
 ├── Crc8MaximFormal.scala           # CRC-8/MAXIM calculator
-├── DebugBreakpointsFormal.scala    # Hardware breakpoint comparators
 └── BmbProtocolFormal.scala         # BMB bus protocol compliance
 ```
 
@@ -215,7 +209,6 @@ With the current `BmbCacheBridge` frontend, these bugs are **unlikely to trigger
 | BmbCacheBridge | 6-8 | <0.5s | BMB-to-cache bridge, rspFifo depth 4 |
 | SdNative | 4 | <1.2s | 128-entry FIFO, shallow BMC for tractability |
 | Crc8Maxim | 3-4 | <0.3s | Purely combinational CRC polynomial |
-| DebugBreakpoints | 4-6 | <0.5s | 4-slot breakpoint comparators |
 
 ### Known Limitations
 

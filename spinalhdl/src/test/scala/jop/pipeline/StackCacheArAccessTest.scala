@@ -55,7 +55,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
   /** First virtual address past this core's region. */
   val StackEnd: Int = 64 + RegionWords
 
-  case class ArTb(regionWords: Int) extends Component {
+  case class ArTb(regionWords: Int, debug: Boolean) extends Component {
     val coreCfg = JopCoreConfig(
       memConfig = JopMemoryConfig(mainMemSize = 256 * 1024),
       useStackCache = true,
@@ -64,7 +64,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
     // The override leaves `spillWords` at 0, "unbounded". The edge fault needs
     // a known edge, so the extent is set here; the base stays 0, so virtual
     // word j lives at RAM word j - 64.
-    val stackCfg = coreCfg.stackConfig.copy(
+    val stackCfg = coreCfg.stackConfig.copy(debug = debug,
       cacheConfig = coreCfg.stackConfig.cacheConfig.map(_.copy(spillWords = regionWords)))
     val cc = stackCfg.cacheConfig.get
 
@@ -87,6 +87,13 @@ class StackCacheArAccessTest extends AnyFunSuite {
       val cmdFire  = out Bool()
       val cmdWrite = out Bool()
       val cmdAddr  = out UInt(coreCfg.memConfig.bmbParameter.access.addressWidth bits)
+
+      // The debugger, and the collector's request to write the banks out.
+      val dbgAt    = debug generate in(UInt(stackCfg.spWidth bits))
+      val dbgRead, dbgWrite, flush = debug generate in(Bool())
+      val dbgData  = debug generate in(Bits(32 bits))
+      val dbgWord  = debug generate out(Bits(32 bits))
+      val dbgDone, quiet = debug generate out(Bool())
     }
 
     val stackStg = StackStage(stackCfg)
@@ -121,7 +128,16 @@ class StackCacheArAccessTest extends AnyFunSuite {
     stackStg.io.debugRamWrAddr := 0
     stackStg.io.debugRamWrData := 0
     stackStg.io.debugRamWrEn := False
-    stackStg.io.gcFlushReq := False
+    stackStg.io.gcFlushReq := (if (debug) io.flush else False)
+    if (debug) {
+      stackStg.io.dbgAt := io.dbgAt
+      stackStg.io.dbgRead := io.dbgRead
+      stackStg.io.dbgWrite := io.dbgWrite
+      stackStg.io.dbgData := io.dbgData
+      io.dbgWord := stackStg.io.dbgWord
+      io.dbgDone := stackStg.io.dbgDone
+      io.quiet := stackStg.io.writesQuiet
+    }
 
     // DMA wiring, as JopCore does it.
     stackStg.io.dmaBankRdAddr.get := dma.io.bankRdAddr
@@ -150,7 +166,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
     io.cmdAddr := dma.io.bmb.cmd.fragment.address
   }
 
-  private lazy val compiled = JopSimDefaults.config.compile(ArTb(RegionWords))
+  private lazy val compiled = JopSimDefaults.config.compile(ArTb(RegionWords, debug = false))
 
   /**
    * NOT a whole number of banks: 1024 = 5 x 192 + 64, so the bank at
@@ -159,7 +175,8 @@ class StackCacheArAccessTest extends AnyFunSuite {
    * 192 does not divide, so the bank at [8128, 8320) straddles the end at 8256.
    */
   val StraddleWords: Int = 1024
-  private lazy val compiledStraddle = JopSimDefaults.config.compile(ArTb(StraddleWords))
+  private lazy val compiledDebug = JopSimDefaults.config.compile(ArTb(RegionWords, debug = true))
+  private lazy val compiledStraddle = JopSimDefaults.config.compile(ArTb(StraddleWords, debug = false))
 
   // ---------------------------------------------------------------------------
   // The decode-stage emulation
@@ -474,6 +491,77 @@ class StackCacheArAccessTest extends AnyFunSuite {
         f"the in-region part of the bank was not spilled: 0x${spillWord(dut, 1060)}%08X")
 
       assert(failures.isEmpty, failures.mkString("\n  ", "\n  ", ""))
+    }
+  }
+
+  /**
+   * THE DEBUGGER'S WAY IN (status item 224, step 5.6): any word of the stack, in the RAM of
+   * the first 64, in a bank or in the spill region, while the pipeline stands on a `wait`
+   * and the collector of another core may be having the banks written out. What it reads
+   * is what the program wrote, and the program reads what it wrote.
+   */
+  test("the debugger reads and writes any word of the stack, during a flush as well") {
+    compiledDebug.doSim("debugger", seed = 224) { dut =>
+      dut.io.dbgRead #= false
+      dut.io.dbgWrite #= false
+      dut.io.flush #= false
+      dut.io.dbgAt #= 0
+      dut.io.dbgData #= 0
+      start(dut)
+      val random = new scala.util.Random(224)
+      val words = scala.collection.mutable.Map[Int, Long]()
+      var around, inBank = 0
+
+      def debugger(at: Int, write: Option[Long]): Long = {
+        dut.io.dbgAt #= at
+        write.foreach(w => dut.io.dbgData #= w)
+        (if (write.isDefined) dut.io.dbgWrite else dut.io.dbgRead) #= true
+        var n = 0
+        do { dut.clockDomain.waitRisingEdge(); sleep(1); n += 1; assert(n < 50000, s"no word $at") } while (!dut.io.dbgDone.toBoolean)
+        val got = dut.io.dbgWord.toLong
+        if (n > 4) around += 1 else inBank += 1
+        // As jop.debug.DebugController: gone a cycle later, and for a cycle at least.
+        dut.clockDomain.waitRisingEdge()
+        dut.io.dbgRead #= false
+        dut.io.dbgWrite #= false
+        dut.clockDomain.waitRisingEdge()
+        sleep(1)
+        if (write.isDefined) {
+          dut.clockDomain.waitRisingEdge(8)
+          while (dut.io.rotBusy.toBoolean || !dut.io.quiet.toBoolean) dut.clockDomain.waitRisingEdge()
+        }
+        got
+      }
+
+      for (round <- 0 until 40) {
+        // The program goes somewhere, and writes here and there below. What was above the
+        // stack is gone: a bank that comes up new is cleared.
+        val sp = 300 + random.nextInt(RegionWords - 400)
+        words.filterInPlace((at, _) => at <= dut.io.sp.toInt && at <= sp)
+        stsp(dut, sp)
+        for (_ <- 0 until 20) {
+          val at = if (random.nextInt(8) == 0) 40 + random.nextInt(24) else 64 + random.nextInt(sp - 63)
+          words(at) = random.nextInt() & 0xffffffffL
+          writeAr(dut, at, words(at))
+        }
+        drain(dut)
+        // It stops, and the debugger looks and changes, with a flush now and then.
+        for (_ <- 0 until 40) {
+          if (random.nextInt(6) == 0) dut.io.flush #= random.nextBoolean()
+          val at = words.keys.toSeq(random.nextInt(words.size))
+          if (random.nextInt(3) == 0) {
+            words(at) = random.nextInt() & 0xffffffffL
+            debugger(at, Some(words(at)))
+          } else assert(debugger(at, None) == words(at), s"round $round: the debugger reads something else at $at")
+        }
+        dut.io.flush #= false
+        // It goes on.
+        for (_ <- 0 until 20) {
+          val at = words.keys.toSeq(random.nextInt(words.size))
+          assert(readAr(dut, at) == words(at), s"round $round: the program reads something else at $at")
+        }
+      }
+      assert(around > 200 && inBank > 200, s"$around words were fetched and $inBank were here: this tested one way only")
     }
   }
 }

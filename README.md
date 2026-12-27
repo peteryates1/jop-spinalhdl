@@ -128,7 +128,7 @@ jop/
 │   ├── ddr3/                  # DDR3 subsystem (cache, MIG adapter, clock wizard)
 │   ├── ddr2/                  # DDR2 subsystem (ALTMEMPHY blackbox, CacheToDdr2Adapter)
 │   ├── io/                    # I/O slaves (Sys, Uart, Eth, Mdio, SdNative, SdSpi, VgaText, Ihlu, CmpSync)
-│   ├── debug/                 # Debug subsystem (protocol, controller, breakpoints, UART)
+│   ├── debug/                 # What a Java debugger needs in the hardware
 │   ├── config/                # JOP's configuration (JopConfig presets, JopBoardSettings, BoardDesign)
 │   ├── system/                # System integration (JopCore, JopTop, JopCluster, SMP)
 │   ├── types/                 # JOP types and constants
@@ -454,7 +454,7 @@ anything real.
 # expect 749 passed / 0 failed / 1 ignored
 sbt test
 
-# Formal verification alone (SymbiYosys + Z3) — 142 properties across 23 suites
+# Formal verification alone (SymbiYosys + Z3) — 159 properties across 22 suites
 sbt "testOnly jop.formal.*"
 
 # Latency sweep (verify correct operation at 0-5 extra memory cycles)
@@ -463,8 +463,8 @@ sbt "Test / runMain jop.system.JopCoreLatencySweep"
 # Timer interrupt end-to-end test (5 interrupts, handler dispatch, ~2.6M cycles)
 sbt "Test / runMain jop.system.JopInterruptSim"
 
-# Debug protocol test (39 checks: ping, halt, step, registers, memory, breakpoints)
-sbt "Test / runMain jop.system.JopDebugProtocolSim"
+# The debugger's hardware: its protocol, how a core stops, the line it shares
+sbt "testOnly jop.debug.*"
 
 # JVM test suite — DoAll, 68 tests, all pass: "DoAll: 68 tests", 68 "ok" lines,
 # 0 "failed!". The sim prints the console again as "Full output:" when it ends,
@@ -586,8 +586,8 @@ Notes:
 - **Microcode tooling**: Jopa assembler generates VHDL and Scala outputs from `jvm.asm`
 - **GC support**: Generational collector by default, over a mark-compact base. Major collection evacuates instead of sliding-compacting, which removed the address sort and made it 2.6-3.2x faster (859 ms at 36k live objects on the EP4CGX150, from 2.2 s; [item 6](docs/current-status.md#item-6), [details](docs/gc/major-gc-evacuation.md)). New objects allocate in a nursery carved off the top of the heap; a hardware card table (`CardTable`, per-core, sized from `cardTableBudgetBytes`) records tenure→nursery pointers so minor collections need not scan the tenured set. Minor pause is bounded by a young-object cap derived from measured per-handle sweep cost, and the dirty-card scan is limited to the two used tenure regions rather than the whole span. Hardware `memCopy` for object relocation, hardware zero-fill DMA for free space, `MAX_HANDLES` cap (65536). **Generational mode is unsound without the card table**, so `GC.init` detects its absence (`IO_CARD_SHIFT == 0`) and falls back to classic mark-compact, naming the active collector at boot. SMP GC uses `IO_GC_HALT` to freeze other cores during collection. Design notes: [stage 1 card table](docs/gc/stage1-card-table-design.md), [stage 2 generational](docs/gc/stage2-generational-design.md), [stage 3 follow-ups](docs/gc/stage3-followups.md)
 - **Hardware exception detection**: Null pointer and array bounds checks fully enabled — NPE fires on handle address 0, ABE fires on negative index (MSB) or index >= array length. Wired through Sys `exc` pulse to `sys_exc` microcode handler. Div-by-zero handled via Java `throw JVMHelp.ArithExc` in f_idiv/f_irem/f_ldiv/f_lrem.
-- **Formal verification**: 142 properties verified across 23 test suites using SymbiYosys + Z3 — covers core arithmetic, all pipeline stages, memory subsystem (method cache, object cache, memory controller), DDR3 cache + MIG adapter, I/O (CmpSync, Sys, Uart), and BMB protocol compliance. See [formal verification docs](docs/formal-verification.md).
-- **Debug subsystem** (`jop.debug` package): Optional on-chip debug controller with framed byte-stream protocol over dedicated UART. Supports halt/resume/single-step (microcode and bytecode), register and stack inspection, memory read/write, and up to 4 hardware breakpoints (JPC or microcode PC). Integrated into `JopCluster` via `DebugConfig`. Automated protocol test (`JopDebugProtocolSim`) verifies 39 checks across 14 test sequences.
+- **Formal verification**: 159 properties verified across 22 test suites using SymbiYosys + Z3 — covers core arithmetic, all pipeline stages, memory subsystem (method cache, object cache, memory controller), DDR3 cache + MIG adapter, I/O (CmpSync, Sys, Uart), and BMB protocol compliance. See [formal verification docs](docs/formal-verification.md).
+- **Debugging**: `jop debug` lets `jdb` or an IDE debug a Java program in the simulator, and on a board over its console's serial line if the design was built with `debug` ([how it works](docs/architecture/serial-remote-debug.md)). One `jdb` session of 112 commands gives the same 450 lines on desktop Java, in JopSim, on the simulated RTL and on three boards, one of them with two cores.
 - **JVM test suite**: 75 tests (`java/apps/JvmTests/`, run by `DoAll`) — all pass in simulation and on hardware (InlineTest and GeneralInlineTest, added 2026-12-24 for item 179, and NullCheckInlineTest, its null check, added 2026-12-25, all on every primary board; ExceptionHierarchyTest and ThrowNullTest, added 2026-12-25 for items 218 and 219; InterfaceMethodTest and StaticSyncTest, added 2026-12-26 for item 224). Covers arrays, branches, type casting, int/long arithmetic, long ops (add/sub/neg/cmp/shift/mul), type conversions (i2x/l2x/f2x/d2x), constant loading, float ops (add/sub/mul/div/neg/cmp/rem/i2f/f2i), double ops (add/sub/mul/div/neg/cmp/rem/conversions), field access for all types, exceptions (throw/catch, finally, nested, athrow, div-by-zero, null pointer with 13 sub-tests), instanceof, super method dispatch, object fields, interfaces, static initializers, stack manipulation, System.arraycopy (including StringBuilder resize), string concatenation with int, cache persistence regression, long static fields, deep recursion (200-level, exercises stack cache bank rotation), JDK collections (ArrayList, HashMap, HashSet, Vector, Stack, LinkedList, Hashtable), wrapper types, Math functions, I/O streams, BigInteger/BigDecimal, and DecimalFormat. Ported from original JOP `jvm/` suite and Wimpassinger `jvmtest/` suite.
 - **SMP test coverage**: JVM test suite on 2-core SMP (DoAll 68/68 in simulation), `SmpGcTest` on hardware (`SMPGC OK` at 4, 8 and 12 cores on the EP4CGX150 and 4, 6 and 8 on the Wukong's DDR3, with the stop-the-world halt acknowledged in hardware — [items 157](docs/current-status.md#item-157) and [158](docs/current-status.md#item-158)), SMP cache coherency stress test (cross-core A$/O$ snoop invalidation with 20 rounds verified), SMP GC stress (2-core BRAM), IHLU per-object locking verified (NCoreHelloWorld + GC with 84 lock/unlock ops balanced, 3 GC cycles)
 - **Simulation**: BRAM sim, SDRAM sim, serial boot sim, latency sweep (0-5 extra cycles), GC stress test, JVM test suite (single-core + SMP), SMP cache coherency test, timer interrupt test, debug protocol test
@@ -610,7 +610,7 @@ Lower-priority or longer-term items:
 - Memory controller — remaining VHDL features: address translation on read paths (for concurrent GC), data cache control signals, fast-path array access (`iald23`)
 - Interrupt handling — timer interrupts verified; UART RX/TX interrupts exercised in simulation; scheduler preemption not tested
 - DDR3 burst optimization — method cache fills could use burst reads through the cache bridge
-- Debug tooling — host-side debug client connecting to on-chip debug controller over UART
+- Debugging from Eclipse itself, and running a method for the debugger ([item 224](docs/current-status.md#item-224))
 - Java 8 streams, files, `Thread` and dates — the rest of Java 8 is there since 2026-12-27, language and library: [Java on JOP](docs/java-on-jop.md) says what a program finds, and fourteen programs print the same on JOP as on desktop Java (`.github/scripts/check-java8.sh`). What comes next is in [item 224](docs/current-status.md#item-224)
 - Performance measurement / benchmarking
 
@@ -624,7 +624,7 @@ Lower-priority or longer-term items:
 - **Handle format**: `H[0]` = data pointer, `H[1]` = array length. Array elements start at `data_ptr[0]`.
 - **I/O subsystem**: Reusable `Sys` and `Uart` components in `jop.io` package. System slave provides clock cycle counter, prescaled microsecond counter, timer interrupt, watchdog register, and CPU ID. UART slave provides buffered TX/RX with 16-entry FIFOs and per-source interrupt outputs (RX data available, TX FIFO empty). UART interrupts are wired to Sys interrupt sources (index 0 = timer, 1 = UART RX, 2 = UART TX). Ethernet subsystem (`Eth` = `Mac` + `Mdio`) supports MII (100 Mb/s, 4-bit), GMII (1 Gb/s, 8-bit) and RGMII at 100 Mb/s, chosen per preset by the Ethernet device's `gmii` and `rgmii` parameters, with a 125 MHz clock from the board's PLL for GMII TX and the PHY's source-synchronous clock for RX. SD card controllers: `SdNative` (native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO) and `SdSpi` (SPI mode, byte-at-a-time), mutually exclusive (share card slot pins). Native mode verified on FPGA hardware at 10 MHz ([details](docs/peripherals/db-fpga-sd-card.md)). VGA text controller (`VgaText`) provides 80x30 character display at 640x480@60Hz with CGA palette, cursor-based and direct-write modes, hardware clear/scroll, and RGB565 output via 25 MHz pixel clock from PLL c3.
 - **SMP**: `JopTop(config)` with `cpuCnt >= 2` in the `JopSystem` instantiates N `JopCore`s with a round-robin BMB arbiter for shared memory access. `CmpSync` provides a global lock (round-robin fair arbitration) for `monitorenter`/`monitorexit`, with optional `Ihlu` per-object hardware locking (32-slot CAM, FIFO wait queues, reentrant) selectable via `useIhlu` config flag, plus a GC halt signal (`IO_GC_HALT`) that freezes all other cores during garbage collection. Each core has its own `Sys` (unique CPU ID, independent watchdog). Core 0 initializes the system; other cores wait for a boot signal via `IO_SIGNAL`. DDR3 SMP requires `burstLen >= 4` (pipelined single-word BC_FILL interleaves with arbiter at `burstLen=0`).
-- **Debug subsystem**: Optional on-chip debug controller (`jop.debug` package) enabled via `DebugConfig` in `JopCluster`. Uses a dedicated UART (separate from the application UART) with a CRC-8/MAXIM framed protocol. `DebugProtocol` parses/builds frames, `DebugController` implements the command FSM (halt, resume, single-step, register/stack/memory read/write, breakpoint management), and `DebugBreakpoints` provides per-core hardware PC comparators. Supports multi-core targeting via core ID field in each command.
+- **Debugger's hardware** (`jop.debug`, the switch `debug`): it shares the console's UART, stops a core between two bytecodes as the collector does, has up to eight breakpoints a core on addresses in memory, and reads the stack through the stack stage. [How it works](docs/architecture/serial-remote-debug.md)
 - **Serial boot**: Microcode polls UART for incoming bytes, assembles 4 bytes into 32-bit words, writes to external memory. Download script (`download.py`) sends `.jop` files with word-level echo verification.
 
 ## Documentation

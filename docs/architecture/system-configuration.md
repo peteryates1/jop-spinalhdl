@@ -35,8 +35,8 @@ JopCluster                             # Instantiated by JopTop
 │   ├── memConfig: JopMemoryConfig     # Memory layout and bus parameters
 │   ├── devices: Map[String, DeviceInstance]  # This core's I/O devices (empty: core 0 takes the system's)
 │   ├── useStackCache: Boolean         # 3-bank rotating stack cache with DMA spill/fill
+│   ├── debug: Option[DebugConfig]     # What `jop debug` on a board needs (the `debug` switch)
 │   └── useIhlu: Boolean               # Per-object hardware locking (vs global lock)
-├── debugConfig: DebugConfig           # Optional on-chip debug subsystem
 └── separateStackDmaBus: Boolean       # Separate BMB bus for stack DMA (test harness only)
 ```
 
@@ -415,13 +415,14 @@ and the software cannot disagree; they used to run separately.
 
 ## DebugConfig
 
-On-chip debug subsystem. Defined in `jop/debug/DebugConfig.scala`.
+What a Java debugger needs in the hardware: `JopCoreConfig.debug`, which the switch `debug`
+sets. Defined in `jop/debug/DebugConfig.scala`; [how it works](serial-remote-debug.md).
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `numBreakpoints` | Int | 4 | Hardware breakpoint slots per core (0-8) |
-| `baudRate` | Int | 1000000 | Debug UART baud rate in Hz |
-| `hasMemAccess` | Boolean | true | Enable BMB master for memory access |
+| `breakpoints` | Int | 8 | Breakpoints each core has, 1 to 8 |
+| `console` | Boolean | true | It shares the console's UART; if not, the cluster has a port for it (simulation) |
+| `microcode` | Boolean | false | Also what is for debugging the microcode |
 
 ## CacheConfig (DDR3 L2)
 
@@ -590,7 +591,6 @@ System-level integration. Defined in `jop/system/JopCluster.scala`.
 |-----------|------|---------|-------------|
 | `cpuCnt` | Int | (required) | Number of CPU cores (1 = single-core, 2+ = SMP) |
 | `baseConfig` | JopCoreConfig | (required) | Base core config (cpuId/cpuCnt overridden per core) |
-| `debugConfig` | Option[DebugConfig] | None | Debug subsystem (None = no debug, zero cost) |
 | `romInit` | Option[Seq[BigInt]] | None | Microcode ROM initialization |
 | `ramInit` | Option[Seq[BigInt]] | None | Stack RAM initialization |
 | `jbcInit` | Option[Seq[BigInt]] | None | JBC RAM initialization |

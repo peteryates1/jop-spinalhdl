@@ -22,10 +22,9 @@ import jop.debug._
  *   - BMB parameter calculation (single-core direct vs. arbiter output)
  *   - Single-core path: direct BMB, sync tie-offs
  *   - SMP path: BmbArbiter + CmpSync
- *   - Common tie-offs: debugRamAddr, debugHalt
  *   - Dynamic device pin passthrough from core 0 (UART, Ethernet, SD, VGA, etc.)
  *   - Cores 1+: UART RXD tied to True (idle)
- *   - Optional debug subsystem (DebugController + DebugProtocol + DebugUart)
+ *   - What a debugger needs, if the config has it (DebugController + DebugProtocol)
  *
  * All per-core signals are routed through io as Vecs to avoid hierarchy
  * violations when top-levels or test harnesses read them. Unused outputs
@@ -35,7 +34,6 @@ import jop.debug._
  *
  * @param cpuCnt      Number of CPU cores (1 = single-core, 2+ = SMP)
  * @param baseConfig  Base JopCoreConfig (cpuId/cpuCnt/hasUart overridden per core)
- * @param debugConfig Optional debug subsystem configuration (None = no debug, zero cost)
  * @param romInit     Optional microcode ROM initialization data
  * @param ramInit     Optional stack RAM initialization data
  * @param jbcInit     Optional JBC RAM initialization data
@@ -43,7 +41,6 @@ import jop.debug._
 case class JopCluster(
   cpuCnt: Int,
   baseConfig: JopCoreConfig,
-  debugConfig: Option[DebugConfig] = None,
   romInit: Option[Seq[BigInt]] = None,
   ramInit: Option[Seq[BigInt]] = None,
   jbcInit: Option[Seq[BigInt]] = None,
@@ -98,7 +95,7 @@ case class JopCluster(
 
   // Number of BMB inputs: cores + optional debug controller + DMA devices (core 0) + optional stack DMA (per-core)
   // When separateStackDmaBus=true, DMA uses its own bus (not the main arbiter)
-  val hasDebugMem = debugConfig.exists(_.hasMemAccess)
+  val hasDebugMem = baseConfig.debug.isDefined
   val core0Config = perCoreConfigs.map(_(0)).getOrElse(baseConfig)
   val dmaDeviceCount = {
     import jop.io.DeviceTypes
@@ -193,9 +190,8 @@ case class JopCluster(
     // GC runs only on core 0 during STW, so core 0's fill is routed out.
     val fill = if (baseConfig.memConfig.hasBackendFill) Some(master(hw.memory.MemFill(baseConfig.memConfig.addressWidth))) else None
 
-    // Debug transport byte interface (byte-stream abstraction point).
-    // FPGA top-levels connect DebugUart to this; sim harnesses connect directly.
-    val debugTransport = if (debugConfig.isDefined) Some(slave(DebugTransport())) else None
+    // The debugger's bytes, where it does not share the console's UART.
+    val debugTransport = if (baseConfig.debug.exists(!_.console)) Some(slave(DebugTransport())) else None
 
     // Per-core UART TX (optional, for SMP debug via JP1 header)
     val perCoreTxd = if (hasPerCoreUart) Some(out Vec(Bool(), cpuCnt)) else None
@@ -279,165 +275,35 @@ case class JopCluster(
   } else None
 
   // ==================================================================
-  // Debug Subsystem (optional)
+  // The debugger's side (status item 224, step 5.6)
   // ==================================================================
 
-  // DECLARED HERE, ASSIGNED FAR BELOW, and the order matters.
-  //
-  // The debug controller below reads gcRootRamAddr at
-  //   cores(i).io.debugRamAddr := ctrl.io.debugRamAddr(i) | gcRootRamAddr(i)
-  // but the Vec used to be declared several hundred lines further down, with
-  // the cross-core GC root logic that drives it. A Scala `val` read before its
-  // initialiser has run is null, so any configuration with a debugConfig died
-  // during ELABORATION:
-  //
-  //   NullPointerException: Cannot invoke "spinal.core.Vec.apply(int)" because
-  //   the return value of "jop.system.JopCluster.gcRootRamAddr()" is null
-  //
-  // Nothing caught it because no preset enables the debug controller -- only
-  // JopDebugProtocolSim does, and that sim is not in CI. Declaration hoisted;
-  // the single assignment stays with the logic that computes it, since
-  // SpinalHDL rejects a second one as an assignment overlap.
-  val gcRootRamAddr = Vec(UInt(baseConfig.ramWidth bits), cpuCnt)
-
-  val debugCtrl: Option[DebugController] = debugConfig.map { cfg =>
-    val debugBmbParam = if (cfg.hasMemAccess) Some(inputParam) else None
-
-    val ctrl = DebugController(
-      config = cfg,
-      cpuCnt = cpuCnt,
-      pcWidth = baseConfig.pcWidth,
-      jpcWidth = baseConfig.jpcWidth,
-      dataWidth = baseConfig.dataWidth,
-      ramWidth = baseConfig.ramWidth,
-      addrWidth = baseConfig.memConfig.addressWidth,
-      bmbParameter = debugBmbParam
-    )
-
+  val debugCtrl: Option[DebugController] = baseConfig.debug.map { cfg =>
+    val stack = baseConfig.stackConfig
+    val ctrl = DebugController(cfg, cpuCnt, stack.spWidth, stackWords = stack.words,
+      memWords = baseConfig.memConfig.mainMemWords, bmbParameter = inputParam)
     val proto = DebugProtocol()
+    ctrl.io.command << proto.io.command
+    ctrl.io.answer >> proto.io.answer
+    ctrl.io.data >> proto.io.data
+    for ((c, core) <- ctrl.io.cores.zip(cores)) c <> core.io.dbg
 
-    // Wire protocol <-> controller
-    proto.io.cmdValid     <> ctrl.io.cmdValid
-    proto.io.cmdType      <> ctrl.io.cmdType
-    proto.io.cmdCore      <> ctrl.io.cmdCore
-    proto.io.cmdPayload   <> ctrl.io.cmdPayload
-    proto.io.cmdPayloadLen <> ctrl.io.cmdPayloadLen
-    proto.io.cmdReady     <> ctrl.io.cmdReady
-
-    proto.io.streamByte   <> ctrl.io.streamByte
-    proto.io.streamValid  <> ctrl.io.streamValid
-    proto.io.streamReady  <> ctrl.io.streamReady
-
-    ctrl.io.rspValid      <> proto.io.rspValid
-    ctrl.io.rspType       <> proto.io.rspType
-    ctrl.io.rspCore       <> proto.io.rspCore
-    ctrl.io.rspPayload    <> proto.io.rspPayload
-    ctrl.io.rspPayloadLen <> proto.io.rspPayloadLen
-    ctrl.io.rspReady      <> proto.io.rspReady
-    ctrl.io.txBusy        <> proto.io.txBusy
-
-    // Configuration info
-    ctrl.io.stackDepth := (1 << baseConfig.ramWidth)
-    ctrl.io.memorySize := (baseConfig.memConfig.mainMemWords.toInt)
-
-    // Wire per-core debug signals
-    for (i <- 0 until cpuCnt) {
-      // Debug halt
-      cores(i).io.debugHalt := ctrl.io.debugHalt(i)
-
-      // Core signals
-      ctrl.io.coreSignals(i).pc        := cores(i).io.pc
-      ctrl.io.coreSignals(i).jpc       := cores(i).io.jpc
-      ctrl.io.coreSignals(i).aout      := cores(i).io.aout
-      ctrl.io.coreSignals(i).bout      := cores(i).io.bout
-      ctrl.io.coreSignals(i).sp        := cores(i).io.debugSp
-      ctrl.io.coreSignals(i).vp        := cores(i).io.debugVp
-      ctrl.io.coreSignals(i).ar        := cores(i).io.debugAr
-      ctrl.io.coreSignals(i).flags     := cores(i).io.debugFlags
-      ctrl.io.coreSignals(i).mulResult := cores(i).io.debugMulResult
-      ctrl.io.coreSignals(i).addrReg   := cores(i).io.debugAddrReg
-      ctrl.io.coreSignals(i).rdDataReg := cores(i).io.debugRdDataReg
-      ctrl.io.coreSignals(i).instr     := cores(i).io.debugInstr
-      ctrl.io.coreSignals(i).bcopd     := cores(i).io.debugBcopd
-      ctrl.io.coreSignals(i).jfetch    := cores(i).io.jfetch
-      ctrl.io.coreSignals(i).memBusy   := cores(i).io.memBusy
-
-      // Stack RAM debug port
-      cores(i).io.debugRamAddr := ctrl.io.debugRamAddr(i) | gcRootRamAddr(i)
-      ctrl.io.coreSignals(i).debugRamData := cores(i).io.debugRamData
-    }
-
-    // Breakpoints (per-core)
-    if (cfg.numBreakpoints > 0) {
-      val breakpoints = (0 until cpuCnt).map { i =>
-        val bp = DebugBreakpoints(cfg.numBreakpoints, baseConfig.pcWidth, baseConfig.jpcWidth)
-        bp.io.pc     := cores(i).io.pc
-        bp.io.jpc    := cores(i).io.jpc
-        bp.io.jfetch := cores(i).io.jfetch
-        bp.io.halted := ctrl.io.debugHalt(i)
-
-        // SET dispatch: route from controller when targeting this core
-        val isTarget = ctrl.io.bpTargetCore === U(i, 8 bits)
-        bp.io.setValid   := ctrl.io.bpSetValid && isTarget
-        bp.io.setType    := ctrl.io.bpSetType
-        bp.io.setAddr    := ctrl.io.bpSetAddr
-
-        // CLEAR dispatch: route from controller when targeting this core
-        bp.io.clearValid := ctrl.io.bpClearValid && isTarget
-        bp.io.clearSlot  := ctrl.io.bpClearSlot
-
-        // Query: no strobe needed, data is combinational
-        bp.io.queryValid := False
-
-        // Hit signals
-        ctrl.io.bpHit(i) := bp.io.hit
-        ctrl.io.bpHitSlot(i) := bp.io.hitSlot
-        bp
-      }
-
-      // Mux breakpoint feedback from target core to controller
-      val bpTarget = ctrl.io.bpTargetCore
-
-      // Defaults
-      ctrl.io.bpSetOk := False
-      ctrl.io.bpSetSlot := 0
-      ctrl.io.bpQueryCount := 0
-      for (s <- 0 until cfg.numBreakpoints) {
-        ctrl.io.bpQuerySlotData(s) := 0
-        ctrl.io.bpQuerySlotEnabled(s) := False
-      }
-
-      // Mux from target core
-      for (i <- 0 until cpuCnt) {
-        when(bpTarget === U(i, 8 bits)) {
-          ctrl.io.bpSetOk := breakpoints(i).io.setOk
-          ctrl.io.bpSetSlot := breakpoints(i).io.setSlot
-          ctrl.io.bpQueryCount := breakpoints(i).io.queryCount
-          for (s <- 0 until cfg.numBreakpoints) {
-            ctrl.io.bpQuerySlotData(s) := breakpoints(i).io.queryData(s)
-            ctrl.io.bpQuerySlotEnabled(s) := breakpoints(i).io.slotEnabled(s)
-          }
-        }
-      }
+    if (cfg.console) {
+      val link = cores(0).io.debugLink
+      proto.io.transport <> link.transport
+      proto.io.console << link.console
+      proto.io.waiting := link.waiting
+      proto.io.active := link.active
+      proto.io.enter := link.enter
+      link.leave := ctrl.io.leave
     } else {
-      for (i <- 0 until cpuCnt) {
-        ctrl.io.bpHit(i) := False
-        ctrl.io.bpHitSlot(i) := 0
-      }
-      // Tie off breakpoint management inputs when no breakpoints
-      ctrl.io.bpSetOk := False
-      ctrl.io.bpSetSlot := 0
-      ctrl.io.bpQueryCount := 0
-      for (s <- 0 until cfg.numBreakpoints.max(1)) {
-        ctrl.io.bpQuerySlotData(s) := 0
-        ctrl.io.bpQuerySlotEnabled(s) := False
-      }
+      proto.io.transport <> io.debugTransport.get
+      proto.io.console.valid := False
+      proto.io.console.payload := 0
+      proto.io.waiting := 0
+      proto.io.active := True
+      proto.io.enter := False
     }
-
-    // Transport: expose byte-stream interface. Top-levels connect either
-    // DebugUart (FPGA) or a TCP socket bridge (simulation).
-    proto.io.transport <> io.debugTransport.get
-
     ctrl
   }
 
@@ -610,10 +476,8 @@ case class JopCluster(
     // Debug BMB controller
     if (hasDebugMem) {
       debugCtrl.foreach { ctrl =>
-        ctrl.io.bmb.foreach { debugBmb =>
-          arbiter.io.inputs(nextPort) << debugBmb
-          nextPort += 1
-        }
+        arbiter.io.inputs(nextPort) << ctrl.io.bmb
+        nextPort += 1
       }
     }
     // DMA BMB masters (core 0 only — devices with hasDma, e.g. VGA framebuffer)
@@ -780,10 +644,6 @@ case class JopCluster(
     }
   }
 
-  // ==================================================================
-  // Tie-offs when debug is not present
-  // ==================================================================
-
   // ==========================================================================
   // CROSS-CORE GC ROOTS
   // ==========================================================================
@@ -802,7 +662,7 @@ case class JopCluster(
   // double-assigns whenever cpuCnt > 1, which SpinalHDL rejects as an
   // ASSIGNMENT OVERLAP at elaboration. That slipped through CI once because
   // every CI sim is single-core, where only the default ran.
-    // gcRootRamAddr is DECLARED above the debug controller; see there.
+  val gcRootRamAddr = Vec(UInt(baseConfig.ramWidth bits), cpuCnt)
   for (t <- 0 until cpuCnt) {
     val rw = baseConfig.ramWidth
     var a = U(0, rw bits)
@@ -882,12 +742,7 @@ case class JopCluster(
     }
   }
 
-  if (debugConfig.isEmpty) {
-    for (i <- 0 until cpuCnt) {
-      cores(i).io.debugRamAddr := gcRootRamAddr(i)
-      cores(i).io.debugHalt := False
-    }
-  }
+  for (i <- 0 until cpuCnt) cores(i).io.debugRamAddr := gcRootRamAddr(i)
 
   // ==================================================================
   // Dynamic Pin Passthrough from Core 0
@@ -953,7 +808,7 @@ case class JopCluster(
     io.aout(i)    := cores(i).io.aout
     io.bout(i)    := cores(i).io.bout
     io.memBusy(i) := cores(i).io.memBusy
-    io.halted(i)  := cores(i).io.debugHalted
+    io.halted(i)  := (if (baseConfig.debug.isDefined) cores(i).io.dbg.halted else False)
   }
 
   // ==================================================================

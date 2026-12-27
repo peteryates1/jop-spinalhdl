@@ -148,7 +148,8 @@ object DeviceType {
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.Uart(
         baudRate = intOption(p, "baudRate").getOrElse(cfg.uartBaudRate),
-        clkFreq = cfg.clkFreq)
+        clkFreq = cfg.clkFreq,
+        debug = cfg.debug.exists(_.console) && cfg.cpuId == 0)
   }
 
   case object Ethernet extends DeviceType {
