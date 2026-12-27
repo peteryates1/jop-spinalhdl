@@ -410,7 +410,9 @@ the A-E115FB's carrier. Each is in a repository of its own.
 **What happened.** On 2026-12-27 the DB V5's probe refused every USB request, even for its
 own name, at once and not after a timeout. It had been attached again 40 hours earlier,
 when nothing else was. `usb_serial_map --reset` brought it back whole: the FPGA's ID, and
-DoAll 75 of 75 over its serial bridge. What put it in that state is not known. On
+DoAll 75 of 75 over its serial bridge. What put it in that state is not known; it fits a
+Pico that had lost its USB address while the host still used it, for then the hub refuses
+in its place. On
 2026-12-10 the same probe had needed the power switched.
 
 **What the firmware can do to itself,** by reading it:
@@ -425,16 +427,31 @@ DoAll 75 of 75 over its serial bridge. What put it in that state is not known. O
   a new firmware needs a hand on the board or an SWD probe.
 
 **Steps:**
-1. A stress test that needs no hands: transfers killed half-way, random bytes, both serial
-   ports flooded, opened and closed. Red on today's firmware, on the spare Pico.
-2. The faults above, in both repositories.
-3. The watchdog, fed only while USB is really being served; and the probe says its version,
-   how long it has been up and why it last started.
-4. New firmware over USB alone.
+1. **Written 2026-12-27, not run:** `stress.py` in pico-dirtyJtag, a host that misbehaves.
+   It needs a probe with nothing on its JTAG pins: the spare Pico.
+2. **Written, tested on the build machine, not on a probe:** the faults above, and one more
+   found on the way: after `03 00 00`, a transfer of no bits, dirtyJtag's code waits for
+   ever, by its test on the build machine. 20 breaks of the new code, each by itself, were
+   noticed by `make -C test`; the change to the UART's DMA interrupt has no test there.
+3. **The same:** a watchdog; leaving the bus and coming back when no host has configured the
+   probe for 5 seconds; and its version, why and when it started, and what went wrong how
+   often, by `probe.py`, also while it is at work. One file for both firmwares.
+4. **The same:** `probe.py <serial> bootloader`. In this virtual machine the boot loader's
+   own USB device has to be passed through as well.
 5. ~~On this side, a check of all probes that says which does not answer, and resets that
    one.~~ Done 2026-12-27: `fpga/scripts/usb_health [--reset]`, for probes and consoles.
    It asks what every device must answer and no driver minds. To be run by a timer: the
    owner's choice. And `jtag_probe_map` tells a dead probe from a dead board.
+6. openFPGALoader reads away what a killed loader left unread, before it asks for the
+   version (local patch, built, not installed).
+7. The new firmware onto each probe. The first time needs a hand on the button, or an SWD
+   probe.
+
+**And one was wedged by accident, 2026-12-27,** by the first of those faults. To show step 6's fault, three answers
+were left unread on the Colorlight i9+'s probe. The installed loader took them for the
+version, spoke an older protocol, and "found" an FPGA with the IDCODE `52221010`. What it
+sent, `03 20 FF`, is a transfer of 1,056 bytes to this firmware, whose buffer holds 1,024:
+it waits for the rest until it is restarted. **That probe's JTAG needs its power switched.**
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.
