@@ -350,6 +350,12 @@ public final class Double extends Number implements Comparable
     return v != v;
   }
 
+  /** Whether it is neither infinite nor a NaN. Since Java 8. */
+  public static boolean isFinite(double v)
+  {
+    return Math.abs(v) <= MAX_VALUE;
+  }
+
   /**
    * Return <code>true</code> if the <code>double</code> has a value
    * equal to either <code>NEGATIVE_INFINITY</code> or

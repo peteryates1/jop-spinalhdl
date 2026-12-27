@@ -70,8 +70,8 @@ Collections (ArrayList, HashMap, etc.) are identical across all three sources �
 
 Same structure as JDK 6 plus `java.time` package (JSR-310 date/time API: LocalDate, Duration, etc.).
 Useful if newer APIs are needed. The runtime compiles at `-source 8 -target 8` since item 213
-(2026-12-23), so JDK 8 source ports without lowering its syntax, except for lambdas and method
-references (constraint 8).
+(2026-12-23), so JDK 8 source ports without lowering its syntax, lambdas included since 2026-12-27
+(constraint 8).
 
 ## JOP Constraints
 
@@ -88,7 +88,8 @@ These constraints apply to every ported class:
 6. **No SecurityManager** — remove security checks
 7. **Java 8 source level** — compiled with `-source 8 -target 8` and an empty boot class path
    (`java/config.mk`, item 213), so a class that uses anything JOP's runtime lacks fails to compile
-8. **No invokedynamic** — no lambda expressions or method references (JDK 8 features)
+8. **No invokedynamic** — the linker writes a class for each lambda and method reference
+   ([item 224](../current-status.md#item-224), 2026-12-27), so sources may use them
 9. **32-bit stack slots** — long/double operations are software (~50 cycles each)
 10. **Limited heap** — BRAM: ~200KB, SDRAM: ~8MB. Prefer small default collection sizes.
 11. **Integer multiply ~18 cycles, divide ~36 cycles** — hash functions work but aren't free
@@ -210,6 +211,9 @@ java/lang/StringBuffer.java        — synchronized StringBuilder
 - **Float/Double**: verify `floatToIntBits()`/`intBitsToFloat()` round-trip with HW FPU.
 
 **Status**: Complete. All 7 files ported. Additional adaptations beyond plan:
+- **Replaced 2026-12-26** ([item 224](../current-status.md#item-224)): `Math` and
+  `StrictMath` are JDK 8's over the JDK's own `fdlibm`, and a double is printed as Java
+  prints it. The two notes on them below are history.
 - Math: fixed all 5 trig return bugs (sin float/double, cos float/double, atan float),
   also fixed `1.0f` literals to `1.0` in double variants. Implemented `pow()` with integer
   fast path (binary exponentiation) + general case (exp/ln Taylor series).

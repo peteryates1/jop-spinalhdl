@@ -68,7 +68,8 @@ public class ConstantFloatInfo extends ConstantInfo<Float, BasicType> {
 
     @Override
     public Instruction createPushInstruction(ConstantPoolGen cpg) {
-        if (getValue() == 0.0f || getValue() == 1.0f || getValue() == 2.0f) {
+        // By its bits: see ConstantDoubleInfo.
+        if (Float.floatToRawIntBits(getValue()) == 0 || getValue() == 1.0f || getValue() == 2.0f) {
             return new FCONST(getValue());
         }
         int index = addConstant(cpg);

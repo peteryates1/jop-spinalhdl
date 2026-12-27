@@ -67,7 +67,9 @@ public class ConstantDoubleInfo extends ConstantInfo<Double, BasicType> {
 
     @Override
     public Instruction createPushInstruction(ConstantPoolGen cpg) {
-        if (getValue() == 0.0 || getValue() == 1.0) {
+        // By its bits: -0.0 equals 0.0, and until 2026-12-26 it became that when a small
+        // method that names it was inlined (status item 224).
+        if (Double.doubleToRawLongBits(getValue()) == 0 || getValue() == 1.0) {
             return new DCONST(getValue());
         }
         return new LDC2_W(addConstant(cpg));

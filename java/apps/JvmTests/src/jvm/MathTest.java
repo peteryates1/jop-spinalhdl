@@ -53,26 +53,26 @@ public class MathTest extends TestCase {
 
 	private boolean sqrtTest() {
 		// sqrt(4) should be ~2.0
-		float s = Math.sqrt(4.0f);
+		float s = (float) Math.sqrt(4.0f);
 		if (s < 1.99f || s > 2.01f) return false;
 		// sqrt(9) should be ~3.0
 		double sd = Math.sqrt(9.0);
 		if (sd < 2.99 || sd > 3.01) return false;
 		// sqrt(1) = 1
-		s = Math.sqrt(1.0f);
+		s = (float) Math.sqrt(1.0f);
 		if (s < 0.99f || s > 1.01f) return false;
 		return true;
 	}
 
 	private boolean sinTest() {
 		// sin(0) = 0
-		float s0 = Math.sin(0.0f);
+		float s0 = (float) Math.sin(0.0f);
 		if (s0 < -0.01f || s0 > 0.01f) return false;
 		// sin(pi/2) ~= 1.0
-		float sHalf = Math.sin((float)(Math.PI / 2.0));
+		float sHalf = (float) Math.sin((float)(Math.PI / 2.0));
 		if (sHalf < 0.99f || sHalf > 1.01f) return false;
 		// sin(pi) ~= 0 (Taylor 5 terms, tolerance for low precision)
-		float sPi = Math.sin((float) Math.PI);
+		float sPi = (float) Math.sin((float) Math.PI);
 		if (sPi < -0.10f || sPi > 0.10f) return false;
 		// double version
 		double sd = Math.sin(Math.PI / 2.0);
@@ -82,13 +82,13 @@ public class MathTest extends TestCase {
 
 	private boolean cosTest() {
 		// cos(0) = 1
-		float c0 = Math.cos(0.0f);
+		float c0 = (float) Math.cos(0.0f);
 		if (c0 < 0.99f || c0 > 1.01f) return false;
 		// cos(pi/2) ~= 0 (Taylor 5 terms, tolerance for low precision)
-		float cHalf = Math.cos((float)(Math.PI / 2.0));
+		float cHalf = (float) Math.cos((float)(Math.PI / 2.0));
 		if (cHalf < -0.10f || cHalf > 0.10f) return false;
 		// cos(pi) ~= -1
-		float cPi = Math.cos((float) Math.PI);
+		float cPi = (float) Math.cos((float) Math.PI);
 		if (cPi < -1.05f || cPi > -0.95f) return false;
 		// double version
 		double cd = Math.cos(0.0);
@@ -98,10 +98,10 @@ public class MathTest extends TestCase {
 
 	private boolean atanTest() {
 		// atan(0) = 0
-		float a0 = Math.atan(0.0f);
+		float a0 = (float) Math.atan(0.0f);
 		if (a0 < -0.01f || a0 > 0.01f) return false;
 		// atan(1) ~= pi/4 ~= 0.7854 (Taylor with 5 terms gives ~0.835)
-		float a1 = Math.atan(1.0f);
+		float a1 = (float) Math.atan(1.0f);
 		if (a1 < 0.70f || a1 > 0.90f) return false;
 		return true;
 	}

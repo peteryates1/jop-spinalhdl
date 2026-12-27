@@ -69,7 +69,7 @@ public class MathBugTest {
 		checkI("abs(5)      ", Math.abs(5), 5);
 		checkI("abs(-5)     ", Math.abs(-5), 5);
 		checkI("abs(-1L)    ", (int)Math.abs(-1L), 1);
-		checkF("abs(-3.5f)  ", Math.abs(-3.5f), 3.4f, 3.6f);
+		checkF("abs(-3.5f)  ", (float) Math.abs(-3.5f), 3.4f, 3.6f);
 		checkD("abs(-7.25)  ", Math.abs(-7.25), 7.24, 7.26);
 
 		// --- minMaxTest ---
@@ -78,25 +78,25 @@ public class MathBugTest {
 		checkI("min(100L,..)", (int)Math.min(100L, 200L), 100);
 
 		// --- sqrtTest ---
-		checkF("sqrt(4.0f)  ", Math.sqrt(4.0f), 1.99f, 2.01f);
+		checkF("sqrt(4.0f)  ", (float) Math.sqrt(4.0f), 1.99f, 2.01f);
 		checkD("sqrt(9.0)   ", Math.sqrt(9.0), 2.99, 3.01);
-		checkF("sqrt(1.0f)  ", Math.sqrt(1.0f), 0.99f, 1.01f);
+		checkF("sqrt(1.0f)  ", (float) Math.sqrt(1.0f), 0.99f, 1.01f);
 
 		// --- sinTest ---
-		checkF("sin(0)      ", Math.sin(0.0f), -0.01f, 0.01f);
-		checkF("sin(pi/2)   ", Math.sin((float)(Math.PI / 2.0)), 0.99f, 1.01f);
-		checkF("sin(pi)     ", Math.sin((float)Math.PI), -0.10f, 0.10f);
+		checkF("sin(0)      ", (float) Math.sin(0.0f), -0.01f, 0.01f);
+		checkF("sin(pi/2)   ", (float) Math.sin((float)(Math.PI / 2.0)), 0.99f, 1.01f);
+		checkF("sin(pi)     ", (float) Math.sin((float)Math.PI), -0.10f, 0.10f);
 		checkD("sin(pi/2) d ", Math.sin(Math.PI / 2.0), 0.99, 1.01);
 
 		// --- cosTest ---
-		checkF("cos(0)      ", Math.cos(0.0f), 0.99f, 1.01f);
-		checkF("cos(pi/2)   ", Math.cos((float)(Math.PI / 2.0)), -0.10f, 0.10f);
-		checkF("cos(pi)     ", Math.cos((float)Math.PI), -1.05f, -0.95f);
+		checkF("cos(0)      ", (float) Math.cos(0.0f), 0.99f, 1.01f);
+		checkF("cos(pi/2)   ", (float) Math.cos((float)(Math.PI / 2.0)), -0.10f, 0.10f);
+		checkF("cos(pi)     ", (float) Math.cos((float)Math.PI), -1.05f, -0.95f);
 		checkD("cos(0) d    ", Math.cos(0.0), 0.99, 1.01);
 
 		// --- atanTest ---
-		checkF("atan(0)     ", Math.atan(0.0f), -0.01f, 0.01f);
-		checkF("atan(1)     ", Math.atan(1.0f), 0.70f, 0.90f);
+		checkF("atan(0)     ", (float) Math.atan(0.0f), -0.01f, 0.01f);
+		checkF("atan(1)     ", (float) Math.atan(1.0f), 0.70f, 0.90f);
 
 		JVMHelp.wr("fails ");
 		wrInt(fails);

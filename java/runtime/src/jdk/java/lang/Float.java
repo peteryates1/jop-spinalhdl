@@ -365,6 +365,12 @@ public final class Float // JDK 1.4 extends Number implements Comparable
     return v != v;
   }
 
+  /** Whether it is neither infinite nor a NaN. Since Java 8. */
+  public static boolean isFinite(float v)
+  {
+    return Math.abs(v) <= MAX_VALUE;
+  }
+
   /**
    * Return <code>true</code> if the <code>float</code> has a value
    * equal to either <code>NEGATIVE_INFINITY</code> or

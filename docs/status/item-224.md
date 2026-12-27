@@ -235,9 +235,9 @@ number printer is 5 KB of that, `Class` and its strings 6. The linker leaves out
 that nothing uses, but keeps every method of one that something does. (Not any more:
 see below.)
 
-### Left in 5.2: `Math` (found 2026-12-26)
+### `Math` (2026-12-26)
 
-Repeating the survey, 36 of the 56 programs now print the same, from 23. What is left is
+Repeating the survey, 36 of the 56 programs printed the same, from 23. What was left was
 library that is not there, the order of static initialisers, which is by design, and one
 more wrong answer, which printing in seven digits had hidden:
 
@@ -248,14 +248,25 @@ more wrong answer, which printing in seven digits had hidden:
 | `Math.sin(1.0)` | 0.8414709848078965 | 0.8414710097001764 |
 | `Math.floor(-1.5)` | -2.0 | -1 |
 
-`sqrt` takes twenty steps of Newton's method from the number itself, too few for a large
-one; `sin` and `cos` are five terms of a series; `floor` is a cast. `exp`, `log`, `tan` and
-the rest are missing. There are versions for `float` that Java does not have, so
-`Math.sqrt(2)` picks the `float` one.
+`sqrt` took twenty steps of Newton's method from the number itself, too few for a large
+one; `sin` and `cos` were five terms of a series; `floor` was a cast. `exp`, `log`, `tan`
+and the rest were missing. There were versions for `float` that Java does not have, so
+`Math.sqrt(2)` picked the `float` one.
 
-**The answer** is `fdlibm`, which every JDK has for `StrictMath`: Java's in JDK 17 for four
-functions, C for the others, under the licence the library's other OpenJDK files have. It
-is large, and the linker kept every method of a class it links; so that came first, below.
+- **`Math` and `StrictMath` are JDK 8's now,** with all of Java 8's methods, over
+  `FdLibm`: Java in JDK 17 for four functions, and 16 more ported here from its C. The
+  licence is that of the library's other OpenJDK files.
+- **The same as Java's to the last bit,** on the desktop: 33 functions on 19 million
+  random arguments, every power of two, and the special values.
+- **JOP's methods have 31 local slots.** The JDK's `pow` has 52, many of them constants
+  that javac stores in a variable at each call. They are class constants now, and `pow`
+  is in three methods.
+- **A seventh old fault in the linker:** the inliner turned a constant `-0.0` into `0.0`,
+  for the two are equal; `ceil(-0.5)` showed it.
+
+**Guard:** `MathFunctions`, 332 lines: 25 arguments through every function, 49 pairs, and
+the rest. **Proved red** with `sqrt`'s last rounding left out, a large argument of `sin`
+reduced as a small one, and `-0.0` lost, as a `double` and as a `float`.
 
 ### What nothing calls is left out (2026-12-26)
 
