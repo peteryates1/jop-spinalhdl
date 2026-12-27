@@ -27,16 +27,17 @@ case class JopStackCacheTestHarness(
   romInit: Seq[BigInt],
   ramInit: Seq[BigInt],
   mainMemInit: Seq[BigInt],
-  memSize: Int = 512 * 1024
+  memSize: Int = 512 * 1024,
+  spillWords: Int = 16384
 ) extends Component {
 
   val baseConfig = JopCoreConfig(
     memConfig = JopMemoryConfig(mainMemSize = memSize),
     useStackCache = true,
     spillBaseAddrOverride = Some(0), // Dedicated spill BRAM: addresses start at 0
-    // ...and it is 64 KB (spillBramSize below): the stack's limit, so an
+    // ...and its size (spillBramSize below) is the stack's limit, so an
     // overflow raises EXC_SPOV as on a board, not wraps SP (status item 185).
-    spillWordsOverride = Some(64 * 1024 / 4)
+    spillWordsOverride = Some(spillWords)
   )
 
   val io = new Bundle {
@@ -127,8 +128,7 @@ case class JopStackCacheTestHarness(
   ram.io.bus << cluster.io.bmb
 
   // Dedicated spill BRAM (stack cache DMA only — isolated from main memory)
-  // 64KB: supports bankBase up to ~16000 (192 words per spill × ~85 rotations)
-  val spillBramSize = 64 * 1024
+  val spillBramSize = 4 * spillWords
   val spillRam = BmbOnChipRam(
     p = baseConfig.memConfig.bmbParameter,
     size = spillBramSize,
@@ -208,6 +208,8 @@ object JopJvmTestsStackCacheBramSim extends App {
   // wukongDdr3's Const differs from it ONLY in the stack constants (diffed
   // 2026-10-02), so its images run here unchanged:
   //   Test/runMain jop.system.JopJvmTestsStackCacheBramSim JvmTests ThreadAll 30000000 wukongDdr3
+  // With `stackcache=` in it, the stack here has that size too (status item 227):
+  //   Test/runMain jop.system.JopJvmTestsStackCacheBramSim JvmTests LongStack 100000000 "wukongDdr3 stackcache=131072"
   val app = if (args.length > 1) args(1) else "DeepAll"
   val jopFilePath = jop.utils.SimApp.jop(
     if (args.length > 0) args(0) else "JvmTests",
@@ -221,13 +223,20 @@ object JopJvmTestsStackCacheBramSim extends App {
   val ramData = JopFileLoader.loadStackRam(ramFilePath)
   val mainMemData = JopFileLoader.jopFileToMemoryInit(jopFilePath, 512 * 1024 / 4)
 
+  // Without one, twice what a board has by default: what this sim has always had.
+  val spillWords = args.lift(3).filter(_.toLowerCase.contains("stackcache=")).fold(16384) { p =>
+    val words = p.trim.split("\\s+")
+    val c = JopTopVerilog.resolvePreset(words.head, words)
+    c.effectiveStackRegionWords(c.system)
+  }
+
   println(s"Loaded ROM: ${romData.length} entries")
   println(s"Loaded RAM: ${ramData.length} entries")
   println(s"Loaded main memory: ${mainMemData.length} entries")
-  println(s"Stack cache: ENABLED (3-bank rotating)")
+  println(s"Stack cache: ENABLED (3-bank rotating), $spillWords words of stack")
 
   JopSimDefaults.config
-    .compile(JopStackCacheTestHarness(romData, ramData, mainMemData, memSize = 512 * 1024))
+    .compile(JopStackCacheTestHarness(romData, ramData, mainMemData, memSize = 512 * 1024, spillWords = spillWords))
     .doSim { dut =>
       val log = { new java.io.File(logFilePath).getParentFile.mkdirs(); new PrintWriter(logFilePath) }
       val uartOutput = new StringBuilder
@@ -1056,7 +1065,7 @@ object JopJvmTestsStackCacheBramSim extends App {
       // SimVerdict.doAll judges both by it; this printed them and exited 0
       // whatever they said. JbeBench and ThreadAll, which this also runs,
       // print results for a person to read, and get no verdict here.
-      if (Set("DoAll", "DeepAll", "SpOvAll").contains(app)) SimVerdict.doAll(uartOutput.toString) match {
+      if (Set("DoAll", "DeepAll", "SpOvAll", "LongStack").contains(app)) SimVerdict.doAll(uartOutput.toString) match {
         case Right(what) => println(s"PASS: $what")
         case Left(why) =>
           println(s"FAIL: $why")

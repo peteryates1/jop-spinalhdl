@@ -31,6 +31,9 @@
 #   test_a_timed_out_download_leaves_nothing_running -- red against run_app as
 #   it stood (subprocess.run with a timeout, which kills only the process it
 #   started): "the downloader's helper (pid 326564) outlived the run".
+# PROVED RED 2026-12-27:
+#   test_a_missing_or_old_image_is_told_how_to_be_built -- red before build_hint
+#   existed (AttributeError), when main() wrote two hints, each wrong in its way.
 # If you change these, re-prove them.
 # ---------------------------------------------------------------------------
 # hw_verify decides whether a hardware run counts as a pass, and until now
@@ -413,6 +416,21 @@ def test_a_timed_out_download_leaves_nothing_running():
                     os.kill(helper, 9)
                 except OSError:
                     pass
+
+
+
+def test_a_missing_or_old_image_is_told_how_to_be_built():
+    """The hint names the design that was asked for: with its switch left out, as it
+    was, it builds another design's image, and with the instance inside the preset's
+    quotes, as in the other hint, it builds none."""
+    lines = [l.strip() for l in
+             hw_verify.build_hint("JvmTests/LongStack", "ae115fbDdr2", ["stackcache=131072"], "unit-1").splitlines()]
+    assert len(lines) == 3, lines
+    for l in lines:
+        assert 'JOP_PRESET="ae115fbDdr2 stackcache=131072" JOP_INSTANCE=unit-1' in l, l
+    assert "java/apps/JvmTests " in lines[1] and lines[2].endswith("APP_NAME=LongStack"), lines
+    plain = hw_verify.build_hint("JvmTests/DoAll", "wukongDdr3", [], None)
+    assert 'JOP_PRESET="wukongDdr3"' in plain and "JOP_INSTANCE" not in plain, plain
 
 
 if __name__ == "__main__":

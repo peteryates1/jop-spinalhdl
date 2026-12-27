@@ -17,14 +17,14 @@ import jop.config.MemoryStyle
  *   - scratchRam: 64 entries (addresses 0-63), never rotated
  *   - 3 bank RAMs: each 192 usable entries (256 physical, 192 used)
  *
- * SP/VP/AR widen to 16 bits for virtual addressing across multiple banks.
+ * SP/VP/AR widen to `virtualSpWidth` bits for virtual addressing across multiple banks.
  * Banks are rotated via DMA spill/fill to external memory when SP crosses
  * bank boundaries.
  *
  * @param numBanks        Number of bank RAMs (3 = active + ready + anti-thrash)
  * @param bankSize        Usable entries per bank (192 = 256 - 64 scratch)
  * @param scratchSize     Scratch/constants area size (64 entries, addresses 0-63)
- * @param virtualSpWidth  Width of virtual SP/VP/AR registers (16 bits)
+ * @param virtualSpWidth  Width of virtual SP/VP/AR registers (StackCacheConfig.pointerWidth)
  * @param spillBaseAddr   Base word address in external memory for stack spill area
  * @param burstLen        DMA burst length in words (4 for SDR, 8 for DDR3)
  * @param wordAddrWidth   Word address width (addressWidth - 2 type bits)
@@ -37,9 +37,9 @@ case class StackCacheConfig(
   spillBaseAddr: Int = 0x780000,
   /** Words of spill region this core owns, from `stackRegionWordsPerCore`.
     *
-    * THE STACK HAS TO HAVE AN EDGE. The virtual SP is 16 bits, so it can
+    * THE STACK HAS TO HAVE AN EDGE. A virtual SP of 16 bits can
     * address 65,472 words above scratch, while the region reserved per core is
-    * 8,192. Nothing checked the two against each other: the only guard is
+    * 8,192 by default. Nothing checked the two against each other: the only guard is
     * `stackRegionWordsPerCore > 0` (JopCoreConfig.scala:448). Past the region a
     * core's spill address runs into the NEXT core's region -- the bases are
     * carved downward from the top of memory, `memWords - (cpuId+1)*words` -- or
@@ -65,7 +65,13 @@ case class StackCacheConfig(
     * 51 words past the limit for a small overflowing frame. The old 16 was
     * never enough -- recovery would have run past the region's end. */
   def overflowHeadroom: Int = 128
-  require(virtualSpWidth >= 8 && virtualSpWidth <= 16, "Virtual SP width must be 8-16")
+  require(virtualSpWidth >= 8 && virtualSpWidth <= 24, "Virtual SP width must be 8-24")
+  // THE POINTER REACHES PAST THE STACK'S END, by the two banks that can lie
+  // there (status item 227). With fewer bits it comes round to the bottom, and
+  // `hasEdge` finds no edge to fault at: the 65,536 words of a 16-bit pointer
+  // end at 65,600.
+  require(spillWords == 0 || scratchSize + spillWords + 2 * bankSize <= (1 << virtualSpWidth),
+    s"a stack of $spillWords words needs a pointer of more than $virtualSpWidth bits")
   require(burstLen == 0 || (burstLen >= 2 && (burstLen & (burstLen - 1)) == 0),
     "burstLen must be 0 or power-of-2 >= 2")
 
@@ -92,6 +98,13 @@ case class StackCacheConfig(
   //
   // Deleted rather than left in place because a declared threshold that nothing
   // reads is indistinguishable, to a later reader, from a mechanism that exists.
+}
+
+object StackCacheConfig {
+  /** The stack pointer's width for a stack of `spillWords` words: 16 bits, or
+    * what reaches two banks past its end. */
+  def pointerWidth(spillWords: Int): Int =
+    log2Up(BigInt(64) + spillWords + 2 * 192).max(16)
 }
 
 /**
@@ -139,7 +152,7 @@ case class StackConfig(
   /** Initial stack pointer value */
   def initialSP: Int = 128
 
-  /** Effective SP width: 16-bit if stack cache enabled, ramWidth otherwise */
+  /** Effective SP width: the stack cache's, ramWidth without one */
   def spWidth: Int = cacheConfig.map(_.virtualSpWidth).getOrElse(ramWidth)
 
   /** rmux width: max of (jpcWidth+1, spWidth) to accommodate widened SP/VP */
@@ -170,7 +183,7 @@ case class AluFlags() extends Bundle {
  *   Original single-RAM design with ramWidth-bit SP/VP/AR registers.
  *
  * When stack cache is enabled (cacheConfig = Some(...)):
- *   3-bank rotating stack cache with 16-bit SP/VP/AR registers.
+ *   3-bank rotating stack cache with SP/VP/AR registers of 16 bits or more.
  *   Scratch RAM (64 entries, addresses 0-63) is separate and never rotated.
  *   3 bank RAMs (256 entries each, 192 usable) cover the virtual stack space.
  *   DMA spill/fill to external memory when SP crosses bank boundaries.
@@ -1002,7 +1015,7 @@ case class StackStage(
     io.dmaBank.get := 0
 
     // Helper: compute external byte address for a bank's virtual base
-    // spillBaseAddr is a word address, wider than spWidth (16 bits)
+    // spillBaseAddr is a word address, wider than spWidth
     val wordW = cc.wordAddrWidth  // word address width (addressWidth - 2 type bits)
     val byteW = wordW + 2        // byte address width
     def extByteAddr(bankBase: UInt): UInt = {

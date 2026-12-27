@@ -67,7 +67,8 @@ public class JopSim {
 	// gives the RTL, so the JopSim differential compares like with like
 	// (status item 189). The card table's geometry is derived from it.
 	static final int MAX_MEM = Integer.getInteger("memwords", 1024*1024/4);
-	static final int MAX_STACK = 64*1024;		// sim needs large stack (no spill to ext mem)
+	// The design's stack, all of it here: there is no stack cache to spill from.
+	static final int MAX_STACK = Math.max(64*1024, Const.STACK_SIZE);
 	static final int MEM_TEST_OFF = 256;
 	static final int MAX_SCRATCHPAD = 256;
 
@@ -595,6 +596,15 @@ public class JopSim {
 			System.out.println("*** NULL HANDLE *** " + op + " in " +
 				(mName != null ? mName : "mp=" + mp));
 		}
+	}
+
+	/** An access by address past the stack behind a stack cache reaches no memory
+	 *  and is a stack overflow (StackStage's arFault; jvm.StackArFault). */
+	private boolean pastStack(int addr) {
+		if (Const.STACK_CACHE == 0 || addr < Const.STACK_SIZE) return false;
+		intExcept = true;
+		exceptReason = Const.EXC_SPOV;
+		return true;
 	}
 
 	void interpret() {
@@ -1454,7 +1464,7 @@ public class JopSim {
 					} else if (ref==5) {
 						val = io.moncnt;
 					} else {
-						val = stack[ref];
+						val = pastStack(ref) ? 0 : stack[ref];
 					}
 					stack[++sp] = val;
 					break;
@@ -1473,7 +1483,7 @@ public class JopSim {
 						jjhp = val;
 					} else if (ref==5) {
 						io.moncnt = val;
-					} else {
+					} else if (!pastStack(ref)) {
 						stack[ref] = val;
 					}
 					break;

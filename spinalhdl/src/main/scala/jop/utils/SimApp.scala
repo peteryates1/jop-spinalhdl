@@ -45,7 +45,10 @@ object SimApp {
    */
   val defaultPreset: String = "ep4cgx150Serial"
 
-  /** `.jop` image for an app, in the build tree of the given configuration. */
-  def jop(app: String, image: String, preset: String = defaultPreset): String =
-    s"${BuildLayout.default.javaDir(preset, Seq.empty)}/apps/$app/$image.jop"
+  /** `.jop` image for an app, in the build tree of the given configuration: a
+    * preset, with its switches after it as `JOP_PRESET=` has them. */
+  def jop(app: String, image: String, preset: String = defaultPreset): String = {
+    val words = preset.trim.split("\\s+").toSeq
+    s"${BuildLayout.default.javaDir(words.head, words.tail)}/apps/$app/$image.jop"
+  }
 }

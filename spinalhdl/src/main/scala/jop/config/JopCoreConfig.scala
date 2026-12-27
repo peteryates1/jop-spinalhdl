@@ -624,6 +624,11 @@ case class JopCoreConfig(
   def stackOverflowMargin: Int =
     stackOverflowMarginOverride.getOrElse(if (ramWidth >= 9) 96 else 16)
 
+  /** Words of main memory behind a stack cache. 0 when an override supplies the
+    * base without them, because then the extent is not ours to know (item 133). */
+  private def spillWords: Int =
+    if (spillBaseAddrOverride.isDefined) spillWordsOverride.getOrElse(0) else memConfig.stackRegionWordsPerCore
+
   def stackConfig = StackConfig(dataWidth, jpcWidth, ramWidth,
     overflowMargin = stackOverflowMargin,
     useDspMul = useDspMul,
@@ -633,10 +638,9 @@ case class JopCoreConfig(
       burstLen = memConfig.burstLen,
       wordAddrWidth = memConfig.addressWidth - 2,
       // The region this core owns, so StackStage can fault at its edge instead
-      // of spilling into the next core's. 0 when an override supplies the base,
-      // because then the extent is not ours to know. Item 133.
-      spillWords = if (spillBaseAddrOverride.isDefined) spillWordsOverride.getOrElse(0)
-                   else memConfig.stackRegionWordsPerCore,
+      // of spilling into the next core's.
+      spillWords = spillWords,
+      virtualSpWidth = StackCacheConfig.pointerWidth(spillWords),
       spillBaseAddr = spillBaseAddrOverride.getOrElse {
         val memWords = (memConfig.mainMemSize / 4).toInt
         if (memConfig.stackRegionWordsPerCore > 0) {

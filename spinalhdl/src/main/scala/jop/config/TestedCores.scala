@@ -33,7 +33,8 @@ object TestedCores {
     def cache(on: Boolean, ways: Int, fields: Int) = if (on) s"${1 << ways} x ${1 << fields}" else "none"
     b.resolved.map { case (name, i) => name -> i.toString.toLowerCase } ++ Map(
       "DSP multiplier" -> (if (b.useDspMul) "yes" else "no"),
-      "stack cache"    -> (if (b.useStackCache) "yes" else "no"),
+      "stack cache"    -> (if (!b.useStackCache) "no" else m.stackRegionWordsPerCore match {
+        case 8192 => "yes" case words => s"for $words words" }),
       "stack RAM"      -> s"${1 << b.ramWidth} words",
       "method cache"   -> s"${1 << b.jpcWidth} bytes in ${1 << b.blockBits} blocks",
       "object cache"   -> cache(m.useOcache, m.ocacheWayBits, m.ocacheIndexBits),

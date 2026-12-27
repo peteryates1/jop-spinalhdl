@@ -451,7 +451,8 @@ in its place. On
 were left unread on the Colorlight i9+'s probe. The installed loader took them for the
 version, spoke an older protocol, and "found" an FPGA with the IDCODE `52221010`. What it
 sent, `03 20 FF`, is a transfer of 1,056 bytes to this firmware, whose buffer holds 1,024:
-it waits for the rest until it is restarted. **That probe's JTAG needs its power switched.**
+it waits for the rest until it is restarted. Switching its
+power brought it back the same day.
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.

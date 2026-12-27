@@ -79,8 +79,12 @@ object Presets {
     val withBaud = args.find(_.toLowerCase.startsWith("baud="))
       .map(a => BaudOverride(withMethodMax, a.substring(5).toInt))
       .getOrElse(withMethodMax)
-    args.find(_.toLowerCase.startsWith("stack="))
-      .map(a => StackOverride(withBaud, a.substring(6)))
+    // Before `stack=`, which is refused where there is a stack cache.
+    val withStackCache = args.find(_.toLowerCase.startsWith("stackcache="))
+      .map(a => StackCacheOverride(withBaud, a.substring(11)))
       .getOrElse(withBaud)
+    args.find(_.toLowerCase.startsWith("stack="))
+      .map(a => StackOverride(withStackCache, a.substring(6)))
+      .getOrElse(withStackCache)
   }
 }

@@ -901,6 +901,27 @@ jobs:
             exit 1
           fi
 
+      # A STACK OF MORE THAN 65,536 WORDS (item 227), `stackcache=<words>`: past
+      # what a 16-bit pointer reaches, the collector at the bottom, an exception
+      # from there, and the overflow at its end.
+      - name: Build LongStack.jop for a stack of 131,072 words
+        if: matrix.app == 'DeepAll'
+        run: |
+          make -C java JOP_PRESET="wukongDdr3 stackcache=131072" tools runtime
+          make -C java/apps/JvmTests APP_NAME=LongStack JOP_PRESET="wukongDdr3 stackcache=131072"
+          ls -l build/wukongDdr3-stackcache131072/java/apps/JvmTests/LongStack.jop
+
+      - name: Run LongStack (past word 65,536 of a stack)
+        if: matrix.app == 'DeepAll'
+        run: |
+          sbt -J-Xmx4g --no-colors "Test/runMain jop.system.JopJvmTestsStackCacheBramSim JvmTests LongStack 40000000 \"wukongDdr3 stackcache=131072\"" 2>&1 \
+            | sed -r 's/\x1B\[[0-9;]*[mK]//g' | tee longstack.log
+          if ! grep -q 'PASS: 4 ok of 4 tests' longstack.log; then
+            echo "::error::LongStack: a stack of 131,072 words does not hold past word 65,536, or loses objects to the collector"
+            grep -E 'to word|Uncaught|FAIL' longstack.log || tail -40 longstack.log
+            exit 1
+          fi
+
       # A DEEPER STACK WITHOUT A CACHE (item 197): 512 words is the default,
       # `stack=<words>` sets another size. SpOvWrap at 512 words: one call with 31 locals made
       # just under the overflow limit must be REPORTED (the 64-word margin holds

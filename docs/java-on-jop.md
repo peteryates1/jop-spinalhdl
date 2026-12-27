@@ -54,7 +54,7 @@ The network and FAT32 libraries are JOP's own; threads are
   a cache: the Wukong and the Colorlight i9+ with SDRAM, and one core on DDR3. Going over
   it is a `StackOverflowError`. Measured on the EP4CGX150 and the Wukong:
 
-  | | 512 words | With the stack cache |
+  | | 512 words | 8,192 words |
   |---|---|---|
   | calls deep, a method with one argument | 47 | 1,149 |
   | `(a\|b)*c`, times `ab` | 1 | 64 |
@@ -66,6 +66,13 @@ The network and FAT32 libraries are JOP's own; threads are
   repetition holds a choice or another repetition. Dates, numbers, addresses and
   `(\w+)\s*=\s*(.*)` are fine on any build, and `split` with one plain character needs no
   regular expression.
+- **A larger stack is a setting of the build:** `stackcache=131072` after the preset's name
+  gives each core that many words, in any design with a stack cache, and gives one to the
+  A-E115FB with one core. There `(a|b)*c` takes 1,055 times `ab`, and `(\w+,)*\w+` 2,012
+  items. Each `RtThread` keeps room for a whole stack in the heap.
+- **A deep stack makes the collector slow.** It looks at all of the stack in use each time,
+  in the small collections too: on the A-E115FB at 75 MHz about 2.4 ms for every 1,000
+  words, so 130 ms from 51,000 words down.
 - **A character takes four bytes** in memory.
 
 ## What it costs in memory

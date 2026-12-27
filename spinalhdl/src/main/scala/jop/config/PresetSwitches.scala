@@ -47,7 +47,8 @@ object PresetSwitches {
 
   /** The build's own switches, which JopTopVerilog.resolvePreset applies
     * after these: `perf` is bare, the rest take a value. */
-  val buildSwitches: Seq[String] = Seq("perf", "uart", "mcache", "l2sets", "bc", "methodmax", "baud", "stack")
+  val buildSwitches: Seq[String] = Seq("perf", "uart", "mcache", "l2sets", "bc", "methodmax", "baud", "stack",
+    "stackcache")
 
   /** Whether `arg` is one of the build's own switches. */
   def isBuildSwitch(arg: String): Boolean =

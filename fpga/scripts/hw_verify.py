@@ -533,6 +533,19 @@ def timing_status(cfg_dir):
     return None, "no timing report found"
 
 
+def build_hint(app, preset, args, instance):
+    """The commands that build this app's image for this design.
+
+    THE PRESET WITH ITS SWITCHES: `ep4cgx150Smp cores=8 mhz=50` and `ep4cgx150Smp` are
+    different designs in different build directories, so with only the preset named it
+    rebuilds the wrong one, and the next run is refused again."""
+    of = 'JOP_PRESET="{}"'.format(" ".join([preset] + list(args))) + (f" JOP_INSTANCE={instance}" if instance else "")
+    folder, _, name = app.partition("/")
+    return (f"  make -C java tools runtime {of}\n"
+            f"  make -C java/apps/{folder} clean {of}\n"
+            f"  make -C java/apps/{folder} {of}" + (f" APP_NAME={name}" if name else ""))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("preset")
@@ -621,19 +634,11 @@ def main():
         # when an instance is named, the preset's otherwise.
         java_dir = os.path.join(ROOT, d["JAVA_DIR"]) if "JAVA_DIR" in d else os.path.join(cfg_dir, "java")
         jop = os.path.join(java_dir, "apps", a.app + ".jop")
-        inst = f" JOP_INSTANCE={a.instance}" if a.instance else ""
+        hint = build_hint(a.app, a.preset, a.args, a.instance)
         if not os.path.exists(jop):
-            die(f"no image at {jop} -- build it with:\n"
-                f"  make -C java JOP_PRESET={a.preset}{inst} tools runtime\n"
-                f"  make -C java/apps/{a.app.split('/')[0]} JOP_PRESET={a.preset}{inst} clean\n"
-                f"  make -C java/apps/{a.app.split('/')[0]} JOP_PRESET={a.preset}{inst}\n"
+            die(f"no image at {jop} -- build it with:\n{hint}\n"
                 f"(BUILDTREE=1 was the opt-in for the old dual layout; there is\n"
                 f" only one layout now and the variable no longer exists.)")
-        # PRESET PLUS ITS ARGS. `ep4cgx150Smp cores=8 mhz=50` and `ep4cgx150Smp` are
-        # different configs with different build directories, so a hint naming
-        # only the preset rebuilds the wrong one -- and the next run would then
-        # still be stale, with the message insisting it had been fixed.
-        cfg = " ".join([a.preset] + list(a.args)) + inst
         app_dir = os.path.join(ROOT, "java", "apps", a.app.split("/")[0], "src")
         rt_dir  = os.path.join(ROOT, "java", "runtime", "src")
         stale = stale_sources(jop, [d for d in (app_dir, rt_dir) if os.path.isdir(d)]
@@ -643,13 +648,8 @@ def main():
                 "  code that is not in it, and would look like a clean result:\n"
                 "    image  {}\n"
                 "    newer  {}\n"
-                "  rebuild first:\n"
-                "    make -C java runtime JOP_PRESET=\"{}\"\n"
-                "    make -C java/apps/{} clean JOP_PRESET=\"{}\"\n"
-                "    make -C java/apps/{} JOP_PRESET=\"{}\""
-                .format(os.path.relpath(jop, ROOT), "\n           ".join(stale),
-                        cfg, a.app.split("/")[0], cfg,
-                        a.app.split("/")[0], cfg))
+                "  rebuild first:\n{}"
+                .format(os.path.relpath(jop, ROOT), "\n           ".join(stale), hint))
 
     log = os.path.join(cfg_dir, "hw_verify.log")
     passes = 0

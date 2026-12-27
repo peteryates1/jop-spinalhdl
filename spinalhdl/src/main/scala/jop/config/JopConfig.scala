@@ -406,6 +406,8 @@ object StackOverride {
     val words = parts(0).toInt
     require(words >= 256 && words <= 65536 && Integer.bitCount(words) == 1,
       s"stack=$spec: words must be a power of two from 256 to 65536")
+    require(c.systems.exists(!c.effectiveUseStackCache(_)), s"stack=$spec sets the size of a stack that is all " +
+      s"on the chip, and ${c.designName}'s is behind a stack cache: stackcache=<words> sets that")
     val rw = Integer.numberOfTrailingZeros(words)
     val margin = parts.lift(1).map(_.toInt)
     c.copy(systems = c.systems.map { sys =>
@@ -413,6 +415,32 @@ object StackOverride {
       sys.copy(coreConfig = on(sys.coreConfig),
                perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
     })
+  }
+}
+
+/** A stack cache, and the size of the stack behind it: `stackcache=<words>`, a
+  * power of two from 1024 (status item 227). Each core gets that much of main
+  * memory, 8,192 words if nothing says otherwise. A design that has the cache
+  * without asking takes the size; one that can have it if it asks gets both;
+  * one that cannot refuses. An RtThread keeps room for a whole stack, so each
+  * costs this much heap as well. */
+object StackCacheOverride {
+  /** 32 MB per core: a bound on the pointer's width, not on a memory. */
+  val MaxWords: Int = 1 << 23
+
+  def apply(c: JopConfig, spec: String): JopConfig = {
+    val words = spec.toIntOption.getOrElse(0)
+    require(words >= 1024 && words <= MaxWords && Integer.bitCount(words) == 1,
+      s"stackcache=$spec: words must be a power of two from 1024 to $MaxWords")
+    val asked = c.copy(systems = c.systems.map(sys => PresetSwitches.onCores(sys)(cc => cc.copy(
+      useStackCache = true, memConfig = cc.memConfig.copy(stackRegionWordsPerCore = words)))))
+    val having = asked.systems.filter(asked.effectiveUseStackCache)
+    require(having.nonEmpty, s"stackcache=$spec: ${c.designName} can have no stack cache, by its memory and " +
+      "its core count (JopConfig.effectiveUseStackCache)")
+    for (s <- having)
+      require(2L * s.cpuCnt * words <= asked.effectiveMemWords(s), s"stackcache=$spec: ${s.cpuCnt} such stacks " +
+        s"are more than half of the memory of system '${s.name}', ${asked.effectiveMemWords(s)} words")
+    asked
   }
 }
 
@@ -507,6 +535,9 @@ case class JopConfig(
     // predates the module/base-board split).
     val board = assembly.fpgaBoard
     (mt.contains(MemoryType.SDRAM_DDR3) && sys.cpuCnt == 1) ||
+    // DDR2: only if the preset asks (status item 227), and with one core, as
+    // DDR3. The A-E115FB's presets do not: they were measured without it.
+    (mt.contains(MemoryType.SDRAM_DDR2) && sys.cpuCnt == 1 && sys.coreConfig.useStackCache) ||
     // SDR: the board's setting is the default, and a preset may ask for it
     // (status item 67; no shipped EP4CGX150 preset does -- it costs that
     // board its 80 MHz margin). Nothing turns it OFF on a board that has it.
@@ -515,10 +546,10 @@ case class JopConfig(
   }
 
   /**
-   * Words of spill region per core, as BUILT. Another of the `memConfig` fields
-   * `JopTop` overrides (item 130): the DDR branch sets 8192 unconditionally,
-   * the SDR branch gates it on the board flag, and the preset's own value
-   * survives only on BRAM.
+   * Words of spill region per core, as BUILT: the preset's own
+   * `stackRegionWordsPerCore`, or 8,192 if it states none, wherever there is a
+   * stack cache, and none where there is not. (Until status item 227 it was
+   * 8,192 whatever the preset stated.)
    */
   def effectiveStackRegionWords(sys: JopSystem): Int =
     builtCoreConfig(sys, sys.coreConfig).memConfig.stackRegionWordsPerCore
@@ -545,6 +576,11 @@ case class JopConfig(
    */
   def builtCoreConfig(sys: JopSystem, cc: JopCoreConfig,
                       bramMemSize: Option[Int] = None): JopCoreConfig = {
+    // The system's, not `cc`'s: the cores' regions lie side by side, so they
+    // have to be of one size.
+    val stackWords =
+      if (!effectiveUseStackCache(sys)) 0
+      else Some(sys.coreConfig.memConfig.stackRegionWordsPerCore).filter(_ > 0).getOrElse(8192)
     val md = resolveMemory(sys)
     val mt = builtMemType(sys)
     val isDdr = mt == MemoryType.SDRAM_DDR3 || mt == MemoryType.SDRAM_DDR2
@@ -569,7 +605,7 @@ case class JopConfig(
         burstLen = burstLen,
         // RESERVE ONLY IF THE CACHE IS ACTUALLY ENABLED. This was an
         // unconditional 8192 while the enable is gated
-        // (`effectiveUseStackCache`: DDR3 only at one core, DDR2 never), so a
+        // (`effectiveUseStackCache`), so a
         // config with no stack cache still lost 8192 words of heap PER CORE --
         // `usableMemWords` subtracts the reservation either way.
         //
@@ -580,7 +616,7 @@ case class JopConfig(
         // wukongDdr3Smp-6 lost 192 KB; an 8-core build 256 KB. The SDR branch
         // below always gated both on one predicate and so could not drift --
         // this gives the DDR branch the same property.
-        stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0,
+        stackRegionWordsPerCore = stackWords,
         registerCmdReady = registerCmdReady)
       else if (isBram) cc.memConfig.copy(
         mainMemSize = bramMemSize.map(BigInt(_)).getOrElse(cc.memConfig.mainMemSize),
@@ -590,7 +626,7 @@ case class JopConfig(
         registerCmdReady = registerCmdReady,
         // The spill region follows the DECISION, as in the DDR branch, not the
         // board's default: a preset that asks for the cache gets its region.
-        stackRegionWordsPerCore = if (effectiveUseStackCache(sys)) 8192 else 0)
+        stackRegionWordsPerCore = stackWords)
     cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
 

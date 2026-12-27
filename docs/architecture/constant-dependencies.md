@@ -244,7 +244,7 @@ validate against hardcoded microcode assumptions.
 
 | Constant | File | Value | Notes |
 |----------|------|-------|-------|
-| `stackRegionWordsPerCore` | `JopMemoryConfig.scala:36` | 0 (legacy) or 8192 | Per-core spill area at top of SDRAM |
+| `stackRegionWordsPerCore` | `JopMemoryConfig.scala` | 8192, or the preset's own (`stackcache=<words>`); 0 with no stack cache | Per-core spill area at the top of main memory |
 | Heap end | `Startup.java` | `appEnd + 262144` (1MB fallback) | **Does not know about stack regions** |
 
 When `useStackCache=true` with `stackRegionWordsPerCore=8192`, the top of
@@ -451,7 +451,8 @@ These are architectural constants used by microcode and Java runtime:
 |----------|------|-------|-------|
 | `useStackCache` | `JopCoreConfig.scala:303` | false | Gates entire feature |
 | `numBanks` | `StackStage.scala:28` | 3 | Fixed — `require(numBanks == 3)` |
-| `stackRegionWordsPerCore` | `JopMemoryConfig.scala:36` | 0 or 8192 | Per-core SDRAM spill region |
+| `stackRegionWordsPerCore` | `JopMemoryConfig.scala` | 8192, or `stackcache=<words>` | Per-core spill region |
+| `virtualSpWidth` | `StackStage.scala` | 16 bits, or what that needs | `StackCacheConfig.pointerWidth` |
 | `spillBaseAddr` | `StackStage.scala:32` | memWords - (cpuId+1)*region | DMA spill base address |
 
 ### Validation
