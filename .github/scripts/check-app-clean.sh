@@ -45,7 +45,7 @@ plant() {
   [ -n "$cls" ] && [ -n "$pp" ] || { echo "check-app-clean: no CLASSES_DIR/PP_CLASSES_DIR for $app"; exit 2; }
   mkdir -p "java/apps/Small/$cls/test" "java/apps/Small/$pp/test"
   touch "java/apps/Small/$cls/test/$app.class" "java/apps/Small/$pp/test/$app.class"
-  for s in "" .txt .link.txt .stats.txt; do echo "$app" > "$D/$app.jop$s"; done
+  for s in "" .txt .link.txt .stats.txt .debug; do echo "$app" > "$D/$app.jop$s"; done
 }
 owned() {  # every file a build of <app> made
   find "$D" -type f | command grep -F "$1" | sort

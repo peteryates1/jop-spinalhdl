@@ -345,8 +345,8 @@ the peripheral and memory layers would be shaped by JOP alone.
   debugging goes through a JDWP proxy to Eclipse's own Java debugger.
   jop-eclipse's debug model stays for microcode-level debugging. TM Terminal
   provides the serial console; Eclipse Embedded CDT would serve a RISC-V core.
-- **Existing debug pieces:** `serial-remote-debug.md` (JDWP proxy design, software
-  breakpoints on bytecode 0xCA, `JVM.f_breakpoint` already has its slot) and
+- **Existing debug pieces:** `serial-remote-debug.md` (`jop debug`, a JDWP proxy that
+  works with the simulator since 2026-12-27) and
   `spinalhdl/src/main/scala/jop/debug/` (halt, step, register/memory/stack
   reads, up to 8 hardware breakpoints per core; tested in simulation, no preset
   enables it). A hardware JPC breakpoint compares a method-cache-relative PC, so

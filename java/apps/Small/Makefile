@@ -44,7 +44,7 @@ PP_DIR := $(APP_WORK_DIR)/pp
 PP_CLASSES_DIR := $(PP_DIR)/classes
 JOP_OUT := $(JAVA_OUT)/apps/$(APP_DIR_NAME)/$(APP_NAME).jop
 # JOPizer writes these beside the image.
-JOP_SIDE := $(JOP_OUT).txt $(JOP_OUT).link.txt $(JOP_OUT).stats.txt
+JOP_SIDE := $(JOP_OUT).txt $(JOP_OUT).link.txt $(JOP_OUT).stats.txt $(JOP_OUT).debug
 
 # Classpath for tools
 include $(LIB_DIR)/jars.mk

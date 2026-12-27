@@ -1118,6 +1118,13 @@ jobs:
       - name: A platform builds the images this repository builds
         run: .github/scripts/check-platform.sh ep4cgx150Serial
 
+      # One jdb session on a desktop JVM and on JOP, compared line by line; two cores;
+      # and what an IDE asks (status item 224, step 5.5).
+      - name: A debugger finds a program on JOP as on desktop Java
+        run: |
+          mkdir -p build/alone && tar -C build/alone -xzf build/ep4cgx150Serial/platform.tar.gz
+          .github/scripts/check-debug.py build/alone/jop-ep4cgx150Serial
+
       - uses: actions/upload-artifact@v4
         with:
           name: platform

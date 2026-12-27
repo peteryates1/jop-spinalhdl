@@ -1786,6 +1786,7 @@ public class JopSim {
 	 * sits in a wait with nothing in flight.
 	 */
 	void step() {
+		if (debug != null && localCnt == 0 && debug.halted(io.cpuId)) return;
 		boolean h = io.halted();
 		if (h && localCnt == 0 && !io.lockWait) {
 			io.stopped = true;
@@ -1793,8 +1794,12 @@ public class JopSim {
 			return;
 		}
 		io.stopped = io.lockWait;
+		if (debug != null && localCnt == 0 && debug.stopsAt(io.cpuId)) return;
 		interpret();
 	}
+
+	/** Who is debugging the program, or null (status item 224). */
+	private static DebugPort debug;
 
 	public static void runSimulation() {
 		for (int i=0; i<js[0].cache.cnt(); ++i) {
@@ -1803,6 +1808,7 @@ public class JopSim {
 				js[j].start();
 			}
 			while (!exit) {
+				if (debug != null) debug.serve();
 				for (int j = 0; j < nrCpus; ++j) {
 					if (started(j)) js[j].step();
 				}
@@ -1872,6 +1878,16 @@ public class JopSim {
 			js[i].symbols = symbols;
 		}
 
+		Integer port = Integer.getInteger("jopsim.debug");
+		if (port != null) {
+			try {
+				debug = new DebugPort(port, js);
+			} catch (IOException e) {
+				System.err.println("JopSim: no debugger on port " + port + ": " + e.getMessage());
+				System.exit(1);
+			}
+		}
+
 		runSimulation();
 	}
 
@@ -1885,6 +1901,7 @@ public class JopSim {
 	public int getJJP() { return jjp; }
 
 	public int getStackValue(int index) { return stack[index]; }
+	void setStackValue(int index, int val) { stack[index] = val; }
 	public int getMemValue(int addr) { return mem[addr]; }
 	public void setMemValue(int addr, int val) { mem[addr] = val; }
 	public static int getHeap() { return heap; }

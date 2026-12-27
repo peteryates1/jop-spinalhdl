@@ -53,6 +53,34 @@ It is Java 8, with the library a program expects: strings, collections, lambdas,
 is not there is an error when you compile. [Java on JOP](java-on-jop.md) says what differs;
 `src.zip` has the library's source.
 
+### Look inside it with a debugger
+
+`jop debug` runs the program in the simulator and waits for a Java debugger. In one
+terminal:
+
+```
+$ ./jop debug Hello.java
+Listening for transport dt_socket at address: 8000
+```
+
+In another, `jdb`, which comes with the JDK:
+
+```
+$ jdb -attach 8000 -sourcepath .
+main[1] stop at Hello:10
+main[1] run
+Breakpoint hit: "thread=main", Hello.main(), line=10 bci=21
+main[1] locals
+sum = 5050
+main[1] set sum = 1
+main[1] cont
+```
+
+The program goes on with your number and prints it. `next`, `step`, `where`, `dump` and
+`catch` work as in any Java, and so does an IDE's "Remote Java Application" on port 8000.
+What does not: having JOP run a method for you, as `print` does with an object's
+`toString`; `dump` shows its fields.
+
 ## On a Colorlight i5
 
 You need a Colorlight i5 module on its extension board, a USB cable, and Linux. The design is made with free tools. On Debian or Ubuntu:

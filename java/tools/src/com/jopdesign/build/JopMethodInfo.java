@@ -276,6 +276,16 @@ public class JopMethodInfo extends OldMethodInfo implements Serializable {
 		}
 	}
 
+	/** Words of arguments, `this` among them. */
+	int getArgumentWords() {
+		return margs;
+	}
+
+	/** Words of the local variables that are not arguments. */
+	int getLocalWords() {
+		return mreallocals;
+	}
+
 	public int getCodeAddress() {
 		return codeAddress;
 	}

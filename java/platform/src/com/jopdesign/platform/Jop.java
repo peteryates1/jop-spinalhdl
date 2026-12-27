@@ -8,6 +8,10 @@ package com.jopdesign.platform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -17,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.regex.Matcher;
@@ -35,16 +40,21 @@ import javax.tools.ToolProvider;
 public final class Jop {
 
 	private static final String USAGE = String.join("\n",
-		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]...",
+		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]... [--debug]",
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
+		"       jop debug <image.jop | Main.java> [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
 		"       jop info",
 		"",
 		"  build  compiles Main.java, with the classes it uses from its own source folder and",
-		"         any --src, and links them with the runtime into one image",
+		"         any --src, and links them with the runtime into one image. --debug leaves",
+		"         out what makes a program faster and harder to follow, and writes beside the",
+		"         image what a debugger needs",
 		"  sim    runs an image in the simulator; given a source file, builds it first.",
 		"         --max stops it after that many instructions",
+		"  debug  runs a program in the simulator and lets a Java debugger attach to it, jdb or",
+		"         an IDE, on this computer's port 8000 or the one named; it waits for one first",
 		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
@@ -92,6 +102,7 @@ public final class Jop {
 		switch (command) {
 		case "build": {
 			Path out = option(args, "-o").map(Paths::get).orElse(null);
+			debug = args.remove("--debug");
 			Path main = source(args, options(args, "--src"), options(args, "--no-inline"));
 			System.out.println(built(main, out));
 			return 0;
@@ -99,6 +110,11 @@ public final class Jop {
 		case "sim": {
 			String max = option(args, "--max").orElse("0");
 			return withImage(args, image -> simulate(image, max));
+		}
+		case "debug": {
+			int port = number("--listen", option(args, "--listen").orElse("8000"));
+			debug = true;
+			return withImage(args, image -> debug(image, port));
 		}
 		case "load":
 			return load(args);
@@ -134,6 +150,7 @@ public final class Jop {
 			return use.of(image);
 		} finally {
 			Files.deleteIfExists(image);
+			Files.deleteIfExists(beside(image));
 		}
 	}
 
@@ -175,6 +192,12 @@ public final class Jop {
 
 	private List<Path> src;
 	private List<Path> noInline;
+	private boolean debug;
+
+	/** What a debugger needs to know of an image, which the linker writes beside it. */
+	private static Path beside(Path image) {
+		return image.resolveSibling(image.getFileName() + ".debug");
+	}
 
 	private Path source(List<String> args, List<Path> src, List<Path> noInline) {
 		if (args.isEmpty()) throw new Refused("which program? Name the source file with its main method");
@@ -218,14 +241,17 @@ public final class Jop {
 			List<Path> sources = new ArrayList<>(List.of(root));
 			sources.addAll(src);
 			// No platform classes: the runtime is the whole Java library a program sees.
-			int rc = javac.run(null, null, null, "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
+			// -g for the names of the local variables, which javac leaves out by itself.
+			int rc = javac.run(null, null, null, debug ? "-g" : "-g:source,lines", "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
 				"-Xlint:-options", "-classpath", path(libraries), "-sourcepath", path(sources), "-d", classes.toString(), main.toString());
 			if (rc != 0) throw new Refused(main + " does not compile");
 			for (Path library : libraries) unpack(library, classes);
 
 			List<String> flags = Files.readAllLines(tools.resolve("linker.flags"), StandardCharsets.UTF_8).stream()
 				.map(f -> f.replace("@tools@", tools.toString())).collect(Collectors.toList());
-			if (!noInline.isEmpty()) flags.add("-Djop.inline.exclude=" + noInline.stream().map(Path::toString).collect(Collectors.joining(",")));
+			// A method copied into its caller has no frame of its own to look at.
+			if (debug) flags.removeIf(f -> f.startsWith("-Djop.inline"));
+			else if (!noInline.isEmpty()) flags.add("-Djop.inline.exclude=" + noInline.stream().map(Path::toString).collect(Collectors.joining(",")));
 			List<Path> linker = jars(tools.resolve("linker"));
 			Path image = work.resolve(simple + ".jop");
 			java(work, "the linker", flags, linker, "com.jopdesign.build.PreLinker",
@@ -236,6 +262,7 @@ public final class Jop {
 				"-cp", work.resolve("pp/classes").toString(), "-o", image.toString(), name);
 			if (!Files.isRegularFile(image)) throw new Refused("the linker made no image");
 			Files.copy(image, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			if (debug) Files.copy(beside(image), beside(out), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		} finally {
 			delete(work);
 		}
@@ -264,6 +291,29 @@ public final class Jop {
 		command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 		command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString(), max));
 		return new ProcessBuilder(command).inheritIO().start().waitFor();
+	}
+
+	/** The simulator halted at the program's start, with the debugger's end between it
+	 *  and whoever attaches. */
+	private int debug(Path image, int port) throws Exception {
+		Debugger debugger = new Debugger(new Symbols(image));
+		try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+			List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true", "-Djopsim.debug=" + door.getLocalPort()));
+			command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
+			command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString()));
+			Process simulator = new ProcessBuilder(command).inheritIO().start();
+			Runtime.getRuntime().addShutdownHook(new Thread(simulator::destroy));
+			door.setSoTimeout(20_000);
+			try (Socket jop = door.accept(); ServerSocket server = Debugger.listen(port)) {
+				jop.setTcpNoDelay(true);
+				debugger.serve(new Target(jop.getInputStream(), jop.getOutputStream(), debugger), server);
+			} catch (SocketTimeoutException e) {
+				throw new Refused("the simulator does not start");
+			} finally {
+				if (!simulator.waitFor(1, TimeUnit.SECONDS)) simulator.destroy();
+			}
+			return 0;
+		}
 	}
 
 	/** The first value platform.toml gives this key. */

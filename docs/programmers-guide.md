@@ -673,10 +673,13 @@ nothing else; for a board, openFPGALoader, and Linux or macOS.
 tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
 ./jop build Hello.java      # Hello.jop, the same image this repository makes
 ./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
+./jop debug Hello.java      # the same, for jdb or an IDE to attach to on port 8000
 ./jop load -c cmsisdap      # the design into the FPGA; needs openFPGALoader
 ./jop run Hello.jop --port /dev/ttyACM0
 ./jop info                  # what the platform is
 ```
+
+[How debugging works](architecture/serial-remote-debug.md) says what a debugger can do.
 
 `jop load` takes openFPGALoader's options for the cable, and sends nothing to an FPGA
 that is not this design's. The design is in the archive if it was built before the

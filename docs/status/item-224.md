@@ -428,3 +428,44 @@ of 41 parts undone. Four went unnoticed at first and have a line of their own no
 **Checked:** all fourteen programs and DoAll, 75 of 75, in JopSim at each level of the
 inliner, and on the EP4CGX150 and the Wukong, which has every math unit in hardware, with
 it on and off; `SmpLockTest` on the RTL with two and four cores.
+
+## 5.5, `jop debug` with the simulator (2026-12-27)
+
+`jop debug Main.java` runs a program in JopSim and lets a Java debugger attach to it.
+[How it is made](../architecture/serial-remote-debug.md) and
+[how it is used](../getting-started.md) have pages of their own.
+
+- **The linker** writes `image.jop.debug` beside every image: fields, methods, lines and
+  variables with their addresses. javac's line numbers and names come through all of its
+  passes. A method is known by its code's address, because every class that inherits it has
+  a descriptor of its own for it.
+- **JopSim** answers the debug protocol of `jop.debug`, the hardware's, over a socket. The
+  protocol has what a debugger lacked: a bytecode's address in memory to break at, which
+  settles [what 5.6 found](#found-for-step-56-a-breakpoint-does-not-know-its-method), and
+  "go on until back in this frame", which one comparison of VP does. A step over a call,
+  out of a recursion or across an exception is that one message.
+- **`jop debug`** is a Java virtual machine to the debugger. It is 1,750 lines of Java in the
+  platform's own `jop.jar`, and `Target` is the only class that knows there is a simulator.
+
+**The test is a comparison,** as in 5.2 to 5.4: `check-debug.py` holds one `jdb` session with a
+program on desktop Java and on JOP, 112 commands, and what `jdb` answers has to be the
+same, 450 lines. Allowed to differ are objects' numbers, positions in the bytecode other
+than a method's start, when a class is loaded, and the nameless class behind a lambda.
+Beside it: two cores, which a desktop has no counterpart for; `AsAnIde.java`, for what an
+IDE asks and `jdb` cannot; a debugger that leaves and one that comes after it; and the
+session printed in the guide.
+
+**What it found in the debugger itself:** a step asked for with a count of 2 ended after the
+first; a parked core was taken for a running one; an empty line table was sent as an error;
+and a program that ended in the instant it was let go gave an internal error in `jdb`.
+
+**Guard:** `check-debug.py` and `check-debug-info.py`, in CI's `platform` job. **Proved red** with
+each of 39 parts undone. Four went unnoticed at first and the session was extended for
+them. A fortieth, the last fault above, needs the debugger to be slow: with a wait of
+0.3 s put between letting go of two cores the old code fails and the new passes.
+
+**Checked** on the platforms of `ep4cgx150Serial` and of `wukongDdr3`, which has the stack
+cache.
+
+**Not done:** running a method for the debugger, so `print` of an object shows no
+`toString`; `RtThread`s as threads of their own; Eclipse itself, which is 5.7.

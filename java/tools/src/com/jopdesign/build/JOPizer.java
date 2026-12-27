@@ -235,6 +235,7 @@ public class JOPizer extends OldAppInfo implements Serializable {
 
 			// Finally we can write the .jop file....
 			new JopWriter(jz).write();
+			DebugInfo.write(jz, jz.outFile);
 
 			jz.outLinkInfo.close();
 

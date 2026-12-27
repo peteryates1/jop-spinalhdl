@@ -54,31 +54,32 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)); next is debugging, then Eclipse
+1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)), and `jop debug` lets `jdb` or an IDE debug one in the simulator; next is a board, then Eclipse
 2. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
 3. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-4. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-5. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-6. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-7. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-8. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-9. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-10. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-11. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-12. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-13. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-14. **[#228](#item-228)** — The stack cache moves one word at a time and waits for each: some 23 cycles a word on the A-E115FB, so a call off the chip costs 3 to 5 times one on it. Bursts, or several words on their way at once
-15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-25. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
+4. **[#229](#item-229)** — A real-time mission cannot start on several cores: the threads of the others are put into an array that nothing makes
+5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+15. **[#228](#item-228)** — The stack cache moves one word at a time and waits for each: some 23 cycles a word on the A-E115FB, so a call off the chip costs 3 to 5 times one on it. Bursts, or several words on their way at once
+16. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+17. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+18. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+19. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+20. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+21. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+22. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+23. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+24. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+25. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+26. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 
 ## 2. All items — summary
 
@@ -143,6 +144,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[228](#item-228)** — The stack cache moves one word at a time; bursts, or several words on their way at once
+- **[229](#item-229)** — A real-time mission cannot start on several cores
 
 ### Closed
 
@@ -392,13 +394,14 @@ the same day. Step 5 is [item 224](#item-224).
 | 5.2 | What was wrong: arrays as objects, printing, boxed numbers, class literals, `java.math`'s constants, `Math`, two refusals; and the linker leaves out what nothing calls | done 2026-12-27 |
 | 5.3 | Lambdas and method references, by the linker | done 2026-12-27 |
 | 5.4 | The library: Java 8's own, but for streams, files, threads and dates | done 2026-12-27 |
-| 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | next |
-| 5.6 | The same against a board, over a UART | |
+| 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | done 2026-12-27 |
+| 5.6 | The same against a board, over a UART | next |
 | 5.7 | Eclipse without a plugin | |
 | 5.8 | jop-eclipse, in its own repository | |
 
-- **A caution for 5.6:** the debug hardware's breakpoints name a position in the method
-  cache and not a method, so they stop in whatever method is there.
+- **For 5.6** the debug hardware has to come to version 1.1 of its protocol, which JopSim
+  has: [what it lacks](architecture/serial-remote-debug.md#the-debug-protocol-version-11).
+  Its breakpoints name a position in the method cache, whatever method is there.
 
 <a id="item-226"></a>
 
@@ -503,6 +506,24 @@ before it says so, since another core's collector reads them there.
 
 **Done when** the table above is measured again on the A-E115FB and an SDRAM board, with
 `DeepAll`, `SpOvAll`, `LongStack` and `SmpDeepFlush` passing there, and timing met.
+
+<a id="item-229"></a>
+
+### Item 229 — A real-time mission cannot start on several cores
+
+**Found 2026-12-27** with `jop debug`, whose first program for two cores stopped with a
+NullPointerException. `Startup.setRunnable` gives another core its work by writing to
+`cpuStart`, and nothing creates that array. It was taken out of the start-up in early 2026,
+because it was made before the collector was ready, and every core has entered `main`
+since ([bugs-and-issues](bugs-and-issues.md), number 10 of the boot failures).
+- **What fails:** `RtThreadImpl.startMission` with more than one core. `jvm.ThreadAll` in JopSim
+  with two cores says `MISSION-THREW`. With one core it passes, there and on boards.
+- **What does not:** programs that let every core into `main` and ask `IO_CPU_ID`, as every
+  test for several cores here does.
+- **To decide:** what core 1 does first. If `setRunnable` was called for it, run that; else
+  enter `main`, as today.
+- **Done when** a mission with a thread on each of two cores runs, in JopSim, on the RTL
+  and on a board.
 
 <a id="item-225"></a>
 
