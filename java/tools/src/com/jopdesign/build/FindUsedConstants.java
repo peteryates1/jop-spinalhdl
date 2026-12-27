@@ -154,6 +154,7 @@ public class FindUsedConstants extends JOPizerVisitor {
 				}
 			}
 			if (ii instanceof INVOKESTATIC && asksForClass((INVOKESTATIC) ii)) JopClassInfo.everyObject = true;
+			if (ii instanceof INVOKESTATIC && ((INVOKESTATIC) ii).getMethodName(cpool).equals("classOfThrowable")) JopClassInfo.throwableObjects = true;
 			// Only the strings that code uses go into the image.
 			if (co instanceof ConstantString) StringInfo.addString(((ConstantString) co).getBytes(cpool.getConstantPool()));
 			int len = 1;

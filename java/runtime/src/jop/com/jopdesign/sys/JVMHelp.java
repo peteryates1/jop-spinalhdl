@@ -88,18 +88,18 @@ public class JVMHelp {
 
 	public static void nullPoint() {
 
-		throw NPExc;
+		throw again(NPExc);
 	}
 
 	// this is used for arrays of longs
 	public static void arrayBound() {
 
-		throw ABExc;
+		throw again(ABExc);
 	}
 
 	public static void monitorState() {
 
-		throw IMSExc;
+		throw again(IMSExc);
 	}
 	
 	static int saved_sp;
@@ -213,13 +213,13 @@ wr(' ');
 		int i;
 		i = Native.rdMem(Const.IO_EXCPT);
 		if (i==Const.EXC_SPOV) {
-			throw SOError;
+			throw SOError;		// not renewed: there is hardly any stack left
 		} else if (i==Const.EXC_NP) {
-			throw NPExc;
+			throw again(NPExc);
 		} else if (i==Const.EXC_AB) {
-			throw ABExc;
+			throw again(ABExc);
 		} else if (i==Const.EXC_MON) {
-			throw IMSExc;
+			throw again(IMSExc);
 		}
 
 		// A code nothing defines (status item 192): this used to park in a
@@ -793,8 +793,12 @@ wr(' ');
 
 	static void reportUncaught(Throwable t, int sp) {
 		wr("Uncaught exception: ");
+		// Its name straight from the image, for there may be no memory left for a String.
+		int text = Native.rdMem(structOf(t) + Const.CLASS_TEXT), n = Native.rdMem(text);
+		for (int i = 0; i < n; ++i) wr((char) (Native.rdMem(text + 1 + (i >> 1)) >>> ((i & 1) << 4)));
 		String s = t.getMessage();
 		if (s!=null) {
+			wr(": ");
 			wr(s);
 		}
 		wr("\n");
@@ -825,6 +829,17 @@ wr(' ');
 	 */
 	public static Object classOf(Object o) {
 		return classObject(structOf(o));
+	}
+
+	/** One of the machine's own exceptions, to be thrown once more: see ThrowableAccess. */
+	static <T extends Throwable> T again(T t) {
+		if (ThrowableAccess.access != null) ThrowableAccess.access.renew(t);
+		return t;
+	}
+
+	/** The same of a Throwable: only the classes of exceptions get an object for it. */
+	public static Object classOfThrowable(Throwable t) {
+		return classObject(structOf(t));
 	}
 
 	/** The class struct of an object that is no array. */

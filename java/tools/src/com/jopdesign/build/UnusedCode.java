@@ -14,6 +14,7 @@ import org.apache.bcel.classfile.ConstantPool;
 import org.apache.bcel.classfile.ConstantString;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
+import org.apache.bcel.generic.ANEWARRAY;
 import org.apache.bcel.generic.ArrayType;
 import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.ConstantPoolGen;
@@ -73,6 +74,8 @@ final class UnusedCode {
     private final Set<OldClassInfo> kept = new HashSet<OldClassInfo>();
     private final Set<OldClassInfo> initialised = new HashSet<OldClassInfo>();
     private final Set<OldClassInfo> made = new LinkedHashSet<OldClassInfo>();
+    /** Named in making an array or by an array's cast: getClass() can lead to them. */
+    private final Set<OldClassInfo> elements = new HashSet<OldClassInfo>();
     private final Deque<OldMethodInfo> toScan = new ArrayDeque<OldMethodInfo>();
     private final Set<String> seenCalls = new HashSet<String>();
     private final List<Call> calls = new ArrayList<Call>();
@@ -217,7 +220,9 @@ final class UnusedCode {
                 make(classOf(((NEW) i).getType(cpg)));
             } else {
                 // a cast, instanceof, an array of it
-                keep(classOf(((CPInstruction) i).getType(cpg)));
+                Type t = ((CPInstruction) i).getType(cpg);
+                keep(classOf(t));
+                if (i instanceof ANEWARRAY || t instanceof ArrayType) elements.add(classOf(t));
             }
         }
         il.dispose();
@@ -275,6 +280,10 @@ final class UnusedCode {
                 }
             }
             c.clazz.setMethods(stay.toArray(new Method[0]));
+        }
+        for (OldClassInfo c : ai.cliMap.values()) ((JopClassInfo) c).neverMade = true;
+        for (Set<OldClassInfo> some : new Set[] { made, elements }) {
+            for (OldClassInfo m : some) for (OldClassInfo c = m; c != null; c = c.superClass) ((JopClassInfo) c).neverMade = false;
         }
         JopClassInfo.recount(ai);
         System.out.println("unused: left out " + gone + " of " + methods + " methods, the bodies of " + bodies

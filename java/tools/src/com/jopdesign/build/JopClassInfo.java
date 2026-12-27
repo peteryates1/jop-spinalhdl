@@ -356,7 +356,7 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
 
         int i;
         instGCinfo = getGCInfo();
-        if (hasObject || everyObject) {
+        if (needsObject()) {
             textAddress = addr;
             addr += 1 + (clazz.getClassName().length() + 1) / 2 - Const.CLASS_OBJECT;
         }
@@ -460,11 +460,21 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
 
     /** The field name of a constant that is a class's object: no field can have it. */
     static final String CLASS_LITERAL = "class";
-    /** Every class has a Class object: the program calls getClass(). */
+    /** The program calls getClass(): every class has a Class object that an object there
+     *  can be of, or an array's elements. */
     static boolean everyObject;
+    /** An exception is named, by Throwable.toString or because nothing catches it. */
+    static boolean throwableObjects;
+    /** Not one of those, UnusedCode knows. */
+    boolean neverMade;
     /** This one has, for a literal names it or a subclass of it. */
     private boolean hasObject;
     private int textAddress;
+
+    private boolean needsObject() {
+        if (hasObject || everyObject && !neverMade) return true;
+        return throwableObjects && !neverMade && isA(appInfo.cliMap.get("java.lang.Throwable"));
+    }
 
     /** The program can ask for this class's object, and then for its superclass's. */
     void needObject() {
@@ -477,7 +487,7 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
      * fields, by their names.
      */
     private void dumpObject(PrintWriter out) {
-        if (!hasObject && !everyObject) return;
+        if (!needsObject()) return;
         String name = clazz.getClassName();
         JopClassInfo cls = (JopClassInfo) appInfo.cliMap.get("java.lang.Class");
         int at = classRefAddress + Const.CLASS_OBJECT;
@@ -492,6 +502,9 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
         }
         out.println();
         out.println("\t\t" + (at + 4) + ", " + cls.methodsAddress + ", 0, 0,\t//\thandle");
+        if (cls.clft.idx[Arrays.asList(cls.clft.key).indexOf("textI")] != Const.CLASS_TEXT - Const.CLASS_OBJECT - 4) {
+            throw new Error("java.lang.Class.text is not where Const.CLASS_TEXT says");
+        }
         int[] fields = new int[cls.instSize];
         for (int i = 0; i < cls.clft.len; ++i) {
             if (cls.clft.isStatic[i]) continue;

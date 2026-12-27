@@ -1577,7 +1577,7 @@ public class GC {
 	}
 	static void gc_alloc() {
 		if (Config.USE_SCOPES) {
-			throw OOMError;
+			throw JVMHelp.again(OOMError);
 		}
 		// gcLocked(), not gc(): gc_alloc is only ever reached from inside
 		// `synchronized (mutex)` in newObject/newArray, and re-taking the
@@ -2422,7 +2422,7 @@ public class GC {
 		}
 		if (freeList == 0) {                                  // need a handle
 			minorGc();
-			if (freeList == 0) { majorGc(); if (freeList == 0) throw OOMError; }
+			if (freeList == 0) { majorGc(); if (freeList == 0) throw JVMHelp.again(OOMError); }
 		}
 		// WHERE THE DATA GOES IS DECIDED ONLY NOW, after every collection above
 		// (status item 202). A minor GC that cannot promote the whole nursery
@@ -2439,7 +2439,7 @@ public class GC {
 		int data;
 		if (tenure) {
 			if (allocPtr - size < copyPtr) { majorGc(); }
-			if (allocPtr - size < copyPtr) throw OOMError;
+			if (allocPtr - size < copyPtr) throw JVMHelp.again(OOMError);
 			allocPtr -= size;
 			data = allocPtr;
 		} else {
@@ -2559,7 +2559,7 @@ public class GC {
 				}
 				if (sc.allocPtr+size+HEADER_SIZE > sc.endLocalPtr) {
 					// OOMError.fillInStackTrace();
-					throw OOMError;
+					throw JVMHelp.again(OOMError);
 				}
 				ptr = sc.allocPtr;
 				sc.allocPtr += size+HEADER_SIZE;
@@ -2597,13 +2597,13 @@ public class GC {
 				if (copyPtr+size >= allocPtr) {
 					gc_alloc();
 					if (copyPtr+size >= allocPtr) {
-						throw OOMError;
+						throw JVMHelp.again(OOMError);
 					}
 				}
 				if (freeList==0) {
 					gc_alloc();
 					if (freeList==0) {
-						throw OOMError;
+						throw JVMHelp.again(OOMError);
 					}
 				}
 				// Allocate from the upper part
@@ -2689,7 +2689,7 @@ public class GC {
 				}
 				if (sc.allocPtr+size+HEADER_SIZE > sc.endLocalPtr) {
 					// OOMError.fillInStackTrace();
-					throw OOMError;
+					throw JVMHelp.again(OOMError);
 				}
 				ptr = sc.allocPtr;
 				sc.allocPtr += size+HEADER_SIZE;
@@ -2720,23 +2720,23 @@ public class GC {
 		synchronized (mutex) {
 			if (copyPtr+size >= allocPtr) {
 				if (Config.USE_SCOPES) {
-					throw OOMError;
+					throw JVMHelp.again(OOMError);
 				} else {
 					gc_alloc();
 				}
 				if (copyPtr+size >= allocPtr) {
-					throw OOMError;
+					throw JVMHelp.again(OOMError);
 				}
 			}
 		}
 		synchronized (mutex) {
 			if (freeList==0) {
 				if (Config.USE_SCOPES) {
-					throw OOMError;
+					throw JVMHelp.again(OOMError);
 				} else {
 					gc_alloc();
 					if (freeList==0) {
-						throw OOMError;
+						throw JVMHelp.again(OOMError);
 					}
 				}
 			}

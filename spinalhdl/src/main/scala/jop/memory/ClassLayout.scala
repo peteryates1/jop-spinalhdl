@@ -57,6 +57,10 @@ object ClassLayout {
     * 224). BEFORE the struct, so that the header, whose size the microcode knows, stays
     * as every bitstream has it. */
   val CLASS_OBJECT  = -8
+  /** The address of the class's name, which is the second of those fields: the length,
+    * then two characters to a word. JVMHelp reads it there, to name an exception that
+    * nothing caught without making an object. */
+  val CLASS_TEXT    = -3
 
   /** Words per method-table entry (the linker pre-scales indices by it). */
   val METH_STR      = 2
@@ -109,6 +113,7 @@ object ClassLayout {
     Field("CLASS_IFTAB", CLASS_IFTAB, "Class struct: interface table pointer"),
     Field("CLASS_HEADR", CLASS_HEADR, "Class header words: method table = class struct + CLASS_HEADR"),
     Field("CLASS_OBJECT", CLASS_OBJECT, "The class's java.lang.Class object, if it has one, relative to the class struct"),
+    Field("CLASS_TEXT", CLASS_TEXT, "Address of the class's name, in that object, relative to the class struct"),
     Field("METH_STR", METH_STR, "Words per method-table entry"),
     Field("CP_CLASS", CP_CLASS, "Constant pool word pointing to its class struct, relative to the pool"),
     Field("MTAB2CLINFO", MTAB2CLINFO, "Class struct relative to the method table"),
