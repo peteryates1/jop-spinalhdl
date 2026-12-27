@@ -34,17 +34,19 @@ import com.sun.jdi.request.StepRequest;
  * counts, class and thread filters, halting and going on by hand, one thread and all.
  * Prints what it hears, so that desktop Java and JOP can be compared.
  *
- *     java AsAnIde.java port line-in-loop line-after-it
+ *     java AsAnIde.java port line-in-loop line-after-it seconds-to-wait
  */
 public class AsAnIde {
 
 	private static VirtualMachine vm;
+	/** Seconds to wait for an event. */
+	private static int patience;
 
 	/** The next event of this kind; anything else lets the program go on. */
 	private static <E extends Event> E next(Class<E> kind) throws InterruptedException {
 		for (;;) {
-			EventSet set = vm.eventQueue().remove(20_000);
-			if (set == null) throw new IllegalStateException("no " + kind.getSimpleName() + " in 20 s");
+			EventSet set = vm.eventQueue().remove(1000L * patience);
+			if (set == null) throw new IllegalStateException("no " + kind.getSimpleName() + " in " + patience + " s");
 			for (Event e : set) if (kind.isInstance(e)) return kind.cast(e);
 			for (Event e : set) if (e instanceof VMDeathEvent || e instanceof VMDisconnectEvent) throw new IllegalStateException("the program ended first");
 			set.resume();
@@ -69,6 +71,7 @@ public class AsAnIde {
 		to.get("hostname").setValue("127.0.0.1");
 		vm = socket.attach(to);
 		int line = Integer.parseInt(args[1]);
+		patience = Integer.parseInt(args[3]);
 		EventRequestManager ask = vm.eventRequestManager();
 		ThreadReference main = next(VMStartEvent.class).thread();
 		System.out.println("start: " + main.name() + ", suspended " + main.suspendCount());

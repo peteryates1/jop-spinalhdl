@@ -482,7 +482,7 @@ cont""", "Waiting")
         print("  one that ends as it is let go")
 
         def ide(program):
-            r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/AsAnIde.java", str(program.port), *session("@loop\n@afterloop", "Debuggee")],
+            r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/AsAnIde.java", str(program.port), *session("@loop\n@afterloop", "Debuggee"), str(PATIENCE)],
                                capture_output=True, text=True, timeout=3 * PATIENCE)
             program.ends()
             return (r.stdout + r.stderr).split("\n")
