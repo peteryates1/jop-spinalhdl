@@ -5,7 +5,8 @@ Moved out of `docs/current-status.md` on 2026-12-27 when it closed ([item 155](.
 > **CLOSED 2026-12-27.** Its "done when" is met: a program goes past word 65,536 of its
 > stack on the A-E115FB with the collector running there, and the size is a setting.
 >
-> **Not done,** because nothing needs it yet: spills in bursts, a collector that reads a
+> **Not done,** because nothing needs it yet: spills in bursts
+> ([item 228](../current-status.md#item-228)), a collector that reads a
 > deep stack faster, and the 64 unused words of each bank on Cyclone. What each would be
 > worth is below.
 >
@@ -92,4 +93,5 @@ before (item 197).
 - **Regular expressions:** `(a|b)*c` takes 1,055 times `ab`, against 64 with 8,192 words, and
   `(\w+,)*\w+` 2,012 items against 121.
 - **Bursts** would only help a program that goes up and down by more than the 576 words on
-  the chip. The transfer moves one word and waits for its answer.
+  the chip. The transfer moves one word and waits for its answer. That is
+  [item 228](../current-status.md#item-228).

@@ -67,17 +67,18 @@ nothing depends on ranks below a measurement that could mislead someone.
 11. **[#20](#item-20)** — Decide whether the double group gets microcode at all
 12. **[#27](#item-27)** — The `aastore` type check's cost was never measured
 13. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-14. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-15. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-16. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-17. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-18. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-19. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-20. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-21. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-22. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-23. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-24. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
+14. **[#228](#item-228)** — The stack cache moves one word at a time and waits for each: some 23 cycles a word on the A-E115FB, so a call off the chip costs 3 to 5 times one on it. Bursts, or several words on their way at once
+15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+25. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 
 ## 2. All items — summary
 
@@ -141,6 +142,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[224](#item-224)** — Platform plan step 5: Java 8's language and library, debugging, Eclipse
 - **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 - **[226](#item-226)** — The Pico programmers have to run unattended
+- **[228](#item-228)** — The stack cache moves one word at a time; bursts, or several words on their way at once
 
 ### Closed
 
@@ -455,6 +457,52 @@ power brought it back the same day.
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.
+
+<a id="item-228"></a>
+
+### Item 228 — Bursts for the stack cache
+
+**Opened 2026-12-27** (owner), out of [item 227](#item-227): bursts to load and to store
+the stack cache's pages. It has three of 192 words each. When a program goes deeper than
+those, `StackCacheDma` stores a page and loads another, one word at a time, and waits for
+each answer before it asks for the next.
+
+**What it costs,** measured on the A-E115FB (DDR2, 75 MHz), a call and its return:
+
+| | On the chip | Off it, 5,000 or 2,000 calls deep |
+|---|---|---|
+| a small method, 6 words of stack | 142 cycles | 409 |
+| one with 16 more locals, 22 words | 244 | 1,252 |
+
+That is some 23 cycles for a word, each way. At 3 cycles a word the same calls would cost
+about 175 and 370. **An ordinary program gains nothing:** Kfl is as fast with the stack
+cache as without. It is for deep recursion, such as a regular expression on a long text.
+
+**What there is:**
+- `StackCacheDma` can load a page in bursts, with `burstLen` above 0. Only SDRAM
+  designs with several cores have that (`builtCoreConfig`), and it is the one setting for
+  the method cache too, so it cannot simply be turned on.
+- It never stores in bursts: that is one word at a time in every design.
+- On DDR2 and DDR3 a burst alone would gain little. `BmbCacheBridge` takes one, and then
+  looks up its words in the L2 cache one after the other, waiting for each. It can have
+  several single words on their way at once (`outstanding`, 1 by default).
+- **A page is a whole number of the L2's lines,** 24 of 8 words on DDR2 and 48 of 4 on
+  DDR3, and begins at one. A line that is written whole goes in without being read from
+  memory first (`LruCacheCore`), which a single word that misses needs.
+
+**Steps:**
+1. A measurement in the RTL, by memory: cycles to store a page and to load one.
+2. A setting of its own for the stack cache's transfers.
+3. DDR: a line of the L2 at a time, both ways. SDRAM: bursts, both ways.
+4. The proofs of `StackCacheDma` (`StackCacheDmaFormal`) are for `burstLen = 0` only: they
+   have to cover what is built.
+
+**To take care of:** a page at the end of the region moves only the words inside it; one
+word by address goes by the same path, and stays one word; and a halted core's banks have to be in memory
+before it says so, since another core's collector reads them there.
+
+**Done when** the table above is measured again on the A-E115FB and an SDRAM board, with
+`DeepAll`, `SpOvAll`, `LongStack` and `SmpDeepFlush` passing there, and timing met.
 
 <a id="item-225"></a>
 
