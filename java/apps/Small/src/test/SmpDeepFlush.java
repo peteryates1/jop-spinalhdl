@@ -57,7 +57,8 @@ public class SmpDeepFlush implements Runnable {
 	 * Left false so the paired A/B on hardware keeps randomising.
 	 */
 	static final boolean FORCE_GC_FIRST = false;
-	/** ~9.5 words per frame, so ~1000 words: past bank 2 and into rotation. */
+	/** 37 words per frame: about word 1,165, past bank 2 and into rotation. With
+	 *  `stackcache=131072`, 1900 reaches word 66,615 (status item 227). */
 	static final int DEPTH = 30;
 
 	static class Young {
@@ -518,8 +519,10 @@ public class SmpDeepFlush implements Runnable {
 		wrInt(c1Sp);
 		JVMHelp.wr(" depth ");
 		wrInt(c1Depth);
-		JVMHelp.wr(" handle ");
-		wrInt(c1Handle);
+		// NOT c1Handle: printing it leaves it in words of core 0's own stack, which
+		// the collector takes for a reference, and the object then lives whether or
+		// not core 1's stack is scanned. With the print here a collector stopped at
+		// word 600 of that stack still passed (status item 227); it comes after.
 		// The point of the whole exercise: which banks that SP spans.
 		// The three banks initially cover 64..639 as one contiguous window, so
 		// an SP beyond 639 PROVES a rotation happened -- the window had to
@@ -552,7 +555,9 @@ public class SmpDeepFlush implements Runnable {
 
 		// Core 0's own view of the object, before releasing core 1.
 		int hPtr = Native.rdMem(c1Handle);
-		JVMHelp.wr("core0 view: ptr ");
+		JVMHelp.wr("core0 view: handle ");
+		wrInt(c1Handle);
+		JVMHelp.wr(" ptr ");
 		wrInt(hPtr);
 		JVMHelp.wr(" magic ");
 		wrInt(hPtr != 0 ? Native.rdMem(hPtr) : -1);
