@@ -431,8 +431,10 @@ DoAll 75 of 75 over its serial bridge. What put it in that state is not known. O
 3. The watchdog, fed only while USB is really being served; and the probe says its version,
    how long it has been up and why it last started.
 4. New firmware over USB alone.
-5. On this side, a check of all probes that says which does not answer, and resets that
-   one. `jtag_probe_map` tells a dead probe from a dead board since 2026-12-27.
+5. ~~On this side, a check of all probes that says which does not answer, and resets that
+   one.~~ Done 2026-12-27: `fpga/scripts/usb_health [--reset]`, for probes and consoles.
+   It asks what every device must answer and no driver minds. To be run by a timer: the
+   owner's choice. And `jtag_probe_map` tells a dead probe from a dead board.
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.

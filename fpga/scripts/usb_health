@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# Part of a SpinalHDL implementation of JOP, the Java Optimized Processor
+# (Copyright (C) 2001-2008 Martin Schoeberl), from which much of it is derived.
+"""usb_health: do the lab's probes and consoles still answer on USB? Status item 226.
+
+  usb_health             say of each registered device whether it answers
+  usb_health --reset     and reset the USB link of each that does not, then ask again
+  usb_health --quiet     only what is wrong, for a timer: no output when all is well
+
+Exit status 0 if every device that is attached answers, 1 if one does not or could not
+be asked: this user may not open it, nor use sudo without a password.
+
+A device can be on the bus for the kernel and dead for everybody else. The XC7A100T's
+probe was, for up to 40 hours, on 2026-12-27: the kernel shows what it read when the
+device was plugged in, so lsusb, sysfs, usb_serial_map and jtag_probe_map all had it.
+
+THE QUESTION is the device descriptor, which every USB device has to give at any time. It
+goes over endpoint 0, which no driver and no loader claims, so asking is harmless while
+the device is at work. Nothing else is sent, and a device that answers is never reset.
+
+Which devices: setup/probes.toml and setup/consoles.toml, by serial number, or by their
+product string where they have none. One that is not attached is said to be so and is not
+an error: boards are unplugged on purpose.
+"""
+import ctypes
+import fcntl
+import glob
+import os
+import struct
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import jop_setup  # noqa: E402
+
+# _IOWR('U', 0, struct usbdevfs_ctrltransfer) and _IO('U', 20)
+USBDEVFS_CONTROL = 3 << 30 | struct.calcsize("BBHHHIP") << 16 | ord("U") << 8
+USBDEVFS_RESET = ord("U") << 8 | 20
+
+
+class NotAllowed(Exception):
+    """This user may not open the device, so nothing is known of it."""
+
+
+def as_root(what, node):
+    """The same as root, where sudo asks for no password, as usb_serial_map does it."""
+    p = subprocess.run(["sudo", "-n", sys.executable, os.path.realpath(__file__), what, node], capture_output=True, text=True)
+    if p.returncode not in (0, 1) or p.stderr:
+        raise NotAllowed
+    return p.stdout.strip() or None
+
+
+def ask(node):
+    """None if the device gives its descriptor, else what went wrong."""
+    buf = ctypes.create_string_buffer(18)
+    arg = bytearray(struct.pack("BBHHHIP", 0x80, 6, 0x0100, 0, 18, 1000, ctypes.addressof(buf)))
+    try:
+        fd = os.open(node, os.O_RDWR)
+    except PermissionError:
+        if os.geteuid() == 0:
+            raise NotAllowed
+        return as_root("--ask-node", node)
+    except OSError as e:
+        return f"cannot open {node}: {e.strerror}"
+    try:
+        n = fcntl.ioctl(fd, USBDEVFS_CONTROL, arg)
+    except OSError as e:
+        return e.strerror
+    finally:
+        os.close(fd)
+    if n != 18 or buf.raw[:2] != b"\x12\x01":
+        return f"an answer that is no device descriptor: {buf.raw[:max(n, 0)].hex()}"
+    return None
+
+
+def reset(node):
+    try:
+        fd = os.open(node, os.O_WRONLY)
+    except PermissionError:
+        if os.geteuid() == 0:
+            raise NotAllowed
+        as_root("--reset-node", node)
+        return
+    try:
+        fcntl.ioctl(fd, USBDEVFS_RESET, 0)
+    finally:
+        os.close(fd)
+
+
+def attached(sysfs="/sys/bus/usb/devices"):
+    """The USB devices, as the kernel read them when they were plugged in."""
+    out = []
+    for d in sorted(glob.glob(os.path.join(sysfs, "*"))):
+        def get(name):
+            try:
+                with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        if get("idVendor"):
+            out.append(dict(port=os.path.basename(d), vidpid=f"{get('idVendor')}:{get('idProduct')}", serial=get("serial"),
+                            product=get("product"), node=f"/dev/bus/usb/{int(get('busnum')):03d}/{int(get('devnum')):03d}"))
+    return out
+
+
+def same_serial(a, b):
+    """As jtag_probe_map has it: pico-usb-blaster reports only the first eight characters."""
+    a, b = a.lower(), b.lower()
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+def registered(setup=None):
+    """(alias, what tells it) of each probe, then of each console."""
+    out = [(alias, dict(serial=p["serial"])) for alias, p in jop_setup.probes(setup).items()]
+    return out + [(alias, c) for alias, c in jop_setup.consoles(setup).items()]
+
+
+def find(entry, devices):
+    for d in devices:
+        if entry.get("vidpid") and entry["vidpid"] != d["vidpid"]:
+            continue
+        if entry.get("product") and entry["product"] != d["product"]:
+            continue
+        if entry.get("serial") and not same_serial(entry["serial"], d["serial"]):
+            continue
+        return d
+    return None
+
+
+def check(entries, list_devices, ask=ask, reset=None, wait=time.sleep, say=print, quiet=False):
+    """Asks each device once, whatever number of aliases it has. How many do not answer."""
+    devices, by_port, absent = list_devices(), {}, []
+    for alias, entry in entries:
+        d = find(entry, devices)
+        if d is None:
+            absent.append(alias)
+        else:
+            by_port.setdefault(d["port"], (d, []))[1].append(alias)
+    dead = 0
+    for port, (d, aliases) in sorted(by_port.items()):
+        name = f"{port} {d['vidpid']} {', '.join(dict.fromkeys(aliases))}"
+        try:
+            wrong = ask(d["node"])
+        except NotAllowed:
+            say(f"UNKNOWN  {name}: not allowed to ask it")
+            dead += 1
+            continue
+        if wrong is None:
+            if not quiet:
+                say(f"ok       {name}")
+            continue
+        say(f"DEAD     {name}: {wrong}")
+        if reset is not None:
+            try:
+                reset(d["node"])
+            except (OSError, NotAllowed) as e:
+                say(f"         cannot be reset: {getattr(e, 'strerror', None) or 'not allowed'}. Power it off and on")
+                dead += 1
+                continue
+            # Enumeration takes a moment, and may give it another number on the bus.
+            wait(3)
+            now = [x for x in list_devices() if x["port"] == port and x["vidpid"] == d["vidpid"]]
+            wrong = ask(now[0]["node"]) if now else "gone from the bus"
+            if wrong is None:
+                say(f"RESET    {name}: answers again")
+                continue
+            say(f"         still dead after a reset ({wrong}): power it off and on")
+        dead += 1
+    if absent and not quiet:
+        say(f"absent   {', '.join(dict.fromkeys(absent))}")
+    return dead
+
+
+def main(args):
+    if len(args) == 2 and args[0] in ("--ask-node", "--reset-node"):  # as_root's two
+        wrong = ask(args[1]) if args[0] == "--ask-node" else reset(args[1])
+        print(wrong or "")
+        return 0
+    if set(args) - {"--reset", "--quiet"}:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        entries = registered()
+    except jop_setup.SetupError as e:
+        print(f"usb_health: {e}", file=sys.stderr)
+        return 2
+    return 1 if check(entries, attached, reset=reset if "--reset" in args else None, quiet="--quiet" in args) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
