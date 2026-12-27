@@ -114,7 +114,7 @@ public class JVM {
 				ok = true;
 			}
 			if (!ok && !JVMHelp.arrayStoreOk(ref, value)) {
-				throw JVMHelp.again(JVMHelp.ASExc);
+				{ Internal.renew(JVMHelp.ASExc); throw JVMHelp.ASExc; }
 			}
 		}
 		synchronized (GC.mutex) {
@@ -253,7 +253,7 @@ public class JVM {
 	static int f_idiv(int a, int b) {
 		if (b == 0) {
 			// division by zero exception
-			throw JVMHelp.again(JVMHelp.ArithExc);
+			{ Internal.renew(JVMHelp.ArithExc); throw JVMHelp.ArithExc; }
 		}
 		if (b == 0x80000000) {
 			if (a == 0x80000000)
@@ -294,7 +294,7 @@ public class JVM {
 	static  long f_ldiv(long a, long b) {
 		if (b==0) {
 			// division by zero exception
-			throw JVMHelp.again(JVMHelp.ArithExc);
+			{ Internal.renew(JVMHelp.ArithExc); throw JVMHelp.ArithExc; }
 		}
 		if(b==0x8000000000000000L) {
 			if(a==0x8000000000000000L) return 1;
@@ -348,7 +348,7 @@ public class JVM {
 	static int f_irem(int a, int b) {
 		if (b==0) {
 			// division by zero exception
-			throw JVMHelp.again(JVMHelp.ArithExc);
+			{ Internal.renew(JVMHelp.ArithExc); throw JVMHelp.ArithExc; }
 		}
 		if(b==0x80000000) {
 			if(a==0x80000000) return 0;
@@ -383,7 +383,7 @@ public class JVM {
 	static long f_lrem(long a, long b) {
 		if (b==0) {
 			// division by zero exception
-			throw JVMHelp.again(JVMHelp.ArithExc);
+			{ Internal.renew(JVMHelp.ArithExc); throw JVMHelp.ArithExc; }
 		}
 		if(b==0x8000000000000000L) {
 			if(a==0x8000000000000000L) return 0;
@@ -773,7 +773,7 @@ public class JVM {
 		// JVMHelp.NPExc is the microcode's own NullPointerException; before
 		// JVMHelp.init it is null too, as it is for the microcode. A statement,
 		// not a method: JVM's methods are the bytecode dispatch table.
-		if (t == null) t = JVMHelp.again(JVMHelp.NPExc);
+		if (t == null) Internal.renew(t = JVMHelp.NPExc);
 		int i, j;
 		// get frame pointer
 		int fp = Native.getSP()-4;
@@ -883,7 +883,7 @@ public class JVM {
 			if (JVMHelp.arrayCastOk(objref, type, cons)) {
 				return objref;
 			}
-			throw JVMHelp.again(JVMHelp.CCExc);
+			{ Internal.renew(JVMHelp.CCExc); throw JVMHelp.CCExc; }
 		}
 		int p = Native.rdMem(objref+GC.OFF_MTAB_ALEN);	// ptr to MTAB
 		p -= Const.CLASS_HEADR;							// start of class info
@@ -893,14 +893,14 @@ public class JVM {
 			int iftab = Native.rdMem(p+Const.CLASS_IFTAB);
 			if (iftab == 0) {
 				// the class does not implement any interface
-				throw JVMHelp.again(JVMHelp.CCExc);
+				{ Internal.renew(JVMHelp.CCExc); throw JVMHelp.CCExc; }
 			} else {
 				// check if the appropriate bit is set
 				int i = Native.rdMem(iftab-((-ifidx+31)>>>5));
 				if (((i >>> (~ifidx & 0x1f)) & 1) != 0) {
 					return objref;
 				} else {
-					throw JVMHelp.again(JVMHelp.CCExc);
+					{ Internal.renew(JVMHelp.CCExc); throw JVMHelp.CCExc; }
 				}
 			}
 		}
@@ -911,7 +911,7 @@ public class JVM {
 				return objref;
 			} else {
 				p = Native.rdMem(p+Const.CLASS_SUPER);	// super class ptr
-				if (p==0) throw JVMHelp.again(JVMHelp.CCExc);
+				if (p==0) { Internal.renew(JVMHelp.CCExc); throw JVMHelp.CCExc; }
 			}
 		}		
 	}

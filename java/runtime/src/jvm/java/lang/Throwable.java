@@ -9,7 +9,6 @@ import java.io.PrintWriter;
 import java.io.Serializable;
 
 import com.jopdesign.sys.JVMHelp;
-import com.jopdesign.sys.LangAccess;
 
 /**
  * As in Java 8, but for the stack trace: JOP's image has no names of methods, so there
@@ -22,9 +21,12 @@ public class Throwable implements Serializable {
 	private static final StackTraceElement[] NO_TRACE = new StackTraceElement[0];
 
 	private String detailMessage;
-	/** This one itself, as long as none is given. */
-	private Throwable cause = this;
+	private Throwable cause;
 	private Throwable[] suppressed;
+	// Whether a cause was given, if only null, and how many of the others there are. The
+	// machine forgets both by these two numbers: see Internal.renew.
+	boolean caused;
+	int others;
 	private boolean suppression = true;
 
 	public Throwable() {
@@ -37,11 +39,13 @@ public class Throwable implements Serializable {
 	public Throwable(String message, Throwable cause) {
 		detailMessage = message;
 		this.cause = cause;
+		caused = true;
 	}
 
 	public Throwable(Throwable cause) {
 		detailMessage = cause == null ? null : cause.toString();
 		this.cause = cause;
+		caused = true;
 	}
 
 	protected Throwable(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
@@ -58,15 +62,16 @@ public class Throwable implements Serializable {
 	}
 
 	public synchronized Throwable getCause() {
-		return cause == this ? null : cause;
+		return caused ? cause : null;
 	}
 
 	public synchronized Throwable initCause(Throwable cause) {
-		if (this.cause != this) {
+		if (caused) {
 			throw new IllegalStateException("Can't overwrite cause with " + (cause == null ? "a null" : cause.toString()), this);
 		}
 		if (cause == this) throw new IllegalArgumentException("Self-causation not permitted", this);
 		this.cause = cause;
+		caused = true;
 		return this;
 	}
 
@@ -74,28 +79,17 @@ public class Throwable implements Serializable {
 		if (exception == this) throw new IllegalArgumentException("Self-suppression not permitted", exception);
 		if (exception == null) throw new NullPointerException("Cannot suppress a null exception.");
 		if (!suppression) return;
-		int n = suppressed == null ? 0 : suppressed.length;
-		Throwable[] more = new Throwable[n + 1];
-		for (int i = 0; i < n; ++i) more[i] = suppressed[i];
-		more[n] = exception;
+		Throwable[] more = new Throwable[others + 1];
+		for (int i = 0; i < others; ++i) more[i] = suppressed[i];
+		more[others] = exception;
 		suppressed = more;
+		++others;
 	}
 
 	public final synchronized Throwable[] getSuppressed() {
-		return suppressed == null ? new Throwable[0] : suppressed.clone();
-	}
-
-	static {
-		LangAccess.access = new LangAccess() {
-			public void renew(Throwable t) {
-				t.cause = t;
-				t.suppressed = null;
-			}
-
-			public int descriptor(Class<?> c) {
-				return c.struct;
-			}
-		};
+		Throwable[] all = new Throwable[others];
+		for (int i = 0; i < others; ++i) all[i] = suppressed[i];
+		return all;
 	}
 
 	public String toString() {
@@ -134,7 +128,7 @@ public class Throwable implements Serializable {
 		String line = indent + caption + this;
 		if (s != null) s.println(line); else w.println(line);
 		if (depth == 20) return;			// a circle of causes, more likely than so long a chain
-		if (suppressed != null) for (Throwable t : suppressed) t.print(s, w, indent + "\t", "Suppressed: ", depth + 1);
+		for (int i = 0; i < others; ++i) suppressed[i].print(s, w, indent + "\t", "Suppressed: ", depth + 1);
 		if (getCause() != null) getCause().print(s, w, indent, "Caused by: ", depth + 1);
 	}
 }

@@ -88,18 +88,21 @@ public class JVMHelp {
 
 	public static void nullPoint() {
 
-		throw again(NPExc);
+		Internal.renew(NPExc);
+		throw NPExc;
 	}
 
 	// this is used for arrays of longs
 	public static void arrayBound() {
 
-		throw again(ABExc);
+		Internal.renew(ABExc);
+		throw ABExc;
 	}
 
 	public static void monitorState() {
 
-		throw again(IMSExc);
+		Internal.renew(IMSExc);
+		throw IMSExc;
 	}
 	
 	static int saved_sp;
@@ -215,11 +218,14 @@ wr(' ');
 		if (i==Const.EXC_SPOV) {
 			throw SOError;		// not renewed: there is hardly any stack left
 		} else if (i==Const.EXC_NP) {
-			throw again(NPExc);
+			Internal.renew(NPExc);
+			throw NPExc;
 		} else if (i==Const.EXC_AB) {
-			throw again(ABExc);
+			Internal.renew(ABExc);
+			throw ABExc;
 		} else if (i==Const.EXC_MON) {
-			throw again(IMSExc);
+			Internal.renew(IMSExc);
+			throw IMSExc;
 		}
 
 		// A code nothing defines (status item 192): this used to park in a
@@ -798,12 +804,6 @@ wr(' ');
 		return classObject(structOf(o));
 	}
 
-	/** One of the machine's own exceptions, to be thrown once more: see LangAccess. */
-	static <T extends Throwable> T again(T t) {
-		if (LangAccess.access != null) LangAccess.access.renew(t);
-		return t;
-	}
-
 	/** The same of a Throwable: only the classes of exceptions get an object for it. */
 	public static Object classOfThrowable(Throwable t) {
 		return classObject(structOf(t));
@@ -828,7 +828,7 @@ wr(' ');
 
 	/** A new array of n elements of this class, for java.lang.reflect.Array. */
 	public static Object newArrayOf(Class<?> element, int n) {
-		int d = LangAccess.access.descriptor(element);
+		int d = Internal.descriptor(element);
 		return Native.toObject(d < 16 ? JVM.f_newarray(n, d) : JVM.f_anewarray(n, d));
 	}
 

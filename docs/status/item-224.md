@@ -393,6 +393,11 @@ protected member with the JDK's own record of Java 8. The difference is written 
 - **A lambda declared `Serializable` as well** did not say so, and the cast that javac adds
   failed: `Comparator.comparing` is one.
 
+**And one new one, which CI caught before it was pushed.** The exceptions that the machine
+throws are one object each, so a throw forgets the cause that the last one was given. That
+stored a reference, a store takes the collector's lock, and with every lock slot taken it
+threw again, without end. It clears two numbers now. `LockTableFull` holds it to that.
+
 ### Speed
 
 On the EP4CGX150 at 80 MHz, in µs, against the commit before:
