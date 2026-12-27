@@ -48,10 +48,10 @@ On Windows it is `jop.bat`. The lines before yours are JOP starting; `JVM exit!`
 **Now change it.** Edit `Hello.java` and run `./jop sim Hello.java`, which builds it first.
 A second or two shows you the result. `./jop` alone lists what it can do.
 
-What you can use is JOP's own library, not the JDK's. It has the everyday part of Java's:
-strings, the common collections such as `ArrayList` and `HashMap`, and `Math`. Lambdas and
-streams are not there yet. `src.zip` has its source, and a class it lacks is an error
-when you compile.
+It is Java 8, with the library a program expects: strings, collections, lambdas, `Math`,
+`printf`. There are no streams (`java.util.stream`), files or `Thread`, and a class that
+is not there is an error when you compile. [Java on JOP](java-on-jop.md) says what differs;
+`src.zip` has the library's source.
 
 ## On a Colorlight i5
 

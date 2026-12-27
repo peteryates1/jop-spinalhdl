@@ -29,8 +29,8 @@ public final class Class<T> implements Serializable {
 	// The linker fills these by their names, and the object has room for these four.
 
 	/** The address of the class's structure; for an array its descriptor, (dimensions << 24) |
-	 *  element, where a primitive element is 4 to 11; for a primitive type that alone. */
-	private int struct;
+	 *  element, where a primitive element is 4 to 11, and 12 is void; for a primitive type that alone. */
+	int struct;
 	/** The address of the name: its length, then two characters to a word. */
 	private int text;
 	/** The address of an enum's own static array of its constants, or 0. */
@@ -95,7 +95,8 @@ public final class Class<T> implements Serializable {
 			case 8: return "byte";
 			case 9: return "short";
 			case 10: return "int";
-			default: return "long";
+			case 11: return "long";
+			default: return "void";
 		}
 	}
 
@@ -166,6 +167,16 @@ public final class Class<T> implements Serializable {
 	public T cast(Object obj) {
 		if (obj != null && !isInstance(obj)) throw new ClassCastException();
 		return (T) obj;
+	}
+
+	@SuppressWarnings("unchecked")
+	public <U> Class<? extends U> asSubclass(Class<U> of) {
+		if (!of.isAssignableFrom(this)) throw new ClassCastException(toString());
+		return (Class<? extends U>) this;
+	}
+
+	public String getTypeName() {
+		return isArray() ? getComponentType().getTypeName() + "[]" : getName();
 	}
 
 	/** An enum's constants, in a new array; null for any other class. */

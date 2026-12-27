@@ -293,5 +293,8 @@ public class Lambdas {
 		synchronized (add) {
 			p("as an object", add.equals(add) + " " + add.equals(scaled) + " " + (add.hashCode() == add.hashCode()));
 		}
+		Runnable kept = (Runnable & java.io.Serializable) () -> System.out.println("of two types");
+		kept.run();
+		p("which it is", (kept instanceof java.io.Serializable) + " " + ((Object) add instanceof java.io.Serializable) + " " + Comparator.comparing(String::length).compare("a", "bb"));
 	}
 }

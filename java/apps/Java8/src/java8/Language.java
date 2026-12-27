@@ -147,6 +147,31 @@ public class Language {
 		return s;
 	}
 
+	/** Its method needs Zones initialised, and is called by an initialiser through super. */
+	static class Based {
+		int zone() {
+			return Zones.ALL[1];
+		}
+	}
+
+	static class Asks extends Based {
+		static final int ZONE = new Asks().zone();
+
+		int zone() {
+			return super.zone() + 1;
+		}
+	}
+
+	static class Zones {
+		static final int[] ALL = made(3);
+
+		private static int[] made(int n) {
+			int[] a = new int[n];
+			for (int i = 0; i < n; ++i) a[i] = 10 * i;
+			return a;
+		}
+	}
+
 	static class Version implements Comparable<Version> {
 		final int n;
 
@@ -221,6 +246,7 @@ public class Language {
 		}
 
 		p("an initialiser that recurses", EVEN);
+		p("an initialiser that calls super", Asks.ZONE);
 		p("static synchronized", next() + " " + next() + " " + nested(3));
 		try {
 			fails();

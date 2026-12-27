@@ -26,11 +26,11 @@ package com.jopdesign.build;
 
 
 import org.apache.bcel.Const;
+import org.apache.bcel.classfile.ConstantCP;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
 import org.apache.bcel.classfile.ConstantFieldref;
 import org.apache.bcel.classfile.ConstantInterfaceMethodref;
-import org.apache.bcel.classfile.ConstantMethodref;
 import org.apache.bcel.classfile.ConstantNameAndType;
 import org.apache.bcel.classfile.ConstantPool;
 import org.apache.bcel.classfile.JavaClass;
@@ -162,12 +162,14 @@ public class OldClinitOrder extends AppVisitor {
 				break;
 			case Const.CONSTANT_InterfaceMethodref:
 				cocl = (ConstantClass) cpool.getConstant(((ConstantInterfaceMethodref) co).getClassIndex());
-				break;
+				clinfo = (OldClassInfo) ai.cliMap.get(cocl.getBytes(cpool).replace('/','.'));
+				// One that names a class is a super call's (FindUsedConstants), and goes on.
+				if (clinfo==null || clinfo.clazz.isInterface()) break;
 			case Const.CONSTANT_Methodref:
-				cocl = (ConstantClass) cpool.getConstant(((ConstantMethodref) co).getClassIndex());
+				cocl = (ConstantClass) cpool.getConstant(((ConstantCP) co).getClassIndex());
 				clname = cocl.getBytes(cpool).replace('/','.');
 				clinfo = (OldClassInfo) ai.cliMap.get(clname);
-				int sigidx = ((ConstantMethodref) co).getNameAndTypeIndex();
+				int sigidx = ((ConstantCP) co).getNameAndTypeIndex();
 				ConstantNameAndType signt = (ConstantNameAndType) cpool.getConstant(sigidx);
 				String sigstr = signt.getName(cpool)+signt.getSignature(cpool);
 				if (clinfo!=null) {

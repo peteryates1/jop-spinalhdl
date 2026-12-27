@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# How JOP's class library differs from Java 8's: what Java 8 has and JOP has not (-), and
+# what JOP has besides (+). Every package of java.base is here; a class or a member that
+# is not mentioned is there. Written by .github/scripts/check-java-api.sh --write, which
+# CI runs without --write to hold the library to it.
+#
+# What is not there, in a few words: files, threads as java.lang.Thread, streams
+# (java.util.stream), reflection beyond Class's names and types, serialisation,
+# dates and times, and Unicode beyond Latin-1 in Character.
+
+java.io
+- classes: Console, Externalizable, File, FileDescriptor, FileFilter, FileInputStream, FileOutputStream, FilePermission, FileReader, FileWriter, FilenameFilter, InvalidClassException, InvalidObjectException, LineNumberInputStream, NotActiveException, NotSerializableException, ObjectInput, ObjectInputStream, ObjectInputStream.GetField, ObjectInputValidation, ObjectOutput, ObjectOutputStream, ObjectOutputStream.PutField, ObjectStreamClass, ObjectStreamConstants, ObjectStreamException, ObjectStreamField, OptionalDataException, PipedInputStream, PipedOutputStream, PipedReader, PipedWriter, RandomAccessFile, SerializablePermission, StreamCorruptedException, StringBufferInputStream, SyncFailedException, WriteAbortedException
+- BufferedReader: lines()
+- InputStreamReader: InputStreamReader(InputStream, CharsetDecoder)
+- OutputStreamWriter: OutputStreamWriter(OutputStream, CharsetEncoder)
+- PrintStream: PrintStream(File), PrintStream(File, String), PrintStream(String), PrintStream(String, String)
+- PrintWriter: PrintWriter(File), PrintWriter(File, String), PrintWriter(String), PrintWriter(String, String)
+- Reader: read(CharBuffer)
+
+java.lang
+- classes: Character.Subset, Character.UnicodeBlock, Character.UnicodeScript, ClassLoader, ClassValue, Compiler, InheritableThreadLocal, Package, Process, ProcessBuilder, ProcessBuilder.Redirect, ProcessBuilder.Redirect.Type, RuntimePermission, SecurityManager, Thread, Thread.State, Thread.UncaughtExceptionHandler, ThreadGroup
+- CharSequence: chars(), codePoints()
+- Character: getName(int)
+- Class: forName(String), forName(String, boolean, ClassLoader), getAnnotatedInterfaces(), getAnnotatedSuperclass(), getAnnotation(Class), getAnnotations(), getAnnotationsByType(Class), getCanonicalName(), getClassLoader(), getClasses(), getConstructor(Class[]), getConstructors(), getDeclaredAnnotation(Class), getDeclaredAnnotations(), getDeclaredAnnotationsByType(Class), getDeclaredClasses(), getDeclaredConstructor(Class[]), getDeclaredConstructors(), getDeclaredField(String), getDeclaredFields(), getDeclaredMethod(String, Class[]), getDeclaredMethods(), getDeclaringClass(), getEnclosingClass(), getEnclosingConstructor(), getEnclosingMethod(), getField(String), getFields(), getGenericInterfaces(), getGenericSuperclass(), getInterfaces(), getMethod(String, Class[]), getMethods(), getModifiers(), getPackage(), getProtectionDomain(), getResource(String), getResourceAsStream(String), getSigners(), getTypeParameters(), isAnnotation(), isAnnotationPresent(Class), isAnonymousClass(), isLocalClass(), isMemberClass(), isSynthetic(), newInstance(), toGenericString()
+- Object: finalize(), notify(), notifyAll(), wait(), wait(long), wait(long, int)
+- Readable: read(CharBuffer)
+- Runtime: addShutdownHook(Thread), exec(String), exec(String, String[]), exec(String, String[], File), exec(String[]), exec(String[], String[]), exec(String[], String[], File), getLocalizedInputStream(InputStream), getLocalizedOutputStream(OutputStream), load(String), loadLibrary(String), removeShutdownHook(Thread), runFinalization(), runFinalizersOnExit(boolean), traceInstructions(boolean), traceMethodCalls(boolean)
+- System: console(), getSecurityManager(), getenv(), inheritedChannel(), load(String), loadLibrary(String), mapLibraryName(String), runFinalization(), runFinalizersOnExit(boolean), setProperties(Properties), setSecurityManager(SecurityManager)
++ System: OFF_MTAB_ALEN
+
+java.lang.annotation
+- classes: AnnotationFormatError, AnnotationTypeMismatchException, IncompleteAnnotationException
+
+java.lang.invoke
+- classes: ConstantCallSite, LambdaConversionException, MethodHandleInfo, MethodHandleProxies, MutableCallSite, SwitchPoint, VolatileCallSite, WrongMethodTypeException
+- CallSite: dynamicInvoker(), getTarget(), setTarget(MethodHandle), type()
+- LambdaMetafactory: FLAG_BRIDGES, FLAG_MARKERS, FLAG_SERIALIZABLE, LambdaMetafactory()
+- MethodHandle: asCollector(Class, int), asFixedArity(), asSpreader(Class, int), asType(MethodType), asVarargsCollector(Class), bindTo(Object), invoke(Object[]), invokeExact(Object[]), invokeWithArguments(List), invokeWithArguments(Object[]), isVarargsCollector(), type()
+- MethodHandles: arrayElementGetter(Class), arrayElementSetter(Class), catchException(MethodHandle, Class, MethodHandle), collectArguments(MethodHandle, int, MethodHandle), constant(Class, Object), dropArguments(MethodHandle, int, Class[]), dropArguments(MethodHandle, int, List), exactInvoker(MethodType), explicitCastArguments(MethodHandle, MethodType), filterArguments(MethodHandle, int, MethodHandle[]), filterReturnValue(MethodHandle, MethodHandle), foldArguments(MethodHandle, MethodHandle), guardWithTest(MethodHandle, MethodHandle, MethodHandle), identity(Class), insertArguments(MethodHandle, int, Object[]), invoker(MethodType), lookup(), permuteArguments(MethodHandle, MethodType, int[]), publicLookup(), reflectAs(Class, MethodHandle), spreadInvoker(MethodType, int), throwException(Class, Class)
+- MethodHandles.Lookup: PACKAGE, PRIVATE, PROTECTED, PUBLIC, bind(Object, String, MethodType), findConstructor(Class, MethodType), findGetter(Class, String, Class), findSetter(Class, String, Class), findSpecial(Class, String, MethodType, Class), findStatic(Class, String, MethodType), findStaticGetter(Class, String, Class), findStaticSetter(Class, String, Class), findVirtual(Class, String, MethodType), in(Class), lookupClass(), lookupModes(), revealDirect(MethodHandle), unreflect(Method), unreflectConstructor(Constructor), unreflectGetter(Field), unreflectSetter(Field), unreflectSpecial(Method, Class)
+- MethodType: appendParameterTypes(Class[]), appendParameterTypes(List), changeParameterType(int, Class), changeReturnType(Class), dropParameterTypes(int, int), erase(), fromMethodDescriptorString(String, ClassLoader), generic(), genericMethodType(int), genericMethodType(int, boolean), hasPrimitives(), hasWrappers(), insertParameterTypes(int, Class[]), insertParameterTypes(int, List), methodType(Class), methodType(Class, Class), methodType(Class, Class, Class[]), methodType(Class, Class[]), methodType(Class, List), methodType(Class, MethodType), parameterArray(), parameterCount(), parameterList(), parameterType(int), returnType(), toMethodDescriptorString(), unwrap(), wrap()
+- SerializedLambda: SerializedLambda(Class, String, String, String, int, String, String, String, String, Object[]), getCapturedArgCount(), getCapturingClass(), getInstantiatedMethodType()
+- java.lang.ref: none of its 5 classes
+
+java.lang.reflect
+- classes: AccessibleObject, AnnotatedArrayType, AnnotatedElement, AnnotatedParameterizedType, AnnotatedType, AnnotatedTypeVariable, AnnotatedWildcardType, Constructor, Executable, Field, GenericArrayType, GenericDeclaration, GenericSignatureFormatError, InvocationHandler, InvocationTargetException, MalformedParameterizedTypeException, MalformedParametersException, Member, Method, Modifier, Parameter, ParameterizedType, Proxy, ReflectPermission, Type, TypeVariable, UndeclaredThrowableException, WildcardType
+
+java.math
+- java.net: none of its 65 classes
+- java.nio: none of its 14 classes
+- java.nio.channels: none of its 56 classes
+- java.nio.channels.spi: none of its 6 classes
+
+java.nio.charset
+- classes: CharacterCodingException, CharsetDecoder, CharsetEncoder, CoderMalfunctionError, CoderResult, CodingErrorAction, MalformedInputException, UnmappableCharacterException
+- Charset: Charset(String, String[]), aliases(), availableCharsets(), contains(Charset), decode(ByteBuffer), displayName(Locale), encode(CharBuffer), encode(String), isRegistered(), newDecoder(), newEncoder()
+- java.nio.charset.spi: none of its 1 classes
+- java.nio.file: none of its 47 classes
+- java.nio.file.attribute: none of its 25 classes
+- java.nio.file.spi: none of its 2 classes
+
+java.security
+- classes: AccessControlContext, AccessControlException, AccessController, AlgorithmConstraints, AlgorithmParameterGenerator, AlgorithmParameterGeneratorSpi, AlgorithmParameters, AlgorithmParametersSpi, AllPermission, AuthProvider, BasicPermission, Certificate, CodeSigner, CodeSource, CryptoPrimitive, DigestException, DigestInputStream, DigestOutputStream, DomainCombiner, DomainLoadStoreParameter, GeneralSecurityException, Guard, GuardedObject, Identity, IdentityScope, InvalidAlgorithmParameterException, InvalidKeyException, InvalidParameterException, Key, KeyException, KeyFactory, KeyFactorySpi, KeyManagementException, KeyPair, KeyPairGenerator, KeyPairGeneratorSpi, KeyRep, KeyRep.Type, KeyStore, KeyStore.Builder, KeyStore.CallbackHandlerProtection, KeyStore.Entry, KeyStore.Entry.Attribute, KeyStore.LoadStoreParameter, KeyStore.PasswordProtection, KeyStore.PrivateKeyEntry, KeyStore.ProtectionParameter, KeyStore.SecretKeyEntry, KeyStore.TrustedCertificateEntry, KeyStoreException, KeyStoreSpi, MessageDigest, MessageDigestSpi, NoSuchAlgorithmException, NoSuchProviderException, PKCS12Attribute, Permission, PermissionCollection, Permissions, Policy, Policy.Parameters, PolicySpi, Principal, PrivateKey, PrivilegedAction, PrivilegedActionException, PrivilegedExceptionAction, ProtectionDomain, Provider, Provider.Service, ProviderException, PublicKey, SecureClassLoader, SecureRandomSpi, Security, SecurityPermission, Signature, SignatureException, SignatureSpi, SignedObject, Signer, Timestamp, URIParameter, UnrecoverableEntryException, UnrecoverableKeyException, UnresolvedPermission
+- SecureRandom: SecureRandom(SecureRandomSpi, Provider), generateSeed(int), getAlgorithm(), getInstance(String), getInstance(String, Provider), getInstance(String, String), getInstanceStrong(), getProvider(), getSeed(int), setSeed(byte[])
+- java.security.acl: none of its 8 classes
+- java.security.cert: none of its 53 classes
+- java.security.interfaces: none of its 13 classes
+- java.security.spec: none of its 28 classes
+
+java.text
+- classes: Annotation, AttributedCharacterIterator, AttributedCharacterIterator.Attribute, AttributedString, Bidi, BreakIterator, CharacterIterator, ChoiceFormat, CollationElementIterator, CollationKey, Collator, DateFormat, DateFormat.Field, DateFormatSymbols, MessageFormat, MessageFormat.Field, Normalizer, Normalizer.Form, RuleBasedCollator, SimpleDateFormat, StringCharacterIterator
+- DecimalFormat: applyLocalizedPattern(String), formatToCharacterIterator(Object), getCurrency(), isParseBigDecimal(), setCurrency(Currency), setParseBigDecimal(boolean), toLocalizedPattern()
+- DecimalFormatSymbols: DecimalFormatSymbols(Locale), getAvailableLocales(), getCurrency(), getInstance(), getInstance(Locale), setCurrency(Currency)
+- Format: formatToCharacterIterator(Object)
+- NumberFormat: getAvailableLocales(), getCurrency(), getCurrencyInstance(), getCurrencyInstance(Locale), getInstance(Locale), getIntegerInstance(Locale), getNumberInstance(Locale), getPercentInstance(Locale), getRoundingMode(), setCurrency(Currency), setRoundingMode(RoundingMode)
+- NumberFormat.Field: readResolve()
+- java.text.spi: none of its 6 classes
+- java.time: none of its 18 classes
+- java.time.chrono: none of its 21 classes
+- java.time.format: none of its 8 classes
+- java.time.temporal: none of its 16 classes
+- java.time.zone: none of its 6 classes
+
+java.util
+- classes: Calendar, Calendar.Builder, Currency, Date, EventListenerProxy, GregorianCalendar, IllformedLocaleException, InvalidPropertiesFormatException, ListResourceBundle, Locale.Builder, Locale.Category, Locale.FilteringMode, Locale.LanguageRange, PropertyPermission, PropertyResourceBundle, ResourceBundle, ResourceBundle.Control, Scanner, ServiceConfigurationError, ServiceLoader, SimpleTimeZone, SplittableRandom, TimeZone, Timer, TimerTask, WeakHashMap
+- Arrays: stream(Object[]), stream(Object[], int, int), stream(double[]), stream(double[], int, int), stream(int[]), stream(int[], int, int), stream(long[]), stream(long[], int, int)
+- Base64.Decoder: decode(ByteBuffer)
+- Base64.Encoder: encode(ByteBuffer)
+- BitSet: stream(), valueOf(ByteBuffer), valueOf(LongBuffer)
+- Collection: parallelStream(), stream()
+- Formatter: Formatter(File), Formatter(File, String), Formatter(File, String, Locale), Formatter(String), Formatter(String, String), Formatter(String, String, Locale)
+- Locale: CANADA_FRENCH, CHINA, CHINESE, JAPAN, JAPANESE, KOREA, KOREAN, Locale(String, String, String), PRC, PRIVATE_USE_EXTENSION, SIMPLIFIED_CHINESE, TAIWAN, TRADITIONAL_CHINESE, UNICODE_LOCALE_EXTENSION, filter(List, Collection), filter(List, Collection, FilteringMode), filterTags(List, Collection), filterTags(List, Collection, FilteringMode), forLanguageTag(String), getAvailableLocales(), getDefault(Category), getDisplayCountry(), getDisplayCountry(Locale), getDisplayLanguage(), getDisplayLanguage(Locale), getDisplayName(), getDisplayName(Locale), getDisplayScript(), getDisplayScript(Locale), getDisplayVariant(), getDisplayVariant(Locale), getExtension(char), getExtensionKeys(), getISO3Country(), getISO3Language(), getISOCountries(), getISOLanguages(), getScript(), getUnicodeLocaleAttributes(), getUnicodeLocaleKeys(), getUnicodeLocaleType(String), getVariant(), hasExtensions(), lookup(List, Collection), lookupTag(List, Collection), setDefault(Category, Locale), stripExtensions()
+- Properties: loadFromXML(InputStream), storeToXML(OutputStream, String), storeToXML(OutputStream, String, String)
+- Random: doubles(), doubles(double, double), doubles(long), doubles(long, double, double), ints(), ints(int, int), ints(long), ints(long, int, int), longs(), longs(long), longs(long, long), longs(long, long, long)
+- UUID: nameUUIDFromBytes(byte[])
+- java.util.concurrent: none of its 66 classes
+- java.util.concurrent.atomic: none of its 16 classes
+- java.util.concurrent.locks: none of its 14 classes
+
+java.util.function
+- java.util.jar: none of its 11 classes
+
+java.util.regex
+- Pattern: splitAsStream(CharSequence)
+- java.util.spi: none of its 7 classes
+- java.util.stream: none of its 13 classes
+- java.util.zip: none of its 20 classes

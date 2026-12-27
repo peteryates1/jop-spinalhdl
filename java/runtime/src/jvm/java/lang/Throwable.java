@@ -5,10 +5,11 @@
 package java.lang;
 
 import java.io.PrintStream;
+import java.io.PrintWriter;
 import java.io.Serializable;
 
 import com.jopdesign.sys.JVMHelp;
-import com.jopdesign.sys.ThrowableAccess;
+import com.jopdesign.sys.LangAccess;
 
 /**
  * As in Java 8, but for the stack trace: JOP's image has no names of methods, so there
@@ -85,10 +86,14 @@ public class Throwable implements Serializable {
 	}
 
 	static {
-		ThrowableAccess.access = new ThrowableAccess() {
+		LangAccess.access = new LangAccess() {
 			public void renew(Throwable t) {
 				t.cause = t;
 				t.suppressed = null;
+			}
+
+			public int descriptor(Class<?> c) {
+				return c.struct;
 			}
 		};
 	}
@@ -116,14 +121,20 @@ public class Throwable implements Serializable {
 
 	public void printStackTrace(PrintStream s) {
 		synchronized (s) {
-			print(s, "", "", 0);
+			print(s, null, "", "", 0);
 		}
 	}
 
-	private void print(PrintStream s, String indent, String caption, int depth) {
-		s.println(indent + caption + this);
+	public void printStackTrace(PrintWriter s) {
+		print(null, s, "", "", 0);
+	}
+
+	/** To one of the two. */
+	private void print(PrintStream s, PrintWriter w, String indent, String caption, int depth) {
+		String line = indent + caption + this;
+		if (s != null) s.println(line); else w.println(line);
 		if (depth == 20) return;			// a circle of causes, more likely than so long a chain
-		if (suppressed != null) for (Throwable t : suppressed) t.print(s, indent + "\t", "Suppressed: ", depth + 1);
-		if (getCause() != null) getCause().print(s, indent, "Caused by: ", depth + 1);
+		if (suppressed != null) for (Throwable t : suppressed) t.print(s, w, indent + "\t", "Suppressed: ", depth + 1);
+		if (getCause() != null) getCause().print(s, w, indent, "Caused by: ", depth + 1);
 	}
 }

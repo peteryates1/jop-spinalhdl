@@ -17,6 +17,10 @@ package jvm;
  * interface that no class implements could not run a static method, nor fill an array
  * constant; and two classes with one default at different places in their method
  * tables called by the place in whichever was linked last.
+ *
+ * And a class three below the one that implements an interface was not of that interface,
+ * if the linker wrote it before the classes between: it took the table of the class above
+ * it, which had not yet taken its own. Hence chains whose names go up and down.
  */
 public class InterfaceMethodTest extends TestCase {
 
@@ -50,6 +54,32 @@ public class InterfaceMethodTest extends TestCase {
 		public int side() {
 			return n;
 		}
+	}
+
+	interface Marked { }
+	static class A1 implements Marked { }
+	static class A2 extends A1 { }
+	static class A3 extends A2 { }
+	static class A4 extends A3 { }
+	static class A5 extends A4 { }
+	static class C5 implements Marked { }
+	static class C4 extends C5 { }
+	static class C3 extends C4 { }
+	static class C2 extends C3 { }
+	static class C1 extends C2 { }
+
+	/** How many of these are of the interface, asked and cast. */
+	private static int marked(Object[] all) {
+		int n = 0;
+		for (Object o : all) {
+			if (o instanceof Marked) ++n;
+			try {
+				if ((Marked) o == o) n += 100;
+			} catch (ClassCastException e) {
+				n += 10000;
+			}
+		}
+		return n;
 	}
 
 	/** Its own method stands before the interface's. */
@@ -263,6 +293,7 @@ public class InterfaceMethodTest extends TestCase {
 		ok &= check(" at two places", 1000 * early.which() + 100 * late.which() + late.a() + late.b(), 1123);
 		ok &= check(" static, implemented by none", 10 * One.f() + Two.f(), 12);
 		ok &= check(" array constant, implemented by none", Two.TABLE[1], 5);
+		ok &= check(" of the interface, far below", marked(new Object[] { new A3(), new A4(), new A5(), new C3(), new C2(), new C1() }), 606);
 		// Often enough for the inliner to want it.
 		int sum = 0;
 		for (int i = 0; i < 10; ++i) sum += Shape.of(i).area() + Shape.unit();

@@ -21,6 +21,11 @@
 # superclass or an array's element class, an array's literal left a number, an enum
 # without its constants, and an enum constant's body taken for an enum of its own.
 #
+# And 2026-12-27, the library's programs, with each of 41 parts of it undone by itself,
+# among them a cause forgotten, UTF-8 longer than it need be, ties not to the even double,
+# a hash not spread, arraycopy without its type check, a super call by its place in a
+# table, and a carriage return written to memory.
+#
 # Usage: check-java8.sh [<program>...]      all of them when none is named
 #   JOP_PRESET  whose build of the runtime (default ep4cgx150Serial)
 #   INLINE      the linker's inliner, as for any app
@@ -40,16 +45,23 @@ make -C java JOP_PRESET="$preset" tools runtime > "$work/make.log" 2>&1 ||
   { tail -20 "$work/make.log"; echo "FAIL: the runtime does not build"; exit 1; }
 javac --release 8 -Xlint:-options -encoding UTF-8 -d "$work/desktop" $src/java8/*.java ||
   { echo "FAIL: not Java 8"; exit 1; }
+# System.out's charset on JOP, whatever this machine's is.
+utf8="-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8"
 bad=0
 for p in "$@"; do
-  java -cp "$work/desktop" "java8.$p" > "$work/$p.want" 2>&1 ||
-    { cat "$work/$p.want"; echo "FAIL $p: fails on the desktop"; bad=1; continue; }
+  java $utf8 -cp "$work/desktop" "java8.$p" > "$work/$p.want" 2>&1
+  # Only this one may end with an exception. JOP names it too, without the frames.
+  if [ $? = $([ "$p" = Uncaught ] && echo 1 || echo 0) ]; then
+    [ "$p" != Uncaught ] || sed -i '/^\tat /d; s/^Exception in thread "main"/Uncaught exception:/' "$work/$p.want"
+  else
+    cat "$work/$p.want"; echo "FAIL $p: fails on the desktop"; bad=1; continue
+  fi
   make -C java/apps/Java8 JOP_PRESET="$preset" APP_NAME="$p" > "$work/$p.log" 2>&1 ||
     { grep -E "rror|xception" "$work/$p.log" | head -5; echo "FAIL $p: does not build for JOP"; bad=1; continue; }
   timeout 600 java -cp "$out/tools/jopsim.jar" com.jopdesign.tools.JopSim \
     "$out/apps/Java8/$p.jop" "${MAX:-400000000}" > "$work/$p.raw" 2>&1
   # What the program printed: after the runtime's own lines, to the end it announces.
-  tr -d '\r' < "$work/$p.raw" | awk '/^JVM exit!/{exit} on{print} /^M0$/{on=1}' | sed '${/^$/d}' > "$work/$p.got"
+  tr -d '\r' < "$work/$p.raw" | awk '/^JVM exit!/{exit} /^saved sp=/{on=0} on{print} /^M0$/{on=1}' | sed '${/^$/d}' > "$work/$p.got"
   if ! grep -q '^JVM exit!' "$work/$p.raw"; then
     tail -4 "$work/$p.raw" | cut -c1-160; echo "FAIL $p: did not come to its end"; bad=1
   elif d=$(diff "$work/$p.want" "$work/$p.got"); then

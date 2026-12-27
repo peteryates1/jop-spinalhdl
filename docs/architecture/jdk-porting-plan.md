@@ -4,6 +4,10 @@ This document describes the plan for expanding JOP's Java runtime with classes f
 adapted for JOP's constraints. It covers source inventory, porting phases, threading for SMP,
 and integration with the config-driven build system.
 
+> **2026-12-27:** done, and overtaken. The phases below brought in JDK 6's classes;
+> [item 224](../current-status.md#item-224) replaced them with JDK 8's. What is there now is in
+> [java-on-jop.md](../java-on-jop.md), and what is not in `java/runtime/java8-gaps.txt`.
+
 ## Current Runtime
 
 The runtime at `java/runtime/src/` contains 61 source files:

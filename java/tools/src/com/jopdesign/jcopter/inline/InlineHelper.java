@@ -766,10 +766,11 @@ public class InlineHelper {
         }
 
         // port: on JOP a super call must stay in the class it was written in.
-        // JOPizer makes an invokespecial JOP's invokesuper only when the named
+        // JOPizer made an invokespecial JOP's invokesuper only when the named
         // class is a superclass of the class holding the code; anywhere else it
-        // stays a plain invokespecial, which JOP resolves only for a method the
-        // named class declares itself. jcopter allowed the move from an
+        // stayed a plain invokespecial, which JOP resolved only for a method the
+        // named class declares itself. (Since item 224 it calls the method that is
+        // meant, wherever the call is; this has been left as it was.) jcopter allowed the move from an
         // unrelated class (a JVM resolves it), and DoAll's InvokeSuper died: D.exec1
         // and C.exec1 inlined into InvokeSuper.test left "invokespecial B.exec1",
         // which B only inherits (item 179, 2026-12-23).

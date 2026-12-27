@@ -24,4 +24,10 @@ public class Object {
 	public String toString() {
 		return ArrayCalls.text(this);
 	}
+
+	/** For an object: an array's goes to ArrayCalls.clone, by the linker. */
+	protected Object clone() throws CloneNotSupportedException {
+		if (!(this instanceof Cloneable)) throw new CloneNotSupportedException();
+		return System.copy(this);
+	}
 }

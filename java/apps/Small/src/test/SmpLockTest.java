@@ -51,8 +51,16 @@ public class SmpLockTest {
 		if ((i & 3) == 3) throw new IllegalStateException();
 	}
 
+	/** Each core's own, though all ask the same object for it (status item 224). */
+	static final ThreadLocal<int[]> own = new ThreadLocal<int[]>() {
+		protected int[] initialValue() {
+			return new int[1];
+		}
+	};
+
 	static void work(int id) {
 		for (int i = 0; i < ROUNDS; i++) {
+			++own.get()[0];
 			synchronized (lock) {
 				int v = counter;
 				for (int j = 0; j < 8 + id; j++) sink += j;   // widen the window
@@ -66,7 +74,7 @@ public class SmpLockTest {
 				sink++;
 			}
 		}
-		done[id] = 1;
+		done[id] = own.get()[0];
 	}
 
 	public static void main(String[] args) {
@@ -85,7 +93,10 @@ public class SmpLockTest {
 			JVMHelp.wr(" want "); wrInt(want); JVMHelp.wr("\n");
 			JVMHelp.wr("static "); wrInt(classCounter);
 			JVMHelp.wr(" want "); wrInt(want); JVMHelp.wr("\n");
-			JVMHelp.wr(cnt > 1 && counter == want && classCounter == want ? "SMPLOCK OK\n" : "SMPLOCK FAIL\n");
+			boolean apart = true;
+			for (int c = 0; c < cnt; c++) if (done[c] != ROUNDS) apart = false;
+			JVMHelp.wr(apart ? "thread locals apart\n" : "THREAD LOCALS SHARED\n");
+			JVMHelp.wr(cnt > 1 && counter == want && classCounter == want && apart ? "SMPLOCK OK\n" : "SMPLOCK FAIL\n");
 			// "JVM exit!" ends a JopSim run at once instead of at its budget.
 			System.exit(0);
 		} else {

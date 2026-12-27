@@ -25,9 +25,6 @@
 
 package java.util;
 
-import java.lang.NullPointerException;
-import java.lang.Object;
-
 /**
  * The <code>Dictionary</code> class is the abstract parent of any
  * class, such as <code>Hashtable</code>, which maps keys to values.

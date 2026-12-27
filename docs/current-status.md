@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, lambdas included, held by seven programs that CI compares with desktop Java; next is the library, then debugging and Eclipse
+1. **[#224](#item-224)** — Platform plan step 5: Java 8 on JOP. Ordinary Java gives Java's answers now, with Java 8's own library, held by fourteen programs that CI compares with desktop Java ([java-on-jop.md](java-on-jop.md)); next is debugging, then Eclipse
 2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -76,6 +76,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+23. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 
 ## 2. All items — summary
 
@@ -137,6 +138,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 - **[224](#item-224)** — Platform plan step 5: Java 8's language and library, debugging, Eclipse
+- **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 
 ### Closed
 
@@ -376,21 +378,37 @@ the same day. Step 5 is [item 224](#item-224).
 - **Goal:** Java 8 programs run on JOP as they do on a desktop, and are debugged there.
 - **Done when** the library profile's tests print the same on a desktop JDK and on
   JopSim, and a debugging session runs in Eclipse against a board.
-- **Measured:** of 56 programs, one feature each, 23 print the same as desktop Java.
+- **Measured:** of 56 programs, one feature each, 53 print the same as desktop Java; 23 did
+  at the start. The three others are by design or outside this item.
 
 | Step | What | State |
 |---|---|---|
 | 5.1 | Methods with a body in an interface | done 2026-12-26 |
 | 5.2 | What was wrong: arrays as objects, printing, boxed numbers, class literals, `java.math`'s constants, `Math`, two refusals; and the linker leaves out what nothing calls | done 2026-12-27 |
 | 5.3 | Lambdas and method references, by the linker | done 2026-12-27 |
-| 5.4 | The library: collections, what the survey missed | next |
-| 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | |
+| 5.4 | The library: Java 8's own, but for streams, files, threads and dates | done 2026-12-27 |
+| 5.5 | `jop debug` with JopSim: the JDWP proxy, tested with `jdb` | next |
 | 5.6 | The same against a board, over a UART | |
 | 5.7 | Eclipse without a plugin | |
 | 5.8 | jop-eclipse, in its own repository | |
 
 - **A caution for 5.6:** the debug hardware's breakpoints name a position in the method
   cache and not a method, so they stop in whatever method is there.
+
+<a id="item-225"></a>
+
+### Item 225 — The microcode's `invokesuper` looks for null in the wrong word
+
+**Opened 2026-12-27** (from [item 224](#item-224), step 5.4). `invokesuper` in
+`asm/src/jvm_call.inc` keeps a copy of the constant pool's address on the stack while it
+works out where the object is, and does not count it. So its null check reads the first
+argument, and `super.method(0)` threw a `NullPointerException`.
+- **No program is affected now:** the linker makes a direct call instead, and
+  `InvokeSuper` in DoAll holds it to that.
+- **It is still in every bitstream,** as an instruction that nothing emits.
+- **Done when** it is gone from the microcode, from JopSim and from `JopInstr`. That
+  changes the ROM, so every bitstream has to be made again: do it with the next change
+  that needs that, such as [item 222](#item-222).
 
 <a id="item-221"></a>
 

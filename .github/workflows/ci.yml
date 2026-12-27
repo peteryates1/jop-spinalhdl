@@ -1051,6 +1051,10 @@ jobs:
             INLINE=$level .github/scripts/check-java8.sh || exit 1
           done
 
+      # What the library has less than Java 8's is written down; nothing may go missing.
+      - name: The library has what java8-gaps.txt says it has
+        run: .github/scripts/check-java-api.sh
+
       # THE LINKER LEAVES OUT WHAT NOTHING CALLS (status item 224), half of HelloWorld.
       # Were it wrong about a method, a superclass's would answer in its place, and few
       # programs would notice. Here each of them says so instead, if it is called.

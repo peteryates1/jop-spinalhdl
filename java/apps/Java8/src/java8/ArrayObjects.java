@@ -34,7 +34,42 @@ public class ArrayObjects {
 		String name();
 	}
 
+	private static String cast(Object o) {
+		String s = (o instanceof Object[] ? "O" : "-") + (o instanceof Object[][] ? "O" : "-") + (o instanceof Cloneable[] ? "C" : "-") + (o instanceof java.io.Serializable[] ? "S" : "-")
+			+ (o instanceof Number[] ? "N" : "-") + (o instanceof Number[][] ? "N" : "-") + (o instanceof Comparable[] ? "P" : "-") + (o instanceof Iterable[] ? "I" : "-") + (o instanceof Iterable[][] ? "I" : "-");
+		try {
+			Object[] a = (Object[]) o;
+			return s + a.length;
+		} catch (ClassCastException e) {
+			return s + "x";
+		}
+	}
+
+	private static String store(Object[] in, Object... all) {
+		StringBuilder s = new StringBuilder();
+		for (Object o : all) {
+			try {
+				in[0] = o;
+				s.append(in[0] == o ? "y" : "?");
+			} catch (ArrayStoreException e) {
+				s.append("n");
+			}
+		}
+		return s.toString();
+	}
+
+	/** An array of arrays is an array of objects too. */
+	private static void nested() {
+		Object[] all = { new Integer[1], new Integer[2][], new Integer[3][1][], new int[1], new int[2][], new int[3][1][], new Object[1], new Object[2][], new Cloneable[1][], new String[1], new List[1], new List[1][], "s" };
+		StringBuilder s = new StringBuilder();
+		for (Object o : all) s.append(cast(o)).append(' ');
+		System.out.println("casts of nested arrays: " + s);
+		System.out.println("stores: " + store(new Object[1], all) + " " + store(new Object[1][], all) + " " + store(new Cloneable[1], all) + " " + store(new Number[1][], all) + " "
+			+ store(new java.io.Serializable[1][], all) + " " + store(new Object[1][][], all) + " " + store(new int[1][], all) + " " + store(new Comparable[1], all));
+	}
+
 	public static void main(String[] args) {
+		nested();
 		int[] a = { 1, 2, 3 };
 		int[] b = a.clone();
 		b[0] = 9;

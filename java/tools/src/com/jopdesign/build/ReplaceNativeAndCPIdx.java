@@ -133,36 +133,6 @@ public class ReplaceNativeAndCPIdx extends JOPizerVisitor {
 				}
 			}
 
- 			if (ii instanceof INVOKESPECIAL) {			    
- 				// not an initializer
- 				if (!ii.getMethodName(cpoolgen).equals("<init>")) {
-                                     // check if this is a super invoke
-                                     // TODO this is just a hack, use InvokeSite.isInvokeSuper() when this is ported to the new framework!
-                                     boolean isSuper = false;
-
-                                     String declaredType = ii.getClassName(cpoolgen);
-                                     JopClassInfo cls = getCli();
-                                     OldClassInfo superClass = cls.superClass;
-                                     while (superClass != null) {
-                                         if (superClass.clazz.getClassName().equals(declaredType)) {
-                                             isSuper = true;
-                                             break;
-                                         }
-                                         if ("java.lang.Object".equals(superClass.clazz.getClassName())) {
-                                             break;
-                                         }
-                                         superClass = superClass.superClass;
-                                     }
-
-                                     if (isSuper) {
-                                            Integer idx = ii.getIndex();
-                                            int new_index = getCli().cpoolUsed.indexOf(idx) + 1;
-                                            first.setInstruction(new JOPSYS_INVOKESUPER((short)new_index));
-                                            // System.err.println("invokesuper "+ii.getClassName(cpoolgen)+"."+ii.getMethodName(cpoolgen));
-                                     }
-				}
- 			}
-
 		}
 
 		if (JOPizer.CACHE_INVAL) {
@@ -432,20 +402,6 @@ public class ReplaceNativeAndCPIdx extends JOPizerVisitor {
 		}
 
 		public void accept(org.apache.bcel.generic.Visitor v) {
-		}
-	}
-
-	class JOPSYS_INVOKESUPER extends InvokeInstruction {
-		public JOPSYS_INVOKESUPER(short index) {
-			super((short) JopInstr.get("invokesuper"), index);
-		}
-
-		public void accept(org.apache.bcel.generic.Visitor v) {
-		}
-
-		// could be copied from INVOKESPECIAL
-		public Class[] getExceptions() {
-		       return null;
 		}
 	}
 

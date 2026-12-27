@@ -346,3 +346,80 @@ hardware: DoAll, `MathFunctions`, `BigNumbers` and `Lambdas`, the last before it
 **A simulation kept its length:** `JopSmpBramSim` runs until the heap is full, so a program
 of half the size took it past its budget. It now starts the heap at a fixed place, by the
 image's first word, whatever the program's size ([item 147](../current-status.md#item-147)).
+
+## 5.4, the library (2026-12-27)
+
+What a program finds, what differs and what it costs is in
+[java-on-jop.md](../java-on-jop.md). This is how it was made.
+
+**It is Java 8's own library now.** The collections were JDK 6's with parts commented out:
+no `toArray(T[])`, no `clone`, and a hash table read in Java 6's order, not Java 8's. They
+could not be repaired into giving Java's answers.
+
+- **From OpenJDK 8,** each file with a note of what was changed: every collection and
+  `Arrays`, the number classes, `Character`, the exceptions, `java.util.regex`,
+  `java.util.function`, the readers, writers and streams of `java.io`, `Optional`,
+  `Base64`, `Properties` and the like. Left out are the methods that return a stream, and
+  what serves reflection and serialisation.
+- **Written for JOP,** where the JDK's would be slow or needs what JOP has not: `String` and
+  its builders, `Throwable`, `Formatter`, reading a number (`DecimalInput`), charsets,
+  `PrintStream`, `System`, `ThreadLocal`.
+- **Compared with desktop Java** by the millions before JOP ran them: 4 million strings read
+  as `double` and `float`, 24 million codings of bytes and characters, all the same; 6
+  million random formats, the same but for three things where Java 8 differs from today's
+  Java, or from its own documentation: `%.12e` of a ten-digit `BigDecimal` prints `e+9`.
+
+**How Java 8 is held to:** `.github/scripts/check-java-api.sh` compares every public and
+protected member with the JDK's own record of Java 8. The difference is written down in
+`java/runtime/java8-gaps.txt`, and must stay as it is.
+
+### Six old faults it brought to light
+
+- **`super.method(0)` threw a `NullPointerException` on every board.** JOP's own
+  instruction for a super call looks for null one word too high, at the first argument
+  and not at the object. So `0`, `false` or `null` there was taken for a missing object.
+  JopSim looks at the right word, and no test had such a call; the board stopped in
+  `LineNumberReader`. The linker knows the method, so it makes a direct call of it now,
+  which works with the bitstreams there are. The instruction itself is
+  [item 225](../current-status.md#item-225).
+- **A cast to an interface failed three classes below it,** if the linker wrote that class
+  before the ones between. It took the table of the class above, which had none yet.
+- **An array of arrays was no `Object[]`:** `(Object[]) new int[2][2]` threw, and an array
+  of an interface was not one either.
+- **`System.arraycopy` did not look at types,** so a `String` could be copied into an
+  `Integer[]`.
+- **`ThreadLocal` had one value for all threads and cores,** and `StringBuffer` one
+  buffer to write numbers in.
+- **A lambda declared `Serializable` as well** did not say so, and the cast that javac adds
+  failed: `Comparator.comparing` is one.
+
+### Speed
+
+On the EP4CGX150 at 80 MHz, in µs, against the commit before:
+
+| | Before | Now |
+|---|---|---|
+| `HashMap.get` | 16.0 | 18.4 |
+| `HashMap.get` with a string | 66 | 69 |
+| `HashMap.put` | 125 | 98 |
+| `ArrayList.add` | 46 | 29 |
+| sorting 500 `Integer`s | 102,900 | 78,700 |
+| `Integer.toString` | 145 | 82 |
+| `Long.toString` | 9,070 | 657 |
+| an `Integer` and an `int` appended | 230 | 109 |
+
+The numbers are written by subtracting powers of ten: this build has no unit to divide
+with. `StringBuilder.append(int)` makes no object at all.
+
+**The survey again: 53 of the 56 programs print what Java prints,** from 39 the day before
+and 23 at the start. The three others are the order of static initialisers, a stack trace
+that a program can read, and `Thread`.
+
+**Guard:** `check-java8.sh`, with seven programs more: `Exceptions`, `Strings`, `Collected`,
+`Formats`, `Streams`, `Utilities` and `Uncaught`, 873 lines in all; `InvokeSuper` and
+`InterfaceMethodTest` in DoAll; `SmpLockTest`; `check-java-api.sh`. **Proved red** with each
+of 41 parts undone. Four went unnoticed at first and have a line of their own now.
+
+**Checked:** all fourteen programs and DoAll, 75 of 75, in JopSim at each level of the
+inliner, and on the EP4CGX150 and the Wukong, which has every math unit in hardware, with
+it on and off; `SmpLockTest` on the RTL with two and four cores.

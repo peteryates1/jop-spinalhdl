@@ -1,12 +1,12 @@
 /*
- * Copyright 1994-2007 Sun Microsystems, Inc.  All Rights Reserved.
+ * Copyright (c) 1994, 2013, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Sun designates this
+ * published by the Free Software Foundation.  Oracle designates this
  * particular file as subject to the "Classpath" exception as provided
- * by Sun in the LICENSE file that accompanied this code.
+ * by Oracle in the LICENSE file that accompanied this code.
  *
  * This code is distributed in the hope that it will be useful, but WITHOUT
  * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
@@ -18,12 +18,17 @@
  * 2 along with this work; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  *
- * Please contact Sun Microsystems, Inc., 4150 Network Circle, Santa Clara,
- * CA 95054 USA or visit www.sun.com if you need additional information or
- * have any questions.
+ * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
+ * or visit www.oracle.com if you need additional information or have any
+ * questions.
  */
 
+/* From JDK 8, changed for JOP (status item 224): an array is made like another one without reflection. */
 package java.util;
+
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * The {@code Vector} class implements a growable array of
@@ -41,9 +46,9 @@ package java.util;
  * capacity of a vector before inserting a large number of
  * components; this reduces the amount of incremental reallocation.
  *
- * <p><a name="fail-fast"/>
+ * <p><a name="fail-fast">
  * The iterators returned by this class's {@link #iterator() iterator} and
- * {@link #listIterator(int) listIterator} methods are <em>fail-fast</em>:
+ * {@link #listIterator(int) listIterator} methods are <em>fail-fast</em></a>:
  * if the vector is structurally modified at any time after the iterator is
  * created, in any way except through the iterator's own
  * {@link ListIterator#remove() remove} or
@@ -64,15 +69,15 @@ package java.util;
  *
  * <p>As of the Java 2 platform v1.2, this class was retrofitted to
  * implement the {@link List} interface, making it a member of the
- * <a href="{@docRoot}/../technotes/guides/collections/index.html"> Java
- * Collections Framework</a>.  Unlike the new collection
- * implementations, {@code Vector} is synchronized.
+ * <a href="{@docRoot}/../technotes/guides/collections/index.html">
+ * Java Collections Framework</a>.  Unlike the new collection
+ * implementations, {@code Vector} is synchronized.  If a thread-safe
+ * implementation is not needed, it is recommended to use {@link
+ * ArrayList} in place of {@code Vector}.
  *
  * @author  Lee Boynton
  * @author  Jonathan Payne
  * @see Collection
- * @see List
- * @see ArrayList
  * @see LinkedList
  * @since   JDK1.0
  */
@@ -163,13 +168,10 @@ public class Vector<E>
      * @throws NullPointerException if the specified collection is null
      * @since   1.2
      */
-//     public Vector(Collection<? extends E> c) {
-//         elementData = c.toArray();
-//         elementCount = elementData.length;
-//         // c.toArray might (incorrectly) not return Object[] (see 6260652)
-//         if (elementData.getClass() != Object[].class)
-//             elementData = Arrays.copyOf(elementData, elementCount, Object[].class);
-//     }
+    public Vector(Collection<? extends E> c) {
+        elementData = Arrays.objects(c.toArray());
+        elementCount = elementData.length;
+    }
 
     /**
      * Copies the components of this vector into the specified array.
@@ -185,7 +187,7 @@ public class Vector<E>
      * @see #toArray(Object[])
      */
     public synchronized void copyInto(Object[] anArray) {
-        for (int i = 0; i < elementCount; i++) anArray[i] = elementData[i];
+        System.arraycopy(elementData, 0, anArray, 0, elementCount);
     }
 
     /**
@@ -196,13 +198,13 @@ public class Vector<E>
      * with a smaller one. An application can use this operation to
      * minimize the storage of a vector.
      */
-//     public synchronized void trimToSize() {
-//         modCount++;
-//         int oldCapacity = elementData.length;
-//         if (elementCount < oldCapacity) {
-//             elementData = Arrays.copyOf(elementData, elementCount);
-//         }
-//     }
+    public synchronized void trimToSize() {
+        modCount++;
+        int oldCapacity = elementData.length;
+        if (elementCount < oldCapacity) {
+            elementData = Arrays.copyOf(elementData, elementCount);
+        }
+    }
 
     /**
      * Increases the capacity of this vector, if necessary, to ensure
@@ -217,25 +219,14 @@ public class Vector<E>
      * {@code capacityIncrement} is less than or equal to zero, in which case
      * the new capacity will be twice the old capacity; but if this new size
      * is still smaller than {@code minCapacity}, then the new capacity will
-     * be {@code minCapacity}.</p>
+     * be {@code minCapacity}.
      *
      * @param minCapacity the desired minimum capacity
-     *
-     * <p>bh: patched variant, which always increases the capacity to 
-     *    minCapacity if minCapacity is greater than oldCapacity.</p>
      */
     public synchronized void ensureCapacity(int minCapacity) {
-       
-        modCount++;
-	setCapacity(minCapacity);
-    }
-
-    private void setCapacity(int minCapacity) {
-        int oldCapacity = elementData.length;
-        if (minCapacity > oldCapacity) {
-            Object[] oldData = elementData;
-            elementData = new Object[minCapacity];
-	    for (int i = 0; i < oldCapacity; i++) elementData[i] = oldData[i];
+        if (minCapacity > 0) {
+            modCount++;
+            ensureCapacityHelper(minCapacity);
         }
     }
 
@@ -248,16 +239,37 @@ public class Vector<E>
      * @see #ensureCapacity(int)
      */
     private void ensureCapacityHelper(int minCapacity) {
+        // overflow-conscious code
+        if (minCapacity - elementData.length > 0)
+            grow(minCapacity);
+    }
+
+    /**
+     * The maximum size of array to allocate.
+     * Some VMs reserve some header words in an array.
+     * Attempts to allocate larger arrays may result in
+     * OutOfMemoryError: Requested array size exceeds VM limit
+     */
+    private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
+
+    private void grow(int minCapacity) {
+        // overflow-conscious code
         int oldCapacity = elementData.length;
-        if (minCapacity > oldCapacity) {
-            int newCapacity = (capacityIncrement > 0) ?
-                (oldCapacity + capacityIncrement) : (oldCapacity * 2);
-            if (newCapacity < minCapacity)
-                newCapacity = minCapacity;
-            Object[] oldData = elementData;
-            elementData = new Object[newCapacity];
-            for (int i = 0; i < oldCapacity; i++) elementData[i] = oldData[i];
-        }
+        int newCapacity = oldCapacity + ((capacityIncrement > 0) ?
+                                         capacityIncrement : oldCapacity);
+        if (newCapacity - minCapacity < 0)
+            newCapacity = minCapacity;
+        if (newCapacity - MAX_ARRAY_SIZE > 0)
+            newCapacity = hugeCapacity(minCapacity);
+        elementData = Arrays.copyOf(elementData, newCapacity);
+    }
+
+    private static int hugeCapacity(int minCapacity) {
+        if (minCapacity < 0) // overflow
+            throw new OutOfMemoryError();
+        return (minCapacity > MAX_ARRAY_SIZE) ?
+            Integer.MAX_VALUE :
+            MAX_ARRAY_SIZE;
     }
 
     /**
@@ -272,7 +284,7 @@ public class Vector<E>
     public synchronized void setSize(int newSize) {
         modCount++;
         if (newSize > elementCount) {
-            setCapacity(newSize);
+            ensureCapacityHelper(newSize);
         } else {
             for (int i = newSize ; i < elementCount ; i++) {
                 elementData[i] = null;
@@ -549,7 +561,7 @@ public class Vector<E>
         }
         int j = elementCount - index - 1;
         if (j > 0) {
-            for (int i = 0; i < j; i++) elementData[index + i] = elementData[index + 1 + i];
+            System.arraycopy(elementData, index + 1, elementData, index, j);
         }
         elementCount--;
         elementData[elementCount] = null; /* to let gc do its work */
@@ -585,7 +597,7 @@ public class Vector<E>
                                                      + " > " + elementCount);
         }
         ensureCapacityHelper(elementCount + 1);
-        for (int i = elementCount - index - 1; i >= 0; i--) elementData[index + 1 + i] = elementData[index + i];
+        System.arraycopy(elementData, index, elementData, index + 1, elementCount - index);
         elementData[index] = obj;
         elementCount++;
     }
@@ -654,18 +666,18 @@ public class Vector<E>
      *
      * @return  a clone of this vector
      */
-//     public synchronized Object clone() {
-//         try {
-// //             @SuppressWarnings("unchecked")
-//                 Vector<E> v = (Vector<E>) super.clone();
-//             v.elementData = Arrays.copyOf(elementData, elementCount);
-//             v.modCount = 0;
-//             return v;
-//         } catch (CloneNotSupportedException e) {
-//             // this shouldn't happen, since we are Cloneable
-//             throw new InternalError();
-//         }
-//     }
+    public synchronized Object clone() {
+        try {
+            @SuppressWarnings("unchecked")
+                Vector<E> v = (Vector<E>) super.clone();
+            v.elementData = Arrays.copyOf(elementData, elementCount);
+            v.modCount = 0;
+            return v;
+        } catch (CloneNotSupportedException e) {
+            // this shouldn't happen, since we are Cloneable
+            throw new InternalError(e);
+        }
+    }
 
     /**
      * Returns an array containing all of the elements in this Vector
@@ -673,9 +685,9 @@ public class Vector<E>
      *
      * @since 1.2
      */
-//     public synchronized Object[] toArray() {
-//         return Arrays.copyOf(elementData, elementCount);
-//     }
+    public synchronized Object[] toArray() {
+        return Arrays.copyOf(elementData, elementCount);
+    }
 
     /**
      * Returns an array containing all of the elements in this Vector in the
@@ -700,22 +712,22 @@ public class Vector<E>
      * @throws NullPointerException if the given array is null
      * @since 1.2
      */
-//     @SuppressWarnings("unchecked")
-//     public synchronized <T> T[] toArray(T[] a) {
-//         if (a.length < elementCount)
-//             return (T[]) Arrays.copyOf(elementData, elementCount, a.getClass());
+    @SuppressWarnings("unchecked")
+    public synchronized <T> T[] toArray(T[] a) {
+        if (a.length < elementCount)
+            return Arrays.copyLike(elementData, elementCount, a);
 
-//         System.arraycopy(elementData, 0, a, 0, elementCount);
+        System.arraycopy(elementData, 0, a, 0, elementCount);
 
-//         if (a.length > elementCount)
-//             a[elementCount] = null;
+        if (a.length > elementCount)
+            a[elementCount] = null;
 
-//         return a;
-//     }
+        return a;
+    }
 
     // Positional Access Operations
 
-//     @SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked")
     E elementData(int index) {
         return (E) elementData[index];
     }
@@ -819,7 +831,8 @@ public class Vector<E>
 
         int numMoved = elementCount - index - 1;
         if (numMoved > 0)
-            for (int i = 0; i < numMoved; i++) elementData[index + i] = elementData[index + 1 + i];
+            System.arraycopy(elementData, index+1, elementData, index,
+                             numMoved);
         elementData[--elementCount] = null; // Let gc do its work
 
         return oldValue;
@@ -864,15 +877,15 @@ public class Vector<E>
      * @throws NullPointerException if the specified collection is null
      * @since 1.2
      */
-//     public synchronized boolean addAll(Collection<? extends E> c) {
-//         modCount++;
-//         Object[] a = c.toArray();
-//         int numNew = a.length;
-//         ensureCapacityHelper(elementCount + numNew);
-//         System.arraycopy(a, 0, elementData, elementCount, numNew);
-//         elementCount += numNew;
-//         return numNew != 0;
-//     }
+    public synchronized boolean addAll(Collection<? extends E> c) {
+        modCount++;
+        Object[] a = c.toArray();
+        int numNew = a.length;
+        ensureCapacityHelper(elementCount + numNew);
+        System.arraycopy(a, 0, elementData, elementCount, numNew);
+        elementCount += numNew;
+        return numNew != 0;
+    }
 
     /**
      * Removes from this Vector all of its elements that are contained in the
@@ -882,10 +895,13 @@ public class Vector<E>
      * @return true if this Vector changed as a result of the call
      * @throws ClassCastException if the types of one or more elements
      *         in this vector are incompatible with the specified
-     *         collection (optional)
+     *         collection
+     * (<a href="Collection.html#optional-restrictions">optional</a>)
      * @throws NullPointerException if this vector contains one or more null
      *         elements and the specified collection does not support null
-     *         elements (optional), or if the specified collection is null
+     *         elements
+     * (<a href="Collection.html#optional-restrictions">optional</a>),
+     *         or if the specified collection is null
      * @since 1.2
      */
     public synchronized boolean removeAll(Collection<?> c) {
@@ -902,13 +918,16 @@ public class Vector<E>
      * @return true if this Vector changed as a result of the call
      * @throws ClassCastException if the types of one or more elements
      *         in this vector are incompatible with the specified
-     *         collection (optional)
+     *         collection
+     * (<a href="Collection.html#optional-restrictions">optional</a>)
      * @throws NullPointerException if this vector contains one or more null
      *         elements and the specified collection does not support null
-     *         elements (optional), or if the specified collection is null
+     *         elements
+     *         (<a href="Collection.html#optional-restrictions">optional</a>),
+     *         or if the specified collection is null
      * @since 1.2
      */
-    public synchronized boolean retainAll(Collection<?> c)  {
+    public synchronized boolean retainAll(Collection<?> c) {
         return super.retainAll(c);
     }
 
@@ -929,24 +948,24 @@ public class Vector<E>
      * @throws NullPointerException if the specified collection is null
      * @since 1.2
      */
-//     public synchronized boolean addAll(int index, Collection<? extends E> c) {
-//         modCount++;
-//         if (index < 0 || index > elementCount)
-//             throw new ArrayIndexOutOfBoundsException(index);
+    public synchronized boolean addAll(int index, Collection<? extends E> c) {
+        modCount++;
+        if (index < 0 || index > elementCount)
+            throw new ArrayIndexOutOfBoundsException(index);
 
-//         Object[] a = c.toArray();
-//         int numNew = a.length;
-//         ensureCapacityHelper(elementCount + numNew);
+        Object[] a = c.toArray();
+        int numNew = a.length;
+        ensureCapacityHelper(elementCount + numNew);
 
-//         int numMoved = elementCount - index;
-//         if (numMoved > 0)
-//             System.arraycopy(elementData, index, elementData, index + numNew,
-//                              numMoved);
+        int numMoved = elementCount - index;
+        if (numMoved > 0)
+            System.arraycopy(elementData, index, elementData, index + numNew,
+                             numMoved);
 
-//         System.arraycopy(a, 0, elementData, index, numNew);
-//         elementCount += numNew;
-//         return numNew != 0;
-//     }
+        System.arraycopy(a, 0, elementData, index, numNew);
+        elementCount += numNew;
+        return numNew != 0;
+    }
 
     /**
      * Compares the specified Object with this Vector for equality.  Returns
@@ -1013,10 +1032,10 @@ public class Vector<E>
      * @throws IllegalArgumentException if the endpoint indices are out of order
      *         {@code (fromIndex > toIndex)}
      */
-//     public synchronized List<E> subList(int fromIndex, int toIndex) {
-//         return Collections.synchronizedList(super.subList(fromIndex, toIndex),
-//                                             this);
-//     }
+    public synchronized List<E> subList(int fromIndex, int toIndex) {
+        return Collections.synchronizedList(super.subList(fromIndex, toIndex),
+                                            this);
+    }
 
     /**
      * Removes from this list all of the elements whose index is between
@@ -1028,24 +1047,14 @@ public class Vector<E>
     protected synchronized void removeRange(int fromIndex, int toIndex) {
         modCount++;
         int numMoved = elementCount - toIndex;
-        for (int i = 0; i < numMoved; i++) elementData[fromIndex + i] = elementData[toIndex + i];
+        System.arraycopy(elementData, toIndex, elementData, fromIndex,
+                         numMoved);
 
         // Let gc do its work
         int newElementCount = elementCount - (toIndex-fromIndex);
         while (elementCount != newElementCount)
             elementData[--elementCount] = null;
     }
-
-    /**
-     * Save the state of the {@code Vector} instance to a stream (that
-     * is, serialize it).  This method is present merely for synchronization.
-     * It just calls the default writeObject method.
-     */
-//     private synchronized void writeObject(java.io.ObjectOutputStream s)
-//         throws java.io.IOException
-//     {
-//         s.defaultWriteObject();
-//     }
 
     /**
      * Returns a list iterator over the elements in this list (in proper
@@ -1125,6 +1134,30 @@ public class Vector<E>
             lastRet = -1;
         }
 
+        @Override
+        public void forEachRemaining(Consumer<? super E> action) {
+            Objects.requireNonNull(action);
+            synchronized (Vector.this) {
+                final int size = elementCount;
+                int i = cursor;
+                if (i >= size) {
+                    return;
+                }
+        @SuppressWarnings("unchecked")
+                final E[] elementData = (E[]) Vector.this.elementData;
+                if (i >= elementData.length) {
+                    throw new ConcurrentModificationException();
+                }
+                while (i != size && modCount == expectedModCount) {
+                    action.accept(elementData[i++]);
+                }
+                // update once at end of iteration to reduce heap write traffic
+                cursor = i;
+                lastRet = i - 1;
+                checkForComodification();
+            }
+        }
+
         final void checkForComodification() {
             if (modCount != expectedModCount)
                 throw new ConcurrentModificationException();
@@ -1181,6 +1214,196 @@ public class Vector<E>
             }
             cursor = i + 1;
             lastRet = -1;
+        }
+    }
+
+    @Override
+    public synchronized void forEach(Consumer<? super E> action) {
+        Objects.requireNonNull(action);
+        final int expectedModCount = modCount;
+        @SuppressWarnings("unchecked")
+        final E[] elementData = (E[]) this.elementData;
+        final int elementCount = this.elementCount;
+        for (int i=0; modCount == expectedModCount && i < elementCount; i++) {
+            action.accept(elementData[i]);
+        }
+        if (modCount != expectedModCount) {
+            throw new ConcurrentModificationException();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public synchronized boolean removeIf(Predicate<? super E> filter) {
+        Objects.requireNonNull(filter);
+        // figure out which elements are to be removed
+        // any exception thrown from the filter predicate at this stage
+        // will leave the collection unmodified
+        int removeCount = 0;
+        final int size = elementCount;
+        final BitSet removeSet = new BitSet(size);
+        final int expectedModCount = modCount;
+        for (int i=0; modCount == expectedModCount && i < size; i++) {
+            @SuppressWarnings("unchecked")
+            final E element = (E) elementData[i];
+            if (filter.test(element)) {
+                removeSet.set(i);
+                removeCount++;
+            }
+        }
+        if (modCount != expectedModCount) {
+            throw new ConcurrentModificationException();
+        }
+
+        // shift surviving elements left over the spaces left by removed elements
+        final boolean anyToRemove = removeCount > 0;
+        if (anyToRemove) {
+            final int newSize = size - removeCount;
+            for (int i=0, j=0; (i < size) && (j < newSize); i++, j++) {
+                i = removeSet.nextClearBit(i);
+                elementData[j] = elementData[i];
+            }
+            for (int k=newSize; k < size; k++) {
+                elementData[k] = null;  // Let gc do its work
+            }
+            elementCount = newSize;
+            if (modCount != expectedModCount) {
+                throw new ConcurrentModificationException();
+            }
+            modCount++;
+        }
+
+        return anyToRemove;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public synchronized void replaceAll(UnaryOperator<E> operator) {
+        Objects.requireNonNull(operator);
+        final int expectedModCount = modCount;
+        final int size = elementCount;
+        for (int i=0; modCount == expectedModCount && i < size; i++) {
+            elementData[i] = operator.apply((E) elementData[i]);
+        }
+        if (modCount != expectedModCount) {
+            throw new ConcurrentModificationException();
+        }
+        modCount++;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public synchronized void sort(Comparator<? super E> c) {
+        final int expectedModCount = modCount;
+        Arrays.sort((E[]) elementData, 0, elementCount, c);
+        if (modCount != expectedModCount) {
+            throw new ConcurrentModificationException();
+        }
+        modCount++;
+    }
+
+    /**
+     * Creates a <em><a href="Spliterator.html#binding">late-binding</a></em>
+     * and <em>fail-fast</em> {@link Spliterator} over the elements in this
+     * list.
+     *
+     * <p>The {@code Spliterator} reports {@link Spliterator#SIZED},
+     * {@link Spliterator#SUBSIZED}, and {@link Spliterator#ORDERED}.
+     * Overriding implementations should document the reporting of additional
+     * characteristic values.
+     *
+     * @return a {@code Spliterator} over the elements in this list
+     * @since 1.8
+     */
+    @Override
+    public Spliterator<E> spliterator() {
+        return new VectorSpliterator<>(this, null, 0, -1, 0);
+    }
+
+    /** Similar to ArrayList Spliterator */
+    static final class VectorSpliterator<E> implements Spliterator<E> {
+        private final Vector<E> list;
+        private Object[] array;
+        private int index; // current index, modified on advance/split
+        private int fence; // -1 until used; then one past last index
+        private int expectedModCount; // initialized when fence set
+
+        /** Create new spliterator covering the given  range */
+        VectorSpliterator(Vector<E> list, Object[] array, int origin, int fence,
+                          int expectedModCount) {
+            this.list = list;
+            this.array = array;
+            this.index = origin;
+            this.fence = fence;
+            this.expectedModCount = expectedModCount;
+        }
+
+        private int getFence() { // initialize on first use
+            int hi;
+            if ((hi = fence) < 0) {
+                synchronized(list) {
+                    array = list.elementData;
+                    expectedModCount = list.modCount;
+                    hi = fence = list.elementCount;
+                }
+            }
+            return hi;
+        }
+
+        public Spliterator<E> trySplit() {
+            int hi = getFence(), lo = index, mid = (lo + hi) >>> 1;
+            return (lo >= mid) ? null :
+                new VectorSpliterator<E>(list, array, lo, index = mid,
+                                         expectedModCount);
+        }
+
+        @SuppressWarnings("unchecked")
+        public boolean tryAdvance(Consumer<? super E> action) {
+            int i;
+            if (action == null)
+                throw new NullPointerException();
+            if (getFence() > (i = index)) {
+                index = i + 1;
+                action.accept((E)array[i]);
+                if (list.modCount != expectedModCount)
+                    throw new ConcurrentModificationException();
+                return true;
+            }
+            return false;
+        }
+
+        @SuppressWarnings("unchecked")
+        public void forEachRemaining(Consumer<? super E> action) {
+            int i, hi; // hoist accesses and checks from loop
+            Vector<E> lst; Object[] a;
+            if (action == null)
+                throw new NullPointerException();
+            if ((lst = list) != null) {
+                if ((hi = fence) < 0) {
+                    synchronized(lst) {
+                        expectedModCount = lst.modCount;
+                        a = array = lst.elementData;
+                        hi = fence = lst.elementCount;
+                    }
+                }
+                else
+                    a = array;
+                if (a != null && (i = index) >= 0 && (index = hi) <= a.length) {
+                    while (i < hi)
+                        action.accept((E) a[i++]);
+                    if (lst.modCount == expectedModCount)
+                        return;
+                }
+            }
+            throw new ConcurrentModificationException();
+        }
+
+        public long estimateSize() {
+            return (long) (getFence() - index);
+        }
+
+        public int characteristics() {
+            return Spliterator.ORDERED | Spliterator.SIZED | Spliterator.SUBSIZED;
         }
     }
 }

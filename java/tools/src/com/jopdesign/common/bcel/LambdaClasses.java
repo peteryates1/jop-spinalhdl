@@ -68,7 +68,7 @@ public final class LambdaClasses {
     private static final String INVOKE = "java/lang/invoke/";
     private static final String FACTORY = "java.lang.invoke.LambdaMetafactory";
     /** LambdaMetafactory's flags, of which a serialisable one means nothing here. */
-    private static final int FLAG_MARKERS = 2, FLAG_BRIDGES = 4;
+    private static final int FLAG_SERIALIZABLE = 1, FLAG_MARKERS = 2, FLAG_BRIDGES = 4;
     private static final String ONE = "one", MAKE = "make";
 
     private final ClassGen in;
@@ -147,6 +147,8 @@ public final class LambdaClasses {
         String exact = methodType(a[2]);
         if (a.length > 3) {
             int flags = ((ConstantInteger) cp.getConstant(a[3])).getBytes(), at = 4;
+            // Its class says so too, for the code casts it to every type it was declared with.
+            if ((flags & FLAG_SERIALIZABLE) != 0 && !interfaces.contains("java.io.Serializable")) interfaces.add("java.io.Serializable");
             if ((flags & FLAG_MARKERS) != 0) {
                 int n = ((ConstantInteger) cp.getConstant(a[at++])).getBytes();
                 while (n-- > 0) {

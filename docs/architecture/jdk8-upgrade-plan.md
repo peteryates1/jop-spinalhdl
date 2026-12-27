@@ -16,6 +16,8 @@ SD card).
 >   linker reads the class file.
 > - **Phase C is done** (item 224, 2026-12-26): default and static interface
 >   methods, held by `InterfaceMethodTest`.
+> - **The library is JDK 8's** (item 224, 2026-12-27) but for streams, files,
+>   threads and dates: [java-on-jop.md](../java-on-jop.md).
 
 ## Current State
 

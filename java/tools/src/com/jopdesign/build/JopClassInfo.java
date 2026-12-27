@@ -463,8 +463,6 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
     /** The program calls getClass(): every class has a Class object that an object there
      *  can be of, or an array's elements. */
     static boolean everyObject;
-    /** An exception is named, by Throwable.toString or because nothing catches it. */
-    static boolean throwableObjects;
     /** Not one of those, UnusedCode knows. */
     boolean neverMade;
     /** This one has, for a literal names it or a subclass of it. */
@@ -473,7 +471,8 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
 
     private boolean needsObject() {
         if (hasObject || everyObject && !neverMade) return true;
-        return throwableObjects && !neverMade && isA(appInfo.cliMap.get("java.lang.Throwable"));
+        // JVMHelp names every exception that nothing catches.
+        return !neverMade && isA(appInfo.cliMap.get("java.lang.Throwable"));
     }
 
     /** The program can ask for this class's object, and then for its superclass's. */
@@ -758,8 +757,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         cpoolComments[pos] = "static " + mclname + "." + sigstr;
                         break;
                     }
+                    // A class named by an InterfaceMethodref is super.m()'s, made so by
+                    // FindUsedConstants: the method itself, not its place in a table.
+                    boolean superCall = isInterface && !clinf.clazz.isInterface();
                     JopMethodInfo minf;
-                    if (isInterface) {
+                    if (isInterface && !superCall) {
                         // The interface table knows a method by its name alone, which is
                         // enough for one that an object is asked for. A static one is its
                         // interface's (status item 224).
@@ -785,7 +787,7 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
                         throw new Error(clazz.getClassName() + " calls the abstract "
                                 + clinf.clazz.getClassName() + ".super." + sigstr);
                     }
-                    if (superDefault || minf.getMethod().isStatic() ||
+                    if (superDefault || superCall || minf.getMethod().isStatic() ||
                     // <init> and privat methods are called with invokespecial
                             // which mapps in jvm.asm to invokestatic
                             minf.getMethod().isPrivate() || sigstr.charAt(0) == '<') {
@@ -939,7 +941,11 @@ public class JopClassInfo extends OldClassInfo implements Serializable {
 
         boolean useSuperInterfaceTable = false;
         if ((iftableAddress == 0) && (superClass != null)) {
-            iftableAddress = ((JopClassInfo) appInfo.cliMap.get(supname)).iftableAddress;
+            // The nearest table above, not the superclass's: that one may have none of its
+            // own either, and not be written yet (InterfaceMethodTest, status item 224).
+            JopClassInfo of = (JopClassInfo) superClass;
+            while (of.iftableAddress == 0 && of.superClass != null) of = (JopClassInfo) of.superClass;
+            iftableAddress = of.iftableAddress;
             useSuperInterfaceTable = true;
         }
         putHeader(hdr, what, Const.CLASS_IFTAB, iftableAddress, "pointer to interface table");

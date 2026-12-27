@@ -611,9 +611,7 @@ wr(' ');
 	 * Both sides now carry a full array descriptor, `(dim << 24) | elem`: the
 	 * target from the constant pool, the source from `GC.OFF_ELEM`. That is the
 	 * same information HotSpot keeps in an `ObjArrayKlass` (`_element_klass`
-	 * plus `_dimension`), so the check is the ordinary one — equal dimensions,
-	 * then an element subtype walk, with covariance falling out of comparing
-	 * element classes.
+	 * plus `_dimension`), so the check is the ordinary one, arrayAssignable.
 	 *
 	 * Remaining imprecision, deliberate:
 	 * <ul>
@@ -664,19 +662,7 @@ wr(' ');
 		if (srcDesc == 0) {
 			return true;               // undecidable — see above
 		}
-		if ((srcDesc >>> ARRAY_DIM_SHIFT) != tDim) {
-			return false;              // int[] is not int[][]
-		}
-		int sElem = srcDesc & ARRAY_ELEM_MASK;
-		int tElem = cons & ARRAY_ELEM_MASK;
-		if (sElem == tElem) {
-			return true;
-		}
-		// Primitive element types must match exactly; there is no widening.
-		if (isPrimElem(sElem) || isPrimElem(tElem) || sElem == 0 || tElem == 0) {
-			return false;
-		}
-		return classAssignable(sElem, tElem);
+		return arrayAssignable(srcDesc, cons);
 	}
 
 	/**
@@ -714,18 +700,9 @@ wr(' ');
 			if (sup == 0) {
 				return true;
 			}
-			if (sup < 0) {
-				// Element type is an interface. For a plain object the bit
-				// table decides; for an array we have no interface list, so
-				// accept rather than reject something that may be legal.
-				if (vType != GC.IS_OBJ) {
-					return true;
-				}
-				return classAssignable(
-					Native.rdMem(value + GC.OFF_MTAB_ALEN) - Const.CLASS_HEADR, elem);
-			}
 			if (vType != GC.IS_OBJ) {
-				return false;          // an array is not a Foo
+				// An array is not a Foo, but of these two interfaces.
+				return elem == cloneableAddr || elem == serializableAddr;
 			}
 			return classAssignable(
 				Native.rdMem(value + GC.OFF_MTAB_ALEN) - Const.CLASS_HEADR, elem);
@@ -739,17 +716,7 @@ wr(' ');
 		if (vDesc == 0) {
 			return true;               // undecidable
 		}
-		if ((vDesc >>> ARRAY_DIM_SHIFT) != dim - 1) {
-			return false;
-		}
-		int vElem = vDesc & ARRAY_ELEM_MASK;
-		if (vElem == elem) {
-			return true;
-		}
-		if (isPrimElem(vElem) || isPrimElem(elem) || vElem == 0) {
-			return false;
-		}
-		return classAssignable(vElem, elem);
+		return arrayAssignable(vDesc, desc - (1 << ARRAY_DIM_SHIFT));
 	}
 
 	/**
@@ -831,9 +798,9 @@ wr(' ');
 		return classObject(structOf(o));
 	}
 
-	/** One of the machine's own exceptions, to be thrown once more: see ThrowableAccess. */
+	/** One of the machine's own exceptions, to be thrown once more: see LangAccess. */
 	static <T extends Throwable> T again(T t) {
-		if (ThrowableAccess.access != null) ThrowableAccess.access.renew(t);
+		if (LangAccess.access != null) LangAccess.access.renew(t);
 		return t;
 	}
 
@@ -857,6 +824,34 @@ wr(' ');
 	/** instanceof, for a class struct or an array descriptor known only at run time. */
 	public static boolean instanceOf(Object o, int type) {
 		return JVM.f_instanceof(Native.toInt(o), type) != 0;
+	}
+
+	/** A new array of n elements of this class, for java.lang.reflect.Array. */
+	public static Object newArrayOf(Class<?> element, int n) {
+		int d = LangAccess.access.descriptor(element);
+		return Native.toObject(d < 16 ? JVM.f_newarray(n, d) : JVM.f_anewarray(n, d));
+	}
+
+	/**
+	 * Whether an array type is assignable to another, by their descriptors. One with more
+	 * dimensions is an array of arrays, and those are Objects, Cloneable and Serializable:
+	 * int[][] is an Object[] (status item 224; the dimensions had to be equal until then).
+	 */
+	static boolean arrayAssignable(int from, int to) {
+		if (from == to) return true;
+		int more = (from >>> ARRAY_DIM_SHIFT) - (to >>> ARRAY_DIM_SHIFT);
+		int fromElem = from & ARRAY_ELEM_MASK, toElem = to & ARRAY_ELEM_MASK;
+		// Primitive element types must match exactly; there is no widening.
+		if (more < 0 || toElem == 0 || isPrimElem(toElem)) return false;
+		boolean object = Native.rdMem(toElem + Const.CLASS_SUPER) == 0;
+		if (more > 0) return object || toElem == cloneableAddr || toElem == serializableAddr;
+		// An interface has no superclass, but what is of it is an Object.
+		return fromElem != 0 && !isPrimElem(fromElem) && (object || classAssignable(fromElem, toElem));
+	}
+
+	/** Whether two arrays are of one type, as their getClass() would tell. */
+	public static boolean alike(Object a, Object b) {
+		return Native.rdMem(Native.toInt(a) + GC.OFF_ELEM) == Native.rdMem(Native.toInt(b) + GC.OFF_ELEM);
 	}
 }
 

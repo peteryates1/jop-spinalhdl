@@ -66,6 +66,60 @@ public class InvokeSuper extends TestCase {
 	
 	class E extends D {
 	}
+
+	/**
+	 * With arguments, of which the first is 0 or null (status item 224). JOP's own
+	 * instruction for a super call looked at the first argument, not at the object, for its
+	 * null check, so each of these threw a NullPointerException, on the hardware only:
+	 * JopSim looks at the right place. The linker makes a direct call of it now. The
+	 * inliner would leave no call to test, were it not for the locks.
+	 */
+	class With {
+		int of(int a) {
+			synchronized (this) {
+				return a + 1;
+			}
+		}
+		int of(Object a, int b) {
+			synchronized (this) {
+				return a == null ? b : -b;
+			}
+		}
+		int of(long a, boolean b) {
+			synchronized (this) {
+				return (int) a + (b ? 1 : 2);
+			}
+		}
+		int of(boolean a) {
+			synchronized (this) {
+				return a ? 1 : 2;
+			}
+		}
+	}
+
+	class Between extends With {
+	}
+
+	class Without extends Between {
+		int of(int a) {
+			return 10 * super.of(a);
+		}
+		int of(Object a, int b) {
+			return 10 * super.of(a, b);
+		}
+		int of(long a, boolean b) {
+			return 10 * super.of(a, b);
+		}
+		int of(boolean a) {
+			return 10 * super.of(a);
+		}
+	}
+
+	private boolean arguments() {
+		With w = new Without();
+		return w.of(0) == 10 && w.of(4) == 50 && w.of(null, 3) == 30 && w.of(this, 3) == -30 && w.of(0L, false) == 20 && w.of(1L, true) == 20
+			&& w.of(false) == 20 && w.of(true) == 10;
+	}
 	
 	static int e1;
 	static int e2;
@@ -93,6 +147,7 @@ public class InvokeSuper extends TestCase {
 		ok = ok && (cc.exec2() == 11);
 		ok = ok && (dc.exec2() == 1011);
 		ok = ok && (ec.exec2() == 1011);
+		ok = ok && arguments();
 
 		return ok;
 	}

@@ -9,15 +9,35 @@ import java.io.PrintStream;
 
 import com.jopdesign.io.JOPInputStream;
 import com.jopdesign.io.JOPOutputStream;
+import com.jopdesign.sys.Const;
 import com.jopdesign.sys.GC;
+import com.jopdesign.sys.JVMHelp;
 import com.jopdesign.sys.Native;
 import com.jopdesign.sys.Startup;
 
+import java.util.Properties;
+
 public class System {
 	
-	public static final InputStream in = new JOPInputStream();
-	public static final PrintStream out = new PrintStream(new JOPOutputStream());
-	public static final PrintStream err = out;
+	// Java has these final too, and changes them behind the compiler's back.
+	public static InputStream in = new JOPInputStream();
+	public static PrintStream out = new PrintStream(new JOPOutputStream());
+	public static PrintStream err = out;
+
+	private System() {
+	}
+
+	public static void setIn(InputStream in) {
+		System.in = in;
+	}
+
+	public static void setOut(PrintStream out) {
+		System.out = out;
+	}
+
+	public static void setErr(PrintStream err) {
+		System.err = err;
+	}
 	
 	// The handle's length word, from the one definition (jop.memory.HandleLayout
 	// via Const). This was a DISCONNECTED copy, `= 1`, read below as
@@ -71,6 +91,14 @@ public class System {
 		// (JOPizer's StringInfo) has its first character where OFF_TYPE is, so
 		// one handle alone could read as 7 or 11; a legal long/double copy has
 		// the same type at both ends.
+		// Two types that differ may still fit: status item 224. A constant's char[]
+		// never comes here, String copies from it by itself.
+		int from = Native.rdMem(srcHandle + GC.OFF_ELEM), to = Native.rdMem(dstHandle + GC.OFF_ELEM);
+		int fit = from == to && from != 0 ? length : storable(src, srcOffset, length, from, to);
+		if (fit < length) {
+			if (fit > 0) arraycopy(src, srcOffset, dst, dstOffset, fit);
+			throw new ArrayStoreException();
+		}
 		int srcType = Native.rdMem(srcHandle + GC.OFF_TYPE);
 		if (srcType == Native.rdMem(dstHandle + GC.OFF_TYPE)
 				&& (srcType == T_LONG || srcType == T_DOUBLE)) {
@@ -79,6 +107,10 @@ public class System {
 			length <<= 1;
 		}
 
+		copyWords(srcHandle, srcOffset, dstHandle, dstOffset, length, src == dst && srcOffset < dstOffset);
+	}
+
+	private static void copyWords(int srcHandle, int srcOffset, int dstHandle, int dstOffset, int length, boolean backward) {
 		// THE DATA DOES MOVE -- status item 182. A collection promotes or
 		// compacts arrays, and a core halts for one at any bytecode boundary
 		// (another core's collection, or another thread's after a preemption).
@@ -92,7 +124,6 @@ public class System {
 		// its whole length. Before GC.init there is no mutex and nothing runs
 		// concurrently.
 		Object mutex = GC.getMutex();
-		boolean backward = src == dst && srcOffset < dstOffset;
 		int done = 0;
 		// In words: an even length and an even COPY_CHUNK put every chunk
 		// boundary, either direction, between two elements, not inside one.
@@ -101,19 +132,133 @@ public class System {
 			if (n > COPY_CHUNK) n = COPY_CHUNK;
 			// Backward copies take chunks from the top down, so an overlapping
 			// move never reads an element it has already overwritten.
-			int from = backward ? length - done - n : done;
+			int at = backward ? length - done - n : done;
 			if (mutex != null) {
 				synchronized (mutex) {
-					copyChunk(srcHandle, srcOffset + from, dstHandle, dstOffset + from, n, backward);
+					copyChunk(srcHandle, srcOffset + at, dstHandle, dstOffset + at, n, backward);
 				}
 			} else {
-				copyChunk(srcHandle, srcOffset + from, dstHandle, dstOffset + from, n, backward);
+				copyChunk(srcHandle, srcOffset + at, dstHandle, dstOffset + at, n, backward);
 			}
 			done += n;
 		}
 		// Invalidate array cache (A$): wrMem bypasses A$, so any
 		// cached entries for the destination array are now stale.
 		Native.invalidate();
+	}
+
+	/** Another object of the same class with the same fields: Object.clone. */
+	static Object copy(Object o) {
+		int struct = JVMHelp.structOf(o), to = GC.newObject(struct);
+		copyWords(Native.toInt(o), 0, to, 0, Native.rdMem(struct + Const.CLASS_SIZE), false);
+		return Native.toObject(to);
+	}
+
+	/**
+	 * How many of these elements an array of another type can hold, up to the first that it
+	 * cannot. By the arrays' descriptors: (dimensions << 24) | element, where an element
+	 * below 16 is a primitive one and 0 is of an object that is no array.
+	 */
+	private static int storable(Object src, int from, int n, int srcDesc, int dstDesc) {
+		boolean references = dstDesc >>> 25 != 0 || dstDesc >>> 24 == 1 && (dstDesc & 0xffffff) >= 16;
+		if (!references || !(src instanceof Object[])) throw new ArrayStoreException();
+		int element = dstDesc - (1 << 24);
+		// An Object[] holds anything.
+		if (element >>> 24 == 0 && Native.rdMem(element + Const.CLASS_SUPER) == 0) return n;
+		Object[] s = (Object[]) src;
+		for (int i = 0; i < n; ++i) {
+			if (s[from + i] != null && !JVMHelp.instanceOf(s[from + i], element)) return i;
+		}
+		return n;
+	}
+
+	private static int lastMicros, wraps;
+
+	/** The board counts microseconds in 32 bits, which last 71 minutes: a program that
+	 *  asks less often than that loses some. */
+	private static synchronized long micros() {
+		int now = Native.rd(Const.IO_US_CNT);
+		if (now + 0x80000000 < lastMicros + 0x80000000) ++wraps;
+		lastMicros = now;
+		return (long) wraps << 32 | now & 0xffffffffL;
+	}
+
+	public static long nanoTime() {
+		return micros() * 1000;
+	}
+
+	/** Since the board began: it does not know the date. */
+	public static long currentTimeMillis() {
+		return micros() / 1000;
+	}
+
+	public static int identityHashCode(Object x) {
+		return x == null ? 0 : Native.toInt(x);
+	}
+
+	public static String lineSeparator() {
+		return "\n";
+	}
+
+	/** Once a program has asked for all, or changed one. */
+	private static Properties properties;
+
+	private static final String[] KEYS = { "java.version", "java.specification.version", "java.vm.name", "os.name", "os.arch",
+		"line.separator", "file.separator", "path.separator", "file.encoding" };
+
+	public static synchronized Properties getProperties() {
+		if (properties == null) {
+			Properties p = new Properties();
+			for (String k : KEYS) p.setProperty(k, given(k));
+			properties = p;
+		}
+		return properties;
+	}
+
+	/** Those that say something of JOP too, and what the program has set. */
+	public static String getProperty(String key) {
+		if (key.isEmpty()) throw new IllegalArgumentException("key can't be empty");
+		return properties != null ? properties.getProperty(key) : given(key);
+	}
+
+	public static String setProperty(String key, String value) {
+		if (key.isEmpty()) throw new IllegalArgumentException("key can't be empty");
+		return (String) getProperties().setProperty(key, value);
+	}
+
+	public static String clearProperty(String key) {
+		if (key.isEmpty()) throw new IllegalArgumentException("key can't be empty");
+		return (String) getProperties().remove(key);
+	}
+
+	private static String given(String key) {
+		switch (key) {
+			case "java.version": return "1.8.0";
+			case "java.specification.version": return "1.8";
+			case "java.vm.name": return "JOP";
+			case "os.name": return "JOP";
+			case "os.arch": return "jop";
+			case "line.separator": return "\n";
+			case "file.separator": return "/";
+			case "path.separator": return ":";
+			case "file.encoding": return "UTF-8";
+			default: return null;
+		}
+	}
+
+	public static String getProperty(String key, String def) {
+		String s = getProperty(key);
+		return s == null ? def : s;
+	}
+
+	/** JOP has no environment. */
+	public static String getenv(String name) {
+		if (name == null) throw new NullPointerException();
+		return null;
+	}
+
+	public static void gc() {
+		GC.gc();
 	}
 
 	/** Words per locked chunk of an arraycopy (item 182); even (item 194). */

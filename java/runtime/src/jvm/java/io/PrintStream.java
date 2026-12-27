@@ -1,254 +1,234 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of jop-spinalhdl, derived from JOP, the Java Optimized
-// Processor (Martin Schoeberl et al.). Authorship: see the git history.
+// Copyright (C) 2026 Peter Yates
+// Part of jop-spinalhdl, derived from JOP, the Java Optimized Processor
+// (Martin Schoeberl et al.).
 
 package java.io;
 
-public class PrintStream extends OutputStream {
+import com.jopdesign.io.JOPOutputStream;
 
-	private final OutputStream out;
+import java.nio.charset.Charset;
+import java.util.Formatter;
+import java.util.Locale;
 
-	/**
-	 * This boolean indicates whether or not an error has ever occurred on this
-	 * stream.
-	 */
-	private boolean error_occurred = false;
-	
+/**
+ * As in Java 8 (status item 224), without files. Characters are written in the charset it
+ * is given, and System.out's is UTF-8. To the console a line ends with \r\n, for that is
+ * a terminal; to any other stream with \n, as in Java.
+ *
+ * Only a single print is under the lock, not a whole println: on JOP a lock also keeps
+ * interrupts away, and a console is slow. Two cores that print may mix their lines.
+ */
+public class PrintStream extends FilterOutputStream implements Appendable, Closeable {
+
+	private final boolean autoFlush;
+	private final Charset charset;
+	/** Whether a character below 128 is the byte of the same value. */
+	private final boolean plain;
+	private final String end;
+	private boolean trouble;
+
 	public PrintStream(OutputStream out) {
-		this.out = out;
+		this(out, false);
 	}
 
-	/**
-	 * This method checks to see if an error has occurred on this stream. Note that
-	 * once an error has occurred, this method will continue to report
-	 * <code>true</code> forever for this stream. Before checking for an error
-	 * condition, this method flushes the stream.
-	 * 
-	 * @return <code>true</code> if an error has occurred, <code>false</code>
-	 *         otherwise
-	 */
-	public boolean checkError() {
-		flush();
-		return error_occurred;
+	public PrintStream(OutputStream out, boolean autoFlush) {
+		this(autoFlush, out, Charset.defaultCharset());
 	}
 
-	/**
-	 * This method closes this stream and all underlying streams.
-	 */
-	public void close() {
-		try {
-			flush();
-
-			out.close();
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
+	public PrintStream(OutputStream out, boolean autoFlush, String encoding) throws UnsupportedEncodingException {
+		this(autoFlush, out, OutputStreamWriter.named(encoding));
 	}
 
-	/**
-	 * This method flushes any buffered bytes to the underlying stream and then
-	 * flushes that stream as well.
-	 */
+	private PrintStream(boolean autoFlush, OutputStream out, Charset charset) {
+		super(out);
+		if (out == null) throw new NullPointerException("Null output stream");
+		this.autoFlush = autoFlush;
+		this.charset = charset;
+		plain = !charset.name().startsWith("UTF-16");
+		end = out instanceof JOPOutputStream ? "\r\n" : "\n";
+	}
+
 	public void flush() {
+		if (out == null) return;
 		try {
 			out.flush();
-		} catch (IOException iioe) {
+		} catch (IOException e) {
+			trouble = true;
 		}
 	}
 
-	/**
-	 * This methods prints a boolean value to the stream. <code>true</code> values
-	 * are printed as "true" and <code>false</code> values are printed as "false".
-	 * 
-	 * @param bool The <code>boolean</code> value to print
-	 */
-	public void print(boolean bool) {
-		if (bool) {
-			print("true");
-		} else {
-			print("false");
+	public void close() {
+		if (out == null) return;
+		try {
+			out.close();
+		} catch (IOException e) {
+			trouble = true;
 		}
-
+		out = null;
 	}
 
-	/**
-	 * This method prints a char to the stream. The actual value printed is
-	 * determined by the character encoding in use.
-	 * 
-	 * @param ch The <code>char</code> value to be printed
-	 */
-	public synchronized void print(char c) {
-		print(String.valueOf(c));
+	public boolean checkError() {
+		flush();
+		return trouble || out instanceof PrintStream && ((PrintStream) out).checkError();
 	}
 
-	public void print(char[] charArray) {
-		String s = new String(charArray);
-		print(s);
+	protected void setError() {
+		trouble = true;
 	}
 
-	public void print(int inum) {
-		print(String.valueOf(inum));
+	protected void clearError() {
+		trouble = false;
 	}
 
-	public void print(long lnum) {
-		print(String.valueOf(lnum));
+	public void write(int b) {
+		try {
+			if (out == null) throw new IOException("Stream closed");
+			out.write(b);
+			if (autoFlush && b == '\n') out.flush();
+		} catch (IOException e) {
+			trouble = true;
+		}
+	}
+
+	public void write(byte[] buf, int off, int len) {
+		try {
+			if (out == null) throw new IOException("Stream closed");
+			out.write(buf, off, len);
+			if (autoFlush) out.flush();
+		} catch (IOException e) {
+			trouble = true;
+		}
+	}
+
+	private synchronized void put(String s) {
+		try {
+			if (out == null) throw new IOException("Stream closed");
+			int n = s.length(), i = 0;
+			if (plain) for (char c; i < n && (c = s.charAt(i)) < 0x80; ++i) out.write(c);
+			if (i < n) {
+				byte[] b = s.substring(i).getBytes(charset);
+				out.write(b, 0, b.length);
+			}
+			if (autoFlush && s.indexOf('\n') >= 0) out.flush();
+		} catch (IOException e) {
+			trouble = true;
+		}
+	}
+
+	public void print(boolean b) {
+		put(b ? "true" : "false");
+	}
+
+	public void print(char c) {
+		put(String.valueOf(c));
+	}
+
+	public void print(int i) {
+		put(String.valueOf(i));
+	}
+
+	public void print(long l) {
+		put(String.valueOf(l));
+	}
+
+	public void print(float f) {
+		put(String.valueOf(f));
+	}
+
+	public void print(double d) {
+		put(String.valueOf(d));
+	}
+
+	public void print(char[] s) {
+		put(String.valueOf(s));
+	}
+
+	public void print(String s) {
+		put(s == null ? "null" : s);
 	}
 
 	public void print(Object obj) {
-		print(obj == null ? "null" : obj.toString());
+		print(String.valueOf(obj));
 	}
 
-	private synchronized void print(String str) {
-		if (str == null) str = "null";
-		try {
-			writeChars(str);
-			flush();
-		} catch (IOException e) {
-			setError();
-		}
-	}
-
-	/**
-	 * This method prints a line separator sequence to the stream. The value printed
-	 * is determined by the system property <xmp>line.separator</xmp> and is not
-	 * necessarily the Unix '\n' newline character.
-	 */
 	public void println() {
-		String str = "\r\n";
-		try {
-			writeChars(str);
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
+		put(end);
 	}
 
-	/**
-	 * This methods prints a boolean value to the stream. <code>true</code> values
-	 * are printed as "true" and <code>false</code> values are printed as "false".
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param bool The <code>boolean</code> value to print
-	 */
-	public void println(boolean bool) {
-		print(bool);
+	public void println(boolean x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints a char to the stream. The actual value printed is
-	 * determined by the character encoding in use.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param ch The <code>char</code> value to be printed
-	 */
-	public synchronized void println(char ch) {
-		print(ch);
+	public void println(char x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints an array of characters to the stream. The actual value
-	 * printed depends on the system default encoding.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param charArray The array of characters to print.
-	 */
-	public void println(char[] charArray) {
-		print(charArray);
+	public void println(int x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints an integer to the stream. The value printed is determined
-	 * using the <code>String.valueOf()</code> method.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param inum The <code>int</code> value to be printed
-	 */
-	public void println(int i) {
-		print(i);
+	public void println(long x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints a long to the stream. The value printed is determined
-	 * using the <code>String.valueOf()</code> method.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param lnum The <code>long</code> value to be printed
-	 */
-	public void println(long lnum) {
-		print(lnum);
+	public void println(float x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints an <code>Object</code> to the stream. The actual value
-	 * printed is determined by calling the <code>String.valueOf()</code> method.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param obj The <code>Object</code> to print.
-	 */
-	public void println(Object obj) {
-		print(obj);
+	public void println(double x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method prints a <code>String</code> to the stream. The actual value
-	 * printed depends on the system default encoding.
-	 * <p>
-	 * This method prints a line termination sequence after printing the value.
-	 * 
-	 * @param str The <code>String</code> to print.
-	 */
-	public void println(String s) {
-		print(s);
+	public void println(char[] x) {
+		print(x);
 		println();
 	}
 
-	/**
-	 * This method can be called by subclasses to indicate that an error has
-	 * occurred and should be reported by <code>checkError</code>.
-	 */
-	protected void setError() {
-		error_occurred = true;
+	public void println(String x) {
+		print(x);
+		println();
 	}
 
-	/**
-	 * This method writes a byte of data to the stream. If auto-flush is enabled,
-	 * printing a newline character will cause the stream to be flushed after the
-	 * character is written.
-	 * 
-	 * @param oneByte The byte to be written
-	 */
-	public void write(int oneByte) {
-
-		try {
-			out.write(oneByte & 0xff);
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
+	public void println(Object x) {
+		print(x);
+		println();
 	}
 
-	public void write(byte[] buffer, int offset, int len) throws IOException {
-		out.write(buffer, offset, len);
-
+	public PrintStream printf(String format, Object... args) {
+		return format(format, args);
 	}
 
-	public void writeChars(String str) throws IOException {
-		byte[] bytes = str.substring(0, str.length()).getBytes();
-		out.write(bytes, 0, bytes.length);
+	public PrintStream printf(Locale l, String format, Object... args) {
+		return format(l, format, args);
 	}
 
+	public PrintStream format(String format, Object... args) {
+		return format(Locale.getDefault(), format, args);
+	}
+
+	public PrintStream format(Locale l, String format, Object... args) {
+		print(new Formatter(l).format(format, args).toString());
+		return this;
+	}
+
+	public PrintStream append(CharSequence csq) {
+		print(String.valueOf(csq));
+		return this;
+	}
+
+	public PrintStream append(CharSequence csq, int start, int end) {
+		return append(String.valueOf(csq).subSequence(start, end));
+	}
+
+	public PrintStream append(char c) {
+		print(c);
+		return this;
+	}
 }

@@ -137,6 +137,14 @@ public class Runtime
 	 com.jopdesign.sys.GC.gc();
   }
   
+  public long maxMemory() {
+    return totalMemory();
+  }
+
+  public void halt(int status) {
+    exit(status);
+  }
+
   public int availableProcessors() {
 	  return IOFactory.getFactory().getSysDevice().nrCpu;
   }

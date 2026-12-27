@@ -263,7 +263,8 @@ public class IOSimMin {
 		case Const.IO_UART:
 			if (JopSim.log)
 				System.out.print("\t->");
-			System.out.print((char) val);
+			System.out.write(val);			// the byte as it is, not as a character
+			System.out.flush();
 			if (JopSim.log)
 				System.out.println("<-");
 			// check the output for JVM exit!

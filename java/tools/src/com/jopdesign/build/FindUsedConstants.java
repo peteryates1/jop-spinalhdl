@@ -110,6 +110,15 @@ public class FindUsedConstants extends JOPizerVisitor {
 			|| of.equals("com.jopdesign.sys.JVMHelp") && name.equals("classOf");
 	}
 
+	/** Not a constructor's call, nor a private method's: those have the address already. */
+	private boolean isSuperCall(INVOKESPECIAL call) {
+		String name = call.getMethodName(cpool);
+		OldClassInfo of = (OldClassInfo) ai.cliMap.get(call.getReferenceType(cpool).toString());
+		if (name.equals("<init>") || of == null) return false;
+		OldMethodInfo m = of.lookup(name + call.getSignature(cpool));
+		return m != null && !m.getMethod().isPrivate();
+	}
+
 	/** Collects what the method uses. The method itself, or a new one if an instruction
 	 *  of it had to refer to another constant. */
 	private Method find(Method method) {
@@ -139,6 +148,17 @@ public class FindUsedConstants extends JOPizerVisitor {
 				is.setIndex(idx);
 				co = cpool.getConstant(idx);
 				changed = true;
+			} else if (ii instanceof INVOKESPECIAL && isSuperCall((INVOKESPECIAL) ii)) {
+				// super.m() needs the method's address as well, and the other way round: one
+				// of its own is an InterfaceMethodref that names a class. JOP's instruction for
+				// it, invokesuper, finds the method through the superclass's table, but on the
+				// hardware it takes the first argument for the object when it looks for null
+				// (InvokeSuper, status item 224).
+				INVOKESPECIAL is = (INVOKESPECIAL) ii;
+				idx = cpool.addInterfaceMethodref(is.getReferenceType(cpool).toString(), is.getMethodName(cpool), is.getSignature(cpool));
+				is.setIndex(idx);
+				co = cpool.getConstant(idx);
+				changed = true;
 			}
 			if (ii instanceof LDC && co instanceof ConstantClass) {
 				// Foo.class is an object, and new, instanceof and a cast need the class's
@@ -154,7 +174,6 @@ public class FindUsedConstants extends JOPizerVisitor {
 				}
 			}
 			if (ii instanceof INVOKESTATIC && asksForClass((INVOKESTATIC) ii)) JopClassInfo.everyObject = true;
-			if (ii instanceof INVOKESTATIC && ((INVOKESTATIC) ii).getMethodName(cpool).equals("classOfThrowable")) JopClassInfo.throwableObjects = true;
 			// Only the strings that code uses go into the image.
 			if (co instanceof ConstantString) StringInfo.addString(((ConstantString) co).getBytes(cpool.getConstantPool()));
 			int len = 1;

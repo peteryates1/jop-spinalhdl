@@ -531,6 +531,13 @@ for (int i=0; i<Const.STACK_SIZE-Const.STACK_OFF; ++i) {
 		return Scheduler.sched[sys.cpuId].active;
 	}
 	
+	/** A number that no other running thread has, on any core; for ThreadLocal. */
+	public static int currentNumber() {
+		int cpu = sys.cpuId;
+		Scheduler s = Scheduler.sched[cpu];
+		return cpu << 16 | (s == null ? 0 : s.active);
+	}
+
 	public static RtThread currentRtThread() {
 		
 		Scheduler s = Scheduler.sched[sys.cpuId];
