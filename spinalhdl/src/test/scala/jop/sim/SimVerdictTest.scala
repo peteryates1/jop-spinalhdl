@@ -53,14 +53,14 @@ class SimVerdictTest extends AnyFunSuite {
 
   test("A fatal-overflow suite passes on a StackOverflowError report only (item 197)") {
     val v = SimVerdict.fatalStackOverflow _
-    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: StackOverflowError\nJVM exit!\n").isRight)
+    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: java.lang.StackOverflowError\nJVM exit!\n").isRight)
     assert(v("SpOvWrap: 1 tests\nBigFrameOverflow failed! no StackOverflowError: SP 229\nSpOvWrap done\n").isLeft)
-    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: NullPointerException\n").isLeft)
+    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: java.lang.NullPointerException\n").isLeft)
     assert(v("SpOvWrap: 1 tests\nBigFrameOverflow").isLeft)
-    assert(v("Uncaught exception: StackOverflowError\n").isLeft)
+    assert(v("Uncaught exception: java.lang.StackOverflowError\n").isLeft)
     // The report must FINISH (item 198): on 2026-12-07 it hung after
     // "saved sp=", running into the microcode scratch, and this passed.
-    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: StackOverflowError\nsaved sp=").isLeft)
+    assert(v("SpOvWrap: 1 tests\nBigFrameOverflowUncaught exception: java.lang.StackOverflowError\nsaved sp=").isLeft)
   }
 
   test("HelloWorld passes on Hello World and nothing else") {

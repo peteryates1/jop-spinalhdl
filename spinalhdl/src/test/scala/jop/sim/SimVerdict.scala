@@ -49,9 +49,9 @@ object SimVerdict {
     val fails = """(?i)(?<![A-Za-z])fail(?:ed|ure|s)?(?![A-Za-z])""".r.findAllIn(out).size
     if (announced(out).isEmpty) Left("the suite never announced its test count")
     else if (fails > 0) Left(s"$fails fail -- the program ran on past the overflow")
-    else if (!out.contains("Uncaught exception: StackOverflowError"))
+    else if (!out.contains("Uncaught exception: java.lang.StackOverflowError"))
       Left("no StackOverflowError reported")
-    else if (!out.substring(out.indexOf("Uncaught exception: StackOverflowError")).contains("JVM exit!"))
+    else if (!out.substring(out.indexOf("Uncaught exception: java.lang.StackOverflowError")).contains("JVM exit!"))
       Left("StackOverflowError reported, but the report never finished (no JVM exit!)")
     else Right("StackOverflowError reported, program ended")
   }

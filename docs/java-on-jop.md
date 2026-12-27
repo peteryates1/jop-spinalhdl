@@ -49,12 +49,23 @@ The network and FAT32 libraries are JOP's own; threads are
 
 - **A method can have 31 words of local variables** besides its arguments, where a `long`
   or `double` is two; the linker says when one has more. Its code can be 4 KB.
-- **The stack is on the chip and small.** Most builds have 512 words, which is 47 calls deep
-  for a method with one argument and 26 for one with seven variables. Going over it is a
-  `StackOverflowError`. Regular expressions are the usual way to do so, for
-  the matcher calls itself at every step. `(\w+)\s*=\s*(.*)`, dates, numbers and addresses
-  are fine; five groups in a row, or `(a|b)*` over more than a few characters, are not.
-  `split` with one plain character needs no regular expression.
+- **The stack is on the chip, and how deep it goes depends on the build.** Most have 512
+  words. A build with the stack cache has 8,192 words for each core, in main memory behind
+  a cache: the Wukong and the Colorlight i9+ with SDRAM, and one core on DDR3. Going over
+  it is a `StackOverflowError`. Measured on the EP4CGX150 and the Wukong:
+
+  | | 512 words | With the stack cache |
+  |---|---|---|
+  | calls deep, a method with one argument | 47 | 1,149 |
+  | `(a\|b)*c`, times `ab` | 1 | 64 |
+  | `(\w+,)*\w+`, items | 4 | 123 |
+  | `(\S+)\s+(\S+)...`, groups in a row | 4 | 40 and more |
+  | `(ab)*c`, `[ab]*c`, times `ab` | 1,000 and more | 1,000 and more |
+
+  Regular expressions are the usual way to run out, for the matcher calls itself where a
+  repetition holds a choice or another repetition. Dates, numbers, addresses and
+  `(\w+)\s*=\s*(.*)` are fine on any build, and `split` with one plain character needs no
+  regular expression.
 - **A character takes four bytes** in memory.
 
 ## What it costs in memory

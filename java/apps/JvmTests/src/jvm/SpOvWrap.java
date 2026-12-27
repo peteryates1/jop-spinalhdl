@@ -16,7 +16,7 @@
   overflow is raised.
 
   Without a stack cache an overflow is fatal by design (item 185): the right
-  outcome is "Uncaught exception: StackOverflowError" before big() returns.
+  outcome is "Uncaught exception: java.lang.StackOverflowError" before big() returns.
   If big() returns, SP wrapped and nothing noticed; it prints the SP it saw.
   Judged by SimVerdict.fatalStackOverflow (JopJvmTestsBramSim).
 */
