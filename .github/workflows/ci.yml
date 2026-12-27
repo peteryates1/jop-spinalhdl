@@ -972,7 +972,7 @@ jobs:
           fi
           sbt -J-Xmx4g --no-colors "Test/runMain jop.system.JopJvmTestsBramSim JvmTests DeepAll stack=2048" 2>&1 \
             | sed -r 's/\x1B\[[0-9;]*[mK]//g' | tee deep2048.log
-          if ! grep -q 'PASS: 4 ok of 4 tests' deep2048.log; then
+          if ! grep -q 'PASS: 5 ok of 5 tests' deep2048.log; then
             echo "::error::DeepAll on a 2048-word non-cache stack did not pass"
             grep -E 'Deep|Uncaught|FAIL' deep2048.log || tail -40 deep2048.log
             exit 1

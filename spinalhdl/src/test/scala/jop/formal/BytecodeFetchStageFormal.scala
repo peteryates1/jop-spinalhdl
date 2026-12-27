@@ -369,4 +369,41 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
         when(cycle === 6) { assert(dut.io.ack_irq) }
       })
   }
+
+  /**
+   * A TRAP PENDING AT A FROZEN FETCH IS TAKEN AT THE RELEASE -- status item 230.
+   * `jfetch` is held through a freeze, and the acknowledgement was keyed on it
+   * alone: a trap that met a freeze on a fetch was acknowledged in the first
+   * frozen cycle, its latch cleared, and the fetch that then went ahead took the
+   * ordinary bytecode. An exception was lost; an interrupt was lost with
+   * interrupts left OFF, since Sys clears the enable on the acknowledgement.
+   * `owed` is the trap as the core outside sees it: raised, and not yet dispatched.
+   */
+  test("an exception or interrupt that meets a freeze on a fetch is taken when it ends") {
+    formalConfig
+      .withBMC(5)
+      .doVerify(new Component {
+        val dut = FormalDut(BytecodeFetchStage())
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupAllInputs(dut)
+        def at(a: BigInt) = U(a, dut.io.jpaddr.getWidth bits)
+        val table = JumpTableInitData.simulation
+
+        val fetches = dut.io.jfetch && !dut.io.stall
+        val owedExc = Reg(Bool()) init (False)
+        when(fetches && dut.io.jpaddr === at(table.sysExcAddr)) { owedExc := False }
+          .elsewhen(dut.io.exc) { owedExc := True }
+        val owedIrq = Reg(Bool()) init (False)
+        when(!dut.io.irqPending || fetches && dut.io.jpaddr === at(table.sysIntAddr)) { owedIrq := False }
+          .elsewhen(dut.io.irq) { owedIrq := True }
+
+        when(pastValidAfterReset()) {
+          when(dut.io.stall) { assert(!dut.io.ack_exc && !dut.io.ack_irq) }
+          when(fetches && owedExc) { assert(dut.io.ack_exc && dut.io.jpaddr === at(table.sysExcAddr)) }
+          when(fetches && owedIrq && dut.io.irqPending && dut.io.ena && !dut.io.gcStop && !owedExc && !dut.io.exc) {
+            assert(dut.io.ack_irq && dut.io.jpaddr === at(table.sysIntAddr))
+          }
+        }
+      })
+  }
 }

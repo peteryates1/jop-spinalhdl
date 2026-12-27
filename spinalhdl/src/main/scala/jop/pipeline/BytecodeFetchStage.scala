@@ -409,14 +409,23 @@ case class BytecodeFetchStage(
   // Exception has priority; interrupt requires ena to be acknowledged.
   // A GC stop sits between them (JumpTable): an interrupt is not acknowledged
   // on a dispatch the stop takes, so it stays pending until after the release.
-  doAckExc := excPendImmediate && io.jfetch
-  doAckGcStop := io.gcStop && !excPendImmediate && io.jfetch
+  //
+  // ACKNOWLEDGED ONLY BY A FETCH THAT GOES AHEAD -- status item 230. `jfetch` is
+  // held through a freeze, so keyed on it alone the acknowledgement fired in the
+  // first frozen cycle and cleared the latch, and the fetch at the release took
+  // the ordinary bytecode: the exception was lost, and an interrupt was lost
+  // with interrupts left off, since Sys clears the enable when it hears of it.
+  // A stack-cache rotation freezes for thousands of cycles, and does so on a
+  // fetch whenever one-cycle bytecodes push across a bank's end.
+  val fetches = io.jfetch && !io.stall
+  doAckExc := excPendImmediate && fetches
+  doAckGcStop := io.gcStop && !excPendImmediate && fetches
   // ...and only while Sys still reports a source pending (status item 188):
   // the latch below can outlive the request it caught -- IO_INTCLEARALL or a
   // mask write in between -- and acting on it then dispatched sys_int with
   // nothing pending, so intNr read 0 and the scheduler ran uninvited.
   val intReq = intPend && io.irqPending
-  doAckIrq := intReq && io.ena && !excPendImmediate && !io.gcStop && io.jfetch
+  doAckIrq := intReq && io.ena && !excPendImmediate && !io.gcStop && fetches
 
   // Update pending latches
   when(doAckExc) {

@@ -32,6 +32,8 @@ public class DeepAll {
 				// DeepGc can corrupt this method's own `tc`.
 				new DeepIntMem(),
 				new DeepGc(),
+				// Interrupts that arrive while a bank is moved (status item 230).
+				new DeepInterrupt(),
 				// Throwing from a frame the stack cache is no longer holding
 				// (status item 133). Belongs here rather than in DoAll for the
 				// same reason DeepRecursion does: the depth overflows a
