@@ -65,6 +65,11 @@ public class RtThreadImpl {
 			JVMHelp.addInterruptHandler(sys.cpuId, 0, s);
 
 			started = true;
+			// The threads may run once the mission has begun: one that is scheduled
+			// before would take itself for the core's first (startThread).
+			while (!mission) {
+				;
+			}
 
 			// clear all pending interrupts (e.g. timer after reset)
 			Native.wr(1, Const.IO_INTCLEARALL);
@@ -132,7 +137,7 @@ public class RtThreadImpl {
 
 
 	static boolean initDone;
-	static boolean mission;
+	static volatile boolean mission;
 
 	static SysDevice sys = IOFactory.getFactory().getSysDevice();
 	
@@ -310,6 +315,12 @@ for (int i=0; i<Const.STACK_SIZE-Const.STACK_OFF; ++i) {
 			init();
 		}
 		
+		// The other cores take their work when they are let go, and only then: one that
+		// runs already would never say it is there, and this one wait for ever.
+		if (sys.nrCpu > 1 && sys.signal != 0) {
+			throw new IllegalStateException("startMission: the other cores run already");
+		}
+
 		// TODO: we also disable acquiring the global lock - a running GC 
 		// (on a different core) is not
 		// protected for the write barriers at this time
@@ -361,15 +372,6 @@ for (int i=0; i<Const.STACK_SIZE-Const.STACK_OFF; ++i) {
 			s.ref[i].startThread();
 		}
 
-		// wait 10 ms for the real start if the mission
-		startTime = Native.rd(Const.IO_US_CNT)+10000;		
-		for (i=0; i<sys.nrCpu; ++i) {
-			s = Scheduler.sched[i];
-			for (j=0; j<s.cnt; ++j) {
-				s.next[j] = startTime+s.ref[j].offset;
-			}
-		}
-		
 		// add scheduler for the first core
 		JVMHelp.addInterruptHandler(0, 0, Scheduler.sched[0]);
 
@@ -396,6 +398,14 @@ for (int i=0; i<Const.STACK_SIZE-Const.STACK_OFF; ++i) {
 			}
 		}
 		
+		// 10 ms to the real start of the mission, from now that every core is there
+		startTime = Native.rd(Const.IO_US_CNT)+10000;		
+		for (i=0; i<sys.nrCpu; ++i) {
+			s = Scheduler.sched[i];
+			for (j=0; j<s.cnt; ++j) {
+				s.next[j] = startTime+s.ref[j].offset;
+			}
+		}
 		mission = true;
 
 		// clear all pending interrupts (e.g. timer after reset)
@@ -510,27 +520,6 @@ for (int i=0; i<Const.STACK_SIZE-Const.STACK_OFF; ++i) {
 		}
 	}
 
-//	 TODO: Decide how to protect the total root set (ref[].stack and active
-//  stack while assembling it. Then some writebarrier should protect the 
-//  references and downgrade the GC state from black to grey?
-
-	// TODO: make it CMP aware
-	static int[] getStack(int num) {
-		return Scheduler.sched[sys.cpuId].ref[num].stack;
-	}
-
-	static int getSP(int num) {
-		return Scheduler.sched[sys.cpuId].ref[num].sp;
-	}
-
-	static int getCnt() {
-		return Scheduler.sched[sys.cpuId].cnt;
-	}
-	
-	static int getActive() {
-		return Scheduler.sched[sys.cpuId].active;
-	}
-	
 	/** A number that no other running thread has, on any core; for ThreadLocal. */
 	public static int currentNumber() {
 		int cpu = sys.cpuId;

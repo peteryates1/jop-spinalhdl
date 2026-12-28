@@ -788,30 +788,49 @@ public class GC {
 	}
 
 	/**
+	 * The stacks of the threads that are switched out, on every core: until status item
+	 * 229 only on this one, and what a waiting thread of another core held was freed.
+	 *
+	 * This core's active thread is left out: its stack is on the chip, and what is saved of
+	 * it is old. Another core's is not: that core may have been halted in the middle of a
+	 * switch, when the thread is active already and its stack still in memory. What is old
+	 * there can only keep an object longer.
+	 */
+	private static void scanSavedStacks(boolean young) {
+		int memStart = mem_start, hEnd = handleEnd, markVal = toSpace;
+		int me = Native.rdMem(Const.IO_CPU_ID);
+		Scheduler[] all = Scheduler.sched;
+		for (int c = 0; c < all.length; ++c) {
+			Scheduler s = all[c];
+			// startMission allocates between counting the threads and listing them.
+			RtThreadImpl[] ref = s.ref;
+			if (ref == null) continue;
+			for (int i = 0; i < ref.length; ++i) {
+				RtThreadImpl t = ref[i];
+				if (t == null || (c == me && i == s.active)) continue;
+				int[] mem = t.stack;
+				int sp = t.sp - Const.STACK_OFF;
+				for (int j = 0; j <= sp; ++j) {
+					if (young) pushYoung(mem[j]);
+					else pushFast(mem[j], memStart, hEnd, markVal);
+				}
+			}
+		}
+	}
+
+	/**
 	 * Scan all thread stacks atomic.
 	 *
 	 */
 	static void getStackRoots() {
-		int i, j, cnt;
+		int i, j;
 		// Monitor held by the caller (mark / startCycle) — see gc().
 		int memStart = mem_start, hEnd = handleEnd, markVal = toSpace;
 		i = Native.getSP();
 		for (j = Const.STACK_OFF; j <= i; ++j) {
 			pushFast(Native.rdIntMem(j), memStart, hEnd, markVal);
 		}
-		// Stacks from the other threads
-		cnt = RtThreadImpl.getCnt();
-		for (i = 0; i < cnt; ++i) {
-			if (i != RtThreadImpl.getActive()) {
-				int[] mem = RtThreadImpl.getStack(i);
-				if (mem != null) {
-					int sp = RtThreadImpl.getSP(i) - Const.STACK_OFF;
-					for (j = 0; j <= sp; ++j) {
-						pushFast(mem[j], memStart, hEnd, markVal);
-					}
-				}
-			}
-		}
+		scanSavedStacks(false);
 		// The other cores' stacks. The classic collector has exactly the same
 		// blind spot as the generational one — which is why classic also fails
 		// above 2 cores.
@@ -2030,16 +2049,7 @@ public class GC {
 		for (j = Const.STACK_OFF; j <= i; ++j) {
 			pushYoung(Native.rdIntMem(j));
 		}
-		cnt = RtThreadImpl.getCnt();
-		for (i = 0; i < cnt; ++i) {
-			if (i != RtThreadImpl.getActive()) {
-				int[] mem = RtThreadImpl.getStack(i);
-				if (mem != null) {
-					int sp = RtThreadImpl.getSP(i) - Const.STACK_OFF;
-					for (j = 0; j <= sp; ++j) pushYoung(mem[j]);
-				}
-			}
-		}
+		scanSavedStacks(true);
 		int addr = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REFS);
 		cnt = Native.rdMem(addrSpecial+Const.SPECIAL_STATIC_REF_CNT);
 		for (i = 0; i < cnt; ++i) pushYoung(Native.rdMem(addr+i));
@@ -2075,7 +2085,9 @@ public class GC {
 		int baseCard = from >>> cardShift;
 		int topCard  = to   >>> cardShift;
 		int wStart = baseCard >>> 5;
-		int wEnd   = (topCard + 31) >>> 5;        // 32 cards per readable word
+		// 32 cards per readable word, and the word topCard is in is read too: rounding
+		// topCard up left it out when topCard is the first of its word (status item 233).
+		int wEnd   = (topCard >>> 5) + 1;
 		int cardWords = 1 << cardShift;
 		for (int w = wStart; w < wEnd; ++w) {
 			Native.wr(w, Const.IO_CARD_IDX);

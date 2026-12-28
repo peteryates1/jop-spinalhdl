@@ -266,6 +266,11 @@ public class JopSim {
 	int copy_dest = 0;
 	int copy_pos = 0;
 
+	/** Where the stacks in main memory begin, and the heap ends, with a stack cache. */
+	static int stacksBegin() {
+		return Const.STACK_SPILL_BASE - (nrCpus - 1) * Const.STACK_SPILL_WORDS;
+	}
+
 	int readMem(int addr, Access type) {
 
 		rdMemCnt++;
@@ -281,6 +286,12 @@ public class JopSim {
 		}
 		if (addr == Const.IO_EXCPT) {
 			return exceptReason;
+		}
+		// Behind a stack cache a core's stack is in main memory, above the heap, where the
+		// collector reads the stacks of the other cores. Here each is an array.
+		if (Const.STACK_CACHE != 0 && addr >= stacksBegin() && addr < Const.STACK_SPILL_BASE + Const.STACK_SPILL_WORDS) {
+			int core = (Const.STACK_SPILL_BASE + Const.STACK_SPILL_WORDS - 1 - addr) / Const.STACK_SPILL_WORDS;
+			return js[core].stack[addr - (Const.STACK_SPILL_BASE - core * Const.STACK_SPILL_WORDS) + Const.STACK_OFF];
 		}
 
 		if (addr>MAX_MEM+MEM_TEST_OFF || addr<MIN_IO_ADDRESS) {

@@ -234,7 +234,7 @@ jopsim-doall: tools runtime
 JOPSIM_GC_BUDGET ?= 200000000
 JOPSIM_GC_APPS   := CardMarkTest:CARD_OK MultiArrayGcTest:MULTIARRAY_GC_OK GenBarrierTest:GENBARRIER_OK \
 	MultiDimTest:MULTIDIM_OK_10_checks GcObjSizeTest:OBJSIZE_OK_5_rows:8388608:400000000 \
-	GcOomTest:GCOOM_OK_6_sizes
+	GcOomTest:GCOOM_OK_6_sizes CardEdgeTest:CARDEDGE_OK:262144:2000000000
 
 jopsim-gc: tools runtime
 	@fail=0; for t in $(JOPSIM_GC_APPS); do \
@@ -290,28 +290,31 @@ jopsim-timer: tools runtime
 # port. SmpGcTest needs its STACKROOT line as well as SMPGC OK -- its verdict
 # passes with the root port unanswered (the probe says LOST, the summary OK).
 # SmpLockTest's counter is exact only under mutual exclusion; JopSim ignored a
-# refused monitorenter and lost 181 of 400 increments.
-JOPSIM_SMP_RUNS := SmpGcTest/SmpGcTest:2 SmpGcTest/SmpGcTest:4 Small/SmpLockTest:2 Small/SmpLockTest:4
+# refused monitorenter and lost 181 of 400 increments. SmpMission starts a real-time
+# mission on every core, with collections while its threads are switched out (item 229).
+JOPSIM_SMP_RUNS := SmpGcTest/SmpGcTest:2 SmpGcTest/SmpGcTest:4 Small/SmpLockTest:2 Small/SmpLockTest:4 \
+	Small/SmpMission:1 Small/SmpMission:2 Small/SmpMission:4
 
 jopsim-smp: tools runtime
 	@$(MAKE) -s -C apps/SmpGcTest >/dev/null
 	@$(MAKE) -s -C apps/Small APP_NAME=SmpLockTest APP_PKG=test >/dev/null
+	@$(MAKE) -s -C apps/Small APP_NAME=SmpMission APP_PKG=test >/dev/null
 	@fail=0; for r in $(JOPSIM_SMP_RUNS); do \
 		img=$${r%%:*}; n=$${r#*:}; app=$${img#*/}; \
 		log=$(JAVA_OUT)/apps/$$img.jopsim$$n.log; \
-		java -Dcpucnt=$$n -cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim \
-			$(JAVA_OUT)/apps/$$img.jop 1500000000 2>&1 | tr -d '\r' > $$log; \
+		java -Dcpucnt=$$n "-Djopsim.stopat=SMPMISSION OK" \
+			-cp $(JOPSIM_JAR) com.jopdesign.tools.JopSim $(JAVA_OUT)/apps/$$img.jop 1500000000 2>&1 | tr -d '\r' > $$log; \
 		if [ $$app = SmpGcTest ]; then \
 			ok=$$(grep -c '^SMPGC OK' $$log); \
 			ok2=$$(grep -c "^STACKROOT .* OK (other core's stack IS scanned)" $$log); \
 		else \
-			ok=$$(grep -c '^SMPLOCK OK' $$log); ok2=1; \
+			ok=$$(grep -cE '^(SMPLOCK|SMPMISSION) OK' $$log); ok2=1; \
 		fi; \
 		if [ $$ok -gt 0 ] && [ $$ok2 -gt 0 ]; then echo "  $$app on $$n cores: ok"; \
-		else grep -a -E 'STACKROOT minors|^count|SMPGC|SMPLOCK|Uncaught' $$log | head -n 5; \
+		else grep -a -E 'STACKROOT minors|^count|SMPGC|SMPLOCK|SMPMISSION|wrong [1-9]|stood|Uncaught' $$log | head -n 5; \
 			echo "  $$app on $$n cores: FAILED; see $$log"; fail=1; fi; \
 	done; \
-	if [ $$fail -eq 0 ]; then echo "PASS: JopSim ran $(words $(JOPSIM_SMP_RUNS)) multi-core runs: locks, GC halt and root port"; \
+	if [ $$fail -eq 0 ]; then echo "PASS: JopSim ran $(words $(JOPSIM_SMP_RUNS)) multi-core runs: locks, GC halt, root port and missions"; \
 	else echo "FAIL: JopSim on more than one core"; exit 1; fi
 
 clean:

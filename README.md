@@ -232,8 +232,8 @@ make -C java jopsim-doall
 # 3d. Run the generational collector in JopSim: the card-marking barrier, typed
 #     arrays across minor GCs, young objects reachable only from tenure,
 #     multi-dimensional arrays after churn and mark-compacts, and 12,024 live
-#     arrays of 2 to 200 words in 32 MB. About 2 minutes.
-#     Prints "PASS: JopSim ran the generational collector: 5 apps"
+#     arrays of 2 to 200 words in 32 MB. About 3 minutes.
+#     Prints "PASS: JopSim ran the generational collector: 7 apps"
 make -C java jopsim-gc
 
 # 3e. JopSim's timer and interrupts decide as the RTL's do, and two runs agree.
@@ -241,8 +241,9 @@ make -C java jopsim-gc
 make -C java jopsim-timer
 
 # 3f. JopSim on 2 and 4 cores: per-object locks, the GC halt, the cross-core
-#     root port (SmpGcTest, SmpLockTest). About 30 seconds.
-#     Prints "PASS: JopSim ran 4 multi-core runs: locks, GC halt and root port"
+#     root port (SmpGcTest, SmpLockTest), and a real-time mission on every core
+#     (SmpMission). About a minute.
+#     Prints "PASS: JopSim ran 7 multi-core runs: locks, GC halt, root port and missions"
 make -C java jopsim-smp
 
 # 4. Run BRAM simulation (prints "Hello World!" in a loop)

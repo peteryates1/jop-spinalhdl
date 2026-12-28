@@ -59,12 +59,9 @@ public class Startup {
 	static boolean started;
 	
 	/**
-	 * The start method for CPU 1 to n-1.
-	 *
-	 * Public just for a quick test.
+	 * What cores 1 to n-1 run in the place of main, if anything: made by the first
+	 * setRunnable, and null in a program that has none (status item 229).
 	 */
-	// Commented out - may cause issues before GC init
-	// static Runnable[] cpuStart = new Runnable[Native.rdMem(Const.IO_CPUCNT)-1];
 	static Runnable[] cpuStart;
 	
 	/**
@@ -76,6 +73,11 @@ public class Startup {
 		// status item 198). getSP() with nothing on the operand stack is this
 		// frame's top word, four above its base.
 		JVMHelp.stackBottomFp = Native.getSP() - 4;
+		// No lock is held, whatever the count says: a reset clears registers and no
+		// memory, and one that comes while this core has a lock leaves the count above 0.
+		// The end of a lock then never let interrupts in again, in this program and in
+		// every one after it, until the FPGA was loaded anew (status item 232).
+		Native.wrIntMem(0, Const.RAM_LOCKCNT);
 		// use local variable - statics are not CMP save!
 		int val;
 
@@ -130,12 +132,16 @@ public class Startup {
 			Native.invoke(Native.toInt(new String[0]), val);
 			exit();
 		} else {
-			// Non-zero cores: invoke main() directly.
 			// The microcode cpux_loop already waited for IO_SIGNAL,
 			// so GC, clazzinit, and JVMHelp are initialized by core 0.
-			val = Native.rdMem(Const.IMAGE_SPECIAL);
-			val = Native.rdMem(val+Const.SPECIAL_MAIN);
-			Native.invoke(Native.toInt(new String[0]), val);
+			// What core 0 has set for this core comes first; else it enters main() too.
+			if (cpuStart != null && cpuStart[val-1] != null) {
+				cpuStart[val-1].run();
+			} else {
+				val = Native.rdMem(Const.IMAGE_SPECIAL);
+				val = Native.rdMem(val+Const.SPECIAL_MAIN);
+				Native.invoke(Native.toInt(new String[0]), val);
+			}
 			for (;;) {
 				;			// busy loop for other CPUs exit
 			}
@@ -145,11 +151,13 @@ public class Startup {
 
 	
 	/**
-	 * Add a Runnable for the other CPUs
+	 * Set what another core runs instead of main(). Core 0 calls it, before it lets
+	 * the others start with IO_SIGNAL: a core that has started does not look again.
 	 * @param r
-	 * @param index
+	 * @param index the core's number less one
 	 */
 	public static void setRunnable(Runnable r, int index) {
+		if (cpuStart == null) cpuStart = new Runnable[Native.rdMem(Const.IO_CPUCNT)-1];
 		cpuStart[index] = r;
 	}
 	

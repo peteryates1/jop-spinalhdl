@@ -202,11 +202,14 @@ public class IOSimMin {
 			case Const.IO_CPUCNT:
 				val = cpuCnt;
 				break;
+			case Const.IO_SIGNAL:
+				val = startCMP ? 1 : 0;
+				break;
 			// The end of usable memory in words, as Sys answers it on a board.
 			// Unanswered, it read 0, Startup put the heap 1 MB past the image,
 			// and every image overran MAX_MEM in GC.init (item 154).
 			case Const.IO_MEM_SIZE:
-				val = JopSim.MAX_MEM;
+				val = Const.STACK_CACHE == 0 ? JopSim.MAX_MEM : Math.min(JopSim.MAX_MEM, JopSim.stacksBegin());
 				break;
 			case Const.IO_CARD_SHIFT:
 				val = cardShift;

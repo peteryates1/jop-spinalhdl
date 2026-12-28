@@ -52,9 +52,13 @@ java -Dclkfreq="$clk" -Djopsim.stopat="$want" -cp "$jopsim_jar" com.jopdesign.to
 rc=$?
 [ $rc -eq 0 ] || { tail -n 20 "$js_log"; echo "FAIL: JopSim exited $rc"; exit 1; }
 
+# AFTER_RESET=1: the RTL begins with its on-chip variables as a reset leaves them,
+# holding old values (status item 232). JopSim always begins clean, so the lines are
+# the same only if the start-up sets what it relies on. PROVED RED 2026-12-28 without
+# Startup.boot's line for the lock count: no interrupt was taken.
 # JOP_PRESET: a build with devices (status item 220: ep4cgx150Gpio's GPIO). The
 # RTL sim then takes the same preset's image and its first core's devices.
-sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\" clk=$clk${JOP_PRESET:+ preset=$JOP_PRESET}" \
+sbt -Dsbt.log.noformat=true "Test/runMain jop.system.JopGenGcAppSim $dir $app \"$want\" clk=$clk${JOP_PRESET:+ preset=$JOP_PRESET}${AFTER_RESET:+ afterreset}" \
   > "build/sim-logs/$app.rtl.sbt.log" 2>&1
 rc=$?
 grep -a -E '^\[info\] (PASS|FAIL)' "build/sim-logs/$app.rtl.sbt.log"

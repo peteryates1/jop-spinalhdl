@@ -1445,7 +1445,7 @@ jobs:
               make -C java/apps/InterruptTest
               make -C java/apps/JvmTests APP_NAME=ThreadAll ;;
             components)
-              small CardMarkTest SmpMajorStop SmpArrayCopy ExcIntTest SmpLockTest LockTableFull
+              small CardMarkTest SmpMajorStop SmpArrayCopy ExcIntTest SmpLockTest LockTableFull SmpMission
               make -C java/apps/SmpCacheTest ;;
             *) echo "unknown group ${{ matrix.group }}"; exit 1 ;;
           esac
@@ -1682,6 +1682,10 @@ jobs:
           # fast until item 187: both sides must print `rate 92`.
           CLK_HZ=91675834 .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer-frac.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-timer-frac.log
+          # And on a core that was reset with a lock held, as its memory then is
+          # (status item 232): interrupts were off for good.
+          AFTER_RESET=1 .github/scripts/jopsim-differential.sh Small TimerIntTest "TIMERINT DONE" 2>&1 | tee differential-timer-reset.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-timer-reset.log
 
       # And the stack limit, to the word: StackLimitTest prints Native.getSP()
       # one word deeper per line until the overflow, then the uncaught report
@@ -1813,6 +1817,14 @@ jobs:
             sbt "Test/runMain jop.system.JopIhluAppSim Small SmpLockTest \"SMPLOCK OK\" $n" 2>&1 | tee smplock$n.log
             grep -q "PASS: SmpLockTest printed \"SMPLOCK OK\" on $n cores" smplock$n.log
           done
+
+      # A real-time mission with threads on both cores (status item 229), switched out
+      # while the collector runs.
+      - name: A mission on two cores of the RTL
+        if: matrix.group == 'components'
+        run: |
+          sbt "Test/runMain jop.system.JopIhluAppSim Small SmpMission \"SMPMISSION OK\" 2 300000000" 2>&1 | tee smpmission.log
+          grep -q 'PASS: SmpMission printed "SMPMISSION OK" on 2 cores' smpmission.log
 
       # A FULL LOCK TABLE (status item 192): 33 nested monitors on distinct
       # objects must throw IllegalMonitorStateException at the 33rd, twice, and

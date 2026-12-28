@@ -28,7 +28,7 @@ import jop.utils.{JopFileLoader, JopSimDefaults}
  * written to build/sim-logs/<app>.rtl.txt for the comparison.
  */
 object JopGenGcAppSim extends App {
-  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles] [clk=<Hz>] [preset=<name>]")
+  require(args.length >= 3, "usage: JopGenGcAppSim <appDir> <app> <verdict line> [maxCycles] [clk=<Hz>] [preset=<name>] [afterreset]")
   // `clk=<Hz>` sets the clock Sys counts microseconds from (default 100 MHz,
   // JopCoreConfig's); JopSim takes the same as -Dclkfreq. Status item 187: a
   // clock that is not a whole number of MHz is where the counter was wrong.
@@ -42,7 +42,10 @@ object JopGenGcAppSim extends App {
   // devices, at its addresses and interrupt numbers (status item 220): an app
   // that uses a device. The memory stays JopSim's, as above.
   val presetArg = args.find(_.startsWith("preset=")).map(_.substring(7))
-  val pos = args.filterNot(a => a.startsWith("clk=") || a.startsWith("stackdump=") || a.startsWith("preset="))
+  // `afterreset`: the microcode's variables hold something, as they do when a running
+  // board is reset -- that clears registers and no memory (status item 232).
+  val afterReset = args.contains("afterreset")
+  val pos = args.filterNot(a => a == "afterreset" || a.startsWith("clk=") || a.startsWith("stackdump=") || a.startsWith("preset="))
   val appDir = pos(0)
   val app = pos(1)
   val want = pos(2)
@@ -50,7 +53,9 @@ object JopGenGcAppSim extends App {
 
   val jopFilePath = jop.utils.SimApp.jop(appDir, app, presetArg.getOrElse(jop.utils.SimApp.defaultPreset))
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
-  val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
+  private val loadedRam = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
+  // Words 0 to 31 are the variables, the constants follow.
+  val ramData = if (afterReset) loadedRam.zipWithIndex.map { case (w, i) => if (i < 32) BigInt(3) else w } else loadedRam
 
   val memSize = 1024 * 1024
   val mainMemData = JopFileLoader.jopFileToMemoryInit(jopFilePath, memSize / 4)
