@@ -1,5 +1,8 @@
 # Object Cache Review: Implementation vs. Publications
 
+> **History (2026-03).** A review of the object cache as it was then, against the papers.
+> What the caches are now is in [cache-analysis.md](../architecture/cache-analysis.md).
+
 This document reviews the SpinalHDL object cache (`ObjectCache.scala`) against
 the design proposals in Martin Schoeberl's publications, particularly the
 `ocache` conference paper (ISORC 2011), the `ocwcet_ccpe` journal paper (CCPE

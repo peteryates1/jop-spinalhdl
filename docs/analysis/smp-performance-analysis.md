@@ -1,5 +1,9 @@
 # JOP SMP Performance Scaling Analysis
 
+> **History (2026-03).** What was expected to limit several cores, from reading the
+> source. What was measured since is in the [tuning
+> guide](../architecture/tuning-guide.md).
+
 Analysis of SMP scaling bottlenecks for JOP on QMTECH EP4CGX150 (SDR SDRAM), covering
 memory bandwidth, arbitration overhead, lock contention, cache effectiveness, GC scaling,
 and FPGA resource utilization. Based on source code analysis of the SpinalHDL implementation.

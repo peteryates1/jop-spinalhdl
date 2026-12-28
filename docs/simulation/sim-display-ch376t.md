@@ -166,85 +166,17 @@ spinalhdl/src/test/scala/jop/system/
   JopVgaBramSim.scala     -- VGA-enabled BRAM simulation test
 ```
 
-## JopTop.scala Changes
+## How to use it
 
-VGA clock domain is currently disabled in simulation mode:
+`JopVgaBramSim.scala` is the example: `sbt "Test / runMain jop.system.JopVgaBramSim"` opens
+a window with what JOP writes to its text display, and prints the console. The design's
+pixel clock is `dut.deviceClockDomains.vgaCd`, which the simulation drives itself.
 
-```scala
-val vgaCd = (!simulation && sys.ioConfig.hasVga) generate { ... }
-```
+**It shows nothing at present** ([item 235](../current-status.md#item-235)): the design is
+built, but the program it loads is linked for one without a display.
 
-Must change to create an external clock domain in simulation:
-
-```scala
-val vgaCd = sys.ioConfig.hasVga generate {
-  if (simulation)
-    ClockDomain.external("vgaCd", withReset = false,
-      config = ClockDomainConfig(resetKind = BOOT))
-  else
-    // existing PLL-derived clock domain
-}
-```
-
-The test harness then drives it:
-
-```scala
-dut.clockDomain.forkStimulus(10)   // 100 MHz system clock
-dut.vgaCd.forkStimulus(40)         // 25 MHz pixel clock
-```
-
-## Test Harness Usage
-
-```scala
-class JopVgaBramSim extends AnyFunSuite {
-  test("VGA text display") {
-    val display = new SimDisplay(640, 480, scale = 2)
-    val ch376 = new SimCH376T(sdImagePath = "test.img")
-    ch376.setKeySource(display)
-
-    SimConfig.compile(JopTop(config, simulation = true)).doSim { dut =>
-      dut.clockDomain.forkStimulus(10)
-      dut.vgaCd.forkStimulus(40)
-
-      // VGA capture fork (runs on pixel clock)
-      fork {
-        while (true) {
-          dut.vgaCd.waitSampling()
-          display.tick(
-            dut.io.vga_hs.toBoolean,
-            dut.io.vga_vs.toBoolean,
-            dut.io.vga_r.toInt,
-            dut.io.vga_g.toInt,
-            dut.io.vga_b.toInt)
-        }
-      }
-
-      // SPI CH376T fork (runs on system clock)
-      fork {
-        while (true) {
-          dut.clockDomain.waitSampling()
-          val miso = ch376.tick(
-            dut.io.spiSclk.toBoolean,
-            dut.io.spiMosi.toBoolean,
-            dut.io.spiCs.toBoolean)
-          dut.io.spiMiso #= miso
-        }
-      }
-
-      // Run simulation
-      dut.clockDomain.waitSampling(10000000)
-      display.close()
-    }
-  }
-}
-```
-
-## Implementation Order
-
-1. SimDisplay — VGA signal capture + AWT rendering
-2. JopTop.scala — enable VGA clock domain in simulation mode
-3. JopVgaBramSim — test harness to validate display works
-4. SimCH376T — SPI protocol emulator (keyboard + SD card)
+`SimCH376T` is not connected to a design here: no board of this repository has the chip.
+`SimCH376TTest` tests it by itself.
 
 ## Dependencies
 

@@ -3,14 +3,19 @@
 Reverse-engineered from the RTL on 2026-08-11 because nothing described it and
 the GC work needed the memory mapping. Everything below cites
 `spinalhdl/src/main/scala/jop/pipeline/StackStage.scala` unless stated
-otherwise. Selected by `JopCoreConfig.useStackCache` (default **false**).
+otherwise.
+
+**Which designs have it** (`JopConfig.effectiveUseStackCache`): one core on DDR3, always;
+one core on DDR2, if the preset asks (`useStackCache`, or the switch `stackcache=<words>`);
+SDR, always on the Wukong and the Colorlight i9+ and elsewhere if the preset asks. Others
+have a fixed stack.
 
 ## Why it exists
 
-The fixed stack is one core-private RAM of `1 << ramWidth` words — 256 with the
-default `ramWidth = 8`. That caps recursion depth and it cannot grow. The stack
+The fixed stack is one core-private RAM of `1 << ramWidth` words — 512 with the
+default `ramWidth = 9`. That caps recursion depth and it cannot grow. The stack
 cache replaces it with a **sliding window over a much larger virtual stack**
-held in main memory: `virtualSpWidth = 16`, so up to 65535 words per core, of
+held in main memory: 8,192 words per core unless `stackcache=` says otherwise, of
 which only ~576 are resident at any moment.
 
 ## Geometry
@@ -339,9 +344,10 @@ able to fail by mutation.
    frame referenced. Words outside the window are now served from the spill
    region one at a time, without moving the window.
 
-2. **A core CANNOT scan another core's stack**, which is
-   [current-status.md](../current-status.md) item 1's root cause. The banks are
-   core-private and the memory image is stale for any bank not written back.
+2. **A core cannot read another core's banks**, and the memory image is stale for
+   any bank not written back. So a core that is stopped for a collection first
+   writes its dirty banks out, and the collector reads the image from memory
+   (`GC.scanOtherCoreRoots`).
 
 3. **Flush ALL resident banks, not just dirty ones**, before reading another
    core's stack out of memory. A bank that was ZERO_FILLed on overflow is

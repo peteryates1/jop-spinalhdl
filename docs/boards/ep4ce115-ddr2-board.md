@@ -42,7 +42,9 @@ Reference files: `/srv/git/cycloneEthernet/`
   projects (`DDR667_read_write`, `read_write_1G`) were built with Quartus 13.1.
   Use Quartus 18.1 for new DDR2 IP generation; the generated RTL is plain
   Verilog and can be instantiated from SpinalHDL via `BlackBox`.
-- Local interface (user-facing):
+- Local interface (user-facing), as in the vendor's examples. JOP's is **half rate**:
+  `local_wdata` and `local_rdata` are 256 bits, and `phy_clk` is 83 MHz at most
+  (`fpga/a-e115fb-ddr2/Makefile`):
 
 | Signal | Width | Description |
 |--------|------:|-------------|
@@ -428,150 +430,22 @@ the bottom board with a multimeter before connecting.
 Alternative: any adjacent pair of dashed pins on the power-side UP header
 (e.g., C13/D13 at 33-34, A10/B10 at 45-46).
 
-## Address Mapping for JOP
-
-The DDR2 local interface maps cleanly to the existing LruCacheCore:
+## How JOP uses the DDR2
 
 ```
-JOP pipeline → BmbMemoryController → BMB bus → BmbCacheBridge → LruCacheCore → CacheToDdr2Adapter → DDR2
-  30-bit word     (aoutAddr<<2).resized   32-bit byte    addr(29:0)→30-bit   26-bit cache    26-bit DDR2
-  [29:28]=type                            [31:30]=00     strips type bits     line addr       local_address
+cores → BmbCacheBridge → LruCacheCore (the L2) → CacheToDdr2Adapter → Altera's controller → DDR2
 ```
 
-| Layer | Address Width | Granularity | Range |
-|-------|--------------|-------------|-------|
-| JOP word address (with type bits) | 30 bits | 32-bit word | 1 GB + type space |
-| JOP physical word address | 28 bits | 32-bit word | 1 GB (2^28 words) |
-| BMB byte address | 30 bits | byte | 1 GB |
-| Cache line address | 26 bits | 128-bit (4 words) | 1 GB (2^26 lines) |
-| DDR2 `local_address` | 26 bits | 128-bit (4 words) | 1 GB |
+- JOP sees the module as one memory of 1 GB, 2^28 words.
+- The controller runs at half rate with a 256-bit local interface, and the L2's lines are
+  256 bits (32 bytes) to match: a line is one burst of the DDR2, with nothing wasted.
+- The L2 is 32 KB, 256 sets of 4 lines; `l2sets=` changes that, and `mshrs=` how many misses
+  may be on their way at once ([tuning guide](../architecture/tuning-guide.md)).
+- The whole design runs on the clock the controller makes, 75 MHz.
 
-The cache line address (26 bits) matches the DDR2 `local_address` width exactly.
-Both operate at 128-bit (16-byte) granularity. No address translation needed
-between cache and DDR2 controller — direct wire.
-
-JOP configuration:
-```scala
-JopCoreConfig(
-  memConfig = JopMemoryConfig(
-    addressWidth = 30,               // 28-bit physical word + 2 type bits = 1 GB
-    mainMemSize = 1024L * 1024 * 1024, // 1 GB DDR2
-    burstLen = 8,                    // DDR2 burst
-    stackRegionWordsPerCore = 8192   // 32 KB per core
-  ),
-  // ...
-)
-```
-
-## FPGA Resource Budget
-
-EP4CE115 vs EP4CGX150 (current primary platform):
-
-| Resource | EP4CE115 | EP4CGX150 | JOP per-core |
-|----------|----------|-----------|-------------|
-| LEs | 114,480 | 149,760 | ~5,400 |
-| Block RAM | 3,888 Kbit | 6,635 Kbit | ~28 Kbit |
-| Multipliers | 266 | 360 | 1 |
-
-Estimated JOP capacity:
-
-| Config | LEs (est.) | % of EP4CE115 | BRAM |
-|--------|-----------|---------------|------|
-| 1-core + DDR2 cache | ~8,000 | 7% | ~200 Kbit |
-| 4-core SMP | ~25,000 | 22% | ~320 Kbit |
-| 8-core SMP | ~47,000 | 41% | ~530 Kbit |
-| 12-core SMP | ~69,000 | 60% | ~740 Kbit |
-
-12 cores is comfortably within resource limits. The main constraint is block
-RAM (3,888 Kbit total) — each core uses ~28 Kbit for method cache + stack RAM,
-plus the shared L2 cache. A 128 KB L2 cache would use 1,024 Kbit (26% of BRAM),
-leaving room for 12+ cores.
-
-## Cache Line Width and DDR2 Burst Alignment
-
-DDR2 has a minimum burst length — each access transfers a fixed number of 64-bit beats:
-
-| Burst Length | Transfer Size | Local Beats (128-bit) |
-|:---:|---:|---:|
-| BL4 | 4 × 64 = 256 bits (32 bytes) | 2 |
-| BL8 | 8 × 64 = 512 bits (64 bytes) | 4 |
-
-The Altera DDR2 HP controller presents a 128-bit local interface (half-rate design:
-2 × 64-bit DDR2 width). Each `local_size=1` access reads one 128-bit word, but the
-DDR2 must execute a full BL4 or BL8 burst internally. The extra beats are wasted.
-
-**Current LruCacheCore uses 128-bit (4-word) lines.** This wastes DDR2 bandwidth:
-
-| Cache Line | BL4 Efficiency | BL8 Efficiency |
-|-----------|:-:|:-:|
-| 128-bit (current) | 50% (128 of 256 used) | 25% (128 of 512 used) |
-| 256-bit | 100% | 50% |
-| 512-bit | 200% (2 bursts needed) | 100% |
-
-**Recommendation: widen cache lines to match DDR2 burst width.**
-
-For BL4 (256-bit lines = 8 words):
-- Perfect bandwidth match — every DDR2 burst fully utilized
-- `local_size=2` per cache access (two 128-bit local beats)
-- Cache address width: 26 - 1 = 25 bits (each address covers 2 local words)
-- 256 sets × 4 ways × 32 bytes = 32 KB (same size, half the sets)
-- Doubles spatial locality (8 consecutive words per line vs 4)
-
-For BL8 (512-bit lines = 16 words):
-- Perfect bandwidth match — every DDR2 burst fully utilized
-- `local_size=4` per cache access (four 128-bit local beats)
-- Cache address width: 26 - 2 = 24 bits
-- 256 sets × 4 ways × 64 bytes = 64 KB (or 128 sets for 32 KB)
-- Quadruples spatial locality but increases eviction cost
-
-**LruCacheCore parameterization**: The `lineWidth` (currently hardcoded at 128 bits)
-should become a configurable parameter (128/256/512). The main changes:
-
-1. **Data BRAMs** — wider read/write per line. Can use multiple 128-bit BRAMs read
-   in parallel, or widen the BRAM primitive. BRAM width is flexible on Cyclone IV
-   (M9K supports up to 36-bit native, but multiple M9Ks can be ganged).
-2. **BmbCacheBridge** — on a 32-bit word write, only dirty the relevant 32-bit slice
-   within the wider line (byte enables select sub-line position). On read, extract
-   the correct 32-bit word using the sub-line offset bits from the BMB address.
-3. **Tag/set geometry** — wider lines mean fewer sets at the same total cache size
-   (or same sets = larger cache). Tags need fewer bits (fewer sets = fewer index bits).
-4. **Eviction cost** — wider lines mean more data to write back on dirty eviction.
-   A 512-bit dirty eviction writes 4× as much as 128-bit. Mitigated by the DDR2
-   burst matching (one burst per eviction regardless of line width).
-
-**Benefit to DDR3 path too**: The Artix-7 DDR3 MIG also executes BL8 internally
-(128-bit port × BL8 = 1024 bits per DRAM burst, but MIG manages this). Widening
-to 256-bit lines on DDR3 would halve the number of cache misses for sequential
-access patterns (BC fill, memCopy, GC handle scanning) — a significant win for
-GC-heavy workloads that were the original DDR3 bottleneck.
-
-## CacheToDdr2Adapter Design
-
-The adapter converts LruCacheCore memory commands to the Altera DDR2 local
-interface. This is simpler than the Xilinx MIG adapter (`CacheToMigAdapter`)
-because the Altera interface is straightforward request/response:
-
-```
-LruCacheCore                          DDR2 HP Controller
-  memCmd.valid  ──────────────────►   local_write_req / local_read_req
-  memCmd.addr   ──────────────────►   local_address
-  memCmd.wdata  ──────────────────►   local_wdata (128-bit per beat, multi-beat for wide lines)
-  memCmd.isWrite ─────────────────►   (selects write_req vs read_req)
-  memRsp.valid  ◄──────────────────   local_rdata_valid
-  memRsp.rdata  ◄──────────────────   local_rdata (128-bit per beat)
-  memCmd.ready  ◄──────────────────   local_ready
-```
-
-Key differences from MIG adapter:
-- **No app_rdy/app_wdf_rdy split**: DDR2 HP uses single `local_ready` for both
-  command and data (MIG has separate command and write-data channels)
-- **No write data FIFO**: DDR2 HP accepts `local_wdata` on same cycle as
-  `local_write_req` (MIG requires `app_wdf_data` with separate handshake)
-- **Single clock domain**: user logic runs on `phy_clk` output from DDR2 controller
-  (MIG has separate `ui_clk`)
-- **Multi-beat transfers**: for 256-bit or 512-bit cache lines, the adapter issues
-  `local_size=2` or `local_size=4` with `local_burstbegin` and streams consecutive
-  128-bit beats to/from the cache
+What a design takes of this FPGA is in the [README's table](../../README.md#resource-usage).
+How it was made to work, and what went wrong on the way, is in the
+[bring-up log](ae115fb-ddr2-bringup.md).
 
 ## Existing Test Projects
 

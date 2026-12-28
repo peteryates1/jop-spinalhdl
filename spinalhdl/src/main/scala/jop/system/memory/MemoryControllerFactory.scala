@@ -166,6 +166,11 @@ object MemoryControllerFactory {
     SdrMemCtrl(ctrl)
   }
 
+  /** Sets of a DRAM L2 of 4-way lines `dataWidth` bits wide: as many as asked
+    * for, else those that make 32 KB. */
+  private def l2Sets(asked: Option[Int], dataWidth: Int): Int =
+    asked.getOrElse(32 * 1024 / (4 * dataWidth / 8))
+
   /**
    * Create a DDR3 memory path (cache + adapter, no MIG -- MIG is board-specific).
    *
@@ -175,13 +180,13 @@ object MemoryControllerFactory {
    * @param bmbParameter   BMB bus parameter from JopCluster
    * @param cacheAddrWidth BMB byte address width (typically 28 for 256MB)
    * @param cacheDataWidth MIG native data width (typically 128)
-   * @param cacheSetCount  Number of cache sets (typically 512 for 32KB L2)
+   * @param l2SetCount     Number of cache sets, or None for a 32 KB L2 (`l2Sets`)
    */
   def createDdr3Path(
     bmbParameter: BmbParameter,
     cacheAddrWidth: Int = -1,   // -1 = derive from the device (byte addr = bmb access − 2)
     cacheDataWidth: Int = 128,
-    cacheSetCount: Int = 512,
+    l2SetCount: Option[Int] = None,
     hasFill: Boolean = false,
     mshrCount: Int = 1
   ): Ddr3MemCtrl = {
@@ -192,7 +197,7 @@ object MemoryControllerFactory {
     val cache = new LruCacheCore(CacheConfig(
       addrWidth = caw,
       dataWidth = cacheDataWidth,
-      setCount = cacheSetCount,
+      setCount = l2Sets(l2SetCount, cacheDataWidth),
       hasFill = hasFill,
       fillAddrWidth = if (hasFill) bmbParameter.access.addressWidth - 2 else 0,
       idWidth = spinal.core.log2Up(mshrCount),
@@ -243,7 +248,7 @@ object MemoryControllerFactory {
     bmbParameter: BmbParameter,
     cacheAddrWidth: Int = -1,   // -1 = derive from the device (byte addr = bmb access - 2)
     cacheDataWidth: Int = 256,
-    cacheSetCount: Int = 256,
+    l2SetCount: Option[Int] = None,
     hasFill: Boolean = false,
     mshrCount: Int = 1
   ): Ddr2MemCtrl = {
@@ -252,7 +257,7 @@ object MemoryControllerFactory {
     val cache = new LruCacheCore(CacheConfig(
       addrWidth = caw,
       dataWidth = cacheDataWidth,
-      setCount = cacheSetCount,
+      setCount = l2Sets(l2SetCount, cacheDataWidth),
       hasFill = hasFill,
       fillAddrWidth = if (hasFill) bmbParameter.access.addressWidth - 2 else 0,
       idWidth = spinal.core.log2Up(mshrCount),

@@ -153,9 +153,9 @@ not a floor. `ep4ce6Sdram` targeted a 6,272 LE part with the note
 (that preset and its placeholder board were removed 2026-12-24, status item 216).
 
 So on this part, decide the FEATURE set first (CUs, O$/A$) and the geometry
-second — the cache is a small term next to a compute unit. `fpga/max1000/` has
-a Makefile, QSF, SDC and PLL but no build outputs, so none of this is currently
-verified. Deferred; it is the smallest target we keep, not an active one.
+second — the cache is a small term next to a compute unit. `max1000Sdram` is that core:
+no compute units, no object or array cache. Whether it fits is
+[item 84](../current-status.md#item-84).
 
 **Rule of thumb**: hold the block size at 512 B; raise `blockBits` as far as
 timing allows; cut `jpcWidth` only when BRAM is the binding constraint. Do not
@@ -165,7 +165,8 @@ trade block count for depth.
 
 ## DRAM L2 — `l2SetCount`
 
-4 ways x 16 B lines, so 512 sets = 32 KB. Default 512.
+4 ways. The default is 32 KB on either memory: 512 sets of DDR3's 16-byte lines, or 256
+of DDR2's 32-byte ones (until 2026-12-28 DDR2 had 256 whatever `l2sets=` said).
 
 **Since 2026-08-22 the L2's size costs BRAM and essentially no logic.** A 4-core
 build is 62,583 LUTs at 512 sets and 62,592 at 256 — nine apart. Before that
@@ -191,6 +192,10 @@ direction; use `ScaleL2`, which sweeps the working set across the cache.
 N private working sets through one shared L2, so N cores need roughly N x the
 capacity for the same residency. A 4-core build with a 4 KB L2 falls off a 96 %
 cliff the moment the aggregate exceeds it.
+
+On the A-E115FB's DDR2 (one core, 2026-12-28) a 64 KB working set runs at 348 kacc/s with the
+32 KB L2 and at 467, as fast as a small one, with 64 KB (`l2sets=512`). That costs 312 Kbit of
+block RAM, 8 % of the part, and no logic.
 
 ---
 
@@ -263,8 +268,8 @@ measurement. They are here so the next person does not re-derive them.
 | question | tool | runtime |
 |---|---|---|
 | method cache geometry | `MethodCacheSweepSim` (`MCACHE_ONLY=13/4,14/4`, `MCACHE_JOP=...`) | ~6 min per geometry |
-| L2 capacity, any core count | `java/apps/JbeBench/ScaleL2.jop` | one download |
-| application throughput | `java/apps/JbeBench/JbeBench.jop` | one download |
+| L2 capacity, any core count | `ScaleL2`, built with `make -C java/apps/JbeBench APP_NAME=ScaleL2 JOP_NAME=ScaleL2.jop JOP_PRESET=…` | one download |
+| application throughput | `JbeBench`, built with `make -C java/apps/JbeBench JOP_PRESET=…` | one download |
 | where the logic went | `report_utilization -hierarchical` on `post_route.dcp` | ~1 min |
 | area of ONE component, or a variant of it | `runMain jop.memory.MethodCacheVerilog <jpc> <blk>` + `synth_design -mode out_of_context` | ~30 s |
 | method length distribution | `grep -o "code_length = [0-9]*" <app>.jop.txt` | instant |

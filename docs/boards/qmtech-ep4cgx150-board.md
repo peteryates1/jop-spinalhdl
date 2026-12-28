@@ -17,7 +17,7 @@ Schematic: `QMTECH_EP4CGX150DF27_V2.pdf` (core board V2)
 
 - **Device**: Altera Cyclone IV GX — EP4CGX150DF27I7
 - **Logic Elements**: 149,760
-- **Block RAM**: 6,635 Kbit (504 M9K blocks)
+- **Block RAM**: 6,635 Kbit (720 M9K blocks)
 - **Multipliers**: 360 (18x18)
 - **PLLs**: 6
 - **GX Transceivers**: 4 (3.125 Gbps)
@@ -255,7 +255,7 @@ All build files are in `fpga/qmtech-ep4cgx150-sdram/`.
 | Single-core, end to end | `make full` | the above + program + download + monitor |
 | SMP | `make smp CORES=N`, `make smp-program`, `make smp-verify` | `ep4cgx150Smp cores=N`; `smp-verify` runs `SmpGcTest` through `hw_verify` |
 | DB_FPGA | `make dbfpga`, `make dbfpga-program` | `ep4cgx150DbFull`: Ethernet (MII, 100 Mb/s) + VGA text + SD |
-| DB_FPGA, VGA DMA | `make dbfpga-vgadma` | `ep4cgx150DbVgaDma`; misses timing by 1.011 ns (status item 73) |
+| DB_FPGA, VGA DMA | `make dbfpga-vgadma` | `ep4cgx150DbVgaDma` |
 | Microcode fallbacks | `make mc-fallback` | `ep4cgx150McFallback`, coverage for the microcode implementations |
 | GPIO | `make gpio` | `ep4cgx150Gpio`, the serial design with a GPIO on the DB_FPGA V4's seven-segment display |
 | Two GPIOs | `make two-gpio` | `ep4cgx150TwoGpio`, that and a second GPIO on the V4's five LEDs |
@@ -264,15 +264,6 @@ Everything is generated into `build/<config>/`, including the constraints:
 `build/<config>/quartus/*.sdc` (50 MHz input, PLL-derived clocks, the PHY clocks
 created and grouped) and the pin assignments in the `.qsf`. The flash-boot
 targets are gone with flash boot itself (status item 82).
-
-## SignalTap Debug
-
-The hand-written QSF this section describes is gone: projects are generated
-now, with `ENABLE_SIGNALTAP OFF` and no SignalTap configuration. What it had —
-a 96-signal SignalTap II configuration (commented out by default). Signals include memory controller state, BMB bus handshake, SDRAM
-bus, microcode PC, and Java bytecode PC. Useful for debugging SDRAM timing
-issues and pipeline stalls. Enable by uncommenting the SignalTap section in
-`jop_sdram.qsf`.
 
 ## U4/U5 Connector Mapping
 

@@ -1,5 +1,8 @@
 # Stack Cache Debug Log — RESOLVED (Bug #29)
 
+> **History (2026-03).** The search for bug 29, which is fixed. The stack cache is
+> described in [stack-cache.md](../architecture/stack-cache.md).
+
 > **STATUS: RESOLVED.** Bug #29 (BytecodeFetchStage jopd corruption during
 > stack cache rotation stall) has been fixed. The DeepRecursion test (200-level
 > recursion) passes. All 58 JVM tests pass. The investigation log below is

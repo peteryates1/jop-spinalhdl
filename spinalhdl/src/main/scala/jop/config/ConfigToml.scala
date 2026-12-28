@@ -124,7 +124,7 @@ object ConfigToml {
     "ocacheMaxIndexBits" -> IntK, "useAcache" -> BoolK, "acacheWayBits" -> IntK, "acacheFieldBits" -> IntK,
     "acacheMaxIndexBits" -> IntK, "ocacheInvalOnStidx" -> BoolK, "acacheInvalOnStidx" -> BoolK,
     "stackRegionWordsPerCore" -> IntK, "hasBackendFill" -> BoolK, "hasCardTable" -> BoolK,
-    "hasPerfCounters" -> BoolK, "cardTableBudgetBytes" -> IntK, "l2SetCount" -> IntK,
+    "hasPerfCounters" -> BoolK, "cardTableBudgetBytes" -> IntK, "l2SetCount" -> OptionK(IntK),
     "broadcastStores" -> BoolK, "registerCmdReady" -> BoolK, "l2MshrCount" -> IntK))
 
   val debugSpec = Spec(classOf[jop.debug.DebugConfig], Seq(

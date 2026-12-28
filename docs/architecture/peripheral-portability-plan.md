@@ -1,5 +1,8 @@
 # Phase 2 — portable peripheral designs
 
+> **History (2026-08).** The plan for devices that work on any board. It was overtaken by
+> [the platform's plan](platform-roles-and-generic-layer.md).
+
 **Status: planned, not started. Written 2026-08-25.**
 
 Phase 1 (`79f1925`) made the constraint generators take a `BoardDesign` instead

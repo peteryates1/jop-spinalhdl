@@ -1,5 +1,8 @@
 # GC Optimization Options for Large Memory
 
+> **History (2026-07).** The options weighed before the generational collector was chosen.
+> What there is now: [the garbage collector](README.md).
+
 > **STATUS: ANALYSIS / FUTURE WORK.**
 > This document analyses GC performance on large memories (64 MB–1 GB) and
 > describes four optimization options, plus hardware accelerators. The

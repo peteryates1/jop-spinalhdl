@@ -1,5 +1,8 @@
 # Artix-7 Distributed RAM Optimization
 
+> **History (2026-03).** How the stack cache's banks were moved out of LUT RAM. The stack
+> cache is described in [stack-cache.md](../architecture/stack-cache.md).
+
 ## Problem
 
 On Xilinx Artix-7, the stack cache bank RAMs consume **1,584 LUTs** as distributed RAM

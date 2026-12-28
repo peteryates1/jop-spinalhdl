@@ -1,5 +1,8 @@
 # Build port — flow triage
 
+> **History (2026-08).** The state of the build's conversion on 2026-08-25. It is
+> finished: [Building JOP](../build-structure.md).
+
 > **SUPERSEDED — the port is finished.** Every board now includes
 > `../quartus.mk` or `../vivado.mk`, and every "to do" and "BLOCKED" row below
 > has since been done: the A-E115FB DDR2 rows in particular were blocked on

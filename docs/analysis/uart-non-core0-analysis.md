@@ -1,5 +1,8 @@
 # UART Access Behavior for Non-Core-0 in JOP SMP
 
+> **History (2026-03).** What happened when a core other than core 0 used the UART. Line
+> numbers and addresses are of that time.
+
 ## 1. Current SpinalHDL Behavior
 
 ### Code Path for UART Access

@@ -451,6 +451,11 @@ the Colorlight i5; `docs/getting-started.md` starts from a clone
 
 ### Step 5 -- Java 8 language and library, Eclipse, debugging ([item 224](../current-status.md#item-224))
 
+**Closed 2026-12-28.** Java 8 programs give a desktop's output in the simulator and on a
+board, `jop debug` serves any Java debugger, and `jop eclipse` writes a project for stock
+Eclipse ([item 224](../current-status.md#item-224)). The plugin is an item of its own
+([231](../current-status.md#item-231)).
+
 - **Goal:** lambdas and default methods in the linker; the library profile
   (collections and functional interfaces, streams later); Eclipse without a
   plugin, then jop-eclipse; Java debugging over a UART through the JDWP proxy.

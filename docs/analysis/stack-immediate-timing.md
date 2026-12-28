@@ -1,5 +1,8 @@
 # Stack Stage: Immediate Value Pipeline Timing
 
+> **History (2026-03).** How an immediate operand moves through the stack stage, worked
+> out while porting it.
+
 ## Overview
 
 The stack/execute stage (stage 4 of the JOP 4-stage microcode pipeline) contains an internal sub-pipeline for processing immediate values from Java bytecode operands.

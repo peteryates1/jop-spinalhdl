@@ -108,86 +108,38 @@ sudo openFPGALoader -c dirtyJtag design.bit
 
 ### Makefile targets
 
-**No board offers a `program-djtag` target any more** — `grep program-djtag`
-over every Makefile returns nothing. The Xilinx boards program over dirtyJtag
+The Xilinx boards program over dirtyJtag
 through `program-bit` in `fpga/vivado.mk`, which resolves the probe by serial
 (`jtag_probe_map --busdev`); the Altera boards use `program-sof` and
 `quartus_pgm`. Use the openFPGALoader commands above directly for a board with
 no flow of its own.
 
-The example here used to be `fpga/a-e115fb-bram`, which was retired on
-2026-08-26: it had no Quartus project and generated `ep4cgx150Bram`, another
-board's preset. That board builds from `fpga/a-e115fb-ddr2` now.
+### Voltage
 
-> **The over-voltage explanation was WRONG, and so was its first correction.**
-> This said the board's own Pico "drove 3.3 V into a JTAG bank that is not
-> 3.3 V". **VTREF on header pin 4 measures 3.25 V** (2026-08-31), and that was
-> read as "the JTAG bank is 3.3 V nominal". It is not: VTREF is tied to 3.3 V,
-> while the FPGA's JTAG pins run from bank 1, which jumper J2 sets — 2.5 V on
-> this board (checked 2026-10-12;
-> [board doc](boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)).
-> A bare Pico is still fine: Cyclone IV JTAG inputs take up to 4.1 V AC at
-> VCCIO 2.5-3.3 V, so a 3.3 V cable is within rating.
->
-> The board genuinely HAS 1.8 V banks — 3 to 6 carry the DDR2 interface at
-> SSTL-18 — and that 1.8 V was once attributed to the JTAG bank, which is not
-> among them.
->
-> So the original Pico failure on this board had some other cause. A loose
-> board-side JTAG plug was found on 2026-08-31 and is the leading candidate.
+Compare the FPGA's JTAG bank with the Pico's 3.3 V before connecting them. The voltage on
+the header's VTREF pin need not be the bank's: on the A-E115FB it is tied to 3.3 V, while the
+JTAG pins are in a 2.5 V bank.
 
-Level shifting is solved by the
-[pico-usb-debug-jtag](https://github.com/peteryates1/pico-usb-debug-jtag)
-carrier: an SN74LVC1T45 per signal referenced to the target's own VTREF (header
-pin 4).
+- **A-E115FB**: a bare Pico is within the rating (Cyclone IV JTAG inputs take up to 4.1 V
+  there; [board page](boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)).
+- **EP4CGX150**: its JTAG bank is 2.5 V; use a level shifter.
 
-**As of 2026-08-29 that Pico (`e6616408`) is level-shifted, ending the shared
-cable.** It was on the EP4CGX150 for two days; the boards were SWAPPED on
-2026-08-31, putting the **Terasic on the EP4CGX150** and the **Pico on the
-A-E115FB** -- the opposite of what this paragraph said until 2026-09-09. That
-Pico has since failed (item 148). **On 2026-10-12 the Terasic moved to the
-A-E115FB**, which is back on hardware. The EP4CGX150 had no cable until
-2026-10-15, when JTAG0 of the pico-usb-debug-jtag carrier — a level-shifted
-Pico running pico-usb-blaster, serial `e66440a2` — took it over. **On
-2026-10-27 the two swapped again**: the Terasic back to the EP4CGX150 and the
-carrier to the A-E115FB, whose chain the Terasic was dropping mid-stream.
+The [pico-usb-debug-jtag](https://github.com/peteryates1/pico-usb-debug-jtag) carrier shifts
+each signal to the target's own VTREF. Which cable is on which board changes; `setup/` and
+`jtag_probe_map` say what it is now.
 
-Note the word this paragraph used to carry: *permanently*. It was wrong within
-two days, again a week later, and again on 2026-10-12. `jtag_probe_map --cable <alias>` is the
-authoritative answer; prose about cables decays every time one moves. A full
-`jop_sdram.sof` configures the EP4CGX150 in 43 s and the board then runs
-`HelloWorld` over its UART.
+### Speed
 
-The Pico cable is correct but slower, and the reason is **not** the clock --
-both cables run 6 MHz and both are full-speed USB with 64-byte bulk endpoints.
-Measured, splitting at Quartus's `Started/Ended Programmer operation`:
+With pico-usb-blaster firmware in place of a Terasic USB-Blaster, at the same 6 MHz clock:
 
 | | Terasic | Pico |
 |---|---|---|
-| chain detect | 1 s | 31 s |
-| configuration | 6 s (3.57 MB) | 43 s (4.93 MB) |
-| throughput | 595 KB/s | 115 KB/s |
+| Finding the chain | 1 s | 31 s |
+| Configuration | 6 s (3.57 MB) | 43 s (4.93 MB) |
+| Throughput | 595 KB/s | 115 KB/s |
 
-The ~30 s of fixed detection cost is the largest single term and is independent
-of bitstream size and Quartus version. The limit is USB **latency**: full-speed
-carries ~1.2 MB/s and 6 MHz byte-shift needs 750 KB/s, so neither bandwidth nor
-TCK is binding -- the Terasic keeps 9-10 bulk packets in flight per 1 ms frame,
-the Pico about two. Chain detection is many tiny transactions, which is why it
-suffers worst; with the board powered off (no device, no transactions) the same
-scan returns in ~0 s on both cables.
-
-That is the trade for never moving a cable between boards.
-
-The A-E115FB has no Pico of its own at present: the shifted one failed, and the
-Terasic serves it since 2026-10-12. It needs no shifter (see the note above),
-so a bare Pico would do; that has **not** been tried.
-
-**MEASURED 2026-08-31: VTREF = 3.25 V. CORRECTED 2026-10-13: VTREF is not the
-JTAG bank.** This note once compared 1.8 V here with 2.5 V in `README.md`, and
-the VTREF reading was taken to settle it at 3.3 V. The 1.8 V was wrong; the
-2.5 V was right for the pins — bank 1, set by J2 — while VTREF is tied to
-3.3 V. Two documents deferred to each other about a number neither had
-measured, and then a measurement of a different node settled it.
+The limit is USB latency, not the clock: the Terasic keeps 9-10 packets on their way per
+1 ms frame, the Pico about two, and finding the chain is many tiny transfers.
 
 ## Tested Boards
 

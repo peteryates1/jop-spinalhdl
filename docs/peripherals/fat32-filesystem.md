@@ -1,8 +1,8 @@
 # FAT32 Filesystem
 
 Read-write FAT32 filesystem with long filename (LFN) support, built for JOP.
-Runs entirely in Java on top of the SD card block device layer. No `java.util`
-dependencies — uses `int[128]` sector buffers and manual byte packing.
+Runs entirely in Java on top of the SD card block device layer. It uses
+nothing of `java.util`: `int[128]` sector buffers and manual byte packing.
 
 Memory footprint: ~2.7 KB RAM (three `Sector` buffers at 512 bytes each + FAT
 and directory state).
@@ -22,6 +22,7 @@ All source files are in `java/fat32/src/com/jopdesign/fat32/`:
 | `Fat32FileSystem.java` | Core filesystem: mount, FAT read/write, directory ops, file create/delete |
 | `Fat32InputStream.java` | `InputStream` for reading files (follows FAT chain) |
 | `Fat32OutputStream.java` | `OutputStream` for writing files (extends FAT chain, updates dir entry on close) |
+| `Fat32RandomAccessFile.java` | Reading and writing at any place in a file |
 | `SdNativeBlockDevice.java` | `BlockDevice` for SD Native mode (4-bit bus via `SdNative` hardware object) |
 | `SdSpiBlockDevice.java` | `BlockDevice` for SD SPI mode (1-bit bus via `SdSpi` hardware object) |
 
@@ -185,7 +186,7 @@ written to both FAT copies (FAT1 and FAT2).
 1. **Count pass**: Walk the directory chain counting non-deleted, non-LFN entries
 2. **Fill pass**: Allocate `DirEntry[]` of exact size, walk again to populate
 
-This avoids `ArrayList` or growing arrays (not available on JOP).
+This avoids growing an array.
 
 ### Long Filename (LFN) Entries
 
@@ -203,58 +204,13 @@ count and a next-free hint for faster allocation. Updated on `flush()`.
 
 ---
 
-## JOP-Specific Workarounds
+## Style of the code
 
-### 1. Explicit Constructors Required
-
-JOP does not zero object memory on `new`. All fields (especially references)
-contain garbage unless explicitly initialized. Every class includes a
-constructor that sets all fields to safe defaults.
-
-```java
-// DirEntry constructor — all fields initialized
-public DirEntry() {
-    shortName = null;
-    longName = null;
-    attr = 0;
-    // ... etc.
-}
-```
-
-### 2. char[] Instead of StringBuilder for String Building (Historical)
-
-> **Note**: `System.arraycopy` and `StringBuilder` resize both work correctly
-> now (see [Bugs and Issues](../bugs-and-issues.md) — issue #1 was misdiagnosed,
-> issue #2 fixed with `StringBuilder.toString()`). The two-pass `char[]`
-> approach used here is no longer necessary but remains harmless.
-
-String building uses a two-pass approach: count characters first, then
-allocate a `char[]` of exact size and fill it.
-
-```java
-// stripIllegalChars: count valid chars, then fill char[]
-int validCount = 0;
-for (int i = 0; i < s.length(); i++) {
-    if (!isIllegalShortNameChar(s.charAt(i))) validCount++;
-}
-char[] result = new char[validCount];
-// ... fill result
-return new String(result);
-```
-
-### 3. String Concatenation with int (Historical)
-
-> **Note**: `"text" + intValue` now works correctly on JOP. The original crash
-> was caused by a missing `StringBuilder.toString()` method (see
-> [Bugs and Issues](../bugs-and-issues.md) issue #2). The `wrInt()`/`wrHex()`
-> helpers used in the FAT32 code are no longer necessary but remain harmless.
-
-```java
-// Both work on JOP now:
-JVMHelp.wr("count=" + n);    // StringBuilder path — fixed
-JVMHelp.wr("count=");        // Manual path — still valid
-wrInt(n);
-```
+The code dates from early 2026 and avoids what did not work on JOP then: each constructor
+sets every field, strings are built in a `char[]` counted beforehand, and numbers are
+printed by helpers of its own (`wrInt()`, `wrHex()`). None of that is needed now: `new`
+clears an object, and `StringBuilder`, `System.arraycopy` and `"text" + n` work. New code
+can be written as [ordinary Java](../java-on-jop.md).
 
 ---
 

@@ -1,5 +1,8 @@
 # JOP Core Count Estimates for Artix-7 FPGAs
 
+> **History (2026-02).** Estimates from two builds on the XC7A35T. Current sizes are in
+> the [README](../../README.md).
+
 Based on measured dual-core DDR3 SMP utilization on XC7A35T-2 (2026-02-23).
 Both cores verified running NCoreHelloWorld on real DDR3 hardware (Alchitry Au V2).
 

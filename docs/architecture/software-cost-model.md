@@ -54,8 +54,9 @@ hardware cycle.
 
 ## What is not measurable today
 
-**There are no cache hit/miss counters anywhere in the RTL.** `IO_PERFCNT` is a
-constant with nothing behind it. So "how many misses did this phase take" cannot
+**There are no cache hit/miss counters in the RTL.** A design built with the switch
+`perf` counts the cycles the core waits for memory, by cause (`IO_PERFCNT`, read by
+`JbeBench`'s `DoAppPerf`), but not misses. So "how many misses did this phase take" cannot
 be answered directly, and every miss-count figure in the GC docs is inferred
 from timing. A small counter block on `LruCacheCore` — hits, misses, stall
 cycles, readable over I/O — would make that a measurement instead of an

@@ -1,5 +1,8 @@
 # EP4CGX150 Feature Utilization Sweep
 
+> **History (2026-03).** The size of each feature on the EP4CGX150, as measured then.
+> Current sizes are in the [README](../../README.md).
+
 Date: 2026-03-11
 Platform: QMTECH EP4CGX150 Core Board + DB_FPGA V4 Daughter Board
 FPGA: Altera Cyclone IV GX EP4CGX150DF27I7 (149,760 LEs, 6,635,520 memory bits, 360 embedded multiplier 9-bit elements)

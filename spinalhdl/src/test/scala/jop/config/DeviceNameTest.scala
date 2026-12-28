@@ -25,7 +25,7 @@ class DeviceNameTest extends AnyFunSuite {
 
   test("no device lookup in the RTL or the generators uses a literal name") {
     val files = Seq("jop/system/JopCore.scala", "jop/system/JopCoreWithSdram.scala", "jop/system/JopCluster.scala",
-      "jop/system/JopTop.scala", "jop/system/JopTopVerilog.scala", "jop/generate/HwVerifyDescriptor.scala",
+      "jop/system/JopTop.scala", "jop/io/DeviceTopWiring.scala", "jop/system/JopTopVerilog.scala", "jop/generate/HwVerifyDescriptor.scala",
       "jop/config/JopConfig.scala").map("spinalhdl/src/main/scala/" + _)
     val patterns = Seq(
       """devicePin\[[^\]]*\]\(\s*"""", // devicePin[Bool]("uart", ...)
@@ -67,5 +67,15 @@ class DeviceNameTest extends AnyFunSuite {
     // and the preset built that way has exactly one VGA driver
     val dma = Presets("ep4cgx150DbVgaDma").system.devices.values.map(_.deviceType)
     assert(dma.count(_ == DeviceType.VgaText) == 0 && dma.count(_ == DeviceType.VgaDma) == 1, s"ep4cgx150DbVgaDma: $dma")
+  }
+
+  // VgaTopWiring looked for "vgaDma" and "vgaText" and returned for any other
+  // name, so the VGA ports had no driver (status item 234).
+  test("every device JopTop wires is wired whatever it is named") {
+    for (p <- Seq("ep4cgx150DbFull", "ep4cgx150DbVgaDma")) {
+      val c = Presets(p)
+      val renamed = c.copy(systems = c.systems.map(s => s.copy(devices = s.devices.map { case (k, d) => (k + "X") -> d })))
+      TopElaboration.elaborate(p, renamed, "devname")
+    }
   }
 }

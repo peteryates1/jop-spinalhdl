@@ -335,8 +335,9 @@ object L2SetsOverride {
     val n = spec.toInt
     require(n >= 2 && (n & (n - 1)) == 0,
       s"l2sets=$spec must be a power of two and at least 2 (1 does not elaborate)")
+    c.requireDramL2(s"l2sets=$spec")
     c.copy(systems = c.systems.map { sys =>
-      def on(cc: JopCoreConfig) = cc.copy(memConfig = cc.memConfig.copy(l2SetCount = n))
+      def on(cc: JopCoreConfig) = cc.copy(memConfig = cc.memConfig.copy(l2SetCount = Some(n)))
       sys.copy(coreConfig = on(sys.coreConfig),
                perCoreConfigs = sys.perCoreConfigs.map(_.map(on)))
     })
@@ -344,7 +345,7 @@ object L2SetsOverride {
 }
 
 /** Bytecode implementation override: `bc=<key>:<impl>[,<key>:<impl>...]`,
-  * e.g. `bc=double:mc` or `bc=double:mc,float:mc`.
+  * e.g. `bc=double:java` or `bc=double:java,float:java`.
   *
   * Exists because the method cache's real competitor for LUTs is the compute
   * units, not the core count, and that trade could not be explored without
@@ -355,7 +356,7 @@ object L2SetsOverride {
   * LUTs and buys the 64-block geometry nearly six times over.
   *
   * Merged ON TOP of the preset's map, and `BytecodeConfig.resolve` ranks
-  * name > group > "*", so `bc=double:mc` demotes just that group on a preset
+  * name > group > "*", so `bc=double:java` demotes just that group on a preset
   * built with `"*" -> "hw"`. Keys are validated there.
   *
   * NOT free: microcode fallbacks are unevenly covered (item 18 -- `lmul_sw`
@@ -366,7 +367,7 @@ object BytecodesOverride {
   def apply(c: JopConfig, spec: String): JopConfig = {
     val pairs = spec.split(",").filter(_.nonEmpty).map { p =>
       val kv = p.split(":")
-      require(kv.length == 2, s"bc=$spec: each entry must be <key>:<impl>, e.g. double:mc")
+      require(kv.length == 2, s"bc=$spec: each entry must be <key>:<impl>, e.g. double:java")
       kv(0) -> kv(1)
     }.toMap
     require(pairs.nonEmpty, s"bc=$spec set no bytecodes")
@@ -803,6 +804,12 @@ case class JopConfig(
    */
   def builtMemType(sys: JopSystem): MemoryType =
     resolveMemory(sys).map(_.memType).getOrElse(MemoryType.BRAM)
+
+  /** Refuse `switch`, which sizes the DRAM L2, on a design that has none: it
+    * changed nothing there and did not say so (status item 234). */
+  private[config] def requireDramL2(switch: String): Unit =
+    require(systems.map(builtMemType).exists(t => t == MemoryType.SDRAM_DDR3 || t == MemoryType.SDRAM_DDR2),
+      s"$switch: $designName has no DRAM L2 -- only a DDR3 or DDR2 system has one")
 
   /** Resolve the board device entry for a system's memory */
   def resolveBoardDevice(sys: JopSystem): Option[BoardDevice] =

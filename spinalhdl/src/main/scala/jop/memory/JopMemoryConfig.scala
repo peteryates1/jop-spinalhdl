@@ -52,10 +52,12 @@ case class JopMemoryConfig(
   hasPerfCounters: Boolean = false,
   cardTableBudgetBytes: Int = 0,        // BRAM bytes for the card table; card size derived from
                                          // (mainMemSize, this). See docs/gc/stage1-card-table-design.md
-  // Sets in the DRAM L2 (LruCacheCore). 4 ways x 16 B/line, so 512 sets = 32 KB.
-  // Lower it on parts that cannot afford the cache: item 50 measured a 32 KB L2
-  // as worth only 3-5 %, so this is a cheap trade where logic is tight.
-  l2SetCount: Int = 512,
+  // Sets in the DRAM L2 (LruCacheCore), 4 lines each. None = 32 KB on either
+  // memory: 512 sets of DDR3's 16-byte lines, 256 of DDR2's 32-byte ones
+  // (MemoryControllerFactory). Lower it on parts that cannot afford the cache:
+  // item 50 measured a 32 KB L2 as worth only 3-5 %, so this is a cheap trade
+  // where logic is tight.
+  l2SetCount: Option[Int] = None,
   /** Broadcast this core's stores on the snoop bus even without an O$ or A$
     * of its own. JopCluster sets it on every core of a cluster in which ANY
     * core caches: a cacheless core that kept quiet would leave the others
@@ -99,6 +101,8 @@ case class JopMemoryConfig(
     "burstLen must be 0 (no burst) or a power of 2 >= 2")
   require(!hasCardTable || cardTableBudgetBytes > 0, "hasCardTable requires cardTableBudgetBytes > 0")
   require(!hasCardTable || cardCount >= 32, "card table too small (need >= 32 cards)")
+  require(l2SetCount.forall(n => n >= 2 && (n & (n - 1)) == 0),
+    "l2SetCount must be a power of two and at least 2 (1 does not elaborate)")
   require(l2MshrCount >= 1 && (l2MshrCount & (l2MshrCount - 1)) == 0,
     "l2MshrCount must be a power of two (it sizes the request-id space)")
 

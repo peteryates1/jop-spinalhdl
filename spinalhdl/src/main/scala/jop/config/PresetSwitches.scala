@@ -159,8 +159,11 @@ object MigOverride {
 /** `mshrs=<n>`: the DRAM L2's misses in flight (`l2MshrCount`), a power of
   * two, which JopMemoryConfig checks. */
 object MshrsOverride {
-  def apply(c: JopConfig, n: Int): JopConfig = c.copy(systems = c.systems.map(sys =>
-    PresetSwitches.onCores(sys)(cc => cc.copy(memConfig = cc.memConfig.copy(l2MshrCount = n)))))
+  def apply(c: JopConfig, n: Int): JopConfig = {
+    c.requireDramL2(s"mshrs=$n")
+    c.copy(systems = c.systems.map(sys =>
+      PresetSwitches.onCores(sys)(cc => cc.copy(memConfig = cc.memConfig.copy(l2MshrCount = n)))))
+  }
 }
 
 /** `mem=<bytes>`: the main memory size. */

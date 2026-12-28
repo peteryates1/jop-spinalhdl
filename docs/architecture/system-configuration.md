@@ -195,13 +195,13 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 | `cores=<n>` | The number of cores, 1 to 16 |
 | `mhz=<n>` | The clock, with its PLL. Not for a DDR2 or DDR3 system, whose memory sets the clock |
 | `mig=<profile>` | DDR3 on Xilinx: the memory's clock, and the system's from it |
-| `mshrs=<n>` | L2 misses in flight, a power of two (`l2MshrCount`) |
+| `mshrs=<n>` | L2 misses in flight, a power of two (`l2MshrCount`). Refused by a design with no DRAM L2 |
 | `mem=<bytes>` | The size of main memory (`mainMemSize`) |
 | `cmpsync` | One lock for all objects in place of one for each (`useCmpSync`) |
 | `perf` | The counters of memory stalls (`hasPerfCounters`) |
 | `uart=<part>` | The console on another connector; `uart=<system>:<part>` in a dual design |
 | `mcache=<jpcWidth>/<blockBits>` | The method cache's shape, for instance `mcache=14/5` |
-| `l2sets=<n>` | The L2's sets, a power of two (`l2SetCount`). DDR3 only: DDR2 has 256 whatever this says |
+| `l2sets=<n>` | The DRAM L2's sets, a power of two (`l2SetCount`). DDR3 and DDR2; refused by a design with neither |
 | `bc=<name>:<how>,…` | How a bytecode or a group is done, for instance `bc=float:hw`; see [Bytecodes](#bytecodes) |
 | `methodmax=<bytes>` | The largest method the linker accepts, for an image that also runs on a smaller method cache |
 | `baud=<n>` | The console's rate, 2,000,000 if the preset does not say |
@@ -392,7 +392,7 @@ A core's memory. Defined in `jop/memory/JopMemoryConfig.scala`.
 | `hasCardTable` | Boolean | false | The card table. Without it the collector is not generational |
 | `hasPerfCounters` | Boolean | false | Counters of memory stalls |
 | `cardTableBudgetBytes` | Int | 0 | Block RAM for the card table; the size of a card follows |
-| `l2SetCount` | Int | 512 | Sets of the L2 in front of DDR3, of 4 lines each; DDR2's has 256 |
+| `l2SetCount` | Option[Int] | None | Sets of the L2 in front of DDR3 or DDR2, of 4 lines each. None is 32 KB: 512 sets on DDR3 (16-byte lines), 256 on DDR2 (32-byte lines) |
 | `broadcastStores` | Boolean | false | Show this core's writes to the others' caches though it has none; `JopCluster` sets it |
 | `registerCmdReady` | Boolean | false | A register between a core and the arbiter, for timing; the build sets it |
 | `l2MshrCount` | Int | 1 | L2 misses in flight, a power of two |
@@ -504,8 +504,8 @@ What a Java debugger needs in the hardware, which the switch `debug` sets. Defin
 ## CacheConfig
 
 The L2 in front of DDR2 and DDR3. Defined in `jop/ddr3/CacheConfig.scala`. `JopTop` fills
-it in: `l2SetCount` sets on DDR3 and 256 on DDR2, 32 KB either way unless the preset says
-less, and as many misses in flight as `l2MshrCount`.
+it in: `l2SetCount` sets, or if that is None as many as make 32 KB (512 on DDR3, 256 on
+DDR2), and as many misses in flight as `l2MshrCount`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|

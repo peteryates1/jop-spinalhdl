@@ -559,40 +559,15 @@ Lower-priority or longer-term items:
 
 ## Documentation
 
-Design notes and investigation logs in `docs/`:
+**[docs/README.md](docs/README.md) lists every page**, by what you may want it for. To begin
+with:
 
-- [Microcode Instructions](docs/architecture/microcode.md) — table of all microcode instructions and encodings
-- [Stack Architecture](docs/architecture/STACK_ARCHITECTURE.md) — stack buffer, spill/fill, local variables
-- [Jopa Tool](docs/architecture/JOPA_TOOL.md) — microcode assembler usage and output formats
-- [Programmer's Guide](docs/programmers-guide.md) — I/O register maps and Java API for all devices (Sys, Uart, Eth, Mdio, SdNative, SdSpi, VgaText)
-- [Tuning Guide](docs/architecture/tuning-guide.md) — **what each configuration lever buys and costs**: `blockBits` vs `jpcWidth`, `l2SetCount`, `l2MshrCount`, core count; which resource actually binds (LUTs, not BRAM); how to measure each; and the plausible-sounding conclusions that measurement disproved
-- [Performance Outlook](docs/analysis/performance-outlook.md) — **JOP on a custom chip and how to make it faster**: the clock it could reach (0.5-1 GHz, estimated), work per clock against ARM, RISC-V and x86 with a JIT, where its cycles go (calls are half of Kfl's), and the improvements that keep timing predictability versus those that give it up
-- [Troubleshooting](TROUBLESHOOTING.md) — symptom-first checklist for a board that builds but misbehaves (no UART, watchdog stopped, I/O address mismatch). Work through this before deep-diving
-- [Build Structure](docs/build-structure.md) — **how a build is put together and what to type**: the `build/<config>/` layout, the shared per-toolchain flow, what a board Makefile declares versus inherits, and troubleshooting
-- [System Configuration](docs/architecture/system-configuration.md) — configuration reference: memory layout, JopCoreConfig, JopMemoryConfig, board configs, I/O register map
-- [Configuration-Driven Design](docs/architecture/configuration-driven-design.md) — unified `JopTop(config)` design: JopConfig hierarchy, board/FPGA/memory metadata, PLL/reset/memory controller factories, preset system
-- [Compute Unit Design](docs/architecture/compute-unit-design.md) — IntegerCU, FloatCU, LongCU, DoubleCU: stop/sthw/ldop pattern, operand stack, per-bytecode configuration
-- [Bugs and Issues](docs/bugs-and-issues.md) — master bug index: open JVM workarounds, fixed RTL/pipeline/microcode bugs
-- [Implementation Notes](docs/architecture/implementation-notes.md) — bugs found, cache details, I/O subsystem, SMP, GC architecture, memCopy
-- [Artix-7 Distributed RAM Optimization](docs/analysis/artix7-distram-optimization.md) — stack cache bank RAM `readSync` for BRAM inference on Xilinx (auto-derived from FPGA family)
-- [Cache Analysis](docs/architecture/cache-analysis.md) — cache performance analysis and technology cost model
-- [Memory Controller Comparison](docs/architecture/memory-controller-comparison.md) — VHDL vs SpinalHDL memory controller
-- [Stack Immediate Timing](docs/analysis/stack-immediate-timing.md) — stack stage timing for immediate operations
-- [Formal Verification](docs/formal-verification.md) — 142 BMC properties across 23 suites (SymbiYosys + Z3)
-- [DB_FPGA Ethernet](docs/peripherals/db-fpga-ethernet.md) — the RTL8211EG on the DB_FPGA: pin mapping, PHY config, GMII/MII clocking and constraints, and why the EP4CGX150 runs it at 100 Mb/s
-- [DB_FPGA VGA Text](docs/peripherals/db-fpga-vga-text.md) — 80x30 text-mode VGA output, register map, Java API, setup guide
-- [DB_FPGA SD Card](docs/peripherals/db-fpga-sd-card.md) — SD card native 4-bit mode, hardware verification, bugs found, clock speed constraints
-- [FAT32 Filesystem](docs/peripherals/fat32-filesystem.md) — read-write FAT32 with LFN support, API reference, JOP workarounds, simulation and hardware testing
-- [Networking](docs/peripherals/networking.md) — TCP/IP stack with ICMP ping, UDP/TCP echo, DHCP client, DNS resolver, HTTP/1.0 file server; verified on FPGA hardware
-- [Flash Boot](docs/boards/flash-boot.md) — autonomous Active Serial boot from W25Q128, UART flash programmer, flash image format
-- [pico-dirtyJtag Setup](docs/pico-dirtyjtag-setup.md) — program FPGAs via Raspberry Pi Pico + openFPGALoader (alternative to USB-Blaster)
-- [Current Status](docs/current-status.md) — **read first**: where the project is, open items, and the traps that have cost real time
-- [Generational GC — stage 1 card table](docs/gc/stage1-card-table-design.md), [stage 2 design](docs/gc/stage2-generational-design.md), [stage 3 follow-ups](docs/gc/stage3-followups.md)
-- [GC copy-phase redesign](docs/gc/copy-phase-redesign.md) — the remaining 79-82% of the minor pause: analysis, staged plan, open questions
-- [A-E115FB DDR2 bring-up](docs/boards/ae115fb-ddr2-bringup.md) — 1 GB DDR2, half-rate ALTMEMPHY, cache adapter, and everything that went wrong
-- [EP4CE115 DDR2 board](docs/boards/ep4ce115-ddr2-board.md) — board reference
-- [SDR SDRAM GC Hang](docs/gc/sdr-sdram-gc-hang.md) — resolved: SpinalHDL SdramCtrl DQ timing issue
-- [DDR3 GC Hang](docs/gc/ddr3-gc-hang.md) — resolved (32KB L2 cache)
+- [Getting started](docs/getting-started.md) — a Java program of your own on JOP, in a simulator or on a board
+- [Java on JOP](docs/java-on-jop.md) — what of Java 8 is there
+- [Building JOP](docs/build-structure.md) — how a build is put together and what to type
+- [Configuration reference](docs/architecture/system-configuration.md) — every preset, switch and parameter
+- [Troubleshooting](TROUBLESHOOTING.md) — a board that builds but misbehaves
+- [Current status](docs/current-status.md) — what is open, and the traps that have cost real time
 
 ## References
 

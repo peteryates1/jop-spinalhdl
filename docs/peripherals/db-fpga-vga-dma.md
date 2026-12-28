@@ -7,7 +7,6 @@ VGA framebuffer output for the QMTECH DB_FPGA daughter board.
 
 ```bash
 # 1. Build FPGA bitstream (VGA DMA variant -- mutually exclusive with VGA Text).
-#    It misses timing by 1.011 ns (status item 73).
 cd fpga/qmtech-ep4cgx150-sdram
 make dbfpga-vgadma
 
@@ -66,10 +65,10 @@ System Clock (80 MHz)              Pixel Clock (25 MHz)
 
 ### Clock Domains
 
-| Clock | Source | Frequency | Domain |
-|-------|--------|-----------|--------|
-| c1 | DRAM PLL output 1 | 80 MHz | System: CPU, memory, DMA, I/O |
-| c3 | DRAM PLL output 3 | 25 MHz | VGA: pixel output, sync generation |
+| Clock | Source | Frequency | What runs on it |
+|-------|--------|-----------|-----------------|
+| System | The design's PLL | 80 MHz | CPU, memory, DMA, I/O |
+| VGA | The same PLL | 25 MHz | Pixel output, sync generation |
 
 Cross-domain communication uses `StreamFifoCC` (push at 80 MHz, pop at 25 MHz)
 and `BufferCC` for control signals.
@@ -88,7 +87,7 @@ vsync restart.
 
 ## Register Map
 
-Base address: `Const.IO_VGA_DMA` (`IO_BASE + 0x2C` = `0xFFFFFF_AC`)
+Base address: `Const.IO_VGA_DMA`, generated for each design
 
 | Offset | Read | Write |
 |:---:|---|---|
@@ -158,14 +157,15 @@ VGA DMA is a device in the `ep4cgx150DbVgaDma` preset, which is
 `ep4cgx150DbFull` with the VGA text device swapped for it. The two are
 **mutually exclusive** (same VGA output pins):
 
-```scala
-// JopConfig.ep4cgx150DbVgaDma
-sys.devices - "vgaText" + ("vgaDma" -> DeviceInstance(DeviceType.VgaDma, devicePart = Some("VGA")))
+```toml
+# presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbVgaDma.toml
+[systems.devices.vgaDma]
+type = "vgadma"
+part = "VGA"
 ```
 
-Build it with `make -C fpga/qmtech-ep4cgx150-sdram dbfpga-vgadma`. It misses
-timing by 1.011 ns, on SDRAM command-FIFO arbitration between the core and the
-DMA (status [item 73](../current-status.md#item-73)).
+Build it with `make -C fpga/qmtech-ep4cgx150-sdram dbfpga-vgadma`. It meets
+timing since 2026-12-09 ([item 73](../current-status.md#item-73)).
 
 The VGA DMA variant uses the same Quartus project and pin assignments as
 VGA Text (same physical VGA pins). Only the FPGA bitstream differs.

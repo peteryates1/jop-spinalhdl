@@ -2,7 +2,10 @@
 
 ## Overview
 
-JOP uses a stack-based execution model with a dedicated stack buffer in hardware.
+JOP uses a stack-based execution model with a dedicated stack buffer in hardware. This page
+describes the fixed one, `1 << ramWidth` words (512 by default). A design with a
+[stack cache](stack-cache.md) keeps the stack in main memory instead, and the parts of it in
+use in the buffer.
 
 ## Stack Buffer Organization
 
@@ -111,7 +114,7 @@ NOS = temp
 - Lines 32-63: Constants
 - Lines 64+: Stack (SP starts at 64)
 
-**Used by**: `StackStage` in `spinalhdl/src/main/scala/jop/StackStage.scala`
+**Used by**: `StackStage` in `spinalhdl/src/main/scala/jop/pipeline/StackStage.scala`
 
 ## Important Notes
 

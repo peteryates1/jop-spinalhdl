@@ -1,5 +1,7 @@
 # SDR SDRAM GC Hang — Investigation Notes
 
+> **History (2026-02).** A search for a fault that is fixed.
+
 **STATUS: RESOLVED** — Root cause was SpinalHDL's `SdramCtrl` DQ bus I/O timing.
 Replaced with Altera `altera_sdram_tri_controller` BlackBox which uses
 `FAST_INPUT_REGISTER=ON` / `FAST_OUTPUT_REGISTER=ON` to place I/O flip-flops in

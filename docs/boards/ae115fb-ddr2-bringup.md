@@ -1,5 +1,8 @@
 # A-E115FB DDR2 bring-up plan
 
+> **History (2026-08).** How the DDR2 came to work on this board. The board itself is
+> described in [ep4ce115-ddr2-board.md](ep4ce115-ddr2-board.md).
+
 Getting JOP running against the 1 GB DDR2 SODIMM on the A-E115FB (EP4CE115).
 Board reference: [ep4ce115-ddr2-board.md](ep4ce115-ddr2-board.md).
 

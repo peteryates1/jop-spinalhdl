@@ -1,5 +1,8 @@
 # JDK 8 Upgrade Plan
 
+> **History (2026-03).** The plan for Java 8, written before it was done. What there is
+> now: [Java on JOP](../java-on-jop.md).
+
 This document describes the plan for upgrading JOP to support JDK 8 class files, language
 features, and a two-stage boot architecture (bootstrap from flash, load application from
 SD card).

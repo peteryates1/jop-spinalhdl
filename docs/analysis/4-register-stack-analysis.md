@@ -1,5 +1,8 @@
 # Analysis: Expanding TOS from 2 to 4 Registers
 
+> **History (2026-03).** A study of keeping four stack values in registers. It was not
+> built: JOP keeps two.
+
 ## Current 2-Register Design
 
 JOP keeps the top two stack values in hardware registers:

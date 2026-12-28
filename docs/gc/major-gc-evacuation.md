@@ -1,5 +1,8 @@
 # Major GC — evacuation instead of sliding
 
+> **History (2026-08).** How a full collection came to copy objects out instead of sliding
+> them; built and measured. What there is now: [the garbage collector](README.md).
+
 **Status: IMPLEMENTED and hardware-validated (EP4CGX150, 2026-08-06).**
 
 | @36k live | before | after |

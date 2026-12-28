@@ -46,19 +46,19 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 │    InetAddress, SocketException                                  │
 ├──────────────────────────────────────────────────────────────────┤
 │  Transport Layer                                                 │
-│    ├── TCP  (772 lines, RFC 793 state machine, all 11 states)   │
-│    ├── UDP  (190 lines, send/receive + broadcast/direct)        │
-│    ├── ICMP (140 lines, echo reply)                             │
-│    ├── DHCP (350 lines, client state machine, lease renewal)    │
-│    └── DNS  (260 lines, blocking A resolver, 4-entry cache)    │
+│    ├── TCP  (RFC 793 state machine, all 11 states)              │
+│    ├── UDP  (send/receive + broadcast/direct)                   │
+│    ├── ICMP (echo reply)                                        │
+│    ├── DHCP (client state machine, lease renewal)               │
+│    └── DNS  (blocking A resolver, 4-entry cache)               │
 ├──────────────────────────────────────────────────────────────────┤
 │  Network Layer                                                   │
-│    ├── IP   (182 lines, header/checksum/dispatch)               │
-│    └── Arp  (265 lines, cache + snooping + request/reply)       │
+│    ├── IP   (header/checksum/dispatch)                          │
+│    └── Arp  (cache + snooping + request/reply)                  │
 ├──────────────────────────────────────────────────────────────────┤
 │  Link Layer                                                      │
-│    ├── EthDriver (288 lines, MAC + PHY MDIO)                   │
-│    ├── Packet    (135 lines, int[] buffer with byte accessors)  │
+│    ├── EthDriver (MAC + PHY MDIO)                              │
+│    ├── Packet    (int[] buffer with byte accessors)             │
 │    └── EthMac HW object (volatile I/O registers)                │
 ├──────────────────────────────────────────────────────────────────┤
 │  SpinalHDL RTL                                                   │
@@ -79,35 +79,35 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 
 ### Protocol Stack (`java/net/src/com/jopdesign/net/`)
 
-| File | Lines | Purpose |
-|------|-------|---------|
-| `NetConfig.java` | 80 | Static IP/MAC/gateway config, pool sizes, timeouts |
-| `EthDriver.java` | 396 | Link layer: PHY init (MDIO), frame send/receive, MAC address handling |
-| `Packet.java` | 135 | Frame buffer pool: `int[384]` with little-endian byte accessors |
-| `Arp.java` | 265 | ARP cache (8 entries), request/reply, snooping, gratuitous ARP |
-| `IP.java` | 182 | IPv4 send/receive, header checksum, protocol dispatch |
-| `ICMP.java` | 140 | Echo reply (ping), destination unreachable, diagnostic counters |
-| `UDP.java` | 190 | UDP send/receive/broadcast/direct with pseudo-header checksum |
-| `UDPConnection.java` | 167 | UDP connection pool (4 slots), single-datagram receive buffer |
-| `DHCP.java` | 553 | DHCP client: DISCOVER/OFFER/REQUEST/ACK, lease renewal; started and stopped with the link |
-| `DNS.java` | 260 | DNS resolver: blocking A record lookup, 4-entry cache |
-| `TCP.java` | 772 | TCP state machine (all 11 RFC 793 states), segment send/receive |
-| `TCPConnection.java` | 374 | TCP connection pool (4 slots), retransmit tracking, state management |
-| `TCPInputStream.java` | 105 | Circular byte buffer for TCP receive (4 KB) |
-| `TCPOutputStream.java` | 134 | Circular byte buffer for TCP send with 3-pointer retransmit (4 KB) |
-| `NetLoop.java` | 206 | Main poll loop: the link watch, receive dispatch, round-robin TCP polling |
-| `NumFunctions.java` | 87 | TCP sequence arithmetic with 32-bit wraparound |
+| File | Purpose |
+|------|---------|
+| `NetConfig.java` | Static IP/MAC/gateway config, pool sizes, timeouts |
+| `EthDriver.java` | Link layer: PHY init (MDIO), frame send/receive, MAC address handling |
+| `Packet.java` | Frame buffer pool: `int[384]` with little-endian byte accessors |
+| `Arp.java` | ARP cache (8 entries), request/reply, snooping, gratuitous ARP |
+| `IP.java` | IPv4 send/receive, header checksum, protocol dispatch |
+| `ICMP.java` | Echo reply (ping), destination unreachable, diagnostic counters |
+| `UDP.java` | UDP send/receive/broadcast/direct with pseudo-header checksum |
+| `UDPConnection.java` | UDP connection pool (4 slots), single-datagram receive buffer |
+| `DHCP.java` | DHCP client: DISCOVER/OFFER/REQUEST/ACK, lease renewal; started and stopped with the link |
+| `DNS.java` | DNS resolver: blocking A record lookup, 4-entry cache |
+| `TCP.java` | TCP state machine (all 11 RFC 793 states), segment send/receive |
+| `TCPConnection.java` | TCP connection pool (4 slots), retransmit tracking, state management |
+| `TCPInputStream.java` | Circular byte buffer for TCP receive (4 KB) |
+| `TCPOutputStream.java` | Circular byte buffer for TCP send with 3-pointer retransmit (4 KB) |
+| `NetLoop.java` | Main poll loop: the link watch, receive dispatch, round-robin TCP polling |
+| `NumFunctions.java` | TCP sequence arithmetic with 32-bit wraparound |
 
 ### java.net API (`java/net/src/java/net/`)
 
-| File | Lines | Purpose |
-|------|-------|---------|
-| `InetAddress.java` | 80 | IP address wrapper, dotted-decimal parser (no DNS) |
-| `DatagramSocket.java` | 88 | UDP socket (non-blocking send/receive) |
-| `DatagramPacket.java` | 58 | UDP datagram buffer holder |
-| `Socket.java` | 117 | TCP client socket (non-blocking) |
-| `ServerSocket.java` | 83 | TCP server socket (non-blocking accept, auto-relisten) |
-| `SocketException.java` | 11 | Exception class |
+| File | Purpose |
+|------|---------|
+| `InetAddress.java` | IP address wrapper, dotted-decimal parser (no DNS) |
+| `DatagramSocket.java` | UDP socket (non-blocking send/receive) |
+| `DatagramPacket.java` | UDP datagram buffer holder |
+| `Socket.java` | TCP client socket (non-blocking) |
+| `ServerSocket.java` | TCP server socket (non-blocking accept, auto-relisten) |
+| `SocketException.java` | Exception class |
 
 ### Hardware (`spinalhdl/src/main/scala/jop/io/`)
 
@@ -1143,24 +1143,21 @@ Rx=195 Tx=195 Fl=0 Er=12 Dr=7
 
 These apply to all Java code in the networking module:
 
-1. **No StringBuilder** — `System.arraycopy` is broken on JOP, crashes
-   StringBuilder resize. Use `char[]` with two-pass construction or
-   manual character output.
+1. **No `StringBuilder`, no `"text" + n`** — history: both crashed when this was
+   written, so the module builds text in a `char[]` and prints numbers with `wrInt()`.
+   Both work now, and new code can use them.
 
-2. **No string + int** — `"text" + n` compiles to `StringBuilder.append(int)`
-   which calls `Integer.toString()` and crashes. Use `wrInt()` helper.
-
-3. **Poll-based only** — JOP has no `wait()`/`notify()`. All socket operations
+2. **Poll-based only** — JOP has no `wait()`/`notify()`. All socket operations
    return immediately (-1 if no data). Application must call `NetLoop.poll()`
    in its main loop.
 
-4. **Static allocation** — All pools (Packet, UDPConnection, TCPConnection)
+3. **Static allocation** — All pools (Packet, UDPConnection, TCPConnection)
    pre-allocated at init. No GC pressure during operation.
 
-5. **int[] for packet buffers** — JOP byte arrays use 1 word per byte.
+4. **int[] for packet buffers** — JOP byte arrays use 1 word per byte.
    `int[]` with manual packing is 4× more memory-efficient.
 
-6. **Heap size** — `Startup.java` heap fallback increased to 1 MB (262144
+5. **Heap size** — `Startup.java` heap fallback increased to 1 MB (262144
    words) to accommodate the networking stack's buffers.
 
 ## Provenance

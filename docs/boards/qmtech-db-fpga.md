@@ -18,7 +18,7 @@ GitHub: <https://github.com/ChinaQMTECH/DB_FPGA>
 | Ethernet | RTL8211EG GMII on J3 | Same |
 | VGA | RGB 5-6-5 on J3 | Same |
 | SD card | microSD on J3 | Same |
-| PMOD | J10, J11, JP1 on J2 | Same (some pins now conflict with RP2040) |
+| PMOD | J10, J11, JP1 on J2 | Same; the RP2040 shares none of their pins |
 
 ## Connector Pinout (both versions)
 
@@ -44,11 +44,9 @@ See [V4 doc](qmtech-db-fpga-v4.md#pin-assignments) for full J3 pin tables (J3 pi
 
 ## JOP Usage
 
-Our primary test hardware uses the **V5** with the QMTECH XC7A100T Core Board.
-See [V5 doc](qmtech-db-fpga-v5.md) for programming, UART, and RP2040 details.
-
-The EP4CGX150 (primary JOP platform) uses the **V4** (CP2102N UART, ttyUSB0).
-See [V4 doc](qmtech-db-fpga-v4.md).
+The EP4CGX150 has been used on both, the XC7A100T on the V5; `presets/` has a folder for
+each pair. See [V5](qmtech-db-fpga-v5.md) for programming, UART and RP2040 details, and
+[V4](qmtech-db-fpga-v4.md) for its CP2102N UART.
 
 ## Appendix: EP4CE15 Example Projects
 

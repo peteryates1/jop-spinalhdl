@@ -67,7 +67,7 @@ case class MemOrderEntry(mshrIdxWidth: Int) extends Bundle {
  *    new request while any memory work is outstanding, so an untagged master
  *    still gets one-at-a-time, in-order responses exactly as it always did.
  */
-class LruCacheCore(config: CacheConfig = CacheConfig()) extends Component {
+class LruCacheCore(val config: CacheConfig = CacheConfig()) extends Component {
   val addrWidth = config.addrWidth
   val dataWidth = config.dataWidth
   private val dataBytes = dataWidth / 8

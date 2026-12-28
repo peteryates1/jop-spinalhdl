@@ -1,5 +1,8 @@
 # GC Stage 3 — history and open follow-ups
 
+> **History (2026-08).** What was measured and fixed after the generational collector ran.
+> Item 1, which the text calls open, was fixed on 2026-08-06. What there is now: [the garbage collector](README.md).
+
 Things surfaced while measuring and fixing the generational collector: what was
 done and why, plus the items still open. None of them block the current state:
 the pause bound holds on all four boards it has been measured on, and the boards

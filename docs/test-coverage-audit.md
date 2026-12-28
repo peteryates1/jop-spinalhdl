@@ -1,5 +1,8 @@
 # JOP Test Coverage Audit
 
+> **History (2026-03).** What the tests covered then. Most of the gaps it lists have been
+> closed since, and the counts are of that time.
+
 Date: 2026-03-02 (updated from 2026-03-01)
 
 ## 1. Bytecode Coverage Matrix

@@ -1,5 +1,8 @@
 # Incremental and Concurrent GC Analysis for JOP
 
+> **History (2026-03).** The analysis behind the incremental collector, which was built.
+> What there is now: [the garbage collector](README.md).
+
 > **STATUS: IMPLEMENTED.** The incremental mark-compact collector described
 > in this document has been fully implemented in `GC.java`. The GC uses
 > 4-phase incremental collection (IDLE → ROOT_SCAN(STW) → MARK(incremental)

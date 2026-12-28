@@ -1,5 +1,10 @@
 # Configuration-Driven JOP System
 
+> **History (2026-03 to 2026-12).** The design of the configuration system, written before
+> and while it was built, so plan and result stand side by side and much of the code shown
+> has moved on. What there is now: [system-configuration.md](system-configuration.md) and
+> [Building JOP](../build-structure.md).
+
 ## Implementation Status
 
 | Phase | Description | Status |

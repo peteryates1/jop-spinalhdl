@@ -1,5 +1,8 @@
 # Wukong XC7A100T Feature Utilization Sweep
 
+> **History (2026-03).** The size of each feature on the Wukong, as measured then. Current
+> sizes are in the [README](../../README.md).
+
 Date: 2026-03-15 (updated — SD Native FIFO fix)
 Platform: QMTECH Wukong V3, Xilinx XC7A100T-2FGG676 (63,400 LUTs, 126,800 FFs, 135 BRAM, 240 DSP)
 Tool: Vivado 2025.2, non-project flow, synth_design only (post-synthesis estimates)

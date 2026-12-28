@@ -51,8 +51,6 @@ All peripherals are built into the main board:
 **Component**: Micron MT41K128M16JT-125 — DDR3L, 2 Gbit (256 MB), 16-bit.
 
 Same DDR3 chip as the Alchitry Au V2 and the QMTECH XC7A100T Core Board.
-The existing JOP DDR3 subsystem should work with MIG regeneration and pin
-reassignment.
 
 | Parameter | Value |
 |-----------|-------|
@@ -191,10 +189,9 @@ From `DDR3.ucf`:
 
 **Component**: Winbond W9825G6KH-6 — 256 Mbit (32 MB), 16-bit data bus.
 
-Same chip family as the QMTECH EP4CGX150 core board's W9825G6JH6. The existing
-JOP SDRAM path (BmbSdramCtrl32 with 32→16 bridge) would work here, though on
-Xilinx the Altera tri-state controller BlackBox would need to be replaced with
-SpinalHDL's SdramCtrl (or an equivalent Xilinx controller).
+Same chip family as the QMTECH EP4CGX150 core board's W9825G6JH6, and the same path
+(`BmbSdramCtrl32`, a 32-to-16-bit bridge) with SpinalHDL's controller
+(`SdramCtrlNoCke`) in place of Altera's.
 
 | Parameter | Value |
 |-----------|-------|
@@ -636,18 +633,14 @@ The Wukong board has all peripherals on-board, eliminating the DB_FPGA:
 | 7-segment | No | Yes (3-digit) |
 | PMOD | 4 connectors | 2 connectors |
 
-The Ethernet PHY is the same (RTL8211EG, GMII), so `Eth` + `Mdio` should
-work directly. The display output is HDMI instead of VGA — `VgaText` would
-need an RGB-to-DVI serializer (available as Xilinx IP or open-source VHDL).
+The display output is HDMI instead of VGA: `VgaText` would need an RGB-to-DVI
+serializer, which JOP does not have.
 
-### Estimated JOP Capacity
+### How many cores
 
-| Config | LUTs (est.) | % of XC7A100T |
-|--------|:-----------:|:-------------:|
-| 1-core + DDR3 | ~4,000 | 6% |
-| 4-core SMP | ~18,000 | 28% |
-| 8-core SMP | ~36,000 | 57% |
-| 12-core SMP | ~54,000 | 85% |
+4, 6 and 8 cores have run `SmpGcTest` on the DDR3. The LUTs are what runs out: 4 cores with
+every feature take about 90 % of them, so more cores means a smaller method cache or fewer
+compute units ([tuning guide](../architecture/tuning-guide.md)).
 
 ## Example Projects
 
@@ -680,7 +673,7 @@ Multi-rail supply with buck converters:
 | Ethernet | Built-in | Via DB_FPGA | Via DB_FPGA | — |
 | Display | HDMI | VGA (DB_FPGA) | VGA (DB_FPGA) | — |
 | Self-contained | Yes | No | No | No |
-| Max JOP cores | ~12 | ~12 | 16 | 2-3 |
+| Most cores run (`SmpGcTest`) | 8 | not tried | 12 | 2 |
 
 ## Two traps when benchmarking this board (2026-08-18)
 

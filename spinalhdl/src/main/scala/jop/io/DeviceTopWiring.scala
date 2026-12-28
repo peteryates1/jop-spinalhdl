@@ -343,15 +343,11 @@ object VgaTopWiring extends DeviceTopWiring {
     clockDomains: DeviceClockDomains,
     ctx: TopWiringContext
   ): Unit = {
-    // Resolve device name: could be "vgaDma" or "vgaText"
-    val vgaDeviceName = if (cluster.devicePins.contains("vgaDma")) "vgaDma"
-                        else if (cluster.devicePins.contains("vgaText")) "vgaText"
-                        else return
-    ioPins("vga_hs").asInstanceOf[Bool] := cluster.devicePin[Bool](vgaDeviceName, "vgaHsync")
-    ioPins("vga_vs").asInstanceOf[Bool] := cluster.devicePin[Bool](vgaDeviceName, "vgaVsync")
-    ioPins("vga_r").asInstanceOf[Bits]  := cluster.devicePin[Bits](vgaDeviceName, "vgaR")
-    ioPins("vga_g").asInstanceOf[Bits]  := cluster.devicePin[Bits](vgaDeviceName, "vgaG")
-    ioPins("vga_b").asInstanceOf[Bits]  := cluster.devicePin[Bits](vgaDeviceName, "vgaB")
+    ioPins("vga_hs").asInstanceOf[Bool] := cluster.devicePin[Bool](instanceName, "vgaHsync")
+    ioPins("vga_vs").asInstanceOf[Bool] := cluster.devicePin[Bool](instanceName, "vgaVsync")
+    ioPins("vga_r").asInstanceOf[Bits]  := cluster.devicePin[Bits](instanceName, "vgaR")
+    ioPins("vga_g").asInstanceOf[Bits]  := cluster.devicePin[Bits](instanceName, "vgaG")
+    ioPins("vga_b").asInstanceOf[Bits]  := cluster.devicePin[Bits](instanceName, "vgaB")
   }
 }
 

@@ -1,5 +1,8 @@
 # Division by Zero ArithmeticException Analysis
 
+> **History (2026-03).** Why a division by zero went wrong, and the fix chosen, which is
+> in `JVM.java`.
+
 > **STATUS: RESOLVED.** Option A (recommended below) has been implemented:
 > `f_idiv`, `f_irem`, `f_ldiv`, and `f_lrem` in `JVM.java` now use
 > `throw JVMHelp.ArithExc` instead of the hardware exception path.

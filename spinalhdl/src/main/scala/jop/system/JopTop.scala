@@ -575,7 +575,7 @@ case class JopTop(
       if (isDdr3) {
         val ddr3Path = MemoryControllerFactory.createDdr3Path(
           cluster.bmbParameter, hasFill = cluster.io.fill.isDefined,
-          cacheSetCount = coreConfigs.head.memConfig.l2SetCount,
+          l2SetCount = coreConfigs.head.memConfig.l2SetCount,
           mshrCount = coreConfigs.head.memConfig.l2MshrCount)
         ddr3Path.bmbBridge.io.bmb <> cluster.io.bmb
         // GC block-fill now streams write-through zeros inside the cache.
@@ -586,6 +586,7 @@ case class JopTop(
       if (isDdr2) {
         val ddr2Path = MemoryControllerFactory.createDdr2Path(
           cluster.bmbParameter, hasFill = cluster.io.fill.isDefined,
+          l2SetCount = coreConfigs.head.memConfig.l2SetCount,
           mshrCount = coreConfigs.head.memConfig.l2MshrCount)
         ddr2Path.bmbBridge.io.bmb <> cluster.io.bmb
         cluster.io.fill.foreach { f => f <> ddr2Path.cache.io.fill.get }

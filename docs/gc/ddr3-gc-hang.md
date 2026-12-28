@@ -1,5 +1,7 @@
 # DDR3 GC Hang — Investigation Notes
 
+> **History (2026-02).** A search for a fault that is fixed.
+
 **STATUS: RESOLVED (2026-02-23)** — Root cause was extreme cache thrashing from the 256-byte direct-mapped cache during GC. Fixed by rewriting LruCacheCore as a 4-way set-associative 16KB BRAM-based cache. Hardware verified: 67K+ GC rounds on real DDR3 with zero errors.
 
 ## Symptom

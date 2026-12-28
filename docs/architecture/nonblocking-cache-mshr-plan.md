@@ -1,5 +1,8 @@
 # Non-blocking L2: MSHR plan for `LruCacheCore`
 
+> **History (2026-08).** The plan, and then the measurements, of an L2 with several misses
+> in flight. It was built: `l2MshrCount`, in the [tuning guide](tuning-guide.md).
+
 **Status**: implemented and **measured on hardware, both DRAM boards**
 (2026-08-17/18). Off by default (`JopMemoryConfig.l2MshrCount = 1`), so no
 shipped configuration has changed; the MSHR presets are opt-in.

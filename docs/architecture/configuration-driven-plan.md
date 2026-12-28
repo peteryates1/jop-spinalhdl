@@ -1,5 +1,9 @@
 # Configuration-Driven Constant Management Plan
 
+> **History (2026-03).** The plan to generate constants from the configuration. What is
+> still written in more than one place is in
+> [constant-dependencies.md](constant-dependencies.md).
+
 This plan addresses all 16 dependency categories identified in
 `constant-dependencies.md`, using three strategies:
 

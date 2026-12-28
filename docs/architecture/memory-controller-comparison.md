@@ -7,7 +7,7 @@ This document compares the VHDL `mem_sc.vhd` memory controller with the SpinalHD
 | Aspect | VHDL (mem_sc.vhd) | SpinalHDL (BmbMemoryController) |
 |--------|-------------------|-------------------------------|
 | Bus | SimpCon | BMB (Bus Master Bridge) |
-| Caching | Method cache + Object cache | Method cache + Object cache |
+| Caching | Method, object and array cache | Method, object and array cache |
 | BC fill | Sequential | Pipelined + configurable burst |
 | Exception detection | NPE, AIOOBE, IAE | NPE + AIOOBE enabled, IAE not needed |
 | Copy operation | Sequential | Pipelined (CP_SETUP/READ/WRITE) |
@@ -20,6 +20,7 @@ This document compares the VHDL `mem_sc.vhd` memory controller with the SpinalHD
 | Bytecode cache fill (stbcrd) | Done | Pipelined, with configurable burst reads |
 | Method cache | Done | 64-block tag-only, FIFO replacement |
 | Object cache | Done | 16-entry fully-associative, FIFO, 16 fields per entry |
+| Array cache | Done | 16 lines of 4 elements, FIFO |
 | getfield/putfield | Done | Handle dereference state machine |
 | iaload/iastore | Done | Handle dereference state machine |
 | IO address decode | Done | Top 2 bits = "11" for IO, HANDLE_ACCESS I/O routing |

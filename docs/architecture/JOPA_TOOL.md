@@ -114,7 +114,8 @@ build-tree port; `asm/Makefile` sets `OUT ?= ../build/microcode`.
 
 ### 5. rom.mif / ram.mif - Altera MIF Format
 
-**Purpose**: Altera Memory Initialization File (not used by SpinalHDL)
+**Purpose**: Altera Memory Initialization File. The designs for Altera FPGAs whose memories
+are LPM blocks read these; the others hold the `.dat` data in their Verilog
 
 ### 6. jvmgen.asm - Annotated Assembly
 
@@ -161,19 +162,10 @@ cd java/tools && make dist/jopa.jar
 
 ## Microcode Instruction Format
 
-```
-12-bit microcode instruction
-+-----+-----+-----+-----+
-| Op  | Src | Dst | Ctl |
-+-----+-----+-----+-----+
-
-Op:  Operation code
-Src: Source operand
-Dst: Destination
-Ctl: Control flags
-```
-
-(Exact format defined in `asm/src/jvm.asm` and Jopa source)
+A ROM word has 12 bits: the instruction's 10, and two more above them, which end a
+bytecode's microcode (`nxt`) and fetch its operand (`opd`). The instructions and their
+encodings are in [microcode.md](microcode.md); the assembler's table is
+`Instruction.java`.
 
 ## See Also
 

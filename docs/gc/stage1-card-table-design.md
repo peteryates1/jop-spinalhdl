@@ -1,5 +1,9 @@
 # Stage 1 — Parameterized HW Card-Marking Barrier (+ address-width prerequisite)
 
+> **History (2026-07).** The design of the card table, as it was reviewed. It was built;
+> `JopMemoryConfig` has its parameters. What there is now: [the garbage
+> collector](README.md).
+
 > **STATUS: DESIGN / FOR REVIEW.** Design for [Stage 1 of the generational GC
 > plan](gc-generational-implementation-plan.md#2-staged-plan): a hardware card
 > table for the minor-GC remembered set, sized per board so it scales from

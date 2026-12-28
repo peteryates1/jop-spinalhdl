@@ -1,5 +1,8 @@
 # Compute Unit Timing Benchmark — Artix-7 XC7A100T @ 100 MHz
 
+> **History (2026-03).** Each compute unit's timing on its own. The units are described in
+> [compute-unit-design.md](../architecture/compute-unit-design.md).
+
 Date: 2026-03-10
 
 ## Methodology

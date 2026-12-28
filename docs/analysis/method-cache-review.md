@@ -1,5 +1,8 @@
 # Method Cache Review: Implementation vs. Publications
 
+> **History (2026-08).** A review of the method cache, against the papers. How to size it
+> now is in the [tuning guide](../architecture/tuning-guide.md).
+
 This document reviews the SpinalHDL method cache (`MethodCache.scala`) against
 the design proposals in Martin Schoeberl's publications, particularly the PhD
 thesis, the `ca4rts` journal paper, the `jtres_cache` conference paper, the

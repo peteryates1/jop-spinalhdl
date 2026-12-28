@@ -1,17 +1,28 @@
 # Board instances
 
-**Status: all four steps done (2026-10-28 to 10-31).** Tracked as status item
-[174](../current-status.md#item-174). The layering it starts is item
-[173](../current-status.md#item-173). Since 2026-10-31 every attached unit is an instance -- eight of
-them, the six on the LAN with their own MAC and hostname -- and board designs carry no unit
-facts at all (`Board` has no alias fields; a unit may be built as several
-assemblies). **Since 2026-11-01 the instances are data, `setup/units.toml`**
-(item 173, step 2): the generators read it through `jop.setup.UnitsFile`
-(tomlj), the bash tools through `fpga/scripts/jop_setup.py`, and
-`UnitsFileTest` holds the two readers to one answer. Board Makefiles name no
-unit fact either: `fpga/unit.mk` caches the descriptor's answer per config
-(`make unit-info`), and a unit may route consoles by UART part (`consoles`).
-The steps below describe the Scala registry they replaced.
+A **board design** (`boards/`) says what a board is; a **unit** is one physical board on a
+bench. What is true of one unit only, such as its programmer, its console and its network
+address, is in `setup/`, so that a design works for anybody with the same board.
+
+| File | What it holds |
+|------|---------------|
+| `setup/units.toml` | One table for each unit: what it is made of, its MAC address, its programmer and consoles, which parts are missing or broken. Its comments explain every key |
+| `setup/probes.toml`, `setup/consoles.toml` | Each programmer and serial port, by its serial number |
+| `setup/host.toml` | Where this computer has the vendors' tools |
+
+Another lab keeps its own in a folder of its own, named by `$JOP_SETUP`.
+
+- **The bitstream is per design**, the same for every unit of a kind.
+- **The Java image is per unit**, because it holds the MAC address and host name. With
+  several units of a kind, name one: `JOP_INSTANCE=<unit>` for `make -C java`,
+  `INSTANCE=<unit>` for `make download`, `--instance <unit>` for `hw_verify.py`. With one,
+  it is found by itself.
+- `make unit-info` in a board's folder says which unit a build is for.
+- `UnitsFileTest` holds the Scala and Python readers of these files to one answer, and
+  `InstanceTest` the choice of a unit.
+
+**The rest of this page is history**: how it was planned and built, from 2026-10-28 to
+11-01 ([item 174](../current-status.md#item-174)).
 
 ## Why
 

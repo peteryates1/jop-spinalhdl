@@ -46,9 +46,8 @@ Schematic: [QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf](https://github
 | Voltage | 1.35V (SSTL135) |
 | Burst length | 8 (fixed for DDR3) |
 
-This is the same DDR3 chip family (MT41K128M16) as the Alchitry Au V2. The
-existing JOP DDR3 subsystem (MIG + BmbCacheBridge + LruCacheCore + CacheToMigAdapter)
-should work with only pin reassignment and MIG regeneration for the new board.
+This is the same DDR3 chip as on the Alchitry Au V2 and the Wukong, and JOP reaches it the
+same way (`BmbCacheBridge`, `LruCacheCore`, `CacheToMigAdapter`, Xilinx's MIG).
 
 ### DDR3 Pin Assignments
 
@@ -145,9 +144,8 @@ From `/srv/git/qmtech/QMTECH_XC7A75T-100T-200T_Core_Board/XC7A100T/Software_XC7A
 The U2 and U4 headers are 32x2 pin (64 pins each), with signal pins 7-60
 (27 I/O pairs per header). On the DB_FPGA daughter board, the mating
 connectors are labeled J2 and J3. **U2 mates with DB_FPGA J2, and U4 mates
-with DB_FPGA J3** (verified by physical inspection). Note: DB_FPGA "IO" signal
-numbering (e.g., J3_IO7) does not match physical pin numbers due to header
-mirroring — always use the FPGA pin from the tables below.
+with DB_FPGA J3** (verified by physical inspection). A DB_FPGA net's number is its pin's:
+`J3_IO7` is on pin 7 of J3.
 
 From schematic `QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf`:
 
@@ -417,10 +415,9 @@ make ddr3-program
 make ddr3-download ddr3-monitor
 ```
 
-**Reprogram before every download.** Once JOP boots it stops sending the
-`0xAA` ready byte, so a second `download.py` against a running JOP just
-times out. Re-run `make ddr3-program` (which resets the FPGA back into the
-boot handshake) before each download.
+**A second download needs a reset first.** Once JOP boots it stops sending the
+`0xAA` ready byte, so `download.py` against a running JOP just times out. `download.py -r`
+resets it over the serial line; `make ddr3-program` does it by programming the FPGA again.
 
 The serial loader has **no per-byte handshake** — the host free-streams
 and the FPGA counts words until `heap == size`, so a single dropped byte
@@ -448,17 +445,8 @@ XC7A100T vs other JOP platforms:
 | Block RAM | 4,860 Kbit | 1,800 Kbit | 6,635 Kbit |
 | DSP / Mult | 240 | 90 | 360 |
 
-Expected JOP capacity on XC7A100T (based on Wukong V3 builds):
-
-| Config | LUTs (est.) | % of XC7A100T |
-|--------|:-----------:|:-------------:|
-| 1-core + DDR3 cache | ~4,000 | 6% |
-| 4-core SMP | ~18,000 | 28% |
-| 8-core SMP | ~36,000 | 57% |
-| 12-core SMP | ~54,000 | 85% |
-
-The XC7A100T has 3x the logic of the Alchitry Au V2's XC7A35T, making 8-core
-SMP feasible.
+How many cores fit is measured on the Wukong, which has the same FPGA:
+[there](qmtech-wukong-board.md#how-many-cores), 4 to 8.
 
 ## FPGA I/O Banks
 

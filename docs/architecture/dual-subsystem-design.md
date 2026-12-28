@@ -1,5 +1,10 @@
 # Dual-Subsystem Architecture
 
+> **History (2026-03).** The design of two JOP systems on one Wukong. The two systems were
+> built (`wukongDualSmp`,
+> `wukongDualIndependent`); the message queues and the watchdog
+> between them were not.
+
 **Status**: Implemented (Phase 2) — dual independent clusters running concurrently.
 
 **Target board**: QMTECH XC7A100T Wukong V3 (DDR3 + SDR SDRAM on-board).

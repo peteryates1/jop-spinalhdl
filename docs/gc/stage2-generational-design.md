@@ -1,5 +1,9 @@
 # Stage 2 — Generational GC (nursery + minorGc) — Design
 
+> **History (2026-07).** The design of the nursery and the minor collection, as it was
+> reviewed. It was built and is on by default. What there is now: [the garbage
+> collector](README.md).
+
 > **STATUS: DESIGN / FOR REVIEW.** The high-risk `GC.java` change that the whole
 > Stage 0/1 hardware foundation was built to enable. Grounded in the current
 > mark-compact GC (`java/runtime/src/jop/com/jopdesign/sys/GC.java`, DoAll 66/66

@@ -1,5 +1,8 @@
 # JOP SpinalHDL Implementation Notes
 
+> **History (2026-02 to 2026-12).** Notes made while JOP was ported, each true when it was
+> written. The parameters now are in [system-configuration.md](system-configuration.md).
+
 Detailed implementation notes for the SpinalHDL JOP port. These are reference notes
 captured during development — see the source code for authoritative details.
 

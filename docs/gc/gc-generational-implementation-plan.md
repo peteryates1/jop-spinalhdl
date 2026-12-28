@@ -1,5 +1,8 @@
 # Generational GC — Implementation Plan (Option 4)
 
+> **History (2026-07).** The plan of the generational collector, which is built and on by
+> default. What there is now: [the garbage collector](README.md).
+
 > **STATUS: PLAN / IN PROGRESS.**
 > Staged implementation plan for [Option 4: Generational GC](gc-optimization-options.md#5-option-4-generational-gc),
 > chosen as the best deterministic GC for real-time (bounded minor-GC pause =

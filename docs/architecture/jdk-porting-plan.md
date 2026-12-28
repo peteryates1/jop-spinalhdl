@@ -1,5 +1,8 @@
 # JDK Class Library Porting Plan
 
+> **History (2026-03).** The plan that brought in JDK 6's classes. They are JDK 8's now:
+> [Java on JOP](../java-on-jop.md).
+
 This document describes the plan for expanding JOP's Java runtime with classes from OpenJDK,
 adapted for JOP's constraints. It covers source inventory, porting phases, threading for SMP,
 and integration with the config-driven build system.

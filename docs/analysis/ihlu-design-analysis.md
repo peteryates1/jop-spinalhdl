@@ -1,5 +1,9 @@
 # IHLU (In-Hardware Lock Unit) Design Analysis
 
+> **History (2026-03).** The analysis that led to a lock for each object. It was built,
+> and is the default; `cmpsync` selects the global lock
+> ([switches](../architecture/system-configuration.md)).
+
 Design analysis for replacing CmpSync (global lock) with fine-grained per-object
 hardware locking in JOP SMP.
 

@@ -1,5 +1,8 @@
 # Array Cache Review: Implementation vs. Publications
 
+> **History (2026-03).** A review of the array cache as it was then, against the papers.
+> What the caches are now is in [cache-analysis.md](../architecture/cache-analysis.md).
+
 This document reviews the SpinalHDL array cache (`ArrayCache.scala`) against
 the design proposals in Martin Schoeberl's publications, particularly the
 `dcache_wcet` journal paper ("Data cache organization for accurate timing

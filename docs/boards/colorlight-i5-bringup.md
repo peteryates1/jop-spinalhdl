@@ -87,6 +87,9 @@ that is how to earn 50 MHz properly — a luckier seed is not a fix.
 
 ## Resource usage (Stage 1, 64 KB BRAM, single core)
 
+As measured during the bring-up. What the SDRAM design takes now is in the
+[README's table](../../README.md#resource-usage).
+
 | Resource | Used | Available | % |
 |---|---|---|---|
 | TRELLIS_COMB (LUT4) | 7379 | 24288 | 30% |
@@ -110,14 +113,8 @@ make program         # load into SRAM over DAPLink
 make download        # send HelloWorld.jop over the DAPLink serial port (1 Mbaud)
 ```
 
-**Superseded 2026-08-18 — a runtime reset now exists** (item 48). The i5 gets
-the UART escape, so `download.py -r <app>` resets the core and downloads
-without reprogramming; `-R` resets only. It is the UART path only here: no user
-button pin is documented for this board, so unlike the EP4CGX150 there is no
-`reset_n`. Original note follows, and still applies to any bitstream built
-before that date.
-
-The FPGA must be reprogrammed before each download — the serial bootloader only
+To load another program without programming the FPGA again, `download.py -r <app>` resets
+the core over the serial line first; `-R` only resets it.
 
 `make program` loads SRAM only (volatile). Flash boot is not available: the i5's
 GD25Q16 ships write-locked, and unlocking needs the procedure from
@@ -272,19 +269,13 @@ for speed: a build left on the default Java path never executes
 `fcmpl_sw`/`fcmpg_sw` at all, so it could pass DoAll while saying nothing about
 them. This is the only configuration in the project that runs them.
 
-## Next
+## Not done
 
-Ordinary work now, no known blockers:
-
-- **Raise the clock.** 40 MHz was chosen for bring-up; the SDRAM build closes at
-  48.08 MHz, and the limit is the usual JOP fetch/branch path rather than
-  anything ECP5-specific.
-- **Try SMP.** Block RAM is only 21% used now that main memory is off-chip, and
-  LUTs are at 42%. This was impossible in Stage 1, where EBR bound at 71% with a
-  single core.
-- **Flash boot** needs the GD25Q16 unlock procedure
-  ([kazkojima/colorlight-i5-tips#spiflash](https://github.com/kazkojima/colorlight-i5-tips#spiflash)).
-- **2 Mbaud** divides exactly at 40 MHz (divider 4) if the DAPLink CDC will take it.
+- **A higher clock**: the limit is JOP's usual path from the bytecode fetch to the branch.
+- **Several cores**: block RAM would allow it.
+- **Starting from flash**: the GD25Q16 has to be unlocked first
+  ([how](https://github.com/kazkojima/colorlight-i5-tips#spiflash)).
+- **2 Mbaud** divides exactly at 40 MHz, if the DAPLink takes it.
 
 ## A trap this board exposed, which was not this board's fault
 

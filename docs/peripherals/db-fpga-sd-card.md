@@ -3,10 +3,10 @@
 SD card support for the QMTECH DB_FPGA daughter board. Two mutually
 exclusive controllers are available:
 
-| Controller | Mode | Data Bus | Config Flag | Java Class |
+| Controller | Mode | Data Bus | Device type | Java Class |
 |---|---|---|---|---|
-| **SdNative** | Native SD | 4-bit parallel (DAT0-3) | `hasSdNative` | `SdNative` |
-| **SdSpi** | SPI | 1-bit serial (MISO/MOSI) | `hasSdSpi` | `SdSpi` |
+| **SdNative** | Native SD | 4-bit parallel (DAT0-3) | `sdnative` | `SdNative` |
+| **SdSpi** | SPI | 1-bit serial (MISO/MOSI) | `sdspi` | `SdSpi` |
 
 Both share the same physical SD card slot on the DB_FPGA board. SD Native
 offers higher throughput (4-bit data bus, hardware CRC). SD SPI is simpler
@@ -300,9 +300,8 @@ make monitor
 
 SD Native is the one the standard DB_FPGA build has (`ep4cgx150DbFull`). No JOP
 preset includes SD SPI today; the SPI controller is exercised by the stand-alone
-SD SPI exerciser (`make sd-spi` in `fpga/qmtech-ep4cgx150-sdram`), and both
-SD exercisers currently fail on hardware (status
-[item 65](../current-status.md#item-65)).
+SD SPI exerciser (`make sd-spi` in `fpga/qmtech-ep4cgx150-sdram`). Both exercisers pass on
+hardware since 2026-11-01 ([item 65](../current-status.md#item-65)).
 
 ---
 

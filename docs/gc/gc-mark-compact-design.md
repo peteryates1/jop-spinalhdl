@@ -1,5 +1,8 @@
 # Mark-Compact GC Design for JOP
 
+> **History (2026-03).** The design of the mark-compact collector, which was built; it
+> does the full collections. What there is now: [the garbage collector](README.md).
+
 > **STATUS: IMPLEMENTED.** This design has been fully implemented in
 > `java/runtime/src/jop/com/jopdesign/sys/GC.java` as an incremental
 > mark-compact collector with bounded per-allocation increments

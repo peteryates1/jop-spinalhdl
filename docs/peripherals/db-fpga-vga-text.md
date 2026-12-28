@@ -40,8 +40,7 @@ appears immediately after the test app starts.
 
 ## Architecture
 
-The VGA text controller (`VgaText`) runs in the **25 MHz pixel clock domain**
-(PLL output c3) and generates standard 640x480 @ 60Hz VGA timing.
+The VGA text controller (`VgaText`) runs in the **25 MHz pixel clock domain** and generates standard 640x480 @ 60Hz VGA timing.
 
 ```
 System Clock (80 MHz)              Pixel Clock (25 MHz)
@@ -68,18 +67,18 @@ No frame tearing — writes take effect on the next pixel fetch.
 
 ### Clock Domains
 
-| Clock | Source | Frequency | Domain |
-|-------|--------|-----------|--------|
-| c1 | DRAM PLL output 1 | 80 MHz | System: CPU, memory, I/O |
-| c3 | DRAM PLL output 3 | 25 MHz | VGA: pixel pipeline, sync generation |
+| Clock | Source | Frequency | What runs on it |
+|-------|--------|-----------|-----------------|
+| System | The design's PLL | 80 MHz | CPU, memory, I/O |
+| VGA | The same PLL | 25 MHz | Pixel pipeline, sync generation |
 
-The VGA pixel clock (c3) is declared as asynchronous to the system clock
+The VGA pixel clock is declared as asynchronous to the system clock
 in the SDC timing constraints. Clock domain crossing uses dual-port BRAM
 with `clockCrossing = true`.
 
 ## Register Map
 
-Base address: `Const.IO_VGA` (`IO_BASE + 0x40` = `0xFFFFFF_C0`)
+Base address: `Const.IO_VGA`, generated for each design
 
 | Offset | Read | Write | Bit Fields |
 |:---:|---|---|---|
@@ -269,12 +268,9 @@ display as blank.
 
 ## SpinalHDL Configuration
 
-VGA text is a device in the preset — `ep4cgx150DbFull` lists
-`"vgaText" -> DeviceInstance(DeviceType.VgaText, devicePart = Some("VGA"))`.
-
-The VGA pixel clock domain (25 MHz) is the design PLL's VGA output -- a VGA
-design's `JopConfig.ep4cgx150Pll(..., vga = true)`, c2 -- handed to the device
-as `vgaCd` by `DeviceTopWiring`.
+VGA text is a device in the preset, `[systems.devices.vgaText]` of type `vgatext`. The
+pixel clock (25 MHz) is the output with the role `Vga` of the preset's PLL, handed to the
+device as `vgaCd` by `DeviceTopWiring`.
 
 Key source files:
 
@@ -284,7 +280,7 @@ Key source files:
 | `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` | The `ep4cgx150DbFull` preset that includes it |
 | `spinalhdl/src/main/scala/jop/io/DeviceTopWiring.scala` | Pixel clock domain and pin wiring |
 | `spinalhdl/src/main/scala/jop/io/IoAddressAllocator.scala` | I/O address allocation |
-| `build/<config>/java/gen/com/jopdesign/sys/Const.java` | Generated per preset: `IO_VGA = IO_BASE + 0x40` on `ep4cgx150DbFull` |
+| `build/<config>/java/gen/com/jopdesign/sys/Const.java` | Generated per preset: `IO_VGA` |
 | `java/apps/Small/src/test/VgaTest.java` | Hardware test app |
 | `build/<config>/quartus/*.qsf` | VGA pin assignments, generated from `boards/` |
 | `presets/qmtech-ep4cgx150-db-v4/ep4cgx150DbFull.toml` | Its `[[systems.plls]]`: the design's PLL, with the 25 MHz VGA output |

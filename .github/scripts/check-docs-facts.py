@@ -10,6 +10,10 @@
 #   register, a device type, a preset left out, listed twice and with another clock, a
 #   preset that is not there, a bare number with and without quotes, a make target, the
 #   size of DoAll on the page, and a test added to DoAll.
+#   The index (check 5) the same day, by 10 breaks: a page left out, one listed twice, a
+#   history page listed as current and one not listed, a current page listed as history,
+#   the mark taken off a page and put on one, a REGRESSED page listed as current, a preset
+#   that is not there in docs/analysis, and a new page.
 # If you change this guard, re-prove it: a guard that cannot fail is worse than none.
 #
 # REGRESSION TEST: what the documents say of presets, parameters, switches, make
@@ -30,8 +34,9 @@
 #     takes switches, not positions; a make target exists; DoAll's size is right.
 #
 # A page that records how something was done says so in its first lines, `> **History`
-# or `> **REGRESSED`, and check 4 leaves it alone. So it does the folders of
-# investigations (HISTORY below).
+# or `> **REGRESSED`, and check 4 leaves it alone. So it does the logs (LOGS below).
+#  5. docs/README.md lists every page of docs/ once, and under History exactly those that
+#     carry that mark.
 #
 # Usage: .github/scripts/check-docs-facts.py
 import glob
@@ -48,7 +53,7 @@ except ImportError:
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PAGE = "docs/architecture/system-configuration.md"
 SCALA = "spinalhdl/src/main/scala/jop/"
-HISTORY = ("docs/status/", "docs/current-status.md", "docs/bugs-and-issues.md", "docs/gc/", "docs/analysis/")
+LOGS = ("docs/status/", "docs/current-status.md", "docs/bugs-and-issues.md")
 faults = []
 
 
@@ -231,12 +236,18 @@ NAMED = re.compile(r'(?:JOP_PRESET=|\bCFG=|DDR3_CFG=|SDRAM_CFG=|DUAL_CFG=|JopTop
                    r'("[^"]*"|[^\s"`)]+(?: \w+=[^\s"`)]+)*)( \d+\b)?')
 # Designs that are no preset of this tree: three test tops, and the one jop-sha256 brings.
 OTHERS = ("configFlashExerciser", "flashProgrammer", "uartTest", "ep4cgx150Sha256")
+
+
+def is_history(text):
+    return re.search(r"^> \*\*(History|REGRESSED)", "\n".join(text.split("\n")[:30]), re.M) is not None
+
+
 pages = 0
 for f in tracked:
-    if not f.endswith(".md") or not os.path.exists(f) or f.startswith(HISTORY):
+    if not f.endswith(".md") or not os.path.exists(f) or f.startswith(LOGS):
         continue
     text = read(f)
-    if re.search(r"^> \*\*(History|REGRESSED)", "\n".join(text.split("\n")[:30]), re.M):
+    if is_history(text):
         continue
     pages += 1
     for n, line in enumerate(text.split("\n"), 1):
@@ -261,9 +272,39 @@ for f in tracked:
                 if int(x) != doall:
                     fault(f"{f}:{n}", f"DoAll has {doall} tests, not {x}")
 
+# 5. The index: each page once, and under History exactly if it says so itself.
+INDEX = "docs/README.md"
+listed = {}
+part = ""
+for n, line in enumerate(read(INDEX).split("\n"), 1):
+    if line.startswith("## "):
+        part = line[3:].strip()
+    # The first column of a table links the pages it lists; in History, the second.
+    cells = line.split("|")
+    if len(cells) < 4:
+        continue
+    for link in re.findall(r"\]\(([^)#]+\.md)\)", cells[2 if part == "History" else 1]):
+        page = os.path.normpath(os.path.join("docs", link))
+        if page in listed:
+            fault(f"{INDEX}:{n}", f"{page} is listed twice")
+        listed[page] = (n, part)
+docs = {f for f in tracked if f.startswith("docs/") and f.endswith(".md") and os.path.exists(f)
+        and not f.startswith("docs/status/") and f != INDEX}
+for f in sorted(docs - set(listed)):
+    fault(INDEX, f"{f} is not listed")
+for f in sorted(set(listed) & docs):
+    n, part = listed[f]
+    if is_history(read(f)) != (part == "History"):
+        fault(f"{INDEX}:{n}", f"{f} is listed under {part}, and " +
+              ("says at its top that it is history" if part != "History" else
+               "does not say so in its first 30 lines (> **History)"))
+if len(docs) < 40:
+    fault(INDEX, f"found only {len(docs)} pages in docs/: this check has gone blind")
+
 if faults:
     print("\n".join(faults))
     print(f"check-docs-facts: {len(faults)} statement(s) the tree does not bear out")
     sys.exit(1)
 print(f"  OK  {compared} parameters, {len(presets)} presets, {len(switches)} switches and 16 registers in "
-      f"{os.path.basename(PAGE)}; commands and DoAll's {doall} tests in {pages} pages")
+      f"{os.path.basename(PAGE)}; commands and DoAll's {doall} tests in {pages} pages; "
+      f"{len(docs)} pages in the index")

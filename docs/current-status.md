@@ -79,7 +79,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 23. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 24. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-26. **[#234](#item-234)** — The documents have fallen behind the code: what users follow is corrected and checked; the old plans are still to be marked, and `docs/` has no index
+26. **[#235](#item-235)** — Three settings of a design that nothing builds, and a simulation of the display that shows nothing
 
 ## 2. All items — summary
 
@@ -144,7 +144,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[228](#item-228)** — The stack cache moves one word at a time; bursts, or several words on their way at once
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
-- **[234](#item-234)** — The documents have fallen behind the code
+- **[235](#item-235)** — Three settings that nothing builds, and a display simulation that shows nothing
 
 ### Closed
 
@@ -338,6 +338,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-230"></a>**[230](status/item-230.md)** — ~~An interrupt or exception that meets a freeze is lost~~ — CLOSED 2026-12-27: on a design with the stack cache, an interrupt that arrived while a bank was moved could be acknowledged and not taken, with interrupts left off for good: on the A-E115FB a program got four timer interrupts and never another. Now only a fetch that goes ahead acknowledges. Guard: `DeepInterrupt` (CI, on the RTL), and a property of `BytecodeFetchStageFormal`
 - <a id="item-232"></a>**[232](status/item-232.md)** — ~~After a reset at the wrong moment no interrupt is ever taken again~~ — CLOSED 2026-12-28: a reset leaves the count of held locks as it was, and above 0 it kept interrupts off, in every program until the FPGA was loaded anew. The start-up sets it to 0; no bitstream changes. Guard: `TimerIntTest` with `AFTER_RESET=1` (CI, on the RTL)
 - <a id="item-233"></a>**[233](status/item-233.md)** — ~~A young collection can free what an old object refers to~~ — CLOSED 2026-12-28: the last word of the card table was not read if the last card was the first in it, one heap in 32, with one core as with several. Guard: `CardEdgeTest` (`jopsim-gc`)
+- <a id="item-234"></a>**[234](status/item-234.md)** — ~~The documents have fallen behind the code~~ — CLOSED 2026-12-28: what users follow is corrected, 37 old pages are marked as history, `docs/README.md` lists every page; and `l2sets=` works on DDR2 (it was ignored). Guard: `check-docs-facts.py` (`make check-build`), `L2SetsTest`
 
 ### Records
 
@@ -506,28 +507,24 @@ before it says so, since another core's collector reads them there.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
 
-<a id="item-234"></a>
+<a id="item-235"></a>
 
-### Item 234 — The documents have fallen behind the code
+### Item 235 — Three settings that nothing builds, and a display simulation that shows nothing
 
-**Opened 2026-12-28** (owner: "I think we need a review"). Pages that a change touches
-were kept up; reference pages that no change named were not, and no check read them.
-- **Step 1, what users follow: done 2026-12-28.** The README's status, sizes and test
-  counts; `system-configuration.md`, written anew from the code (it had wrong defaults, a
-  switch that is gone, and half of the presets missing); commands on the build and board
-  pages. `check-docs-facts.py` in `make check-build` now compares its tables, and the
-  presets, make targets and `DoAll` count that any current page names, with the tree.
-- **Found on the way.** `make jop-sdram-build SDR_JOP_MHZ=80` on the Wukong had been
-  refused since presets took named switches; fixed. **Open:** `l2sets=` does nothing on
-  DDR2, whose L2 keeps 256 sets, and does not say so. It should set them or refuse.
-- **Step 2, the rest:** mark old plans and investigations as history without rewriting
-  them (`configuration-driven-design.md`, 2,900 lines of plan and result mixed, first);
-  bring the gap analysis up to date; write an index page for `docs/`.
-- **What the check cannot see** is prose: a sentence that was true once. Reading is the
-  only way, and step 1 did not read every page: networking, FAT32 and the tuning guide
-  were only searched for known faults.
-- **Done when** every page is either current or marked as history, the index lists each
-  one, and `l2sets=` on DDR2 is settled.
+**Opened 2026-12-28**, found while reading the documents (item 234). None affects a design
+in this repository.
+- **Settings that change nothing**, without a word: `arbiterType = "Tdma"` in a system, and
+  `interconnect` and `monitors` in a design. All three are read from a preset and used by
+  no hardware. No preset sets them; an example configuration (`JopConfig.scala`) and
+  `JopConfigTest` set the last two. Remove them, or refuse them until they are built.
+- **`JopVgaBramSim`**, the simulation with a window for JOP's text display, has shown nothing
+  for some time. It did not elaborate, because `VgaTopWiring` looked its device up by a fixed
+  name; that is fixed (item 234). It still loads `VgaTest` linked for a design without a
+  display, whose `IO_VGA` is absent. It needs an image generated for its own design, and
+  something that runs it, or it will rot again.
+- **Done when** a setting that does nothing is refused or gone, a test holds every parameter
+  of a configuration to a reader in the hardware or the generators, and the simulation shows
+  the test pattern or is deleted.
 
 <a id="item-225"></a>
 

@@ -6,8 +6,8 @@ The original JOP VHDL has **five categories** of caching:
 
 | Cache | Files | Where | SpinalHDL Status |
 |-------|-------|-------|-----------------|
-| Method Cache (M$) | `core/cache.vhd` | Inside `mem_sc` | **Yes** — 16-block tag-only, FIFO, pipelined fill + burst |
-| Object Cache (O$) | `cache/ocache.vhd` | Inside `mem_sc` | **Yes** — 16-entry fully-associative, FIFO, 8 fields |
+| Method Cache (M$) | `core/cache.vhd` | Inside `mem_sc` | **Yes** — tag-only, FIFO, pipelined fill + burst; 64 blocks by default |
+| Object Cache (O$) | `cache/ocache.vhd` | Inside `mem_sc` | **Yes** — 16-entry fully-associative, FIFO, 16 fields |
 | Array Cache (A$) | `cache/acache.vhd` | Inside `mem_sc` | **Yes** — 16-entry fully-associative, FIFO, 4 elements/line |
 | Data Cache | `cache/datacache.vhd` | Between `mem_sc` and SimpCon | **No** — not implemented |
 | Stack Cache | Stack RAM (256 entries) | `StackStage` | **Yes** — stack buffer |
@@ -167,7 +167,7 @@ All caches and hardware exception detection are implemented:
 
 | What | Status |
 |------|--------|
-| Method cache tags (16-block FIFO) | Done |
+| Method cache tags (FIFO; 64 blocks by default) | Done |
 | Object cache (16x16 fields, FIFO) | Done |
 | Array cache (16x4 elements, FIFO, SMP snoop invalidation) | Done |
 | Burst BC fill (pipelined, configurable) | Done |
