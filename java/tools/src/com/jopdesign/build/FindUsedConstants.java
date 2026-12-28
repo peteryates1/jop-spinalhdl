@@ -150,10 +150,10 @@ public class FindUsedConstants extends JOPizerVisitor {
 				changed = true;
 			} else if (ii instanceof INVOKESPECIAL && isSuperCall((INVOKESPECIAL) ii)) {
 				// super.m() needs the method's address as well, and the other way round: one
-				// of its own is an InterfaceMethodref that names a class. JOP's instruction for
-				// it, invokesuper, finds the method through the superclass's table, but on the
-				// hardware it takes the first argument for the object when it looks for null
-				// (InvokeSuper, status item 224).
+				// of its own is an InterfaceMethodref that names a class. JOP had an instruction for
+				// it, invokesuper, that found the method through the superclass's table, but on the
+				// hardware it took the first argument for the object when it looked for null
+				// (InvokeSuper, status items 224 and 225).
 				INVOKESPECIAL is = (INVOKESPECIAL) ii;
 				idx = cpool.addInterfaceMethodref(is.getReferenceType(cpool).toString(), is.getMethodName(cpool), is.getSignature(cpool));
 				is.setIndex(idx);

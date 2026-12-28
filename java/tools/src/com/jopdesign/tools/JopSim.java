@@ -368,22 +368,6 @@ public class JopSim {
 		if(addr == 0) throw new JopSimRtsException("Null-Pointer Exception",Const.EXC_NP);
 	}
 
-	void invokesuper() throws JopSimRtsException {
-		int idx = readOpd16u();
-		int off = readMem(cp+idx, Access.CONST);
-		int args = off & 0xff;
-		off >>>= 8;
-		int ref = stack[sp-args];
-
-		checkNullPointer(ref);
-
-		int vt = readMem(cp+Const.CP_CLASS, Access.CLINFO);		// this class's struct
-		int sup = readMem(vt+Const.CLASS_SUPER, Access.CLINFO);	// its super class
-		vt = sup+Const.CLASS_HEADR;								// whose method table follows its header
-
-		invoke(vt+off);
-	}
-
 	void invokevirtual() throws JopSimRtsException {
 		int idx = readOpd16u();
 		int off = readMem(cp+idx, Access.CONST);
@@ -1435,9 +1419,11 @@ public class JopSim {
 				case 205 :		// resCD
 					noim(205);
 					break;
-				case 206 :		// jopsys_lock
+				case 206 :		// resCE
+					noim(206);
 					break;
-				case 207 :		// jopsys_unlock
+				case 207 :		// resCF
+					noim(207);
 					break;
 				case 208 :		// jopsys_null
 					noim(208);
@@ -1590,8 +1576,8 @@ public class JopSim {
 				case 235 :		// resEB
 					noim(235);
 					break;
-				case 236 :		// invokesuper
-					invokesuper();
+				case 236 :		// resEC
+					noim(236);
 					break;
 				case 237 :		// resED
 					noim(237);

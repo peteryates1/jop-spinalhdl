@@ -37,9 +37,8 @@ class ClassLayoutTest extends AnyFunSuite {
     // boot: the image header's special pointer, then jjp and jjhp from the block
     for (n <- Seq("IMAGE_SPECIAL", "SPECIAL_JVM", "SPECIAL_JVM_TO_JVMHELP"))
       assert(has(asm, s"ldi\\s+$n\\b"), s"jvm.asm's boot does not read $n by name")
-    // invokesuper: cp -> class struct -> super -> its method table; invokeinterface: mtab -> iftab
-    for (n <- Seq("CLASS_PTR_BELOW_CP", "CLASS_SUPER", "CLASS_HEADR", "IFTAB_BELOW_MTAB"))
-      assert(has(call, s"ldi\\s+$n\\b"), s"jvm_call.inc does not read $n by name")
+    // invokeinterface: mtab -> iftab
+    assert(has(call, "ldi\\s+IFTAB_BELOW_MTAB\\b"), "jvm_call.inc does not read IFTAB_BELOW_MTAB by name")
     val bare = (asm + "\n" + call).split("\n").filter(l =>
       l.matches("""\s*ldi\s+[0-9]+\s*//.*(class struct|superclass|super. method table|interface table|'special'|jjhp|jjp).*"""))
     assert(bare.isEmpty, s"literal class-structure offsets left in the microcode:\n${bare.mkString("\n")}")

@@ -353,7 +353,7 @@ public class JopInstr{
 		new JopInstr("jopsys_ext2int", 1, IMP_ASM, 100),			// 0xDC
 		new JopInstr("jopsys_nop", 1, IMP_ASM, 1),			// 0xDD
 		new JopInstr("jopsys_invoke", 1, IMP_ASM, 1),			// 0xDE
-		new JopInstr("jopsys_cond_move", 1, IMP_NO, 1),			// 0xDF
+		new JopInstr("jopsys_cond_move", 1, IMP_ASM, 1),			// 0xDF
 //		new JopInstr("resDF", 1, IMP_NO, 1),			// 0xDF
 
 		new JopInstr("getstatic_ref", 3, IMP_ASM, 14),   // 0xE0
@@ -368,7 +368,7 @@ public class JopInstr{
 		new JopInstr("jopsys_getfield", 1, IMP_ASM, 1),			// 0xE9
 		new JopInstr("jopsys_putfield", 1, IMP_ASM, 1),			// 0xEA
 		new JopInstr("resEB", 1, IMP_NO, 1),			// 0xEB
-		new JopInstr("invokesuper", 3, IMP_ASM, 30),			// 0xEC
+		new JopInstr("resEC", 1, IMP_NO, 1),			// 0xEC
 		new JopInstr("resED", 1, IMP_NO, 1),			// 0xED
 		new JopInstr("jopsys_getstatic", 1, IMP_ASM, 1),		// 0xEE
 		new JopInstr("jopsys_putstatic", 1, IMP_ASM, 1),		// 0xEF

@@ -144,9 +144,6 @@ object ClassLayout {
       |""".stripMargin +
     Seq(
       "IMAGE_SPECIAL" -> IMAGE_SPECIAL,
-      "CLASS_SUPER" -> CLASS_SUPER,
-      "CLASS_HEADR" -> CLASS_HEADR,
-      "CLASS_PTR_BELOW_CP" -> -CP_CLASS,
       "IFTAB_BELOW_MTAB" -> -MTAB2IFTAB,
       "SPECIAL_JVM" -> SPECIAL_JVM,
       "SPECIAL_JVM_TO_JVMHELP" -> (SPECIAL_JVMHELP - SPECIAL_JVM)

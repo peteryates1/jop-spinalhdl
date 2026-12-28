@@ -190,66 +190,6 @@ interface_pointer_ok:
 			nop
 			nop
 
-invokesuper:					// this was invokespecial, replaced in JOPizer when calling super methods
-			ldm	cp opd
-			dup	opd
-			ld_opd_16u
-			add
-
-			stmrac				// read constant
-			wait
-			wait
-			ldmrd		 		// read ext. mem
-
-			dup
-			ldi	255
-			and
-			stm	a				// arg count (without objectref)
-			ldi	8
-			ushr
-			stm	b				// offset in method table
-
-			ldsp				// one increment but still one to low ('real' sp is sp+2 because of registers)
-			ldi	1				// 'real' sp
-			add
-			ldm	a
-			sub
-
-			star				// address of objectref
-			nop
-			ldmi				// read objectref
-			// objectref is now on TOS
-
-			nop					// null pointer check
-			nop
-			bz	null_pointer
-			ldvp				// save vp in branch slot
-			stm	old_vp
-
-								// cp is already loaded!
-			ldi	CLASS_PTR_BELOW_CP	// below cp is the pointer to the class struct (class.inc)
-			sub
-
-			stmraf				// read pointer to class of method
-			wait
-			wait
-			ldmrd		 		// read ext. mem
-
-			ldi	CLASS_SUPER		// the class struct's super class pointer
-			add
-
-			stmrac				// read pointer to superclass
-			wait
-			wait
-			ldmrd		 		// read ext. mem
-
-			ldi	CLASS_HEADR		// the super class's method table follows its header
-			add
-
-			jmp	invoke_addoffset
-			nop
-			nop
-
 //
 //	null pointer exception
 //		only used by invoke instructions
@@ -317,7 +257,6 @@ invoke_pointer_ok:
 			wait
 			ldmrd		 		// read ext. mem
 
-invoke_addoffset:
 			ldm	b
 			add					// add offset
 

@@ -1129,7 +1129,7 @@ public class JVM {
 	static void f_jopsys_getfield() { JVMHelp.noim(); /* jvm.asm */ }
 	static void f_jopsys_putfield() { JVMHelp.noim(); /* jvm.asm */ }
 	static void f_resEB() { JVMHelp.noim();}
-	static void f_invokesuper() { JVMHelp.noim(); /* jvm.asm */ }
+	static void f_resEC() { JVMHelp.noim();}
 	static void f_resED() { JVMHelp.noim();}
 	static void f_resEE() { JVMHelp.noim();}
 	static void f_resEF() { JVMHelp.noim();}
