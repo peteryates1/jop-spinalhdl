@@ -395,6 +395,15 @@ def cores(jop):
         fail(f"with two cores, one stood still after a halt: {target.ends()}")
     print(f"  two cores: {len(steps)} commands")
 
+    # A debugger hears of the second core before it hears of the halt. jdb asked "where all"
+    # in between, and left it out (local CI, 2026-12-28).
+    target = Program([jop, "debug", f"{SOURCES}/demo/TwoCores.java", "--listen", "0"], cores=2)
+    r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/Announced.java", str(target.port), "demo.TwoCores", *session("@two", "TwoCores")],
+                       capture_output=True, text=True, timeout=2 * PATIENCE)
+    if r.stdout != "core 1 started, halted\n":
+        fail(f"a core that was started is not announced before the halt after it: {r.stdout}{r.stderr}")
+    target.ends()
+
     # And halted by hand wherever they are: in a call, at a lock, while one collects.
     target = Program([jop, "debug", f"{SOURCES}/demo/Busy.java", "--listen", "0"], cores=2)
     r = subprocess.run(["java", "--add-modules", "jdk.jdi", f"{SOURCES}/Halts.java", str(target.port), "100"],

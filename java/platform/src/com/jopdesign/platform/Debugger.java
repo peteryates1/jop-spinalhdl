@@ -277,10 +277,13 @@ final class Debugger implements Target.Listener {
 		}
 		int policy = met.stream().mapToInt(w -> w.policy).max().getAsInt();
 		if (policy == THREAD) ++c.held; else if (policy != NONE) holdAll();
+		// First, since the debugger may ask for all threads in the instant it hears of the
+		// halt; and one that keeps its own list, as jdb does, would answer without a new one.
+		if (policy != NONE) announce();
 		Jdwp.Data d = new Jdwp.Data().u1(policy).i4(events.size());
 		for (Jdwp.Data e : events) d.add(e);
 		peer.event(d);
-		if (policy == NONE) go(c); else announce();
+		if (policy == NONE) go(c);
 	}
 
 	/** Core 0 has started others since the last halt: threads the debugger has to hear of. */

@@ -581,3 +581,8 @@ Both conditions are met: the library profile's tests print the same on a desktop
 JopSim, and a debugging session runs in Eclipse against a board. GitHub's CI ran all of it
 green on `404e3002`, Eclipse too. Step 5.8, jop-eclipse, is
 [item 231](../current-status.md#item-231) now (owner).
+
+**After closing, 2026-12-28:** with two cores, jdb's `where all` could leave the second one
+out if it was asked in the instant of the halt. A core that had been started was announced
+after the breakpoint that came with it, and jdb keeps its own list of threads. It is
+announced first now; `check-debug.py` holds the order (`Announced.java`), red before.
