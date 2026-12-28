@@ -61,7 +61,6 @@ flow builds one when `CFG=` names it, or a sim links against it.
 | `wukongDdr3Fcu` | debug | ICU + FCU only, the same isolation; `DDR3_CFG=` |
 | `wukongDdr3Lcu` | debug | ICU + LCU only, the same isolation; `DDR3_CFG=` |
 | `minimum` | sizing | no compute units, every default: the floor in the utilization tables |
-| `wukongSdrSmpSim` | simulation | `wukongSdrSmp` with a 256 KB heap, for the `JopSmpStack*Sim` sims; `make -C java JOP_PRESET="wukongSdrSmpSim cores=2"` links their image |
 
 **Adding a preset is a choice.** `jop.config.PresetSelectionTest` reads both
 tables on this page. It fails when a preset (`presets/<assembly>/<name>.toml`) is one no
