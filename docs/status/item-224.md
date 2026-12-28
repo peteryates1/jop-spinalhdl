@@ -1,4 +1,4 @@
-# Item 224 — Platform plan step 5: Java 8's language and library, debugging, Eclipse
+# Item 224 — ~~Platform plan step 5: Java 8's language and library, debugging, Eclipse~~ — CLOSED 2026-12-28: Java 8 programs run as on a desktop, and are debugged there, from Eclipse too
 
 The journal of [item 224](../current-status.md#item-224). The plan it belongs to is
 [platform-roles-and-generic-layer.md](../architecture/platform-roles-and-generic-layer.md#the-plan).
@@ -76,7 +76,7 @@ Threads are JOP's own (`RtThread`), not `java.lang.Thread`; not in this item.
 7. **5.7, Eclipse without a plugin:** `jop eclipse` writes the project files: the
    platform's library in place of the JRE, launches for build, simulate, load and run,
    and its own "Remote Java Application" for debugging.
-8. **5.8, jop-eclipse,** its own repository: the wizard, the platform picker, microcode.
+8. **5.8, jop-eclipse,** its own repository (now item 231): the wizard, the platform picker, microcode.
 
 **The test for 5.2 to 5.4** is the survey, kept: each program is run by desktop Java and
 by JopSim and the output compared, and it is compiled against Java 8's API, so a method
@@ -574,3 +574,10 @@ lines of the project files turned out to do nothing and are gone.
 
 **Not done:** it was not tried on Windows or macOS; running a method for the debugger, so
 Eclipse shows an object's fields but not its `toString`.
+
+## Closed (2026-12-28)
+
+Both conditions are met: the library profile's tests print the same on a desktop JDK and on
+JopSim, and a debugging session runs in Eclipse against a board. GitHub's CI ran all of it
+green on `404e3002`, Eclipse too. Step 5.8, jop-eclipse, is
+[item 231](../current-status.md#item-231) now (owner).
