@@ -10,59 +10,32 @@ Built with [Claude Code](https://code.claude.com/docs/en/quickstart).
 
 ## Status
 
-**Working on hardware.** The processor boots and runs Java programs on eight FPGA boards — every board in the [table below](#supported-fpga-boards) except the MAX1000, which is a fit check only — at 40–100 MHz depending on the memory subsystem:
+**Working on hardware** on eight boards: every one in
+[the table below](#supported-fpga-boards) but the MAX1000, whose part is too small. The
+clock is 36 to 100 MHz, depending on the board and the number of cores.
 
-> **The JVM suite is 68 tests as of 2026-09-05.** `jvm/Array` had been
-> disabled twice over — four assertions commented out inside a class that was
-> itself commented out of `DoAll` — and re-enabling it exposed two real defects
-> in the RTL and the microcode. Figures below are labelled with the suite size
-> they were taken at; a 64/64 or 66/66 is a genuine past result, not a
-> regression. Two fixes came out of that and are validated on three boards
-> (Vivado, Quartus and yosys/nextpnr): an **array-cache hit now bounds-checks**
-> — before, an out-of-range `iaload` returned adjacent memory silently while
-> `iastore` faulted correctly ([item 128](docs/current-status.md#item-128)) —
-> and **`IO_CARD_CLEAR` now blocks until the card table is clear**, where the
-> clear-all sweep had been dropping every mark that arrived during it
-> ([item 131](docs/current-status.md#item-131)). The two defects it went on to
-> report are both fixed now: `null.length` throws
-> ([129](docs/current-status.md#item-129), 2026-09-05) and a String **literal**
-> has a valid `OFF_TYPE` ([136](docs/current-status.md#item-136), 2026-09-03).
-> The suite reports no MISS on any board.
->
-> **Every attached board passed DoAll 68/68 with timing met on 2026-09-11**
-> ([item 156](docs/current-status.md#item-156)): the EP4CGX150, XC7A100T +
-> DB_FPGA V5, Wukong, Colorlight i5, CYC5000 and Alchitry Au. The A-E115FB, the
-> EP4CGX150 on the DB_FPGA V4 and the Colorlight i9+ followed on 2026-10-10..12.
+- **Java 8**: the language and most of its library. [Java on JOP](docs/java-on-jop.md) says
+  what a program finds.
+- **The JVM test suite is 75 tests** (`DoAll`), and all pass in simulation. A board's row
+  gives its last run; the suite has grown, so an older 68/68 was the whole suite then.
+- **Several cores**: up to 12 on the EP4CGX150 and 8 on the Wukong's DDR3, with garbage
+  collection ([core counts and clocks](docs/current-status.md#item-5)).
+- **Garbage collection** is generational, with a card table in hardware. The longest pause
+  of a young collection is 10 to 15 ms ([measurements](docs/gc/stage3-followups.md)).
+- **Memories**: block RAM, SDR SDRAM, DDR2 (1 GB) and DDR3 (256 MB).
+- **Networking and storage**: a TCP/IP stack at up to 1 Gb/s
+  ([networking](docs/peripherals/networking.md)), SD card with FAT32, and VGA.
+- **Debugging**: `jdb` or Eclipse on a program in the simulator or on a board
+  ([getting started](docs/getting-started.md)).
 
-- **SDRAM + SMP (primary)**: SMP on QMTECH EP4CGX150 (Cyclone IV) and Trenz CYC5000 (Cyclone V) — all cores running independently with CmpSync global lock (or optional IHLU per-object locking), round-robin BMB arbitration, and GC stop-the-world halt (halts all other cores during garbage collection). The EP4CGX150 is validated at 1, 4, 8 and 12 cores (60/60/50/36 MHz); 16 does not fit (182,501 of 149,760 LE, [item 108](docs/current-status.md#item-108))
-- **SDRAM (single-core)**: Serial boot over UART into SDR SDRAM on two boards — QMTECH EP4CGX150 (Cyclone IV) and Trenz CYC5000 (Cyclone V, W9864G6JT). JVM test suite: **68/68 on hardware** on both (2026-09-11)
-- **BRAM**: Self-contained, program embedded in block RAM (QMTECH EP4CGX150)
-- **DDR3**: Serial boot through write-back cache into DDR3 (Alchitry Au V2, Xilinx Artix-7, full 256MB addressed) — single-core and 2-core SMP verified on hardware with GC (67K+ rounds single-core, NCoreHelloWorld SMP). See [DDR3 notes](docs/gc/ddr3-gc-hang.md).
-- **DB_FPGA (full I/O)**: QMTECH EP4CGX150 + DB_FPGA daughter board at 80 MHz — Ethernet, VGA text 80x30, SD card native 4-bit, TCP/IP networking (ICMP/UDP/TCP echo, DHCP, DNS, HTTP file server), FAT32 filesystem, all verified on hardware. **Ethernet runs MII at 100 Mb/s**: at 1 Gb/s this core board's RX_CLK pin picks up extra edges and received frames are lost depending on their content ([item 166](docs/current-status.md#item-166)). DoAll 68/68, ping, UDP/TCP echo, DHCP and DNS on the DB_FPGA V4 (2026-10-12).
-- **Wukong DDR3 (full-featured)**: All four compute units (IntegerComputeUnit + FloatComputeUnit + LongComputeUnit + DoubleComputeUnit) with DSP imul, Ethernet (GMII at 1 Gb/s: ping, UDP/TCP echo, DHCP and DNS on hardware, 2026-10-12), and SD Native. JVM test suite: **68/68 on hardware** (2026-10-12).
-- **DDR2 (1 GB)**: Serial boot through a 256-bit-line write-back cache into 1 GB DDR2 on the A-E115FB (Cyclone IV E, ALTMEMPHY half-rate at 75 MHz). Memory verified at full capacity (77 passes, ~154 GB, zero errors). Back on hardware 2026-10-12, on the Terasic blaster, after a month off: **DoAll 68/68**, the GC suite on a ~1.07 GB heap (`CardMarkTest`, `GcPauseTest`, `GcMajorPauseTest`, and a 3.37 M-round `GcStressTest` soak), and **Ethernet at 1 Gb/s** on the board's 88E1111 (`ae115fbDdr2Eth`: ping, UDP/TCP echo, DHCP, DNS). `SmpGcTest` passes at 4 and 8 cores, but on builds that miss timing ([item 41](docs/current-status.md#item-41)), so those runs are measurements, not verifications. See [DDR2 bring-up](docs/boards/ae115fb-ddr2-bringup.md).
-- **ECP5 / open-source toolchain**: Colorlight i5 v7.0 — 8 MB SDRAM at 40 MHz, **DoAll 68/68** (2026-09-11), built entirely with yosys + nextpnr-ecp5 + ecppack. The only board here that needs no vendor tools. See [i5 bring-up](docs/boards/colorlight-i5-bringup.md).
-- **Colorlight i9+ (XC7A50T) on its base board**: runs from the module's 8 MB SDRAM — **DoAll 68/68 at 80 MHz** (2026-10-10) — and runs JOP's TCP/IP stack over the module's RGMII PHY at 100 Mb/s (`colorlightDbI9PlusEth`: ping, UDP/TCP echo, DHCP, DNS; 2026-10-11, again 2026-10-12). Programming and console both go through the base board's RP2040-STAMP. See [networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs).
-- **SMP garbage collection** (`SmpGcTest`, the only test that runs every core — `DoAll` leaves cores 1..N-1 parked): `SMPGC OK` on the EP4CGX150 at 4, 8 and 12 cores and on the Wukong's DDR3 at 4, 6 and 8; the clock each count runs at, and the arbiter that sets it, are in [item 5](docs/current-status.md#item-5)
-- **GC (generational)**: Generational collector is the default — hardware card-marking write barrier, nursery/tenure split, minor collections bounded by a young-object cap. Verified on four boards, with the minor pause measured on each:
-
-  | board | memory | worst minor pause |
-  |---|---|---:|
-  | Trenz CYC5000 | 8 MB SDR | 10.2 ms |
-  | QMTECH EP4CGX150 | SDR | 11.9 ms |
-  | QMTECH XC7A100T + DB V5 | 256 MB DDR3 | 12.5 ms |
-  | A-E115FB | 1 GB DDR2 | 15.0 ms |
-
-  The A-E115FB figure is the 2026-10-12 re-measurement; it was 14.1 ms in August, and the copy phase alone has grown 13.5 % since — not yet explained ([item 167](docs/current-status.md#item-167)). The other three are the Stage 3 figures from early August.
-
-  Falls back automatically to the classic mark-compact collector on cores built without a card table (generational is unsound without the barrier), and reports which collector is active at boot. Soak-tested to 705k rounds (EP4CGX150) and 3.37 M rounds (A-E115FB, 2026-10-12) fault-free. See [GC stage 3 follow-ups](docs/gc/stage3-followups.md).
+Not working: starting from flash ([item 82](docs/current-status.md#item-82)).
 
 ## Project Goals
 
 - Port JOP from VHDL to SpinalHDL/Scala for modern tooling and configurability
 - Maintain cycle-accurate compatibility with the original implementation
 - Target multiple FPGA boards with configurable system generation
-- Upgrade Java target from JDK 1.5/1.6 to modern versions (future)
+- Run programs written for Java 8 (done, December 2026)
 
 ## Architecture
 
@@ -113,9 +86,9 @@ Built with [Claude Code](https://code.claude.com/docs/en/quickstart).
        └──────────────┘
 ```
 
-The pipeline fetches Java bytecodes, translates them via a jump table into microcode addresses, fetches and decodes microcode instructions, then executes them on a two-register stack machine with a 256-entry on-chip stack RAM (64 entries reserved for local variables and constants, 192 for the operand stack).
+The pipeline fetches Java bytecodes, translates them via a jump table into microcode addresses, fetches and decodes microcode instructions, then executes them on a two-register stack machine with a 512-word on-chip stack RAM, of which 64 words are the core's own variables and constants.
 
-Memory access uses SpinalHDL's BMB (Bus Master Bridge) interconnect, supporting on-chip BRAM (single-cycle response), off-chip SDR SDRAM (variable latency with automatic pipeline stalling), and DDR3 SDRAM via a write-back cache and Xilinx MIG controller. The SMP configuration adds a round-robin BMB arbiter and `CmpSync` global lock (or optional `Ihlu` per-object hardware locking) for multi-core synchronization.
+Memory access uses SpinalHDL's BMB (Bus Master Bridge) interconnect, supporting on-chip BRAM (single-cycle response), off-chip SDR SDRAM (variable latency with automatic pipeline stalling), and DDR3 SDRAM via a write-back cache and Xilinx MIG controller. The SMP configuration adds a round-robin BMB arbiter and hardware locks for multi-core synchronization: one for each object (`Ihlu`), or one for all (`CmpSync`) if the design asks.
 
 ## Project Structure
 
@@ -172,7 +145,7 @@ jop/
 │   └── qmtech-xc7a100t-wukong/     # Wukong DDR3/SDR/dual (Vivado)
 ├── java/
 │   ├── tools/src/             # JOPizer, PreLinker, Jopa, common framework
-│   ├── runtime/src/           # JOP runtime + JDK stubs (JDK 6)
+│   ├── runtime/src/           # JOP runtime + the Java 8 library (OpenJDK)
 │   └── apps/                  # Java application builds
 ├── build/<config>/             # EVERYTHING generated — see docs/build-structure.md
 ├── docs/                        # Architecture and reference docs
@@ -226,7 +199,7 @@ make -C java jopsim-hello
 
 # 3c. Run the JVM test suite (DoAll) in JopSim. It needs every one of DoAll's
 #     tests to print ok -- JopSim stopped at the 5th until status item 189.
-#     Prints "PASS: JopSim ran DoAll, 68 ok of 68 tests"
+#     Prints "PASS: JopSim ran DoAll, 75 ok of 75 tests"
 make -C java jopsim-doall
 
 # 3d. Run the generational collector in JopSim: the card-marking barrier, typed
@@ -445,14 +418,12 @@ cannot land in two directories depending on how it was invoked.
 
 ### Running Tests
 
-**Expect a clean run: `succeeded 749, failed 0`**, with 1 ignored (measured
-2026-10-13). Anything else is worth looking at. Requires `make test-apps` from
+**Expect a clean run: no test failed, 1 ignored.** Anything else is worth looking at. Requires `make test-apps` from
 step 3 — without it several suites fail on missing `.jop` files rather than on
 anything real.
 
 ```bash
-# SpinalSim tests (Verilator) and the formal suites — ~21 minutes, 82 suites,
-# expect 749 passed / 0 failed / 1 ignored
+# SpinalSim tests (Verilator) and the formal suites: about 1,750 tests
 sbt test
 
 # Formal verification alone (SymbiYosys + Z3) — 159 properties across 22 suites
@@ -467,14 +438,12 @@ sbt "Test / runMain jop.system.JopInterruptSim"
 # The debugger's hardware: its protocol, how a core stops, the line it shares
 sbt "testOnly jop.debug.*"
 
-# JVM test suite — DoAll, 68 tests, all pass: "DoAll: 68 tests", 68 "ok" lines,
+# JVM test suite — DoAll, all pass: "DoAll: 75 tests", 75 "ok" lines,
 # 0 "failed!". The sim prints the console again as "Full output:" when it ends,
 # so a grep of the whole log finds every line twice.
 sbt "Test / runMain jop.system.JopJvmTestsBramSim"
 
-# JVM test suite on 2-core SMP — expect "PASS: 68 tests passed". It finished at
-# 38.1M of its 40M-cycle budget (2026-10-13), so a slower suite will run out of
-# cycles before it runs out of tests.
+# JVM test suite on 2-core SMP — expect "PASS: 75 ok of 75 tests on 2-core SMP".
 sbt "Test / runMain jop.system.JopJvmTestsSmpBramSim"
 
 # SMP cache coherency stress test (cross-core A$/O$ snoop invalidation)
@@ -493,7 +462,7 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 |-------|------|--------|-----------|--------|
 | **[QMTECH EP4CGX150](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD)** | **Altera Cyclone IV GX** | **W9825G6JH6 SDR SDRAM** | **Quartus Prime** | **Primary — 80 MHz** (`ep4cgx150Serial`; SMP presets set their own, 60/60/50/36 MHz at 1/4/8/12 cores) |
 | [QMTECH EP4CGX150 + DB_FPGA](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | W9825G6JH6 SDR SDRAM | Quartus Prime | 80 MHz — Ethernet MII at 100 Mb/s ([details](docs/peripherals/db-fpga-ethernet.md); 1 Gb/s loses received frames on this core board, [item 166](docs/current-status.md#item-166)), VGA text 80x30 ([details](docs/peripherals/db-fpga-vga-text.md)), SD card native 4-bit ([details](docs/peripherals/db-fpga-sd-card.md)) |
-| [QMTECH EP4CGX150](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | BRAM (on-chip) | Quartus Prime | Working at 50-60 MHz (`ep4cgx150Bram` 50, `ep4cgx150BramSerial` and `ep4cgx150BramGc` 60). JTAG bank is **2.5 V**, so a bare 3.3 V Pico overdrives it; the level-shifted [pico-usb-debug-jtag](https://github.com/peteryates1/pico-usb-debug-jtag) carrier fixes that. **On the Terasic USB-Blaster since 2026-10-27** (~10 s loads). From 2026-10-15 to 10-27 it was on the pico-usb-debug-jtag carrier's JTAG0 header (J5), a level-shifted Pico running pico-usb-blaster, serial `e66440a2`, which Quartus lists as `USB Blaster` (space): ~72 s loads, DoAll 68/68; the carrier now drives the A-E115FB. `jtag_probe_map --cable ep4cgx150` is authoritative. A genuine USB-Blaster is ~5x faster than the Pico carrier at the same 6 MHz clock — USB-latency-bound rather than TCK-bound ([why](docs/pico-dirtyjtag-setup.md)) |
+| [QMTECH EP4CGX150](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | BRAM (on-chip) | Quartus Prime | Working at 50-60 MHz (`ep4cgx150Bram` 50, `ep4cgx150BramSerial` and `ep4cgx150BramGc` 60). JTAG bank is **2.5 V**, so a bare 3.3 V Pico overdrives it: use a USB-Blaster or a level-shifted probe ([why](docs/pico-dirtyjtag-setup.md)) |
 | [Trenz CYC5000](https://www.trenz-electronic.de/en/CYC5000-with-Altera-Cyclone-V-E-5CEBA2-C8-8-MByte-SDRAM/TEI0050-01-AAH13A) | Altera Cyclone V E (5CEBA2U15C8N) | W9864G6JT SDR SDRAM (8 MB) | Quartus Prime | 80 MHz — DoAll 68/68 (2026-09-11). Its FT2232H "Arrow USB Blaster" is invisible to Quartus; program with `openFPGALoader -b cyc5000` (needs `.rbf`, not `.sof`) |
 | [A-E115FB](docs/boards/ep4ce115-ddr2-board.md) | Altera Cyclone IV E (EP4CE115F23I7) | 1 GB DDR2 SODIMM (also BRAM) | Quartus Prime 18.1 | 75 MHz — largest heap; DoAll 68/68, the GC suite on ~1.07 GB, and Ethernet at 1 Gb/s on the bottom board's 88E1111 (GMII, [details](docs/peripherals/networking.md#a-e115fb-gmii-at-1-gbs)), all on hardware 2026-10-12 ([bring-up](docs/boards/ae115fb-ddr2-bringup.md)). On the **Terasic USB-Blaster** since 2026-10-12. Its JTAG pins run from bank 1, which jumper J2 sets — 2.5 V here; the header's VTREF reads 3.25 V because it is tied to 3.3 V, not to the bank. Any 3.3 V blaster is within the JTAG inputs' 4.1 V rating, so a bare Pico needs no shifter ([board doc](docs/boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)). The board's 1.8 V banks are the DDR2's |
 | [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), full 256MB addressed, GC working ([details](docs/gc/ddr3-gc-hang.md)) |
@@ -505,66 +474,24 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 
 ### Resource Usage
 
-Measured from the build reports in this tree (2026-08-04, commit `48243a0`).
-Every column is a configuration verified on hardware in that state.
+One core, from the build reports, each with its date. They move as the design changes, so
+measure before sizing anything on them.
 
-> **These numbers drift, and they drift DOWNWARD too.** Rebuilt on 2026-08-26
-> from RTL work done for other reasons, the XC7A100T DDR3 build went from
-> 22,547 LUTs (35.6 %) to **12,872 (20.3 %)** and its slack from +0.010 ns to
-> **+0.242 ns**; the Alchitry Au went from 64.5 % to **59.3 %** LUT. Nothing was
-> lost — all four compute units and every cache are still present — the design
-> simply got smaller while nobody was rebuilding these boards. Treat the table
-> as a snapshot of one commit, not as current, and re-measure before sizing
-> anything on it. See status items 86 and 90.
+| Preset | Board | Logic | Registers | Block RAM | Slack | Built |
+|---|---|---|---|---|---|---|
+| `ep4cgx150Serial` | EP4CGX150, SDR, 80 MHz | 11,319 LEs (8 %) | 5,728 | 408 Kbit (6 %) | +0.886 ns | 2026-12-07 |
+| `ae115fbDdr2` | A-E115FB, DDR2, 75 MHz | 29,057 LEs (25 %) | 18,238 | 1,562 Kbit (39 %) | +0.337 ns | 2026-12-27 |
+| `cyc5000Serial` | CYC5000, SDR, 80 MHz | 3,749 ALMs (40 %) | 5,586 | 211 Kbit (12 %) | +0.697 ns | 2026-12-10 |
+| `wukongSdram` | Wukong, SDR, 100 MHz | 7,039 LUTs (11 %) | 5,637 | 11 blocks (8 %) | +0.284 ns | 2026-12-27 |
+| `wukongDdr3` | Wukong, DDR3, 100 MHz | 12,691 LUTs (20 %) | 11,471 | 26 blocks (19 %) | +0.066 ns | 2026-12-12 |
+| `xc7a100tDbSerial` | XC7A100T, DDR3, 100 MHz | 13,867 LUTs (22 %) | 11,744 | 26 blocks (19 %) | +0.285 ns | 2026-12-13 |
+| `colorlightDbI5Sdram` | Colorlight i5, SDR, 40 MHz | 13,902 LUTs (57 %) | 5,396 | 19 blocks (33 %) | 53.0 MHz reached | 2026-12-27 |
+| `auSerial` | Alchitry Au, DDR3, 100 MHz | 13,442 LUTs (65 %) | 11,641 | 25 blocks (50 %) | +0.301 ns | 2026-12-14 |
 
-**Units are not comparable across families.** Cyclone IV counts Logic Elements
-(4-input LUT + FF), Cyclone V counts ALMs (fracturable 8-input LUT + 2 FFs),
-Artix-7 counts LUTs (6-input).
-
-| | EP4CGX150 SDR | A-E115FB DDR2 | CYC5000 SDR | XC7A100T DDR3 |
-|---|:-:|:-:|:-:|:-:|
-| clock | 80 MHz | 75 MHz | 80 MHz | 100 MHz |
-| unit | LEs | LEs | ALMs | LUTs |
-| **JopCore** | **6,765** | **6,488** | **4,189** | n/a |
-| — Pipeline | 2,486 | 2,187 | 1,289 | |
-| — Memory controller | 3,497 | 3,589 | 2,363 | |
-| — Method cache | 605 | 591 | 290 | |
-| — Object cache | 898 | 874 | 799 | |
-| — Array cache | 710 | 665 | 420 | |
-| — Card table | 311 | 276 | 197 | |
-| **System total** | **8,386** | **31,170** | **3,161** | **22,273** |
-| % of device | 6% | 27% | 34% | 35% |
-| Registers | 4,326 | 17,264 | 4,574 | 14,096 |
-| Block RAM | 219 Kbit (3%) | 978 Kbit (25%) | 121 Kbit (7%) | 19.5 BRAM (14%) |
-| Timing (WNS) | +0.479 ns | +0.543 ns | +0.896 ns | +0.001 ns |
-
-Notes:
-- **Per-entity rows come from synthesis (`.map.rpt`) hierarchy; system totals are
-  post-fit (`.fit.rpt`).** They will not sum — optimisation moves logic across
-  boundaries after synthesis. Use the totals for sizing and the breakdown only
-  for relative cost.
-- **System totals are not comparable between columns**, because the memory
-  subsystem dominates and differs: the A-E115FB carries an ALTMEMPHY DDR2
-  controller plus a 32 KB write-back cache with 256-bit lines, and the XC7A100T
-  a Xilinx MIG plus its cache, while the SDR boards have a small SDRAM
-  controller. The JopCore rows are the fairer comparison.
-- The card table is per-board sized from `cardTableBudgetBytes`; its block RAM
-  is included in the memory figures (64 KB on the A-E115FB, hence the 25%).
-- **XC7A100T timing is marginal at +0.001 ns** and one download in seven
-  misbehaved during regression testing. Worth re-implementing for margin before
-  relying on that board.
-- Vivado does not report per-hierarchy utilization, so the Artix-7 core-only
-  numbers are unavailable from build reports.
-- Artix-7 uses `readSync` for stack cache bank RAMs (auto-derived from FPGA
-  family), enabling Xilinx BRAM inference. Altera uses `readAsync` (M9K/M10K
-  supports async reads natively). See [distributed RAM optimization](docs/analysis/artix7-distram-optimization.md)
-- See [Artix-7 core count estimates](docs/analysis/artix7-core-estimates.md) for
-  scaling projections across the Artix-7 family
-- **Not re-measured**: BRAM-only and SMP configurations. The previous table
-  carried figures for EP4CGX150 BRAM, EP4CGX150 2-core SMP and Artix-7 DDR3 SMP
-  from an unrecorded commit; they have been dropped rather than left undated.
-  Rebuild those presets to restore them.
-
+The units differ by family: Altera's Cyclone IV counts Logic Elements, its Cyclone V counts
+larger ALMs, and Xilinx's Artix-7 and Lattice's ECP5 count LUTs. DDR2 and DDR3 designs are larger because of
+the memory controller and the L2 cache. More cores: [core counts](docs/current-status.md#item-5)
+and the [estimates for Artix-7](docs/analysis/artix7-core-estimates.md).
 
 ## Implementation Status
 
@@ -573,15 +500,15 @@ Notes:
 - **Pipeline**: All four stages — bytecode fetch/translate, microcode fetch, decode, execute (stack)
 - **Memory controller**: BMB bus with two-layer design (combinational + state machine for BC fill, getfield, iaload), pipelined BC fill overlaps memory reads with JBC writes, configurable BMB burst reads for SDRAM, hardware `memCopy` for GC object relocation
 - **Method cache**: tag-only cache, 64 blocks of 32 words (8 KB) by default since 2026-08-23 (`blockBits = 6`; [item 51](docs/current-status.md#item-51)), FIFO replacement; skips redundant bytecode fills; 2-cycle hit, 3-cycle + fill on miss
-- **Object cache**: 16-entry fully associative field cache (8 fields/entry, FIFO replacement) shortcuts getfield to 0 busy cycles on hit; write-through on putfield; invalidated on `stidx`/`cinval`
+- **Object cache**: 16-entry fully associative field cache (16 fields/entry, FIFO replacement) shortcuts getfield to 0 busy cycles on hit; write-through on putfield; invalidated on `stidx`/`cinval`
 - **Array cache**: 16-entry fully associative element cache (4 elements/line, FIFO replacement) shortcuts iaload to 0 busy cycles on hit; 4-element line fill on miss (burst read on SDRAM); write-through on iastore; SMP-safe via cross-core snoop invalidation; two VHDL bugs fixed (idx_upper slice, FIFO nxt advancement)
-- **Stack buffer**: 256-entry on-chip RAM (64 for 32 local variables + 32 constants, 192 for operand stack) with spill/fill, ALU, shifter, 33-bit comparator. Optional 3-bank rotating stack cache with DMA spill/fill extends the stack to external memory (16-bit virtual SP, 192 entries per bank, per-core stack regions) — on hardware since 2026-10-02: DoAll, `DeepAll` and `ThreadAll` on the Wukong's DDR3 and SDR ([item 133](docs/current-status.md#item-133); design: [stack cache](docs/architecture/stack-cache.md)). See [system configuration](docs/architecture/system-configuration.md).
+- **Stack buffer**: 512-word on-chip RAM (64 words for the core's variables and constants; `stack=` sets another size) with spill/fill, ALU, shifter, 33-bit comparator. Optional 3-bank rotating stack cache with DMA spill/fill extends the stack to external memory (16-bit virtual SP, 192 entries per bank, per-core stack regions) — on hardware since 2026-10-02: DoAll, `DeepAll` and `ThreadAll` on the Wukong's DDR3 and SDR ([item 133](docs/current-status.md#item-133); design: [stack cache](docs/architecture/stack-cache.md)). See [system configuration](docs/architecture/system-configuration.md).
 - **Jump table**: Bytecode-to-microcode translation (generated from `jvm.asm` by Jopa)
 - **Compute units**: Four pipeline-integrated hardware compute units via `ComputeUnitTop` — **IntegerComputeUnit** (imul radix-4 ~18 cycles or DSP 1-cycle, idiv/irem binary restoring ~36 cycles), **FloatComputeUnit** (IEEE 754 single-precision: fadd/fsub/fmul/fdiv/i2f/f2i/fcmpl/fcmpg, fneg via microcode), **LongComputeUnit** (64-bit: ladd/lsub/lneg/lcmp ALU, lshl/lshr/lushr barrel shifter, lmul DSP cascade), **DoubleComputeUnit** (IEEE 754 double-precision: dadd/dsub/dmul/ddiv/dcmpl/dcmpg + i2d/d2i/l2d/d2l/f2d/d2f conversions). All use unified `stop`/`sthw`/`ldop` microcode pattern. Per-bytecode `Implementation` selection (Java/Microcode/Hardware) in `JopCoreConfig`. Conditional instantiation — only CUs needed by the config are generated.
 - **I/O subsystem**: `Sys` (cycle/microsecond counters, timer interrupt, watchdog, CPU ID), `Uart` (TX/RX with 16-entry FIFOs, RX/TX interrupt outputs), `Eth` (Ethernet MAC on SpinalHDL's `MacEth`: GMII at 1 Gb/s with a 125 MHz TX clock from the board's PLL, MII at 100 Mb/s, or RGMII at 100 Mb/s through `Rgmii100`; the PHY's own clock for RX; dual-clock FIFOs for the PHY clock domain crossing; an optional receive-stream capture, `rxCapture`, for diagnosing the PHY interface), `Mdio` (MDIO PHY management with registered outputs and PHY reset control), `SdNative` (SD card native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO, verified on hardware at 10 MHz — [details](docs/peripherals/db-fpga-sd-card.md)), `SdSpi` (SD card SPI mode, byte-at-a-time transfer with hardware clock generation), `VgaText` (80x30 text-mode VGA, 640x480@60Hz, 8x16 font, CGA palette, RGB565 output, 25 MHz pixel clock from PLL c3), and `VgaBmbDma` (640x480@60Hz RGB565 framebuffer from SDRAM via DMA, StreamFifoCC for CDC, frame-based DMA restart at vsync) as reusable `jop.io` components. Timer interrupts verified end-to-end in simulation (`JopInterruptSim`). VGA text verified on hardware ([details](docs/peripherals/db-fpga-vga-text.md))
 - **Unified top-level**: `JopTop(config)` — single config-driven Component replaces all board-specific top files. Supports BRAM, SDR SDRAM, and DDR3 across Altera (Cyclone IV/V) and Xilinx (Artix-7) FPGAs. `simulation` flag enables Verilator-compatible mode (bypasses PLL/reset/MIG BlackBoxes). Verilog generation via `JopTopVerilog` with named presets.
 - **SDRAM system (primary)**: Serial boot over UART into SDR SDRAM using Altera `altera_sdram_tri_controller` (QMTECH EP4CGX150 at 80 MHz + Trenz CYC5000 at 80 MHz). Single-core and SMP via `JopConfig` presets.
-- **SMP (2-core)**: 2-core SMP with round-robin BMB arbiter, `CmpSync` global lock for `monitorenter`/`monitorexit`, per-core `Sys` with unique CPU ID, boot synchronization via `IO_SIGNAL`, and GC stop-the-world halt via `IO_GC_HALT`. Verified on QMTECH EP4CGX150, CYC5000, and Alchitry Au V2 hardware (both cores running independently with per-core LED watchdog)
+- **SMP (2-core)**: 2-core SMP with round-robin BMB arbiter, hardware locks for `monitorenter`/`monitorexit` (`Ihlu`, one for each object, or `CmpSync`, one for all), per-core `Sys` with unique CPU ID, boot synchronization via `IO_SIGNAL`, and GC stop-the-world halt via `IO_GC_HALT`. Verified on QMTECH EP4CGX150, CYC5000, and Alchitry Au V2 hardware (both cores running independently with per-core LED watchdog)
 - **BRAM system**: Complete system with on-chip memory (QMTECH EP4CGX150, Altera Cyclone IV, 50-60 MHz; Wukong XC7A100T, Xilinx Artix-7, 100 MHz)
 - **DDR3 system**: Serial boot over UART through 32KB 4-way write-back cache into DDR3 at 100 MHz (Alchitry Au V2, Xilinx Artix-7, full 256MB addressed). Single-core and 2-core SMP verified with GC (67K+ rounds single-core at 8MB, 1870+ rounds at 256MB). Standalone `Ddr3ExerciserTop` memory test and `Ddr3TraceReplayerTop` BMB trace verification also available.
 - **Microcode tooling**: Jopa assembler generates VHDL and Scala outputs from `jvm.asm`
@@ -590,11 +517,13 @@ Notes:
 - **Formal verification**: 159 properties verified across 22 test suites using SymbiYosys + Z3 — covers core arithmetic, all pipeline stages, memory subsystem (method cache, object cache, memory controller), DDR3 cache + MIG adapter, I/O (CmpSync, Sys, Uart), and BMB protocol compliance. See [formal verification docs](docs/formal-verification.md).
 - **Debugging**: `jop debug` lets `jdb` or an IDE debug a Java program in the simulator, and on a board over its console's serial line if the design was built with `debug` ([how it works](docs/architecture/serial-remote-debug.md)). One `jdb` session of 112 commands gives the same 450 lines on desktop Java, in JopSim, on the simulated RTL and on three boards, one of them with two cores. `jop eclipse` writes an Eclipse project that builds, runs and debugs a program with nothing installed in Eclipse ([how](docs/getting-started.md#in-eclipse)).
 - **JVM test suite**: 75 tests (`java/apps/JvmTests/`, run by `DoAll`) — all pass in simulation and on hardware (InlineTest and GeneralInlineTest, added 2026-12-24 for item 179, and NullCheckInlineTest, its null check, added 2026-12-25, all on every primary board; ExceptionHierarchyTest and ThrowNullTest, added 2026-12-25 for items 218 and 219; InterfaceMethodTest and StaticSyncTest, added 2026-12-26 for item 224). Covers arrays, branches, type casting, int/long arithmetic, long ops (add/sub/neg/cmp/shift/mul), type conversions (i2x/l2x/f2x/d2x), constant loading, float ops (add/sub/mul/div/neg/cmp/rem/i2f/f2i), double ops (add/sub/mul/div/neg/cmp/rem/conversions), field access for all types, exceptions (throw/catch, finally, nested, athrow, div-by-zero, null pointer with 13 sub-tests), instanceof, super method dispatch, object fields, interfaces, static initializers, stack manipulation, System.arraycopy (including StringBuilder resize), string concatenation with int, cache persistence regression, long static fields, deep recursion (200-level, exercises stack cache bank rotation), JDK collections (ArrayList, HashMap, HashSet, Vector, Stack, LinkedList, Hashtable), wrapper types, Math functions, I/O streams, BigInteger/BigDecimal, and DecimalFormat. Ported from original JOP `jvm/` suite and Wimpassinger `jvmtest/` suite.
-- **SMP test coverage**: JVM test suite on 2-core SMP (DoAll 68/68 in simulation), `SmpGcTest` on hardware (`SMPGC OK` at 4, 8 and 12 cores on the EP4CGX150 and 4, 6 and 8 on the Wukong's DDR3, with the stop-the-world halt acknowledged in hardware — [items 157](docs/current-status.md#item-157) and [158](docs/current-status.md#item-158)), SMP cache coherency stress test (cross-core A$/O$ snoop invalidation with 20 rounds verified), SMP GC stress (2-core BRAM), IHLU per-object locking verified (NCoreHelloWorld + GC with 84 lock/unlock ops balanced, 3 GC cycles)
+- **SMP test coverage**: JVM test suite on 2-core SMP (DoAll in simulation), `SmpGcTest` on hardware (`SMPGC OK` at 4, 8 and 12 cores on the EP4CGX150 and 4, 6 and 8 on the Wukong's DDR3, with the stop-the-world halt acknowledged in hardware — [items 157](docs/current-status.md#item-157) and [158](docs/current-status.md#item-158)), SMP cache coherency stress test (cross-core A$/O$ snoop invalidation with 20 rounds verified), SMP GC stress (2-core BRAM), IHLU per-object locking verified (NCoreHelloWorld + GC with 84 lock/unlock ops balanced, 3 GC cycles)
 - **Simulation**: BRAM sim, SDRAM sim, serial boot sim, latency sweep (0-5 extra cycles), GC stress test, JVM test suite (single-core + SMP), SMP cache coherency test, timer interrupt test, debug protocol test
 ### Known Issues
 
-- **burstLen=0 + SMP incompatibility** — `burstLen=0` (pipelined single-word BC_FILL) interleaves with the BMB arbiter in SMP mode, causing response-source misalignment. SMP requires `burstLen >= 4`. Single-core is unaffected. See [DDR3 notes](docs/gc/ddr3-gc-hang.md).
+- **Flash boot cannot be built** ([item 82](docs/current-status.md#item-82)).
+- **Ethernet at 1 Gb/s loses frames on the EP4CGX150 and the XC7A100T**, so their presets run it at 100 Mb/s ([item 166](docs/current-status.md#item-166), [item 170](docs/current-status.md#item-170)).
+- Everything else that is open is in [the status file](docs/current-status.md).
 
 ### TODO
 
@@ -620,11 +549,11 @@ Lower-priority or longer-term items:
 - **Bus**: SpinalHDL BMB (Bus Master Bridge). BRAM gives single-cycle accept, next-cycle response (matches original SimpCon `rdy_cnt=1`). SDRAM and DDR3 stall automatically via busy signal.
 - **Memory controller**: Layer 1 is combinational (simple rd/wr). Layer 2 is a state machine for multi-cycle operations (bytecode fill, getfield, array access). BC fill is pipelined — issues the next read while writing the previous response to JBC RAM, saving ~1 cycle per word. Configurable burst reads (`burstLen=4` for SDR SDRAM). Hardware `memCopy` state machine for GC object relocation.
 - **DDR3 subsystem** (`jop.ddr3` package): Write-back cache bridge (`BmbCacheBridge`) converts 32-bit BMB transactions to 128-bit cache lines (truncates BMB address to `cacheAddrWidth` bits, stripping type bits). `LruCacheCore` provides a 4-way set-associative 32 KB write-back cache by default (512 sets of 16-byte lines, `l2SetCount`; BRAM-based, PLRU replacement). `CacheToMigAdapter` interfaces with the Xilinx MIG DDR3 controller. Full 256MB DDR3 addressed (`addressWidth=28`, 28-bit word address including 2 type bits → 26-bit physical = 256MB). Clock wizard generates 100 MHz system and 200 MHz reference clocks from the board oscillator.
-- **Object cache**: Fully associative field value cache (16 entries, 8 fields each). Getfield hits return data in 0 busy cycles (combinational tag match, registered data output). Putfield does write-through on tag hit. FIFO replacement, invalidated on array stores and explicit `cinval`.
+- **Object cache**: Fully associative field value cache (16 entries, 16 fields each). Getfield hits return data in 0 busy cycles (combinational tag match, registered data output). Putfield does write-through on tag hit. FIFO replacement, invalidated on array stores and explicit `cinval`.
 - **Array cache**: Fully associative element value cache (16 entries, 4 elements per line). iaload hits return in 0 busy cycles; misses fill the entire 4-element aligned line (burst read on SDRAM to prevent interleaving). iastore does write-through on tag hit. Tags include handle address and upper index bits so different array regions map to different lines. SMP-safe via cross-core snoop invalidation (`CacheSnoopBus` — each core's iastore broadcasts on snoop bus, other cores selectively invalidate matching lines). Note: raw memory writes (`Native.wrMem`) bypass A$ — `System.arraycopy` calls `Native.invalidate()` after copy loops to ensure coherency.
 - **Handle format**: `H[0]` = data pointer, `H[1]` = array length. Array elements start at `data_ptr[0]`.
 - **I/O subsystem**: Reusable `Sys` and `Uart` components in `jop.io` package. System slave provides clock cycle counter, prescaled microsecond counter, timer interrupt, watchdog register, and CPU ID. UART slave provides buffered TX/RX with 16-entry FIFOs and per-source interrupt outputs (RX data available, TX FIFO empty). UART interrupts are wired to Sys interrupt sources (index 0 = timer, 1 = UART RX, 2 = UART TX). Ethernet subsystem (`Eth` = `Mac` + `Mdio`) supports MII (100 Mb/s, 4-bit), GMII (1 Gb/s, 8-bit) and RGMII at 100 Mb/s, chosen per preset by the Ethernet device's `gmii` and `rgmii` parameters, with a 125 MHz clock from the board's PLL for GMII TX and the PHY's source-synchronous clock for RX. SD card controllers: `SdNative` (native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO) and `SdSpi` (SPI mode, byte-at-a-time), mutually exclusive (share card slot pins). Native mode verified on FPGA hardware at 10 MHz ([details](docs/peripherals/db-fpga-sd-card.md)). VGA text controller (`VgaText`) provides 80x30 character display at 640x480@60Hz with CGA palette, cursor-based and direct-write modes, hardware clear/scroll, and RGB565 output via 25 MHz pixel clock from PLL c3.
-- **SMP**: `JopTop(config)` with `cpuCnt >= 2` in the `JopSystem` instantiates N `JopCore`s with a round-robin BMB arbiter for shared memory access. `CmpSync` provides a global lock (round-robin fair arbitration) for `monitorenter`/`monitorexit`, with optional `Ihlu` per-object hardware locking (32-slot CAM, FIFO wait queues, reentrant) selectable via `useIhlu` config flag, plus a GC halt signal (`IO_GC_HALT`) that freezes all other cores during garbage collection. Each core has its own `Sys` (unique CPU ID, independent watchdog). Core 0 initializes the system; other cores wait for a boot signal via `IO_SIGNAL`. DDR3 SMP requires `burstLen >= 4` (pipelined single-word BC_FILL interleaves with arbiter at `burstLen=0`).
+- **SMP**: `JopTop(config)` with `cpuCnt >= 2` in the `JopSystem` instantiates N `JopCore`s with a round-robin BMB arbiter for shared memory access. `Ihlu` gives each object its own lock for `monitorenter`/`monitorexit` (32-slot CAM, FIFO wait queues, reentrant); the switch `cmpsync` puts one lock for all in its place. There is also a GC halt signal (`IO_GC_HALT`) that freezes all other cores during garbage collection. Each core has its own `Sys` (unique CPU ID, independent watchdog). Core 0 initializes the system; other cores wait for a boot signal via `IO_SIGNAL`.
 - **Debugger's hardware** (`jop.debug`, the switch `debug`): it shares the console's UART, stops a core between two bytecodes as the collector does, has up to eight breakpoints a core on addresses in memory, and reads the stack through the stack stage. [How it works](docs/architecture/serial-remote-debug.md)
 - **Serial boot**: Microcode polls UART for incoming bytes, assembles 4 bytes into 32-bit words, writes to external memory. Download script (`download.py`) sends `.jop` files with word-level echo verification.
 

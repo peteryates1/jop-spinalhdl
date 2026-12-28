@@ -502,7 +502,7 @@ and TCP echo, DHCP and DNS
 ([networking](../peripherals/networking.md#qmtech-wukong-v3-gmii-at-1-gbs)).
 The console runs at 1 Mbaud, not 2.
 
-- **Preset**: `JopConfig.wukongFull`
+- **Preset**: `wukongFull`
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongFull"`
 - **Clock**: Board 50 MHz → ClkWiz → 100 MHz (MIG sys) + 200 MHz (MIG ref) + 125 MHz (ETH)
 - **Memory**: 256 MB DDR3 (MT41K128M16JT), 32KB write-back L2 cache
@@ -516,12 +516,12 @@ JOP running on the on-board W9825G6KH-6 at **100 MHz**. Serial-boot "Hello World
 verified working. Uses `BmbSdramCtrl32` with `SdramCtrlNoCke` (pure SpinalHDL,
 no vendor IP besides ClkWiz).
 
-- **Preset**: `JopConfig.wukongSdram`
+- **Preset**: `wukongSdram`
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongSdram"`
 - **Clock**: Board 50 MHz → ClkWiz → 100 MHz system + 100 MHz -108° SDRAM clock
 - **Memory**: 32 MB SDR SDRAM, CAS=3, direct BMB (no cache)
 - **Features**: Hang detector, DiagUart mux, heartbeat LED (board clock domain)
-- **Timing**: WNS = -0.141 ns (6 failing paths) — marginal at 100 MHz
+- **Timing**: met, WNS +0.284 ns (2026-12-27)
 - **Build**: `make jop-sdram-generate && make jop-sdram-build`
 
 ### JopDdr3WukongTop — DDR3 Basic (wukongDdr3)
@@ -530,7 +530,7 @@ JOP on DDR3 without compute units or extra peripherals. Same DDR3 subsystem as
 Alchitry Au V2 (LruCacheCore + CacheToMigAdapter) with `WukongMigBlackBox`
 (no `ddr3_cs_n` pin — Wukong MIG disables CS).
 
-- **Preset**: `JopConfig.wukongDdr3`
+- **Preset**: `wukongDdr3`
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongDdr3"`
 - **Clock**: Board 50 MHz → ClkWiz → 100 MHz (MIG sys) + 200 MHz (MIG ref)
 - **Memory**: 256 MB DDR3 (MT41K128M16JT), 32KB write-back L2 cache
@@ -540,26 +540,26 @@ Alchitry Au V2 (LruCacheCore + CacheToMigAdapter) with `WukongMigBlackBox`
 ### JopDualWukongTop — Dual-Cluster (wukongDualIndependent / wukongDualSmp)
 
 Two independent JOP clusters in a single bitstream, each with its own memory
-controller, clock domain, and UART. Cluster 0 runs on DDR3 with all compute
-units; Cluster 1 runs on SDR SDRAM with integer-only cores.
+controller, clock domain, and UART. Both have the same cores, so that the two
+memories can be compared.
 
-- **Presets**: `JopConfig.wukongDualIndependent` (1+1 cores), `JopConfig.wukongDualSmp(n)` (N+N cores)
+- **Presets**: `wukongDualIndependent` (1+1 cores), `wukongDualSmp cores=N` (N+N cores)
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongDualIndependent"` or `sbt "runMain jop.system.JopTopVerilog wukongDualSmp cores=2"`
 - **Entity name**: `JopDualWukongTop`
 
 **Cluster 0 (DDR3)**:
 - Clock: 100 MHz from MIG `ui_clk`
 - Memory: 256 MB DDR3 (MT41K128M16JT), 32KB write-back L2 cache
-- Compute: ICU + FCU + LCU + DCU + DSP imul
-- UART: CH340N USB bridge (E3/F3)
+- Compute: `idiv` and `irem` in hardware
+- UART: the on-board Pico's UART1 (`PICO_UART1`)
 
 **Cluster 1 (SDR SDRAM)**:
-- Clock: 80 MHz from `clk_wiz_1` (the IP is now `sdr_clk` and runs at 100 MHz — see dual-subsystem-design.md)
+- Clock: 100 MHz from its own PLL; `mhz=` sets another
 - Memory: 32 MB SDR SDRAM (W9825G6KH-6), CAS=3, direct BMB
-- Compute: None (integer-only microcode)
-- UART: J12 header pins (TX=U14, RX=V14)
+- Compute: `idiv` and `irem` in hardware
+- UART: an adapter on J11 (`J11_UART`)
 
-**FPGA utilization**:
+**FPGA utilization**, measured when cluster 0 had every compute unit and cluster 1 none:
 
 | Config | LUTs | % of XC7A100T | WNS |
 |--------|:----:|:-------------:|:---:|
@@ -583,9 +583,9 @@ before bringing up JOP.
 
 JOP with on-chip BRAM (128 KB). Board bring-up and UART verification only.
 
-- **Preset**: `JopConfig.wukongBram`
+- **Preset**: `wukongBram`
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongBram"`
-- **Build**: `make generate && make build`
+- **Build**: `make bram-generate && make build`
 
 ### FPGA Build Flow
 

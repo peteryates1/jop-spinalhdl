@@ -92,16 +92,11 @@ header from an old design previously programmed into the flash.
 ### Build and Run
 
 ```bash
-cd /home/peter/jop-spinalhdl
-make -C fpga/qmtech-ep4cgx150-sdram config-flash-exerciser
-
 cd fpga/qmtech-ep4cgx150-sdram
-make build-config-flash-exerciser
-make program-config-flash-exerciser
-sudo timeout 30 python3 ../scripts/monitor.py /dev/ttyUSB0 1000000
+make config-flash-exerciser              # generate and build
+make program CFG=configFlashExerciser REV=config_flash_exerciser
+timeout 30 python3 ../scripts/monitor.py /dev/ttyUSB0 1000000
 ```
-
-Or in one step: `make full-config-flash-exerciser`
 
 ### Files
 

@@ -71,11 +71,11 @@ each 32-bit word into two 16-bit SDRAM accesses. Burst reads (4-word BC fill,
 
 The SDRAM controller is an Altera-provided tri-state controller BlackBox
 (`altera_sdram_tri_controller`) rather than SpinalHDL's `SdramCtrl`, which
-had CKE gating issues under SMP backpressure (see `docs/sdr-sdram-gc-hang.md`).
+had CKE gating issues under SMP backpressure (see `docs/gc/sdr-sdram-gc-hang.md`).
 
 ### Pin Assignments
 
-From `fpga/qmtech-ep4cgx150-sdram/jop_sdram.qsf`:
+From `boards/qmtech-ep4cgx150.toml`:
 
 **SDRAM clock**: PIN_E22
 
@@ -253,7 +253,7 @@ All build files are in `fpga/qmtech-ep4cgx150-sdram/`.
 |--------|---------|-------------|
 | Single-core | `make all` | microcode + generate + build (`ep4cgx150Serial`) |
 | Single-core, end to end | `make full` | the above + program + download + monitor |
-| SMP | `make smp CORES=N`, `make smp-program`, `make smp-verify` | `ep4cgx150Smp N`; `smp-verify` runs `SmpGcTest` through `hw_verify` |
+| SMP | `make smp CORES=N`, `make smp-program`, `make smp-verify` | `ep4cgx150Smp cores=N`; `smp-verify` runs `SmpGcTest` through `hw_verify` |
 | DB_FPGA | `make dbfpga`, `make dbfpga-program` | `ep4cgx150DbFull`: Ethernet (MII, 100 Mb/s) + VGA text + SD |
 | DB_FPGA, VGA DMA | `make dbfpga-vgadma` | `ep4cgx150DbVgaDma`; misses timing by 1.011 ns (status item 73) |
 | Microcode fallbacks | `make mc-fallback` | `ep4cgx150McFallback`, coverage for the microcode implementations |

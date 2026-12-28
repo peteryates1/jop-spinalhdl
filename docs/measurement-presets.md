@@ -21,15 +21,15 @@ CI job, at any point in the history.
 
 ## The presets
 
-| preset | signature | what it measured |
+| preset | switches | what it measured |
 |---|---|---|
-| `wukongDdr3Smp` | `(n, mig = Ddr3_400)` | DDR3 generational GC at 4 cores — `SMPGC OK`, 5 of 6 runs, post-route WNS +0.081 / WHS +0.065 |
-| `wukongDdr3SmpMshr` | `(n, mshr = 4, mig = Ddr3_400)` | the DDR3 MSHR A/B. Differs from the row above in `l2MshrCount` and nothing else |
-| `ae115fbDdr2SmpMshr` | `(n, mshr = 4)` | the DDR2 MSHR A/B — 682 → 1613 kacc/s at eight cores |
+| `wukongDdr3Smp` | `cores=`, `mig=` | DDR3 generational GC at 4 cores — `SMPGC OK`, 5 of 6 runs, post-route WNS +0.081 / WHS +0.065 |
+| `wukongDdr3SmpMshr` | `cores=`, `mshrs=`, `mig=` | the DDR3 MSHR A/B. Differs from the row above in `l2MshrCount` and nothing else |
+| `ae115fbDdr2SmpMshr` | `cores=`, `mshrs=` | the DDR2 MSHR A/B — 682 → 1613 kacc/s at eight cores |
 | `ep4cgx150NoCache` | — | the cache A/B: whether the caches earn their area. They do |
-| `ep4cgx150BramSmp` | `(n, clkMhz = 50)` | 4-core BRAM build, isolating a stall to the SDRAM path |
+| `ep4cgx150BramSmp` | `cores=`, `mhz=` | 4-core BRAM build, isolating a stall to the SDRAM path |
 | `wukongAuMatch` | — | the `ScaleL2` probe — L2 **size** is worth up to 33 % |
-| `wukongDualSmp` | `(n = 2, mhz = 100)` | dual-cluster SMP. Resolved by an inline `case` arm in `JopTopVerilog`, not a `def` in `JopConfig` |
+| `wukongDualSmp` | `cores=`, `mhz=` | dual-cluster SMP. |
 
 ## Presets driven by hand
 
@@ -47,11 +47,11 @@ flow builds one when `CFG=` names it, or a sim links against it.
 | `xc7a100tDbFull` | variant | XC7A100T + DB_FPGA V5, full I/O; `CFG=` on `fpga/qmtech-xc7a100t-dbfpga-v5` |
 | `xc7a100tDbEth` | variant | `xc7a100tDbSerial` plus GMII, the board-swap half of item 166; `CFG=` as above |
 | `xc7a100tDbMii` | variant | `xc7a100tDbEth` at 100 Mb/s (MII), item 170; `CFG=` as above |
-| `xc7a100tDbSmp` | variant | `xc7a100tDbSerial` with `n` cores; `CFG="xc7a100tDbSmp <n>"` as above |
+| `xc7a100tDbSmp` | variant | `xc7a100tDbSerial` with `n` cores; `CFG="xc7a100tDbSmp cores=<n>"` as above |
 | `wukongSdrFull` | variant | Wukong SDR with every compute unit, Ethernet and SD; `SDRAM_CFG=` on the Wukong flow |
 | `wukongSdrAllCu` | variant | Wukong SDR with every compute unit, UART only; `SDRAM_CFG=` on the Wukong flow |
 | `wukongDdr3AllCu` | variant | Wukong DDR3 with every compute unit, UART only; `DDR3_CFG=` on the Wukong flow |
-| `wukongFullSmp` | variant | `wukongFull` with `n` cores; `CFG="wukongFullSmp <n>"` on the Wukong flow |
+| `wukongFullSmp` | variant | `wukongFull` with `n` cores; `CFG="wukongFullSmp cores=<n>"` on the Wukong flow |
 | `colorlightDbI9PlusEth` | variant | RGMII at 100 Mb/s on the i9+ base board; `CFG=` on `fpga/colorlight-db-i9plus`, as its header says |
 | `colorlightDbI9PlusEth1000` | variant | RGMII at 1000 Mb/s on the i9+; `CFG=` as above. `fpga/scripts/rx_window.tcl` reads its checkpoint |
 | `colorlightDbI5Eth` | variant | RGMII at 100 Mb/s on the i5 base board; `CFG=` on `fpga/colorlight-db-i5`, as its header says |
@@ -85,7 +85,7 @@ make -C fpga/qmtech-xc7a100t-wukong ddr3-smp-bitstream CFG="wukongDdr3SmpMshr co
 ```
 
 Output lands in `build/<config>/`, where `<config>` is the sanitised invocation
-— `build/wukongDdr3SmpMshr-8-4/` for the example above. `make print-cfg-dir
+— `build/wukongDdr3SmpMshr-cores8-mshrs4/` for the example above. `make print-cfg-dir
 CFG="..."` prints it, and is the only thing that should be used to compute it;
 reconstructing the name by hand is how two copies of a naming rule come to
 disagree.

@@ -134,6 +134,7 @@ check-build:
 	@.github/scripts/check-run-bench.sh
 	@.github/scripts/check-generator-fallbacks.sh
 	@.github/scripts/check-docs-structure.sh
+	@.github/scripts/check-docs-facts.py
 	@.github/scripts/check-licence-headers.sh
 	@.github/scripts/check-status-index.sh
 	@.github/scripts/check-workflow-sbt-setup.sh

@@ -79,6 +79,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 23. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 24. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+26. **[#234](#item-234)** — The documents have fallen behind the code: what users follow is corrected and checked; the old plans are still to be marked, and `docs/` has no index
 
 ## 2. All items — summary
 
@@ -143,6 +144,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[228](#item-228)** — The stack cache moves one word at a time; bursts, or several words on their way at once
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
+- **[234](#item-234)** — The documents have fallen behind the code
 
 ### Closed
 
@@ -503,6 +505,29 @@ before it says so, since another core's collector reads them there.
   Eclipse itself.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
+
+<a id="item-234"></a>
+
+### Item 234 — The documents have fallen behind the code
+
+**Opened 2026-12-28** (owner: "I think we need a review"). Pages that a change touches
+were kept up; reference pages that no change named were not, and no check read them.
+- **Step 1, what users follow: done 2026-12-28.** The README's status, sizes and test
+  counts; `system-configuration.md`, written anew from the code (it had wrong defaults, a
+  switch that is gone, and half of the presets missing); commands on the build and board
+  pages. `check-docs-facts.py` in `make check-build` now compares its tables, and the
+  presets, make targets and `DoAll` count that any current page names, with the tree.
+- **Found on the way.** `make jop-sdram-build SDR_JOP_MHZ=80` on the Wukong had been
+  refused since presets took named switches; fixed. **Open:** `l2sets=` does nothing on
+  DDR2, whose L2 keeps 256 sets, and does not say so. It should set them or refuse.
+- **Step 2, the rest:** mark old plans and investigations as history without rewriting
+  them (`configuration-driven-design.md`, 2,900 lines of plan and result mixed, first);
+  bring the gap analysis up to date; write an index page for `docs/`.
+- **What the check cannot see** is prose: a sentence that was true once. Reading is the
+  only way, and step 1 did not read every page: networking, FAT32 and the tuning guide
+  were only searched for known faults.
+- **Done when** every page is either current or marked as history, the index lists each
+  one, and `l2sets=` on DDR2 is settled.
 
 <a id="item-225"></a>
 

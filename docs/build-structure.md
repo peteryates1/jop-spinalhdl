@@ -36,7 +36,7 @@ build/microcode/<serial|flash|simulation>/    shared, keyed by BOOT MODE only
 ```
 
 `<config>` is the preset plus sanitised arguments: `ep4cgx150Serial`,
-`ep4cgx150Smp-12-36-mcache14_5`, `wukongSmp-4`. Ask for it rather than spelling
+`ep4cgx150Smp-cores12-mhz36-mcache14_5`, `wukongSmp-cores4`. Ask for it rather than spelling
 it out — `sbt "runMain jop.generate.BuildLayoutMain <preset> <args>"`. The
 Makefiles do exactly this; a second copy of the naming rule in Make is how you
 get a path silently pointing at a stale directory.
@@ -180,7 +180,7 @@ Verify a board end to end, including timing, in one command:
 fpga/scripts/hw_verify.py ep4cgx150Serial --app JvmTests/DoAll
 ```
 
-DoAll announces its own test count (`DoAll: 68 tests`) and `hw_verify` requires
+DoAll announces its own test count (`DoAll: 75 tests`) and `hw_verify` requires
 that many `ok` lines.
 
 It refuses to call a run a pass if the build missed timing. A bitstream can

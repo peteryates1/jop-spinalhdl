@@ -176,34 +176,8 @@ readout by a Pico debug probe.
 
 **No bitstream can run this today.** It needs a build that gives every core
 its own UART, and the only one, `JopSmp8TestVerilog`, was deleted in `7258661`
-(2026-03-13). No current preset gives cores 1..N a UART (none sets
-`perCoreConfigs`), and the `generate-smp8` / `build-smp8` / `program-smp8`
-targets below were retired with it — see the note at the top of
-`fpga/qmtech-ep4cgx150-sdram/Makefile`. The steps are kept as the record of how
-it ran. To exercise every core today, use `SmpGcTest`:
-`make smp smp-verify CORES=8` in `fpga/qmtech-ep4cgx150-sdram`.
-
-```bash
-# Build FPGA (generate + compile)
-cd fpga/qmtech-ep4cgx150-sdram
-make generate-smp8 && make build-smp8
-
-# Build Java app (only SmpUartTest, not all test/*.java)
-cd java/apps/Small
-make clean && make all APP_NAME=SmpUartTest
-
-# Program + download
-cd fpga/qmtech-ep4cgx150-sdram
-make program-smp8
-sleep 3 && make download SERIAL_PORT=/dev/ttyUSB0 JOP_FILE=../../java/apps/Small/SmpUartTest.jop
-
-# Verify all 8 cores via Pico debug probe
-python3 fpga/scripts/test_smp8_uart.py --port /dev/ttyACM1
-```
-
-The Pico test reads cores in two rounds (0-3 then 4-7) using 4 PIO UARTs
-per round at 1 Mbaud. It also monitors per-core watchdog signals on the
-adjacent odd JP1 pins (GP1,3,5,...,15) to verify each core is alive.
+(2026-03-13). No preset gives cores 1 and up a UART. To exercise every core, use
+`SmpGcTest`: `make smp smp-verify CORES=8` in `fpga/qmtech-ep4cgx150-sdram`.
 
 ## Detailed Documentation
 

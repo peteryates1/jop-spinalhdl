@@ -101,13 +101,13 @@ Optional per-core IEEE 754 single-precision FPU via **FloatComputeUnit** (pipeli
 
 ## Object Cache
 
-- **ObjectCache** (`jop.memory`): Fully associative FIFO, 16 entries x 8 fields = 128 values, matching VHDL `ocache.vhd`
+- **ObjectCache** (`jop.memory`): Fully associative FIFO, 16 entries x 16 fields = 256 values (VHDL's `ocache.vhd` has 8 fields)
 - **Getfield hit**: 0 busy cycles (stays in IDLE, `readObjectCache` selects cached data)
 - **Getfield miss**: Normal HANDLE_READ path + cache fill via `wrGf`
 - **Putfield**: Always through state machine, write-through on hit via `wrPf`. `chkPf` in PF_WAIT (putfield waste cycle).
 - **Invalidation**: `stidx`/`cinval` clears all valid bits (per-core only). `wasHwo` suppresses I/O caching.
 - **SMP**: Safe via cross-core snoop invalidation (CacheSnoopBus). Each core's putfield broadcasts on snoop bus; other cores selectively invalidate matching field bits.
-- **Cacheable**: Only fields 0-7 (upper fieldIdx bits must be 0)
+- **Cacheable**: Only fields 0-15 (upper fieldIdx bits must be 0)
 
 ## Array Cache
 
@@ -138,7 +138,7 @@ Optional per-core IEEE 754 single-precision FPU via **FloatComputeUnit** (pipeli
 
 ## SMP Architecture
 
-- **Unified via `cpuCnt`**: a preset's `JopSystem(cpuCnt = N)` (e.g. `ep4cgx150Smp N`, `cyc5000Smp N`), elaborated by `JopTop` and `JopCluster` — N `JopCore`s + round-robin BMB arbiter + shared SDRAM + per-core I/O. cpuCnt=1 uses direct BMB (no arbiter, no CmpSync).
+- **Unified via `cpuCnt`**: a preset's `JopSystem(cpuCnt = N)` (e.g. `ep4cgx150Smp cores=N`, `cyc5000Smp cores=N`), elaborated by `JopTop` and `JopCluster` — N `JopCore`s + round-robin BMB arbiter + shared SDRAM + per-core I/O. cpuCnt=1 uses direct BMB (no arbiter, no CmpSync).
 - **BMB Arbiter**: `BmbArbiter` with `lowerFirstPriority=false` (round-robin), source width expanded by `log2Up(cpuCnt)` bits for response routing
 - **CmpSync** (`jop.io`): Global lock for `monitorenter`/`monitorexit` + GC halt
   - States: IDLE / LOCKED. Round-robin fair arbiter (two-pass scan)
@@ -147,7 +147,7 @@ Optional per-core IEEE 754 single-precision FPU via **FloatComputeUnit** (pipeli
   - Core writes IO_GC_HALT (addr 13) -> `gcHaltReg`, CmpSync halts all OTHER cores
   - **Lock owner exempt from gcHalt**: When LOCKED, the owner is NEVER halted (even if another core has gcHalt set). This prevents deadlock: if the GC core sets gcHalt while another core holds the lock, the lock owner must complete its critical section and release before being halted. Non-owners are always halted when a lock is held. After the owner releases, it will be caught by gcHalt on the next cycle (IDLE state: `halted := gcHaltFromOthers`). Previous code OR'd gcHaltFromOthers into the owner's halted signal, causing a deadlock when GC and lock overlapped. Found by code review, confirmed by formal verification.
   - Boot signal: core 0's `IO_SIGNAL` broadcast to all cores via `s_in`/`s_out`
-- **IHLU** (optional, replaces CmpSync): 32-slot fully-associative CAM lock table for per-object hardware locking. Reentrant, FIFO wait queues, GC halt drain mechanism. Enabled via `useIhlu` flag in `JopCoreConfig`. See `jop.io.Ihlu`.
+- **IHLU** (the default; `cmpsync` asks for CmpSync instead): 32-slot fully-associative CAM lock table for per-object hardware locking. Reentrant, FIFO wait queues, GC halt drain mechanism. `useCmpSync` in `JopCoreConfig` turns it off. See `jop.io.Ihlu`.
 - **Per-core I/O**: Each core has `Sys(cpuId=i, cpuCnt=N)` with independent watchdog, unique CPU ID, CmpSync interface. Only core 0 has `Uart`.
 - **Pipeline halt**: `io.halted` from CmpSync through Sys directly stalls pipeline
 - **Boot sequence**: Core 0 runs full init (GC, class init). Other cores wait for `started` flag, then enter main loop.
@@ -179,7 +179,7 @@ QMTECH XC7A100T Wukong V3 board, exploiting both on-board DDR3 and SDR SDRAM.
   (MIG `ui_clk`), 256 MB DDR3 with 32KB L2 cache, CH340N UART (E3/F3)
 - **Cluster 1 (SDR SDRAM)**: Integer-only (no compute units), 80 MHz
   (`sdr_clk`, was `clk_wiz_1`), 32 MB SDR SDRAM, J12 header UART (TX=U14, RX=V14)
-- **Presets**: `wukongDualIndependent` (1+1 cores), `wukongDualSmp N` (N+N cores)
+- **Presets**: `wukongDualIndependent` (1+1 cores), `wukongDualSmp cores=N` (N+N cores)
 - **Entity name**: `JopDualWukongTop`
 - **Implementation**: `JopTop` iterates `config.systems`, instantiating one
   `JopCluster` + memory controller per system. Each cluster has its own clock
@@ -462,4 +462,4 @@ This adds latency to GC start (bounded by max critical section length) and requi
 
 ### Implementation Status
 
-IHLU is NOT implemented in the SpinalHDL port. The current CmpSync global lock is sufficient for the current SMP use case. IHLU is a future enhancement for higher SMP throughput, but the GC interaction must be designed carefully before implementation.
+Done: `jop.io.Ihlu` is the default, and lets a lock's owner run on until it gives the lock back before the collector starts.

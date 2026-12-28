@@ -21,7 +21,7 @@ steps** — BRAM first, then SDRAM. They have nothing to do with the GC stages
 | Flash | GD25Q16, 2 MB — ships **write-locked** |
 | Debug | ARM mbed DAPLink (`0d28:0204`), JTAG + CDC serial on one USB cable |
 | Baud | 1 Mbaud (verified) — 46 KB download in 0.7 s at 63 KB/s |
-| JVM suite | DoAll 66/66 on hardware |
+| JVM suite | DoAll passes on hardware |
 
 Only the USB cable is connected. JTAG programming and the JOP serial download
 both go through the DAPLink, so no second cable or external adapter is needed.

@@ -1,92 +1,213 @@
 # JOP System Configuration Reference
 
-This document describes the configuration parameters for JOP system generation.
-All configuration is via Scala case classes — no external config files are needed.
+What a JOP design is made of, and every parameter it has. How to build one is in
+[Building JOP](../build-structure.md); what a parameter costs and buys is in the
+[tuning guide](tuning-guide.md).
 
-## Configuration Hierarchy
+`make check-build` compares the tables on this page with the code and with `presets/`
+([item 234](../current-status.md#item-234)), so a default given here is the default.
 
-```
-JopConfig                               # Top-level: assembly + systems
-├── assembly: SystemAssembly            # Physical hardware (board, FPGA, devices)
-│   ├── fpgaBoard: Board                # Board with devices, pin mappings, LEDs
-│   └── fpga: FpgaDevice                # FPGA chip (family, package, speed grade)
-├── systems: Seq[JopSystem]             # Processor cluster(s)
-│   └── JopSystem                       # A single processor system
-│       ├── memory: String              # Memory device name or role ("bram" for on-chip)
-│       ├── bootMode: BootMode          # Serial, Flash, or Simulation
-│       ├── clkFreq: HertzNumber        # System clock frequency (after PLL)
-│       ├── cpuCnt: Int                 # Number of CPU cores
-│       ├── coreConfig: JopCoreConfig   # Default core configuration
-│       ├── perCoreConfigs: Option[Seq[JopCoreConfig]]  # Per-core overrides
-│       └── devices: Map[String, DeviceInstance]  # I/O devices (DeviceType + params + board part); core 0 gets them
-├── interconnect: Option[InterconnectConfig]  # Cross-system (multi-system only)
-└── monitors: Seq[MonitorConfig]        # Hardware monitors (watchdog, etc.)
+## Where a configuration comes from
 
-JopTop(config: JopConfig)              # Unified FPGA top-level Component
-├── PLL factory                        # Board-specific PLL BlackBox
-├── ResetGenerator                     # 3-bit counter gated by PLL locked
-├── JopCluster                         # N cores + arbiter + CmpSync
-├── MemoryControllerFactory            # BRAM / SDR / DDR3 dispatch
-└── HangDetector                       # Optional diagnostic UART mux
-
-JopCluster                             # Instantiated by JopTop
-├── cpuCnt: Int                        # Number of CPU cores
-├── baseConfig: JopCoreConfig          # Shared core configuration
-│   ├── memConfig: JopMemoryConfig     # Memory layout and bus parameters
-│   ├── devices: Map[String, DeviceInstance]  # This core's I/O devices (empty: core 0 takes the system's)
-│   ├── useStackCache: Boolean         # 3-bank rotating stack cache with DMA spill/fill
-│   ├── debug: Option[DebugConfig]     # What `jop debug` on a board needs (the `debug` switch)
-│   └── useIhlu: Boolean               # Per-object hardware locking (vs global lock)
-└── separateStackDmaBus: Boolean       # Separate BMB bus for stack DMA (test harness only)
-```
-
-### Verilog Generation
-
-All Verilog is generated through `JopTopVerilog` with named presets:
+A design is a **preset**, a data file `presets/<assembly>/<name>.toml`, with **switches**
+that vary it:
 
 ```bash
-sbt "runMain jop.system.JopTopVerilog <preset> [args]"
+sbt "runMain jop.system.JopTopVerilog ep4cgx150Smp cores=4 mhz=60"
 ```
 
-| Preset | Board | Memory | Entity Name |
-|--------|-------|--------|-------------|
-| `ep4cgx150Serial` | QMTECH EP4CGX150 | SDR SDRAM | `JopSdramTop` |
-| `ep4cgx150Smp N` | QMTECH EP4CGX150 | SDR SDRAM | `JopSmpSdramTop` |
-| `ep4cgx150HwMath` | QMTECH EP4CGX150 | SDR SDRAM | `JopSdramTop` |
-| `ep4cgx150HwFloat` | QMTECH EP4CGX150 | SDR SDRAM | `JopSdramTop` |
-| `cyc5000Serial` | Trenz CYC5000 | SDR SDRAM | `JopCyc5000Top` |
-| `auSerial` | Alchitry Au V2 | DDR3 | `JopDdr3Top` |
-| `wukongSdram` | Wukong XC7A100T | SDR SDRAM | `JopSdramWukongTop` |
-| `wukongDdr3` | Wukong XC7A100T | DDR3 | `JopDdr3WukongTop` |
-| `wukongBram` | Wukong XC7A100T | BRAM | `JopBramWukongTop` |
-| `wukongDdr3AllCu` | Wukong XC7A100T | DDR3 | `JopDdr3WukongTop` |
-| `wukongSdrAllCu` | Wukong XC7A100T | SDR SDRAM | `JopSdramWukongTop` |
-| `wukongFull` | Wukong XC7A100T | DDR3 | `JopDdr3WukongTop` |
-| `wukongSdrFull` | Wukong XC7A100T | SDR SDRAM | `JopSdramWukongTop` |
-| `wukongSmp N` | Wukong XC7A100T | DDR3 | `JopSmpDdr3WukongTop` |
-| `wukongDualIndependent` | Wukong XC7A100T | DDR3 + SDR | `JopDualWukongTop` |
-| `wukongDualSmp N` | Wukong XC7A100T | DDR3 + SDR | `JopDualWukongTop` |
-| `ep4cgx150DbFull` | QMTECH EP4CGX150 + DB_FPGA V4 | SDR SDRAM | `JopSdramTop` |
-| `ep4cgx150DbV5Mii`, `ep4cgx150DbV5Eth` | QMTECH EP4CGX150 + DB_FPGA V5 | SDR SDRAM | `JopSdramTop` |
-| `ae115fbDdr2`, `ae115fbDdr2Eth` | A-E115FB EP4CE115 | DDR2 | `JopDdr2Ae115fbTop` |
-| `xc7a100tDbSerial`, `xc7a100tDbEth` | QMTECH XC7A100T + DB_FPGA V5 | DDR3 | `JopDdr3Top` |
-| `colorlightI5Sdram` | Colorlight i5 (ECP5) | SDR SDRAM | `JopSdramI5Top` |
-| `colorlightDbI9PlusSdram`, `colorlightDbI9PlusEth` | Colorlight i9+ (XC7A50T) on its base board | SDR SDRAM | `JopSdramI9PlusTop` |
-| `minimum` | QMTECH EP4CGX150 | SDR SDRAM | `JopSdramTop` |
-| `max1000Sdram` | Arrow MAX1000 | SDR SDRAM | `JopMax1000SdramTop` |
+- `presets/<assembly>/<name>.toml` says what is built: cores, memory, clock, devices. Each
+  field has the name of a parameter below, and one left out has its default.
+- `boards/assemblies/<assembly>.toml` says which boards are plugged together, and
+  `boards/<board>.toml` a board's parts, pins and clocks
+  ([format](../../boards/README.md)).
+- `ConfigToml` reads the files into the Scala classes below. `JopTop`, the one top level
+  for every board, is built from them.
 
-This is a selection: the `match` in `JopTopVerilog.scala` is the complete list
-(about fifty presets). The entity name is derived, not chosen —
-`JopConfig.entityName` builds `Jop[Smp]<memory><board>Top` — so presets for one
-board share it.
+```
+JopConfig                    # a whole design
+├── assembly                 # the boards plugged together, and through them the FPGA
+├── systems                  # usually one; two in the Wukong's dual designs
+│   └── JopSystem
+│       ├── memory           # a memory's role ("sdr", "ddr2", "ddr3") or part, or "bram"
+│       ├── bootMode         # Serial, Flash or Simulation
+│       ├── clkFreq, plls    # the clock, and the PLL that makes it
+│       ├── cpuCnt           # cores
+│       ├── coreConfig       # a JopCoreConfig, for every core
+│       ├── perCoreConfigs   # or one for each core
+│       └── devices          # core 0 gets them
+├── interconnect, monitors   # described, and built by nothing yet
+└── migProfile               # DDR3's clock on Xilinx
+```
 
-The `max1000Sdram` preset uses `smallFpgaMemConfig`, which disables
-object and array caches (`useOcache = false`, `useAcache = false`) to save ~1,900 LEs.
-It also auto-selects `MemoryStyle.AlteraLpm` for BRAM inference via LPM megafunctions.
-(`ep4ce6Sdram`, a generic EP4CE6 fit study, used it too until 2026-12-24, when it was
-removed with its placeholder board: status item 216.)
+**The build has the last word on some memory fields** (`JopConfig.builtCoreConfig`). For
+DDR2 and DDR3 it takes `mainMemSize` and `addressWidth` from the memory on the board. For
+every memory it sets `burstLen`, `registerCmdReady` and whether there is a stack cache.
 
-Entity names are backward-compatible with existing Quartus/Vivado projects.
+The top level's name comes from the board, the memory and whether there are several cores
+(`JopConfig.entityName`), so several presets share one. Their files do not collide: each
+configuration has its own folder in `build/`.
+
+## The presets
+
+Every one there is. The clock and the cores are the file's own; `mhz=` and `cores=` change
+them.
+
+#### A-E115FB
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `ae115fbDdr2` | ddr2 | 75 | 1 | The A-E115FB with 1 GB of DDR2; the PHY makes the 75 MHz |
+| `ae115fbDdr2Eth` | ddr2 | 75 | 1 | The same with Ethernet at 1 Gb/s (GMII) |
+| `ae115fbDdr2Smp` | ddr2 | 75 | 2 | Several cores |
+| `ae115fbDdr2SmpMshr` | ddr2 | 75 | 2 | Several cores, and several L2 misses in flight |
+
+#### Alchitry Au V2
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `auSerial` | ddr3 | 100 | 1 | The Alchitry Au V2, with a 4 KB L2 (64 sets) to fit its XC7A35T |
+
+#### Colorlight i5 on its ext board
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `colorlightI5Sdram` | sdr | 40 | 1 | The Colorlight i5 on its ext board: **the board to start with** |
+| `colorlightI5Bram` | bram | 40 | 1 | The same with its program in 64 KB of block RAM |
+
+#### Colorlight i5 on the fpga-db-colorlight-i5
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `colorlightDbI5Sdram` | sdr | 40 | 1 | The i5 on the fpga-db-colorlight-i5 base board |
+| `colorlightDbI5Eth` | sdr | 40 | 1 | The same with Ethernet at 100 Mb/s (RGMII) |
+
+#### Colorlight i9+ on the fpga-db-colorlight-i5
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `colorlightDbI9PlusSdram` | sdr | 50 | 1 | The Colorlight i9+ on that base board |
+| `colorlightDbI9PlusEth` | sdr | 50 | 1 | The same with Ethernet at 100 Mb/s (RGMII) |
+| `colorlightDbI9PlusEth1000` | sdr | 50 | 1 | The same with Ethernet at 1 Gb/s (RGMII) |
+
+#### Trenz CYC5000
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `cyc5000Serial` | sdr | 80 | 1 | The Trenz CYC5000 |
+| `cyc5000Smp` | sdr | 80 | 2 | Two cores: the first with every cache, the others without the object and array caches, to fit |
+
+#### Arrow MAX1000
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `max1000Sdram` | sdr | 80 | 1 | The Arrow MAX1000. **It does not fit its part** ([item 84](../current-status.md#item-84)) |
+
+#### QMTECH EP4CGX150 with the DB_FPGA V4 (the primary board)
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `ep4cgx150Serial` | sdr | 80 | 1 | The primary board, one core |
+| `ep4cgx150Smp` | sdr | 80 | 2 | Several cores: 4 at `mhz=60`, 8 at `mhz=50`, 12 at `mhz=36 mcache=14/5` |
+| `ep4cgx150DbFull` | sdr | 80 | 1 | With the DB_FPGA V4: Ethernet at 100 Mb/s (MII), VGA text, SD card |
+| `ep4cgx150DbVgaDma` | sdr | 80 | 1 | With VGA from a frame buffer; misses timing by 1.011 ns ([item 73](../current-status.md#item-73)) |
+| `ep4cgx150Gpio` | sdr | 80 | 1 | With a GPIO on the DB_FPGA V4's seven-segment display |
+| `ep4cgx150TwoGpio` | sdr | 80 | 1 | With a second GPIO on its LEDs |
+| `ep4cgx150HwMath` | sdr | 80 | 1 | `imul` in hardware as well as `idiv` and `irem` |
+| `ep4cgx150HwFloat` | sdr | 80 | 1 | Float in hardware |
+| `ep4cgx150McFallback` | sdr | 80 | 1 | Every bytecode that has a microcode handler uses it: coverage |
+| `ep4cgx150NoCache` | sdr | 80 | 1 | Without the object and array caches: a measurement |
+| `minimum` | sdr | 80 | 1 | No compute units: the smallest |
+| `ep4cgx150Bram` | bram | 50 | 1 | 512 KB of block RAM with the program in the bitstream |
+| `ep4cgx150BramGc` | bram | 60 | 1 | The same with 128 KB, for the collector |
+| `ep4cgx150BramSerial` | bram | 60 | 1 | 128 KB of block RAM, the program over the serial port |
+| `ep4cgx150BramSmp` | bram | 60 | 4 | The same with several cores |
+
+#### QMTECH EP4CGX150 with the DB_FPGA V5
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `ep4cgx150DbV5Mii` | sdr | 80 | 1 | On the DB_FPGA V5: Ethernet at 100 Mb/s (MII), VGA text, SD card |
+| `ep4cgx150DbV5Eth` | sdr | 80 | 1 | The same at 1 Gb/s (GMII), which loses frames ([item 166](../current-status.md#item-166)) |
+
+#### QMTECH XC7A100T with the DB_FPGA V5
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `xc7a100tDbSerial` | ddr3 | 100 | 1 | The XC7A100T with the DB_FPGA V5 |
+| `xc7a100tDbMii` | ddr3 | 100 | 1 | The same with Ethernet at 100 Mb/s (MII) |
+| `xc7a100tDbEth` | ddr3 | 100 | 1 | The same at 1 Gb/s (GMII), which loses frames ([item 170](../current-status.md#item-170)) |
+| `xc7a100tDbFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 100 Mb/s, VGA text, SD card |
+| `xc7a100tDbSmp` | ddr3 | 100 | 2 | Several cores |
+
+#### QMTECH Wukong V3
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `wukongDdr3` | ddr3 | 100 | 1 | The Wukong on its DDR3 |
+| `wukongFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 1 Gb/s, SD card; the console at 1 Mbaud |
+| `wukongDdr3AllCu` | ddr3 | 100 | 1 | Every compute unit, no Ethernet or SD card |
+| `wukongDdr3DspMul` | ddr3 | 100 | 1 | `imul` in DSP blocks, alone |
+| `wukongDdr3Fcu` | ddr3 | 100 | 1 | Float in hardware, alone |
+| `wukongDdr3Lcu` | ddr3 | 100 | 1 | Long in hardware, alone |
+| `wukongNoDcu` | ddr3 | 100 | 1 | Every compute unit but the one for double |
+| `wukongSmp` | ddr3 | 100 | 2 | Several cores, every compute unit but the one for double, a 32 KB method cache |
+| `wukongDdr3Smp` | ddr3 | 100 | 4 | Several cores as in `wukongDdr3` |
+| `wukongDdr3SmpMshr` | ddr3 | 100 | 4 | The same with several L2 misses in flight |
+| `wukongFullSmp` | ddr3 | 100 | 2 | `wukongFull` with several cores |
+| `wukongSmpMinimal` | ddr3 | 100 | 2 | Several cores without compute units |
+| `wukongAuMatch` | ddr3 | 100 | 1 | `auSerial`'s design on the larger part: a measurement |
+| `wukongSdram` | sdr | 100 | 1 | The Wukong on its SDR SDRAM |
+| `wukongSdrAllCu` | sdr | 100 | 1 | Every compute unit, no Ethernet or SD card |
+| `wukongSdrFull` | sdr | 100 | 1 | Every compute unit, Ethernet, SD card |
+| `wukongSdrSmp` | sdr | 100 | 4 | Several cores |
+| `wukongSdrSmpSim` | sdr | 100 | 2 | The same with a small heap, for simulation |
+| `wukongBram` | bram | 100 | 1 | Block RAM, the program in the bitstream; `JopTopBramSim` builds it |
+
+#### QMTECH Wukong V3, two systems in one design
+
+| Preset | Memory | MHz | Cores | What it is |
+|---|---|---|---|---|
+| `wukongDualIndependent` | ddr3 + sdr | 100 + 100 | 1 + 1 | Two systems of one core, alike but for their memory: a measurement |
+| `wukongDualSmp` | ddr3 + sdr | 100 + 100 | 2 + 2 | Two systems of several cores |
+
+
+**Which cores are tested.** `tested.toml` names 18 cores, each by a preset that has it,
+and CI runs DoAll on every one, every night. A build's summary has a line for it:
+
+```
+  Core:        tested, "div": idiv and irem in hardware: what most presets use
+  Core:        NOT among the tested ones (tested.toml). Closest is "div"; here fmul is hardware, not java
+```
+
+A core that is not there still builds. To test one, add it to the file and run
+`.github/scripts/run-tested-core.sh <name>` (about three minutes). A new preset whose
+core is not there fails `TestedCoresTest`.
+
+
+## Switches
+
+They go after the preset's name, in any order. A bare number is refused: `ep4cgx150Smp 8 50`
+was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
+
+| Switch | What it does |
+|---|---|
+| `cores=<n>` | The number of cores, 1 to 16 |
+| `mhz=<n>` | The clock, with its PLL. Not for a DDR2 or DDR3 system, whose memory sets the clock |
+| `mig=<profile>` | DDR3 on Xilinx: the memory's clock, and the system's from it |
+| `mshrs=<n>` | L2 misses in flight, a power of two (`l2MshrCount`) |
+| `mem=<bytes>` | The size of main memory (`mainMemSize`) |
+| `cmpsync` | One lock for all objects in place of one for each (`useCmpSync`) |
+| `perf` | The counters of memory stalls (`hasPerfCounters`) |
+| `uart=<part>` | The console on another connector; `uart=<system>:<part>` in a dual design |
+| `mcache=<jpcWidth>/<blockBits>` | The method cache's shape, for instance `mcache=14/5` |
+| `l2sets=<n>` | The L2's sets, a power of two (`l2SetCount`). DDR3 only: DDR2 has 256 whatever this says |
+| `bc=<name>:<how>,…` | How a bytecode or a group is done, for instance `bc=float:hw`; see [Bytecodes](#bytecodes) |
+| `methodmax=<bytes>` | The largest method the linker accepts, for an image that also runs on a smaller method cache |
+| `baud=<n>` | The console's rate, 2,000,000 if the preset does not say |
+| `stack=<words>` | The on-chip stack, a power of two from 256 (`ramWidth`) |
+| `stackcache=<words>` | A stack cache, and the size of the stack behind it, a power of two from 1,024 |
+| `debug` | What `jop debug` needs on a board; `debug=<n>` for `n` breakpoints instead of 8 |
 
 ## Memory Layout
 
@@ -160,223 +281,178 @@ banks via DMA as the virtual stack pointer crosses bank boundaries.
 
 ## JopCoreConfig
 
-Unified configuration for a single JOP core. Defined in `jop/config/JopCoreConfig.scala`.
-
-### Core Parameters
+One core. Defined in `jop/config/JopCoreConfig.scala`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `dataWidth` | Int | 32 | Data path width (fixed) |
-| `pcWidth` | Int | 11 | Microcode PC width (2K ROM) |
-| `instrWidth` | Int | 10 | Microcode instruction width |
-| `jpcWidth` | Int | **13** | Java PC width (**8KB** method cache). Was 11 (2KB) until 2026-08-20; raising it is worth **+35 % Kfl** — see current-status item 51 |
-| `ramWidth` | Int | 8 | Stack RAM address width (256 entries) |
-| `blockBits` | Int | **6** | Method cache block bits (**64 blocks** x 32 words). Block COUNT caps how many methods are resident, and is the parameter that mattered. Costs LUTs (a comparator per block); `jpcWidth` costs only BRAM — see [tuning-guide.md](tuning-guide.md) |
+| `pcWidth` | Int | 12 | Microcode address width: 4,096 instructions (fixed) |
+| `instrWidth` | Int | 10 | Microcode instruction width (fixed) |
+| `jpcWidth` | Int | 13 | log2 of the method cache's bytes: 8 KB. Costs block RAM |
+| `ramWidth` | Int | 9 | log2 of the on-chip stack's words: 512, of which 64 are the core's own. 8 until 2026-12-06 ([item 197](../current-status.md#item-197)) |
+| `stackOverflowMarginOverride` | Option[Int] | None | Words kept free above the stack for the overflow handler: 96, or 16 with a 256-word stack |
+| `blockBits` | Int | 6 | log2 of the method cache's blocks: 64, of 32 words. How many methods fit; costs LUTs |
+| `fixedMethodCache` | Boolean | false | The shape was chosen (`mcache=`), so a board's rule for many cores leaves it alone |
+| `methodMaxSizeOverride` | Option[Int] | None | A lower limit for a method's size than the cache's |
+| `memConfig` | JopMemoryConfig | its defaults | Memory: [below](#jopmemoryconfig) |
+| `supersetJumpTable` | JumpTableInitData | simulation | The jump table before `bytecodes` is applied to it; the boot mode's in a build |
+| `cpuId` | Int | 0 | This core's number; `JopCluster` sets it |
+| `cpuCnt` | Int | 1 | How many cores there are; `JopCluster` sets it |
+| `clkFreq` | HertzNumber | 100 MHz | The clock, which the microsecond counter divides; `JopTop` sets it |
+| `useCmpSync` | Boolean | false | One lock for all objects (`CmpSync`). If not, each object has its own (`Ihlu`) |
+| `useStackCache` | Boolean | false | Ask for a stack cache; [below](#stackcacheconfig) says who gets one |
+| `spillBaseAddrOverride` | Option[Int] | None | Where the stack cache's memory is, for a test bench |
+| `spillWordsOverride` | Option[Int] | None | How much of it there is |
+| `useDspMul` | Boolean | false | `imul` in DSP blocks, if it is in hardware |
+| `useSyncRam` | Option[Boolean] | None | How the stack RAM is read; the build takes synchronous |
+| `memoryStyle` | Option[MemoryStyle] | None | How memories are described; the build takes Altera's LPM blocks on Altera, plain ones elsewhere |
+| `devices` | Map[String, DeviceInstance] | empty | This core's own [devices](#device-configuration). Core 0 without any gets the system's |
+| `ioBases` | Map[String, Int] | empty | Where the devices' registers are; the build sets it |
+| `bytecodes` | Map[String, String] | empty | How bytecodes are done: [next](#bytecodes) |
+| `debug` | Option[DebugConfig] | None | What a Java debugger needs: [below](#debugconfig) |
 
-### Memory and I/O
+## Bytecodes
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `memConfig` | JopMemoryConfig | default | Memory system configuration |
-| `devices` | Map[String, DeviceInstance] | empty | This core's I/O devices, e.g. `"eth" -> DeviceInstance(DeviceType.Ethernet, params = Map("gmii" -> true))`. Empty on core 0 means the system's `devices` |
-| `clkFreq` | HertzNumber | 100 MHz | System clock frequency (for Sys microsecond prescaler) |
-| `supersetJumpTable` | JumpTableInitData | simulation | Superset jump table (all HW handlers present). Patched by `resolveJumpTable()`. |
+Each of these can be done in more than one way: `java`, a method of the runtime;
+`microcode` (`mc`); or `hardware` (`hw`), a compute unit. `bytecodes` maps a name, a group
+or `"*"` to one of them; a name counts before its group, and a group before `"*"`:
 
-### CPU
+```toml
+bytecodes = { idiv = "hw", irem = "hw", float = "hw" }
+```
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `cpuId` | Int | 0 | CPU identifier (set per-core by JopCluster) |
-| `cpuCnt` | Int | 1 | Total CPU count (set by JopCluster) |
+A way the table does not give is refused, because nothing does it. The compute units a
+core has follow from this map: one for each group with something in hardware.
 
-### Feature Flags
+| Bytecode | Group | Default | It can be | |
+|---|---|---|---|---|
+| `imul` | int | microcode | microcode, hardware | Multiply. Microcode takes about 35 cycles, hardware about 22, or 2 in DSP blocks (`useDspMul`) |
+| `idiv` | int | java | java, hardware | Divide. Java takes about 1,300 cycles, hardware about 36 |
+| `irem` | int | java | java, hardware | Remainder. As `idiv` |
+| `fadd` | float | java | java, hardware | Add |
+| `fsub` | float | java | java, hardware | Subtract |
+| `fmul` | float | java | java, hardware | Multiply |
+| `fdiv` | float | java | java, hardware | Divide |
+| `fneg` | float | java | java, microcode, hardware | Microcode turns the sign bit round and needs no unit |
+| `i2f` | float | java | java, hardware | int to float |
+| `f2i` | float | java | java, hardware | float to int |
+| `fcmpl` | float | java | java, microcode, hardware | Compare, NaN gives -1 |
+| `fcmpg` | float | java | java, microcode, hardware | Compare, NaN gives 1 |
+| `frem` | float | java | java | Remainder |
+| `l2f` | float | java | java | long to float |
+| `f2l` | float | java | java | float to long |
+| `ladd` | long | microcode | microcode, hardware | Add |
+| `lsub` | long | microcode | microcode, hardware | Subtract |
+| `lmul` | long | java | java, microcode, hardware | Multiply. Microcode needs `imul` in hardware |
+| `lneg` | long | microcode | microcode, hardware | Negate |
+| `lshl` | long | microcode | microcode, hardware | Shift left |
+| `lshr` | long | microcode | microcode, hardware | Shift right, signed |
+| `lushr` | long | microcode | microcode, hardware | Shift right, unsigned |
+| `lcmp` | long | microcode | microcode, hardware | Compare |
+| `dadd` | double | java | java, hardware | Add |
+| `dsub` | double | java | java, hardware | Subtract |
+| `dmul` | double | java | java, hardware | Multiply |
+| `ddiv` | double | java | java, hardware | Divide |
+| `i2d` | double | java | java, hardware | int to double |
+| `d2i` | double | java | java, hardware | double to int |
+| `l2d` | double | java | java, hardware | long to double |
+| `d2l` | double | java | java, hardware | double to long |
+| `f2d` | double | java | java, hardware | float to double |
+| `d2f` | double | java | java, hardware | double to float |
+| `dcmpl` | double | java | java, hardware | Compare, NaN gives -1 |
+| `dcmpg` | double | java | java, hardware | Compare, NaN gives 1 |
+| `drem` | double | java | java | Remainder |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `useIhlu` | Boolean | false | Use IHLU per-object lock (vs CmpSync global lock) |
-| `useStackCache` | Boolean | false | Enable 3-bank rotating stack cache with DMA |
-| `spillBaseAddrOverride` | Option[Int] | None | Override spill address (e.g., `Some(0)` for dedicated spill BRAM) |
-| `useDspMul` | Boolean | false | Use 1-cycle DSP multiplier in ALU (bypasses CU for imul) |
-| `useSyncRam` | Option[Boolean] | None | Stack RAM read mode: `None` = auto (always sync), `Some(true)` = force readSync, `Some(false)` = force readAsync. Auto-resolved by `JopConfig.resolvedSystems`. |
-| `memoryStyle` | Option[MemoryStyle] | None | Memory primitive style: `None` = auto (AlteraLpm for Altera, Generic for others). `AlteraLpm` instantiates `lpm_rom`/`lpm_ram_dp` BlackBoxes with .mif initialization (required for MAX10 BRAM inference). `Generic` uses SpinalHDL `Mem` with init. Auto-resolved by `JopConfig.resolvedSystems` from FPGA manufacturer. |
-
-### Per-Bytecode Implementation Fields
-
-Each field selects the `Implementation` for one bytecode (see below).
-
-**Integer** (IntegerComputeUnit):
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `imul` | Microcode | Microcode=shift-add ~35cyc, Hardware=CU ~22cyc or DSP 2cyc |
-| `idiv` | Hardware | Hardware=IntegerComputeUnit DivUnit ~36cyc |
-| `irem` | Hardware | Hardware=IntegerComputeUnit DivUnit ~36cyc |
-
-**Float** (FloatComputeUnit):
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `fadd` | Java | IEEE 754 single-precision add |
-| `fsub` | Java | IEEE 754 single-precision subtract |
-| `fmul` | Java | IEEE 754 single-precision multiply |
-| `fdiv` | Java | IEEE 754 single-precision divide |
-| `fneg` | Java | Hardware = microcode XOR sign bit (no CU needed) |
-| `i2f` | Java | int-to-float conversion |
-| `f2i` | Java | float-to-int conversion |
-| `fcmpl` | Java | float compare (NaN → -1) |
-| `fcmpg` | Java | float compare (NaN → 1) |
-
-**Long** (LongComputeUnit):
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `ladd` | Microcode | 64-bit add |
-| `lsub` | Microcode | 64-bit subtract |
-| `lmul` | Microcode | 64-bit multiply |
-| `lneg` | Microcode | 64-bit negate (implemented as lsub(0L - value)) |
-| `lshl` | Microcode | 64-bit shift left |
-| `lshr` | Microcode | 64-bit arithmetic shift right |
-| `lushr` | Microcode | 64-bit logical shift right |
-| `lcmp` | Microcode | 64-bit compare |
-
-**Double** (DoubleComputeUnit):
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `dadd` | Java | IEEE 754 double-precision add |
-| `dsub` | Java | IEEE 754 double-precision subtract |
-| `dmul` | Java | IEEE 754 double-precision multiply |
-| `ddiv` | Java | IEEE 754 double-precision divide |
-| `i2d` | Java | int-to-double conversion |
-| `d2i` | Java | double-to-int conversion |
-| `l2d` | Java | long-to-double conversion |
-| `d2l` | Java | double-to-long conversion |
-| `f2d` | Java | float-to-double conversion |
-| `d2f` | Java | double-to-float conversion |
-| `dcmpl` | Java | double compare (NaN → -1) |
-| `dcmpg` | Java | double compare (NaN → 1) |
-
-### Per-Bytecode Implementation
-
-Every configurable bytecode has three implementation options:
-
-| Option | Jump Table | Meaning |
-|--------|-----------|---------|
-| `Implementation.Java` | sys_noim | JOPizer replaces with invokestatic -> Java runtime |
-| `Implementation.Microcode` | alt handler | Pure microcode handler (no HW compute unit) |
-| `Implementation.Hardware` | HW handler | Microcode triggers `sthw` -> compute unit |
-
-Not all options are valid for every bytecode:
-- **IMP_ASM bytecodes** (imul, long ops): Java is invalid -- JOPizer doesn't replace them
-- **IMP_JAVA bytecodes** (double ops): Microcode is invalid -- no SW handler exists
-
-Derived hardware instantiation:
-- `needsIntegerCompute` = any of imul/idiv/irem is Hardware -> IntegerComputeUnit
-- `needsFloatCompute` = any float op is Hardware -> FloatComputeUnit
-- `needsLongCompute` = any long op is Hardware -> LongComputeUnit
-- `needsDoubleCompute` = any double op is Hardware -> DoubleComputeUnit
-
-When `useDspMul = true` and `imul = Hardware`, the jump table is patched to a DSP-specific
-handler (`imul_dsp`) that uses a 1-cycle DSP multiply instead of the radix-4 iterative path.
-
-### Superset ROM + Jump Table Patching
-
-The old model of per-variant ROMs (simulationFpu, serialDsp, etc.) has been replaced.
-Three superset ROMs exist -- one per boot mode (serial, flash, simulation). Each contains
-ALL microcode handlers (HW and SW). At elaboration, `resolveJumpTable` patches entries:
-
-| Boot Mode | Superset ROM | Jump Table |
-|-----------|-------------|-----------|
-| Serial | `JumpTableInitData.serial` | Patched by `resolveJumpTable` |
-| Flash | `JumpTableInitData.flash` | Patched by `resolveJumpTable` |
-| Simulation | `JumpTableInitData.simulation` | Patched by `resolveJumpTable` |
-
-`resolveJumpTable` reads the per-bytecode `Implementation` from `JopCoreConfig` and patches:
-- **Java** -> `disable(bc)` (redirect to sys_noim)
-- **Microcode** -> `useAlt(bc)` (use alternate SW handler)
-- **Hardware** -> keep default HW handler (or `useDspAlt(bc)` for DSP imul)
+The microcode ROM holds every handler, once for each boot mode. `resolveJumpTable` points
+each bytecode at the one chosen, so a configuration does not change the ROM.
 
 ## JopMemoryConfig
 
-Memory system parameters. Defined in `jop/memory/JopMemoryConfig.scala`.
+A core's memory. Defined in `jop/memory/JopMemoryConfig.scala`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `dataWidth` | Int | 32 | Data path width (fixed) |
-| `addressWidth` | Int | 24 | Word address width including 2 type bits (24 = 64MB, 28 max = 256MB) |
-| `mainMemSize` | BigInt | 8MB | Main memory size in bytes |
-| `scratchSize` | BigInt | 4KB | Scratchpad RAM size in bytes |
-| `burstLen` | Int | 0 | DMA burst length: 0=BRAM, 4=SDR, 8=DDR3 |
-| `useOcache` | Boolean | true | Enable object cache (16-entry, 8 fields) |
-| `ocacheWayBits` | Int | 4 | Object cache entries (log2) |
-| `ocacheIndexBits` | Int | 3 | Fields per cache entry (log2) |
-| `ocacheMaxIndexBits` | Int | 8 | Max field index (256 fields/object) |
-| `useAcache` | Boolean | true | Enable array cache (16-entry, 4 elements/line) |
-| `acacheWayBits` | Int | 4 | Array cache entries (log2) |
-| `acacheFieldBits` | Int | 2 | Elements per cache line (log2) |
-| `acacheMaxIndexBits` | Int | 24 | Max array index width |
-| `stackRegionWordsPerCore` | Int | 0 | Per-core stack region size in words (0 = legacy) |
+| `addressWidth` | Int | 24 | Address width: log2 of the memory's words, and 2 bits for the kind of address |
+| `mainMemSize` | BigInt | 8 MB | Main memory. Of an SDR SDRAM that is larger, only this much is used |
+| `scratchSize` | BigInt | 4 KB | Scratchpad RAM |
+| `burstLen` | Int | 0 | Words in a burst: 4 with several cores on SDR, 0 (single words) otherwise; the build sets it |
+| `useOcache` | Boolean | true | The object cache |
+| `ocacheWayBits` | Int | 4 | log2 of its entries: 16 |
+| `ocacheIndexBits` | Int | 4 | log2 of the fields in one: 16 |
+| `ocacheMaxIndexBits` | Int | 8 | log2 of the fields an object may have |
+| `useAcache` | Boolean | true | The array cache |
+| `acacheWayBits` | Int | 4 | log2 of its entries: 16 |
+| `acacheFieldBits` | Int | 2 | log2 of the elements in one: 4 |
+| `acacheMaxIndexBits` | Int | 24 | log2 of the elements an array may have |
+| `ocacheInvalOnStidx` | Boolean | true | Empty the object cache at `stidx`, which keeps its worst case easy to bound |
+| `acacheInvalOnStidx` | Boolean | true | The same for the array cache |
+| `stackRegionWordsPerCore` | Int | 0 | Main memory behind a stack cache, for each core; 8,192 if there is a cache and this is 0 |
+| `hasBackendFill` | Boolean | false | The memory controller can clear a block by itself, which the collector uses |
+| `hasCardTable` | Boolean | false | The card table. Without it the collector is not generational |
+| `hasPerfCounters` | Boolean | false | Counters of memory stalls |
+| `cardTableBudgetBytes` | Int | 0 | Block RAM for the card table; the size of a card follows |
+| `l2SetCount` | Int | 512 | Sets of the L2 in front of DDR3, of 4 lines each; DDR2's has 256 |
+| `broadcastStores` | Boolean | false | Show this core's writes to the others' caches though it has none; `JopCluster` sets it |
+| `registerCmdReady` | Boolean | false | A register between a core and the arbiter, for timing; the build sets it |
+| `l2MshrCount` | Int | 1 | L2 misses in flight, a power of two |
 
-### burstLen Values
-
-| Value | Memory Type | Description |
-|:---:|---|---|
-| 0 | BRAM | Pipelined single-word reads (no burst) |
-| 4 | SDR SDRAM | 4-word burst (16 bytes) |
-| 8 | DDR3 | 8-word burst (32 bytes) |
-
-**Note:** `burstLen=0` is incompatible with SMP (`cpuCnt > 1`) due to BMB arbiter
-interleaving during BC_FILL. SMP requires `burstLen >= 4`.
-
-### stackRegionWordsPerCore
-
-When set to a non-zero value, each core gets a dedicated stack spill region at the
-top of main memory. The usable memory for heap is reduced accordingly. The value is
-exposed to the Java runtime via the `IO_MEM_SIZE` I/O register.
-
-Recommended values:
-- **8192** (32KB) — sufficient for most Java applications
-- **16384** (64KB) — deep recursion or large stack frames
+Every preset has the card table but `colorlightI5Bram`, `max1000Sdram` and `minimum`.
 
 ## StackCacheConfig
 
-Stack cache parameters (active when `useStackCache = true`).
-Defined in `jop/pipeline/StackStage.scala`.
+A stack larger than the chip has room for: three banks of the on-chip stack, moved to and
+from main memory as the stack grows and shrinks ([design](stack-cache.md)). Defined in
+`jop/pipeline/StackStage.scala`; the core's configuration fills it in.
+
+**Who has one** (`JopConfig.effectiveUseStackCache`):
+
+| Memory | One core | Several cores |
+|---|---|---|
+| DDR3 | always | never |
+| DDR2 | if asked, with `stackcache=` | never |
+| SDR | on the Wukong and the i9+ always, elsewhere if asked | the same |
+| Block RAM | never | never |
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `numBanks` | Int | 3 | Bank count (fixed: active + ready + anti-thrash) |
-| `bankSize` | Int | 192 | Usable entries per bank |
-| `scratchSize` | Int | 64 | Scratch area size (addresses 0-63, never rotated) |
-| `virtualSpWidth` | Int | 16 | Virtual SP/VP/AR register width |
-| `spillBaseAddr` | Int | 0x780000 | Spill area base word address (auto-computed) |
-| `burstLen` | Int | 4 | DMA burst length (inherited from JopMemoryConfig) |
-| `wordAddrWidth` | Int | 24 | Word address width |
-
-The `spillBaseAddr` is normally computed automatically by `JopCoreConfig`:
-- **stackRegionWordsPerCore > 0**: `memWords - (cpuId + 1) * stackRegionWordsPerCore`
-- **Legacy BRAM** (burstLen=0): `memWords * 3/4 + cpuId * 4096`
-- **Legacy SDRAM/DDR3**: `0x780000 + cpuId * 0x8000`
+| `numBanks` | Int | 3 | Banks (fixed) |
+| `bankSize` | Int | 192 | Words in a bank |
+| `scratchSize` | Int | 64 | The core's own words, which stay on the chip (fixed) |
+| `virtualSpWidth` | Int | 16 | Stack pointer width; more if the stack needs it |
+| `spillBaseAddr` | Int | 0x780000 | Where this core's stack is in main memory; see [above](#stack-cache-spill-addressing) |
+| `spillWords` | Int | 0 | How large it is, from `stackRegionWordsPerCore` |
+| `burstLen` | Int | 4 | Words in a burst; the core's `burstLen` |
+| `wordAddrWidth` | Int | 24 | Address width in words |
 
 ## Device Configuration
 
-I/O devices are declared per-system via `devices: Map[String, DeviceInstance]`.
-Device presence queries (`hasUart`, `hasEth`, etc.) are derived from the device map.
-Per-core device distribution is handled by `JopSystem.coreConfigs` (core 0 inherits
-system devices, cores 1+ empty by default; `perCoreConfigs` with explicit devices overrides).
+A preset gives a system its devices by name, each with a type, and the part of the board
+it uses:
+
+```toml
+[systems.devices.uart]
+type = "uart"
+part = "CP2102N"
+```
+
+Core 0 has them all, unless `perCoreConfigs` says otherwise. A new type of device is
+described with SpinalHDL's RegIf, and gets its Java driver from that; `jop.io.Gpio` is the
+one to copy, and `examples/component/` one from another repository
+([components](../../components/README.md)).
 
 ### Available Device Types
 
 | Device Type | BMB Component | Description |
 |-------------|--------------|-------------|
 | `uart` | Uart | TX/RX with 16-entry FIFOs |
-| `ethernet` | Eth + Mdio | Ethernet MAC (params: `gmii`, `phyDataWidth`) |
+| `ethernet` | Eth + Mdio | Ethernet MAC: MII, GMII (`gmii`) or RGMII (`rgmii`, `gigabit`) |
 | `sdspi` | SdSpi | SD card via SPI mode |
 | `sdnative` | SdNative | SD card native 4-bit mode |
 | `vgadma` | VgaBmbDma | VGA framebuffer with DMA |
 | `vgatext` | VgaText | VGA text-mode controller |
 | `cfgflash` | BmbCfgFlash | SPI config flash (W25Q128/SST26) |
-| `gpio` | Gpio | 1-32 pins, each an input or an output (param: `width`), described with RegIf |
+| `gpio` | Gpio | 1-32 pins, each an input or an output (`width`) |
 
 ### I/O Address Map
 
@@ -413,10 +489,11 @@ The allocation runs ONCE per build, over every system's devices
 it (`JopCoreConfig.ioBases`) and `Const.java` is written from it, so the RTL
 and the software cannot disagree; they used to run separately.
 
+
 ## DebugConfig
 
-What a Java debugger needs in the hardware: `JopCoreConfig.debug`, which the switch `debug`
-sets. Defined in `jop/debug/DebugConfig.scala`; [how it works](serial-remote-debug.md).
+What a Java debugger needs in the hardware, which the switch `debug` sets. Defined in
+`jop/debug/DebugConfig.scala`; [how it works](serial-remote-debug.md).
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -424,184 +501,74 @@ sets. Defined in `jop/debug/DebugConfig.scala`; [how it works](serial-remote-deb
 | `console` | Boolean | true | It shares the console's UART; if not, the cluster has a port for it (simulation) |
 | `microcode` | Boolean | false | Also what is for debugging the microcode |
 
-## CacheConfig (DDR3 L2)
+## CacheConfig
 
-L2 write-back cache for DDR3 memory path. Defined in `jop/ddr3/CacheConfig.scala`.
+The L2 in front of DDR2 and DDR3. Defined in `jop/ddr3/CacheConfig.scala`. `JopTop` fills
+it in: `l2SetCount` sets on DDR3 and 256 on DDR2, 32 KB either way unless the preset says
+less, and as many misses in flight as `l2MshrCount`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `addrWidth` | Int | 28 | Address width in bits |
-| `dataWidth` | Int | 128 | Cache line width in bits (must be byte-aligned) |
-| `setCount` | Int | 256 | Cache sets (must be power-of-2) |
-| `wayCount` | Int | 4 | Associativity (1, 2, or 4 way only) |
+| `dataWidth` | Int | 128 | Line width in bits: 128 on DDR3, 256 on the A-E115FB's DDR2 |
+| `setCount` | Int | 256 | Sets, a power of two |
+| `wayCount` | Int | 4 | Ways: 1, 2 or 4 |
+| `hasFill` | Boolean | false | It can clear a block of memory for the collector |
+| `fillAddrWidth` | Int | 0 | Address width of that |
+| `idWidth` | Int | 0 | Width of a request's tag; 0 allows one request at a time |
+| `mshrCount` | Int | 1 | Misses in flight |
+| `registerRequest` | Boolean | true | Hold a request in a register first, for timing |
 
 ## Sys I/O Register Map
 
-System I/O device at base address `0xFFFFFF80` (`Const.IO_BASE`).
-4-bit sub-address (registers 0-15).
+The system device, sixteen addresses from `0xFFFFFFF0` (`IO_BASE + 0x70`). An address
+reads one register and may write another.
 
-| Addr | Read | Write | Java Constant |
-|:---:|---|---|---|
-| 0 | Clock cycle counter | Interrupt enable | `IO_CNT` / `IO_INT_ENA` |
-| 1 | Microsecond counter | Timer compare value | `IO_US_CNT` / `IO_TIMER` |
-| 2 | Interrupt source number | SW interrupt trigger | `IO_INTNR` / `IO_SWINT` |
-| 3 | — | Watchdog | `IO_WD` |
-| 4 | Exception type | Exception trigger | `IO_EXCPT` |
-| 5 | Lock status (halted, error) | Lock acquire | `IO_LOCK` |
-| 6 | CPU ID | Lock release | `IO_CPU_ID` / `IO_UNLOCK` |
-| 7 | Signal (boot sync) | Signal set | `IO_SIGNAL` |
-| 8 | — | Interrupt mask | `IO_INTMASK` |
-| 9 | — | Clear all interrupts | `IO_INTCLEARALL` |
-| 10 | — | Deadline | `IO_DEADLINE` |
-| 11 | CPU count | — | `IO_CPUCNT` |
-| 12 | — | Performance counter reset | `IO_PERFCNT` |
-| 13 | — | GC halt (freeze other cores) | `IO_GC_HALT` |
-| 14 | Usable memory end (words) | — | `IO_MEM_SIZE` |
-| 15 | FPU capability (1=present) | — | `IO_FPU_CAP` |
-
-## Board Configurations (JopConfig Presets)
-
-All board configurations are presets: data files, `presets/<assembly>/<name>.toml`, each a whole `JopConfig` as `ConfigToml` reads it (status item 220).
-The `<assembly>` is one of `boards/assemblies/`: the boards plugged together. A board's
-pins, devices and clocks are its file in `boards/` ([format](../../boards/README.md)).
-
-**Which cores are tested.** `tested.toml` names 18 cores, each by a preset that has it,
-and CI runs DoAll on every one, every night. A build's summary has a line for it:
-
-```
-  Core:        tested, "div": idiv and irem in hardware: what most presets use
-  Core:        NOT among the tested ones (tested.toml). Closest is "div"; here fmul is hardware, not java
-```
-
-A core that is not there still builds. To test one, add it to the file and run
-`.github/scripts/run-tested-core.sh <name>` (about three minutes). A new preset whose
-core is not there fails `TestedCoresTest`.
-The unified `JopTop(config)` component handles all boards — no per-board top files needed.
-
-### QMTECH EP4CGX150 — SDR SDRAM (Primary)
-
-```scala
-JopConfig.ep4cgx150Serial
-// JopConfig(
-//   assembly = SystemAssembly.named("qmtech-ep4cgx150-db-v4"),
-//   systems = Seq(JopSystem(
-//     name = "main", memory = "W9825G6JH6", bootMode = BootMode.Serial,
-//     clkFreq = 80 MHz,
-//     drivers = Seq(DeviceDriver.Uart, DeviceDriver.EthGmii, DeviceDriver.SdNative))))
-// SDRAM: W9825G6JH6, 256Mbit, CAS=3
-// SMP: JopConfig.ep4cgx150Smp(n) for 2-16 cores
-```
-
-### Trenz CYC5000 — SDR SDRAM
-
-```scala
-JopConfig.cyc5000Serial
-// JopConfig(
-//   assembly = SystemAssembly.named("cyc5000"),
-//   systems = Seq(JopSystem(
-//     name = "main", memory = "W9864G6JT", bootMode = BootMode.Serial,
-//     clkFreq = 100 MHz, drivers = Seq(DeviceDriver.UartFt2232))))
-// SDRAM: W9864G6JT, 64Mbit, CAS=2
-```
-
-### Alchitry Au V2 — DDR3
-
-```scala
-JopConfig.auSerial
-// JopConfig(
-//   assembly = SystemAssembly.named("alchitry-au-v2"),
-//   systems = Seq(JopSystem(
-//     name = "main", memory = "MT41K128M16JT-125:K", bootMode = BootMode.Serial,
-//     clkFreq = 250/3 MHz, drivers = Seq(DeviceDriver.UartFt2232))))
-// DDR3: MT41K128M16JT, 2Gbit (256MB)
-// Write-back cache: 32KB L2 (4-way, 512 sets)
-// GC: MAX_HANDLES=65536 caps handle table for large memory
-```
-
-### QMTECH XC7A100T Wukong V3 — DDR3 / SDR / BRAM
-
-```scala
-JopConfig.wukongDdr3     // DDR3 via MIG, WukongMigBlackBox (no CS pin)
-JopConfig.wukongSdram    // SDR SDRAM via SdramCtrlNoCke
-JopConfig.wukongBram     // On-chip BRAM (simulation boot mode)
-JopConfig.wukongFull     // DDR3 + full HW: ICU+FCU+LCU+DCU+DSP imul, Ethernet, SD
-JopConfig.wukongSdrFull  // SDR + full HW: ICU+FCU+LCU+DCU+DSP imul, Ethernet, SD
-// All single-system use the assembly wukong-xc7a100t, with DeviceDriver.UartCh340
-
-// Dual-cluster (two independent JOP clusters in one bitstream):
-JopConfig.wukongDualIndependent  // DDR3 + SDR, both 100 MHz, IDENTICAL cores, 1+1
-JopConfig.wukongDualSmp(n)       // DDR3 (all CUs, 100 MHz) + SDR (no CUs, 80 MHz), N+N cores
-// wukongDualIndependent is a MEASUREMENT rig: it exists to compare two memory
-// systems on one die, so both halves must stay identical in everything except
-// the memory (idiv/irem=hw, no DSP multiply, same clock, perf counters on).
-// It used to differ -- all CUs one side, defaults the other -- which put a
-// compute difference inside a memory experiment. Do not re-introduce one.
-// DDR3 -> PICO_UART1 (F4/H4), SDR -> J11_UART (A5/A4): the CH340N at E3/F3 is
-// hardwired on the PCB and cannot be tapped, so the on-board Pico 2 W provides
-// both ports and the two halves can be profiled simultaneously.
-// Entity name: JopDualWukongTop
-```
-
-### Compute Unit Presets
-
-| Preset | Compute Units | Notes |
-|--------|--------------|-------|
-| `ep4cgx150HwMath` | ICU (imul+idiv+irem) | The whole integer group in hardware; `ep4cgx150Serial` already has idiv/irem there, so imul is what this preset adds (item 75) |
-| `ep4cgx150HwFloat` | ICU + FCU | Integer + Float compute |
-| `wukongFull` | ICU + FCU + LCU + DCU + DSP imul | All 4 CUs + DSP multiply |
-| `wukongSdrFull` | ICU + FCU + LCU + DCU + DSP imul | SDR variant of wukongFull |
-| `minimum` | None | Pure microcode imul, Java idiv/irem |
-
-### Minimum Resources
-
-```scala
-JopConfig.minimum  // Pure microcode imul, Java idiv/irem, UART only
-```
-
-### Simulation Harnesses
-
-```scala
-// Unified JopTop BRAM simulation (JopTopBramSim)
-JopTop(
-  config = JopConfig.wukongBram,
-  romInit = romData, ramInit = ramData,
-  mainMemInit = Some(mainMemData), mainMemSize = 256 * 1024,
-  simulation = true  // Bypasses PLL/reset/MIG for Verilator
-)
-
-// Legacy BRAM simulation (JopCoreTestHarness — still works)
-JopCoreConfig(
-  memConfig = JopMemoryConfig(mainMemSize = 256 * 1024)  // 256KB
-)
-
-// Stack cache simulation (JopStackCacheTestHarness)
-JopCoreConfig(
-  memConfig = JopMemoryConfig(mainMemSize = 512 * 1024),
-  useStackCache = true,
-  spillBaseAddrOverride = Some(0)  // Dedicated spill BRAM at address 0
-)
-// Uses separateStackDmaBus=true with 64KB dedicated spill BRAM
-```
+| Addr | Read | | Write | |
+|:---:|---|---|---|---|
+| 0 | `IO_CNT` | Clock cycles | `IO_INT_ENA` | Interrupts on or off |
+| 1 | `IO_US_CNT` | Microseconds | `IO_TIMER` | When the timer interrupts |
+| 2 | `IO_INTNR` | The interrupt being taken | `IO_SWINT` | Raise an interrupt |
+| 3 | `IO_GC_MUTATOR` | Cycles a core ran on in a collector's halt | `IO_WD` | Watchdog |
+| 4 | `IO_EXCPT` | The exception's code | `IO_EXCPT` | Raise an exception |
+| 5 | `IO_LOCK` | Bit 0: waiting for a lock; bit 1: no lock left | `IO_LOCK` | Take a lock |
+| 6 | `IO_CPU_ID` | This core's number | `IO_UNLOCK` | Give a lock back |
+| 7 | `IO_SIGNAL` | The start signal | `IO_SIGNAL` | Give it |
+| 8 | `IO_GC_HALTED` | Every other core has stopped | `IO_INTMASK` | Which interrupts are taken |
+| 9 | — | | `IO_INTCLEARALL` | Forget waiting interrupts |
+| 10 | — | | — | |
+| 11 | `IO_CPUCNT` | How many cores there are | — | |
+| 12 | `IO_PERFCNT` | The chosen counter of memory stalls | `IO_PERFCNT` | Choose one, or clear them all (negative) |
+| 13 | `IO_ROOT_DATA` | A word of another core's stack | `IO_GC_HALT` | Stop the other cores |
+| 14 | `IO_MEM_SIZE` | Where usable memory ends, in words | `IO_ROOT_SEL` | Choose that word |
+| 15 | `IO_FPU_CAP` | Bit 0: float in hardware | `IO_INT_HOLD` | Hold interrupts back |
 
 ## JopCluster
 
-System-level integration. Defined in `jop/system/JopCluster.scala`.
+The cores, the arbiter and the locks. Defined in `jop/system/JopCluster.scala`; `JopTop`
+makes one for each system.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `cpuCnt` | Int | (required) | Number of CPU cores (1 = single-core, 2+ = SMP) |
-| `baseConfig` | JopCoreConfig | (required) | Base core config (cpuId/cpuCnt overridden per core) |
-| `romInit` | Option[Seq[BigInt]] | None | Microcode ROM initialization |
-| `ramInit` | Option[Seq[BigInt]] | None | Stack RAM initialization |
-| `jbcInit` | Option[Seq[BigInt]] | None | JBC RAM initialization |
-| `separateStackDmaBus` | Boolean | false | Route stack DMA to separate BMB port |
-| `perCoreConfigs` | Option[Seq[JopCoreConfig]] | None | Per-core config overrides (devices, bytecodes) |
+| `cpuCnt` | Int | (required) | Cores, 1 to 16 |
+| `baseConfig` | JopCoreConfig | (required) | The configuration of each, with its own `cpuId` |
+| `romInit` | Option[Seq[BigInt]] | None | The microcode |
+| `ramInit` | Option[Seq[BigInt]] | None | The stack RAM's first contents |
+| `jbcInit` | Option[Seq[BigInt]] | None | The method cache's first contents |
+| `ethTxCd` | Option[ClockDomain] | None | Ethernet's transmit clock |
+| `ethRxCd` | Option[ClockDomain] | None | Ethernet's receive clock |
+| `vgaCd` | Option[ClockDomain] | None | VGA's pixel clock |
+| `separateStackDmaBus` | Boolean | false | The stack cache's own way to memory, for a test bench |
+| `perCoreConfigs` | Option[Seq[JopCoreConfig]] | None | A configuration for each core |
 
-### SMP Behaviour
+- **One core** has the bus to itself. **Several** share it by a round-robin arbiter.
+- Cores of one cluster share their memory configuration, but any may leave out its object
+  and array caches.
+- Core 0 starts the program; the others wait for `IO_SIGNAL`.
 
-- **cpuCnt = 1**: Direct BMB connection (no arbiter overhead)
-- **cpuCnt >= 2**: Round-robin BMB arbiter + CmpSync (or IHLU) for synchronization
-- Each core gets a unique `cpuId` (0 to cpuCnt-1)
-- Devices are per-core: core 0 inherits system `devices`, cores 1+ get empty by default
-- Per-core UART: put UART in each core's `perCoreConfigs` devices for SMP debug
-- Boot: Core 0 runs init; other cores wait for `IO_SIGNAL`
+## In simulation
+
+A test bench builds the same classes. `JopTopBramSim` builds the preset `wukongBram`
+through `JopTop(simulation = true)`, which leaves out the PLL and the reset;
+`JopCoreTestHarness` builds a core by itself, and `JopStackCacheTestHarness` one with a
+stack cache.

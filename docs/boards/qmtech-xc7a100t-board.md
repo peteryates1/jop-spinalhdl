@@ -399,8 +399,7 @@ Assembly: `boards/assemblies/qmtech-xc7a100t-db-v5.toml`.
 ### Build & Serial Download (working — verified 2026-07-25)
 
 The DDR3 build is complete and verified on hardware: the full JVM test
-suite (`DoAll.jop`, 66 tests) passes over serial download at **2 Mbaud**,
-DDR3, single-core. Post-route WNS ≈ +0.07 ns.
+suite (`DoAll`) passes over serial download at **2 Mbaud**, DDR3, single-core.
 
 ```bash
 cd fpga/qmtech-xc7a100t-dbfpga-v5
@@ -414,9 +413,8 @@ make ddr3-build
 # Program the FPGA (DirtyJTAG RP2040 on DB_FPGA V5)
 make ddr3-program
 
-# Download a .jop over the RP2040 UART0 bridge (/dev/ttyACM1, 2 Mbaud)
-python3 ../../fpga/scripts/download.py -e \
-  ../../java/apps/JvmTests/DoAll.jop /dev/ttyACM1 2000000
+# Download over the RP2040 UART0 bridge, and watch the console
+make ddr3-download ddr3-monitor
 ```
 
 **Reprogram before every download.** Once JOP boots it stops sending the

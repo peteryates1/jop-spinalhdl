@@ -71,14 +71,14 @@ With the method cache, 89 of 94 fills are hits, saving ~5,700 cycles.
 
 **Source:** `spinalhdl/src/main/scala/jop/memory/ObjectCache.scala`
 
-The object cache is a fully-associative FIFO cache with 16 entries, each storing 8 fields (128 values total). It sits inside `BmbMemoryController`:
+The object cache is a fully-associative FIFO cache with 16 entries, each storing 16 fields (256 values total). It sits inside `BmbMemoryController`:
 
 - **Getfield hit**: Returns cached data immediately (0 busy cycles, stays in IDLE)
 - **Getfield miss**: Normal HANDLE_READ path + cache fill on return
 - **Putfield**: Always through state machine, write-through on hit
 - **Invalidation**: `stidx`/`cinval` clears all valid bits
 - **I/O suppression**: `wasHwo` flag prevents caching HardwareObject fields
-- **Cacheable**: Only fields 0-7 (upper fieldIdx bits must be 0)
+- **Cacheable**: Only fields 0-15 (upper fieldIdx bits must be 0)
 
 ---
 
@@ -168,7 +168,7 @@ All caches and hardware exception detection are implemented:
 | What | Status |
 |------|--------|
 | Method cache tags (16-block FIFO) | Done |
-| Object cache (16x8 fields, FIFO) | Done |
+| Object cache (16x16 fields, FIFO) | Done |
 | Array cache (16x4 elements, FIFO, SMP snoop invalidation) | Done |
 | Burst BC fill (pipelined, configurable) | Done |
 | Hardware memCopy (GC) | Done |

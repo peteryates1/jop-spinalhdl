@@ -215,7 +215,7 @@ These exist in jop-spinalhdl but NOT in the original:
 
 ### Ready to Integrate (SpinalHDL lib or already implemented)
 
-1. **Hardware FPU** — already implemented, needs `make fpu` + FPGA test
+1. **Hardware FPU** — done: the float bytecodes, on hardware
 2. **I2C controller** — `BmbI2cCtrl` in SpinalHDL lib (BMB native),
    needs JOP I/O mapping + Java hardware object
 3. **SPI master** — `SpiMasterCtrl` in SpinalHDL lib, needs BMB wrapper

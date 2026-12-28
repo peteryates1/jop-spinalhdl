@@ -370,14 +370,14 @@ sdram-monitor:
 # see jop.generate.BuildLayout. JOP_CFG_DIR tells the Vivado script where; unset,
 # it falls back to the old in-tree layout, so unconverted flows are unaffected.
 #
-# SDR_JOP_MHZ builds `wukongSdram` at another clock (`wukongSdram <MHz>`), into
-# its own build/wukongSdram-<MHz>, its PLL with it:
+# SDR_JOP_MHZ builds `wukongSdram` at another clock (`wukongSdram mhz=<MHz>`), into
+# its own build/wukongSdram-mhz<MHz>, its PLL with it:
 #   make jop-sdram-build SDR_JOP_MHZ=80
 # The directory comes from BuildLayoutMain for a multi-word config, as vivado.mk
 # does, rather than from a second copy of its naming rule here. The app is
 # built with JOP_PRESET quoted, which the %-pattern rule above cannot do.
 SDR_JOP_MHZ    ?=
-SDRAM_CFG      ?= wukongSdram$(if $(SDR_JOP_MHZ), $(SDR_JOP_MHZ))
+SDRAM_CFG      ?= wukongSdram$(if $(SDR_JOP_MHZ), mhz=$(SDR_JOP_MHZ))
 ifeq ($(words $(SDRAM_CFG)),1)
 SDRAM_CFG_NAME := $(SDRAM_CFG)
 else

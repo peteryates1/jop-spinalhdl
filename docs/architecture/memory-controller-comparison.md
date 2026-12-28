@@ -18,8 +18,8 @@ This document compares the VHDL `mem_sc.vhd` memory controller with the SpinalHD
 |---------|--------|-------|
 | Basic read/write (stmra/stmwd) | Done | BMB single-word access |
 | Bytecode cache fill (stbcrd) | Done | Pipelined, with configurable burst reads |
-| Method cache | Done | 16-block tag-only, FIFO replacement |
-| Object cache | Done | 16-entry fully-associative, FIFO, 8 fields per entry |
+| Method cache | Done | 64-block tag-only, FIFO replacement |
+| Object cache | Done | 16-entry fully-associative, FIFO, 16 fields per entry |
 | getfield/putfield | Done | Handle dereference state machine |
 | iaload/iastore | Done | Handle dereference state machine |
 | IO address decode | Done | Top 2 bits = "11" for IO, HANDLE_ACCESS I/O routing |

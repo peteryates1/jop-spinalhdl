@@ -63,14 +63,16 @@ Jopa is the microcode assembler for the Java Optimized Processor (JOP). It trans
 **Format**: Microcode assembly language with C preprocessor macros
 
 **Variants**: Preprocessor defines select boot mode:
-- `-DUSB_BOOT` — USB serial boot (default for FPGA)
-- No define — ROM-only boot (for simulation/cocotb)
+- Serial boot: the program comes over the UART (what the boards use)
+- Flash boot: it comes from the configuration flash
+- Simulation: it is in memory already
 
 ### Build Targets
 
 ```bash
 cd asm && make serial   # Serial-boot microcode (FPGA)
-cd asm && make rom      # ROM-only microcode (cocotb tests)
+cd asm && make simulation   # For simulations
+cd asm && make all          # Every variant
 ```
 
 ## Output Files
@@ -138,8 +140,8 @@ build-tree port; `asm/Makefile` sets `OUT ?= ../build/microcode`.
 # Build serial-boot microcode (used by FPGA targets)
 cd asm && make serial
 
-# Build ROM-only microcode (used by cocotb tests)
-cd asm && make rom
+# Build the microcode simulations use
+cd asm && make simulation
 
 # Full Java build (tools + runtime + apps, includes Jopa)
 cd java && make all
