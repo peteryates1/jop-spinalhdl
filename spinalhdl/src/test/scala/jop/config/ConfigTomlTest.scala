@@ -29,8 +29,8 @@ class ConfigTomlTest extends AnyFunSuite {
     val pll = c.systems.head.plls.head
     Map(classOf[JopConfig] -> c, classOf[JopSystem] -> c.systems.head, classOf[JopCoreConfig] -> JopCoreConfig(),
       classOf[jop.memory.JopMemoryConfig] -> jop.memory.JopMemoryConfig(), classOf[hw.PllDefinition] -> pll,
-      classOf[hw.PllOutput] -> pll.outputs.head, classOf[InterconnectConfig] -> InterconnectConfig(),
-      classOf[WatchdogConfig] -> WatchdogConfig())
+      classOf[hw.PllOutput] -> pll.outputs.head,
+      classOf[jop.debug.DebugConfig] -> jop.debug.DebugConfig())
   }
 
   /** The class a field of `kind` holds, as the constructor declares it. */
@@ -42,7 +42,7 @@ class ConfigTomlTest extends AnyFunSuite {
       case OptionK(_) => classOf[Option[_]]; case SeqK(_) => classOf[Seq[_]]; case MapK(_) => classOf[Map[_, _]]
       case Klass(spec) => spec.cls; case DeviceK => classOf[DeviceInstance]
       case AssemblyK => classOf[hw.SystemAssembly]; case JumpTableK => classOf[jop.pipeline.JumpTableInitData]
-      case MemoryStyleK => classOf[MemoryStyle]; case MonitorK => classOf[MonitorConfig]
+      case MemoryStyleK => classOf[MemoryStyle]
       case _: EnumK[_] => classOf[AnyRef]
     }
   }
@@ -78,6 +78,24 @@ class ConfigTomlTest extends AnyFunSuite {
       for (((name, kind), t) <- spec.fields.zip(ctor.getGenericParameterTypes))
         assert(describes(kind, t), s"$cls.$name is a $t, which ConfigToml describes as $kind")
     }
+  }
+
+  // A setting that nothing reads does nothing, and says so nowhere (status item 235):
+  // `arbiterType = "Tdma"` built the round-robin arbiter for nine months. A use is the
+  // name in the code that is not its declaration or an argument given by name, so a name
+  // that many things have (`name`, `outputs`) passes whatever becomes of the setting.
+  test("every setting is read by the hardware or a generator, not only described") {
+    import java.nio.file.{Files, Paths}
+    import scala.jdk.CollectionConverters._
+    val code = Seq("spinalhdl/src/main/scala", "hardware/src/main/scala").flatMap(d =>
+        Files.walk(Paths.get(d)).iterator.asScala.filter(_.toString.endsWith(".scala")).toSeq)
+      .filterNot(_.endsWith("ConfigToml.scala"))
+      .map(p => new String(Files.readAllBytes(p), "UTF-8").replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\n]*", ""))
+    assert(code.size > 100, "the sources are not where this looks for them")
+    val unread = for (spec <- ConfigToml.specs; (name, _) <- spec.fields
+                      if !code.exists(s"\\b$name\\b(?!\\s*:(?!:))(?!\\s*=(?!=))".r.findFirstIn(_).isDefined))
+      yield s"${spec.cls.getSimpleName}.$name"
+    assert(unread.isEmpty, "read by nothing")
   }
 
   test("every preset survives the round trip, printing the same") {

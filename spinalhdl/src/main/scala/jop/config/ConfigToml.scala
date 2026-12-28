@@ -87,7 +87,6 @@ object ConfigToml {
   case object AssemblyK extends Kind
   case object JumpTableK extends Kind
   case object MemoryStyleK extends Kind
-  case object MonitorK extends Kind
 
   /** A case class: its fields, in constructor order, by name and kind. */
   case class Spec(cls: Class[_], fields: Seq[(String, Kind)]) {
@@ -107,7 +106,6 @@ object ConfigToml {
   }
 
   private def bootModes = Seq(BootMode.Serial, BootMode.Flash, BootMode.Simulation)
-  private def arbiters = Seq(ArbiterType.RoundRobin, ArbiterType.Tdma)
   private def pllRoles = Seq(PllRole.System, PllRole.Sdram, PllRole.Eth, PllRole.Vga, PllRole.MigSys,
     PllRole.MigRef, PllRole.IdelayRef)
 
@@ -141,22 +139,17 @@ object ConfigToml {
 
   val systemSpec = Spec(classOf[JopSystem], Seq(
     "name" -> StringK, "memory" -> StringK, "bootMode" -> EnumK[BootMode]("boot mode", () => bootModes, _.toString),
-    "arbiterType" -> EnumK[ArbiterType]("arbiter", () => arbiters, _.toString), "clkFreq" -> HertzK,
+    "clkFreq" -> HertzK,
     "cpuCnt" -> IntK, "coreConfig" -> Klass(coreSpec), "perCoreConfigs" -> OptionK(SeqK(Klass(coreSpec))),
     "devices" -> MapK(DeviceK), "plls" -> SeqK(Klass(pllSpec))))
 
-  val interconnectSpec = Spec(classOf[InterconnectConfig], Seq("fifoDepth" -> IntK, "dataWidth" -> IntK))
-
-  val watchdogSpec = Spec(classOf[WatchdogConfig], Seq("timeoutMs" -> IntK))
-
   val configSpec = Spec(classOf[JopConfig], Seq(
-    "assembly" -> AssemblyK, "systems" -> SeqK(Klass(systemSpec)), "interconnect" -> OptionK(Klass(interconnectSpec)),
-    "monitors" -> SeqK(MonitorK), "migProfile" -> OptionK(EnumK[MigProfile]("MIG profile", () => MigProfile.all, _.name)),
+    "assembly" -> AssemblyK, "systems" -> SeqK(Klass(systemSpec)),
+    "migProfile" -> OptionK(EnumK[MigProfile]("MIG profile", () => MigProfile.all, _.name)),
     "clockName" -> OptionK(StringK)))
 
   /** Every class this describes, for ConfigTomlTest to hold to its class. */
-  val specs: Seq[Spec] = Seq(configSpec, systemSpec, coreSpec, memorySpec, pllSpec, pllOutputSpec,
-    interconnectSpec, watchdogSpec)
+  val specs: Seq[Spec] = Seq(configSpec, systemSpec, coreSpec, memorySpec, pllSpec, pllOutputSpec, debugSpec)
 
   private def jumpTables: Seq[(String, JumpTableInitData)] = Seq("simulation" -> JumpTableInitData.simulation,
     "serial" -> JumpTableInitData.serial, "flash" -> JumpTableInitData.flash)
@@ -234,11 +227,6 @@ object ConfigToml {
         case MemoryStyle.AlteraLpm(p) =>
           Inline(Seq("kind" -> Scalar(quote("AlteraLpm")), "mifBasePath" -> Scalar(quote(p))))
         case other => cannot(s"the memory style $other")
-      }
-      case MonitorK => v match {
-        case w: WatchdogConfig =>
-          Table(Seq("kind" -> Scalar(quote("WatchdogConfig"))) ++ caseTable(watchdogSpec, w, path).entries)
-        case other => cannot(s"the monitor $other")
       }
       case DeviceK =>
         val d = v.asInstanceOf[DeviceInstance]
@@ -372,11 +360,6 @@ object ConfigToml {
         case m: TomlTable if m.get(jkey("kind")) == "AlteraLpm" && m.keySet.asScala == Set("kind", "mifBasePath") =>
           MemoryStyle.AlteraLpm(decode(StringK, m.get(jkey("mifBasePath")), sub(path, "mifBasePath"), reg).asInstanceOf[String])
         case _ => wrong("a memory style: \"Generic\" or { kind = \"AlteraLpm\", mifBasePath = ... }")
-      }
-      case MonitorK => v match {
-        case m: TomlTable if m.get(jkey("kind")) == "WatchdogConfig" =>
-          watchdogSpec.construct(fieldsFrom(watchdogSpec, m, path, reg, Set("kind")))
-        case _ => wrong("a monitor: a table with kind = \"WatchdogConfig\"")
       }
       case DeviceK => device(v, path, reg)
       case OptionK(of) => Some(decode(of, v, path, reg))

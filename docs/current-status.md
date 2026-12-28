@@ -78,7 +78,6 @@ nothing depends on ranks below a measurement that could mislead someone.
 22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 23. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
 24. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-25. **[#235](#item-235)** — Three settings of a design that nothing builds, and a simulation of the display that shows nothing
 
 ## 2. All items — summary
 
@@ -142,7 +141,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
-- **[235](#item-235)** — Three settings that nothing builds, and a display simulation that shows nothing
 
 ### Closed
 
@@ -338,6 +336,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-232"></a>**[232](status/item-232.md)** — ~~After a reset at the wrong moment no interrupt is ever taken again~~ — CLOSED 2026-12-28: a reset leaves the count of held locks as it was, and above 0 it kept interrupts off, in every program until the FPGA was loaded anew. The start-up sets it to 0; no bitstream changes. Guard: `TimerIntTest` with `AFTER_RESET=1` (CI, on the RTL)
 - <a id="item-233"></a>**[233](status/item-233.md)** — ~~A young collection can free what an old object refers to~~ — CLOSED 2026-12-28: the last word of the card table was not read if the last card was the first in it, one heap in 32, with one core as with several. Guard: `CardEdgeTest` (`jopsim-gc`)
 - <a id="item-234"></a>**[234](status/item-234.md)** — ~~The documents have fallen behind the code~~ — CLOSED 2026-12-28: what users follow is corrected, 37 old pages are marked as history, `docs/README.md` lists every page; and `l2sets=` works on DDR2 (it was ignored). Guard: `check-docs-facts.py` (`make check-build`), `L2SetsTest`
+- <a id="item-235"></a>**[235](status/item-235.md)** — ~~Three settings that nothing builds, and a display simulation that shows nothing~~ — CLOSED 2026-12-28: `arbiterType`, `interconnect` and `monitors` are gone, and a test holds every setting to a reader; the simulation reads the screen back in CI, and found the text display itself wrong: since 2026-03-18 the last four and a half rows were the first ones again. Guard: `ConfigTomlTest`, `VgaTextTest`, `JopVgaBramSim`
 
 ### Records
 
@@ -459,25 +458,6 @@ stopped on purpose comes back by itself.
   Eclipse itself.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
-
-<a id="item-235"></a>
-
-### Item 235 — Three settings that nothing builds, and a display simulation that shows nothing
-
-**Opened 2026-12-28**, found while reading the documents (item 234). None affects a design
-in this repository.
-- **Settings that change nothing**, without a word: `arbiterType = "Tdma"` in a system, and
-  `interconnect` and `monitors` in a design. All three are read from a preset and used by
-  no hardware. No preset sets them; an example configuration (`JopConfig.scala`) and
-  `JopConfigTest` set the last two. Remove them, or refuse them until they are built.
-- **`JopVgaBramSim`**, the simulation with a window for JOP's text display, has shown nothing
-  for some time. It did not elaborate, because `VgaTopWiring` looked its device up by a fixed
-  name; that is fixed (item 234). It still loads `VgaTest` linked for a design without a
-  display, whose `IO_VGA` is absent. It needs an image generated for its own design, and
-  something that runs it, or it will rot again.
-- **Done when** a setting that does nothing is refused or gone, a test holds every parameter
-  of a configuration to a reader in the hardware or the generators, and the simulation shows
-  the test pattern or is deleted.
 
 <a id="item-225"></a>
 

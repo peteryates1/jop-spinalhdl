@@ -903,6 +903,27 @@ jobs:
             exit 1
           fi
 
+      # WHAT A SCREEN SHOWS (item 235): VgaTest on a design with the text display, read back
+      # off its pixels, without a window. Nothing ran this, and three faults lay behind each
+      # other, one of them in the display itself.
+      - name: Build VgaTest.jop
+        if: matrix.app == 'DeepAll'
+        run: |
+          make -C java JOP_PRESET=ep4cgx150DbFull tools runtime
+          make -C java/apps/Small APP_NAME=VgaTest JOP_PRESET=ep4cgx150DbFull
+          ls -l build/ep4cgx150DbFull/java/apps/Small/VgaTest.jop
+
+      - name: Read it off the simulated screen
+        if: matrix.app == 'DeepAll'
+        run: |
+          sbt -J-Xmx4g --no-colors "Test/runMain jop.system.JopVgaBramSim" 2>&1 \
+            | sed -r 's/\x1B\[[0-9;]*[mK]//g' | tee vga.log
+          if ! grep -q 'PASS: the screen shows what VgaTest writes' vga.log; then
+            echo "::error::The text display does not show what VgaTest writes"
+            grep -E 'frame|  \| |FAIL' vga.log || tail -40 vga.log
+            exit 1
+          fi
+
       # A STACK OF MORE THAN 65,536 WORDS (item 227), `stackcache=<words>`: past
       # what a 16-bit pointer reaches, the collector at the bottom, an exception
       # from there, and the overflow at its end.

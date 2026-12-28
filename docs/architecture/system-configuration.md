@@ -36,7 +36,6 @@ JopConfig                    # a whole design
 │       ├── coreConfig       # a JopCoreConfig, for every core
 │       ├── perCoreConfigs   # or one for each core
 │       └── devices          # core 0 gets them
-├── interconnect, monitors   # described, and built by nothing yet
 └── migProfile               # DDR3's clock on Xilinx
 ```
 

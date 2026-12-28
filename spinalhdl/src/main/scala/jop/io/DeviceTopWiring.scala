@@ -112,7 +112,12 @@ object EthernetTopWiring extends DeviceTopWiring {
     ctx: TopWiringContext,
     ioPins: Map[String, Data]
   ): DeviceClockDomains = {
-    if (ctx.simulation) return DeviceClockDomains()
+    // A simulation drives the PHY's two clocks and their resets itself, as it does the
+    // display's clock, or holds them in reset.
+    if (ctx.simulation) {
+      def external(name: String) = Some(ClockDomain.external(name))
+      return DeviceClockDomains(ethTxCd = external("ethTxCd"), ethRxCd = external("ethRxCd"))
+    }
 
     val sys = ctx.config.system
 

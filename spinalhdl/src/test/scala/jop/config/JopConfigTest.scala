@@ -107,8 +107,6 @@ class JopConfigTest extends AnyFunSuite {
     assert(io.cpuCnt == 2)
     assert(compute.coreConfig.needsFloatCompute)
     assert(!io.coreConfig.needsFloatCompute)
-    assert(config.interconnect.isDefined)
-    assert(config.monitors.length == 1)
   }
 
   test("wukongDual resolves memories by role") {

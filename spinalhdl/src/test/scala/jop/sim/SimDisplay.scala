@@ -43,12 +43,14 @@ import javax.swing._
  * @param height  Active vertical pixels (default 480)
  * @param scale   Window scale factor (1 = native, 2 = doubled)
  * @param title   Window title
+ * @param window  Whether to open one; without, `text` still reads the screen
  */
 class SimDisplay(
   val width: Int = 640,
   val height: Int = 480,
   val scale: Int = 1,
-  val title: String = "JOP VGA Sim"
+  val title: String = "JOP VGA Sim",
+  val window: Boolean = !GraphicsEnvironment.isHeadless
 ) {
   // VGA timing constants (640x480@60Hz)
   private val H_ACTIVE = 640
@@ -90,7 +92,7 @@ class SimDisplay(
   private var frame: JFrame = _
   private var panel: JPanel = _
 
-  initWindow()
+  if (window) initWindow()
 
   private def initWindow(): Unit = {
     SwingUtilities.invokeAndWait(() => {
@@ -154,7 +156,7 @@ class SimDisplay(
     // Hsync falling edge: we've reached H_SYNC_START on this line
     if (hsyncFalling) {
       hCounter = H_SYNC_START
-      vCounter += 1
+      vCounter = (vCounter + 1) % V_TOTAL
     }
 
     // Vsync falling edge: we've reached V_SYNC_START
@@ -223,6 +225,24 @@ class SimDisplay(
    * Check if any key press events are pending.
    */
   def hasKeyPress: Boolean = !keyPressQueue.isEmpty
+
+  /**
+   * What the last whole frame says, as an 80 x 30 text display shows it: a line for each
+   * row of cells, 8 by 16 pixels, without the blanks at its end. A cell's background is
+   * its first pixel's colour -- no character reaches the font's top row -- and a pattern
+   * the font has not is a question mark.
+   *
+   * @param font 16 bytes a character, bit 7 on the left (VgaText.fontData)
+   */
+  def text(font: Seq[BigInt]): Seq[String] = {
+    val characters = (0 until font.size / 16).reverse.map(c => font.slice(c * 16, c * 16 + 16).map(_.toInt) -> c).toMap
+    for (row <- 0 until height / 16) yield (0 until width / 8).map { col =>
+      val (x, y) = (col * 8, row * 16)
+      val paper = frontBuffer.getRGB(x, y)
+      val lines = for (l <- 0 until 16) yield (0 until 8).map(b => if (frontBuffer.getRGB(x + b, y + l) != paper) 0x80 >> b else 0).sum
+      if (lines.forall(_ == 0)) ' ' else characters.get(lines).map(_.toChar).getOrElse('?')
+    }.mkString.reverse.dropWhile(_ == ' ').reverse
+  }
 
   /** Current frame count (number of vsync events processed). */
   def frames: Long = frameCount

@@ -287,6 +287,11 @@ Key source files:
 
 ## Troubleshooting
 
+**Text for the last rows appears at the top**: a bitstream built between 2026-03-18 and
+2026-12-28. A cell's address had lost its top bit, so row 25 from column 48 on, and rows 26
+to 29, were the first cells again ([item 235](../current-status.md#item-235)). Build it
+anew.
+
 **No image**: Check VGA cable is connected. Verify the FPGA is programmed with
 the DB_FPGA bitstream (`make program-dbfpga`). Check that the Java app writes
 `1` to `Const.IO_VGA + 0` to enable output.

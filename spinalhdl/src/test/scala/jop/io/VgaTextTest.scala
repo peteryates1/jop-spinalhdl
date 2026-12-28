@@ -410,4 +410,55 @@ class VgaTextTest extends AnyFunSuite {
       assert(!busy, "Scroll operation did not complete within expected time")
     }
   }
+
+  // What the screen shows, read off its pixels. The tests above look at registers; none
+  // wrote below row 25, where from 2026-03-18 on a cell's address had lost its top bit and
+  // the text went to the top of the screen (status item 235).
+  private val letters = (('A' to 'Z') ++ ('a' to 'z') ++ ('0' to '9')).mkString
+  /** A screen in which no two neighbours, rows or halves look alike. */
+  private def pattern(shift: Int) = for (row <- 0 until 30) yield
+    (0 until 80).map(col => letters((col * 7 + row * 11 + col / 9 + shift) % letters.length)).mkString
+
+  test("each of the 2,400 cells shows what was written to it, by cursor and by position, scrolled and cleared") {
+    compileDut().doSim(seed = 42) { dut =>
+      implicit val cd: ClockDomain = dut.clockDomain
+      cd.forkStimulus(10)
+      dut.vgaCd.forkStimulus(40)
+      SimTimeout(10L * 60000000)
+      initIo(dut)
+      cd.waitSampling(20)
+      val display = new jop.sim.SimDisplay(window = false)
+      dut.vgaCd.onSamplings(display.tick(dut.io.vgaHsync.toBoolean, dut.io.vgaVsync.toBoolean,
+        dut.io.vgaR.toInt, dut.io.vgaG.toInt, dut.io.vgaB.toInt))
+      /** The second frame from now: the first is under way. */
+      def screen(): Seq[String] = {
+        val from = display.frames
+        cd.waitSamplingWhere(display.frames >= from + 2)
+        display.text(dut.fontData)
+      }
+      def shows(what: String, expected: Seq[String]): Unit = {
+        val is = screen()
+        for (row <- 0 until 30) assert(is(row) == expected(row), s"$what: row $row")
+      }
+      ioWrite(dut, 0, 1)
+
+      val first = pattern(0)
+      ioWrite(dut, 1, 0)
+      for (row <- first; c <- row) ioWrite(dut, 2, 0x0F00 | c)
+      // The last character has moved the screen up by a row.
+      cd.waitSampling(12000)
+      shows("written at the cursor", first.tail :+ "")
+
+      val second = pattern(5)
+      for (row <- 0 until 30; col <- 0 until 80) ioWrite(dut, 7, row.toLong << 24 | col << 16 | 0x1E00 | second(row)(col))
+      shows("written by position", second)
+
+      ioWrite(dut, 9, 0)
+      cd.waitSampling(12000)
+      shows("scrolled", second.tail :+ "")
+      ioWrite(dut, 8, 0)
+      cd.waitSampling(4000)
+      shows("cleared", Seq.fill(30)(""))
+    }
+  }
 }

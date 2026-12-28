@@ -168,12 +168,19 @@ spinalhdl/src/test/scala/jop/system/
 
 ## How to use it
 
-`JopVgaBramSim.scala` is the example: `sbt "Test / runMain jop.system.JopVgaBramSim"` opens
-a window with what JOP writes to its text display, and prints the console. The design's
-pixel clock is `dut.deviceClockDomains.vgaCd`, which the simulation drives itself.
+`JopVgaBramSim.scala` is the example. It runs `VgaTest` on `ep4cgx150DbFull`, a design with
+the text display, with its memory in block RAM:
 
-**It shows nothing at present** ([item 235](../current-status.md#item-235)): the design is
-built, but the program it loads is linked for one without a display.
+```bash
+make -C java JOP_PRESET=ep4cgx150DbFull tools runtime
+make -C java/apps/Small APP_NAME=VgaTest JOP_PRESET=ep4cgx150DbFull
+sbt "Test / runMain jop.system.JopVgaBramSim"
+```
+
+A window shows the screen where there is a desktop. `SimDisplay.text` reads the text back
+off the pixels, so the run also has a verdict without one, and CI runs it; it takes less
+than a minute. The design's pixel clock is `dut.deviceClockDomains.vgaCd`, which the
+simulation drives itself. A device with a PHY has its clocks there too.
 
 `SimCH376T` is not connected to a design here: no board of this repository has the chip.
 `SimCH376TTest` tests it by itself.

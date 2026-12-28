@@ -43,16 +43,6 @@ object BootMode {
 }
 
 // ==========================================================================
-// Arbiter Type
-// ==========================================================================
-
-sealed trait ArbiterType
-object ArbiterType {
-  case object RoundRobin extends ArbiterType
-  case object Tdma extends ArbiterType
-}
-
-// ==========================================================================
 // JOP System — a processor cluster targeting memory on the assembly
 // ==========================================================================
 
@@ -65,7 +55,6 @@ object ArbiterType {
  * @param name           System name (for logging and artifact naming)
  * @param memory         Which memory device to use (by part name or role)
  * @param bootMode       Boot source (Serial, Flash, Simulation)
- * @param arbiterType    Bus arbiter type for multi-core
  * @param clkFreq        System clock frequency (after PLL)
  * @param cpuCnt         Number of CPU cores
  * @param coreConfig     Default configuration for all cores
@@ -78,7 +67,6 @@ case class JopSystem(
   name: String,
   memory: String,
   bootMode: BootMode,
-  arbiterType: ArbiterType = ArbiterType.RoundRobin,
   clkFreq: HertzNumber,
   cpuCnt: Int = 1,
   coreConfig: JopCoreConfig = JopCoreConfig(),
@@ -167,24 +155,6 @@ case class JopSystem(
   def ethRgmii1000: Boolean = ethRgmii &&
     effectiveDevices.values.find(_.deviceType == DeviceType.Ethernet).exists(_.flag("gigabit"))
 }
-
-// ==========================================================================
-// Interconnect (for multi-system assemblies)
-// ==========================================================================
-
-/** Cross-system interconnect configuration (FIFO message queues) */
-case class InterconnectConfig(
-  fifoDepth: Int = 16,
-  dataWidth: Int = 32
-)
-
-// ==========================================================================
-// Monitors
-// ==========================================================================
-
-/** Hardware monitor configuration */
-sealed trait MonitorConfig
-case class WatchdogConfig(timeoutMs: Int = 1000) extends MonitorConfig
 
 // ==========================================================================
 // JOP Config — top-level
@@ -489,8 +459,6 @@ case class ResetInput(port: String, pin: String, activeLow: Boolean)
 case class JopConfig(
   assembly: SystemAssembly,
   systems: Seq[JopSystem],
-  interconnect: Option[InterconnectConfig] = None,
-  monitors: Seq[MonitorConfig] = Seq.empty,
   /** DDR3 memory-clock profile, for boards whose system clock is MIG's ui_clk.
     * None everywhere else. See MigProfile for why this is an enum of measured
     * points rather than a frequency parameter. */
@@ -1078,9 +1046,7 @@ object JopConfig {
         plls = Seq(xilinxSdrPll("CLK50M", 50, instance = "sdrPll")),
         coreConfig = JopCoreConfig(memConfig = JopMemoryConfig(hasCardTable = true, cardTableBudgetBytes = 8 * 1024),
         bytecodes = Map("idiv" -> "hw", "irem" -> "hw")),
-        devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("PICO_UART0"))))),  // sdr half -- see wukongConsolePart
-    interconnect = Some(InterconnectConfig(fifoDepth = 64)),
-    monitors = Seq(WatchdogConfig(timeoutMs = 2000)))
+        devices = Map("uart" -> DeviceInstance(DeviceType.Uart, devicePart = Some("PICO_UART0"))))))  // sdr half -- see wukongConsolePart
 
 
   /** Smallest-FPGA memory config: no object/array caches to save ~1900 LEs */

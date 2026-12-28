@@ -199,6 +199,16 @@ case class VgaText(
   // Memories (system clock domain, dual-port for VGA read)
   // ========================================================================
 
+  /** A cell's place in the two memories, row * 80 + col. Eighty is 5 * 16, so the column's
+    * low four bits are the address's, and eight bits are added above them. `+^` keeps the
+    * carry; two shifts and an add that lost theirs made cell 2,048 and on, the last four
+    * rows and a half, the first ones again (2026-03-18 to 12-28, status item 235). */
+  private def cellAddr(row: UInt, col: UInt): UInt = {
+    require(COLS == 5 * 16)
+    val sixteens = ((row << 2) +^ row) + (col >> 4)
+    (sixteens @@ col(3 downto 0)).resize(log2Up(CHAR_COUNT))
+  }
+
   val charRam = Mem(Bits(8 bits), CHAR_COUNT)
   val attrRam = Mem(Bits(8 bits), CHAR_COUNT)
   val fontRom = Mem(Bits(8 bits), 4096) init(fontData.map(b => B(b, 8 bits)))
@@ -418,7 +428,7 @@ case class VgaText(
         // Write char+attr at cursor, auto-advance
         val charCode = bus.wrData(CHAR.hi downto CHAR.lo)
         val attr     = bus.wrData(ATTR.hi downto ATTR.lo)
-        val addr     = ((cursorRow << 6) + (cursorRow << 4) + cursorCol).resize(log2Up(CHAR_COUNT))
+        val addr     = cellAddr(cursorRow, cursorCol)
 
         sysCharWrEn   := True
         sysCharWrAddr := addr
@@ -443,7 +453,7 @@ case class VgaText(
         val attr     = bus.wrData(ATTR.hi downto ATTR.lo)
         val col      = bus.wrData(DIRECT_COL.hi downto DIRECT_COL.lo).asUInt
         val row      = bus.wrData(DIRECT_ROW.hi downto DIRECT_ROW.lo).asUInt
-        val addr     = ((row << 6) + (row << 4) + col).resize(log2Up(CHAR_COUNT))
+        val addr     = cellAddr(row, col)
 
         sysCharWrEn   := True
         sysCharWrAddr := addr
@@ -523,7 +533,7 @@ case class VgaText(
     val vBlankEdge = vBlank && !RegNext(vBlank, False)
     val charCol_s0 = (hLookAhead >> 3).resize(7)   // hPixel / 8
     val charRow_s0 = (vLookAhead >> 4).resize(5)    // vPixel / 16
-    val charAddr_s0 = ((charRow_s0 << 6) + (charRow_s0 << 4) + charCol_s0).resize(log2Up(CHAR_COUNT))
+    val charAddr_s0 = cellAddr(charRow_s0, charCol_s0)
 
     // Read character and attribute RAM (port B, pixel clock domain)
     val charData_s1 = charRam.readSync(charAddr_s0, clockCrossing = true)
