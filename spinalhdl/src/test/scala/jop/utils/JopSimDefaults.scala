@@ -67,7 +67,28 @@ object JopSimDefaults {
     * `TestVectorUtils.simWave`, which the unit tests build on, applies it too. */
   def defaults(config: SpinalSimConfig): SpinalSimConfig = {
     holdTreeLock()
+    Seq(workspace, "simWorkspace").foreach(d => dropPrecompiledHeaders(new java.io.File(d)))
     cachedModels(xInitial(config))
+  }
+
+  /** Deletes the precompiled headers of the models that are built.
+    *
+    * Verilator writes two for a model, 72 MB each, for the few files it compiles with
+    * them, and leaves them: 98 % of what a model takes. The unit suites build over a
+    * hundred, and on 2026-12-28 filled 13 GB of disk and failed (a runner of GitHub's
+    * has little more). Each simulation clears up after the ones before it.
+    *
+    * A model is built if its library is newer than the header. An older library is of a
+    * run before, and the header beside it in use. Returns how many went. */
+  def dropPrecompiledHeaders(workspace: java.io.File): Int = {
+    def in(d: java.io.File) = Option(d.listFiles).toSeq.flatten
+    (for {
+      model <- in(workspace)
+      files = in(new java.io.File(model, "verilator"))
+      built = files.filter(_.getName.endsWith(".so")).map(_.lastModified)
+      header <- files.filter(_.getName.endsWith(".gch"))
+      if built.exists(_ >= header.lastModified) && header.delete()
+    } yield header).size
   }
 
   /** ONE SIM JVM AT A TIME PER TREE -- the rest wait.
