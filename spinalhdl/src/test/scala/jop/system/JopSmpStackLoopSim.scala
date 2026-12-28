@@ -224,13 +224,13 @@ object JopSmpStackLoopCacheSim extends App {
   val jsys = config.system
   val builtCfg = config.builtCoreConfig(jsys, jsys.coreConfig)
   require(builtCfg.stackConfig.cacheConfig.isDefined, s"$presetName has no stack cache as built")
-  val appDir = BuildLayout.default.javaDir(presetName, Seq(cpuCnt.toString))
+  val appDir = BuildLayout.default.javaDir(presetName, Seq(s"cores=$cpuCnt"))
   val maxCycles = if (args.nonEmpty) args(0).toInt else 100000000
   val jopFilePath = if (args.length > 1) args(1) else s"$appDir/apps/Small/SmpStackLoop.jop"
   require(new java.io.File(jopFilePath).exists,
     s"$jopFilePath is missing -- build it with:\n" +
-    s"""  make -C java JOP_PRESET="$presetName $cpuCnt" tools runtime\n""" +
-    s"""  make -C java/apps/Small JOP_PRESET="$presetName $cpuCnt" APP_NAME=SmpStackLoop""")
+    s"""  make -C java JOP_PRESET="$presetName cores=$cpuCnt" tools runtime\n""" +
+    s"""  make -C java/apps/Small JOP_PRESET="$presetName cores=$cpuCnt" APP_NAME=SmpStackLoop""")
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)
   val ramData = JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)
   val imageWords = JopFileLoader.loadJopFile(jopFilePath).words.length

@@ -59,6 +59,9 @@ case class BmbSdramCtrl32(
     })
   }
 
+  /** A burst of more than one word can be asked for at all. */
+  private val hasBursts = bmbParameter.access.lengthWidth > 2
+
   // Context carries BMB transaction info through SdramCtrl pipeline.
   // isHigh distinguishes the two SDRAM ops per 32-bit transaction.
   // isBurst marks burst read responses so they aren't confused with
@@ -69,6 +72,8 @@ case class BmbSdramCtrl32(
     val isHigh = Bool()
     val isBurst = Bool()
     val isFill = Bool()   // fill-DMA write: response is swallowed + counted, not sent to BMB
+    // A beat of a write burst before its last: a burst has one BMB response.
+    val isMidBurst = if (hasBursts) Bool() else null
   }
 
   val ctrlBus: SdramCtrlBus[SdramContext] = if (!useAlteraCtrl) {
@@ -141,6 +146,17 @@ case class BmbSdramCtrl32(
   // SDRAM word address = BMB byte address >> 1 (for 16-bit SDRAM)
   val sdramWordAddr = (bmbCmd.address >> log2Up(layout.bytePerWord)).resize(layout.wordAddressWidth)
 
+  // A write burst goes the single-word way, beat by beat (status item 228). Its
+  // address is the first word's on every beat, so the word's own is counted here:
+  // (only a write has beats) in the low bits alone, since A WRITE BURST STAYS IN ITS ALIGNED BLOCK of the
+  // longest burst (StackCacheConfig requires it). The row and bank comparisons that
+  // decide whether a command is taken see the address as before.
+  private val blockBits = if (hasBursts) bmbParameter.access.lengthWidth - 1 else 0
+  val inWriteBurst = if (hasBursts) RegInit(False) else null
+  val nextWriteAddr = if (hasBursts) Reg(UInt(blockBits bits)) else null
+  val beatWordAddr = CombInit(sdramWordAddr)
+  if (hasBursts) when(inWriteBurst) { beatWordAddr(blockBits - 1 downto 0) := nextWriteAddr }
+
   // --------------------------------------------------------------------------
   // Burst read state: handles multi-word BMB reads (length > 3)
   // --------------------------------------------------------------------------
@@ -195,6 +211,8 @@ case class BmbSdramCtrl32(
   // Detect burst read (length > 3 means more than one 32-bit word)
   val isBurstRead = bmbCmd.valid && !bmbCmd.isWrite &&
                     bmbCmd.fragment.length > 3
+
+  if (hasBursts) ctrlBus.cmd.context.isMidBurst := False
 
   when(fillActive) {
     // Block-fill: stream write commands into the SDRAM controller at full speed.
@@ -283,13 +301,13 @@ case class BmbSdramCtrl32(
 
     when(!sendingHigh) {
       // Low half: even SDRAM word
-      ctrlBus.cmd.address := sdramWordAddr
+      ctrlBus.cmd.address := beatWordAddr
       ctrlBus.cmd.data := bmbCmd.data(15 downto 0)
       ctrlBus.cmd.mask := bmbCmd.mask(1 downto 0)
       ctrlBus.cmd.context.isHigh := False
     } otherwise {
       // High half: odd SDRAM word (address + 1)
-      ctrlBus.cmd.address := sdramWordAddr + 1
+      ctrlBus.cmd.address := beatWordAddr + 1
       ctrlBus.cmd.data := bmbCmd.data(31 downto 16)
       ctrlBus.cmd.mask := bmbCmd.mask(3 downto 2)
       ctrlBus.cmd.context.isHigh := True
@@ -300,6 +318,13 @@ case class BmbSdramCtrl32(
 
     when(ctrlBus.cmd.fire) {
       sendingHigh := !sendingHigh
+    }
+    if (hasBursts) {
+      ctrlBus.cmd.context.isMidBurst := !bmbCmd.last
+      when(bmbCmd.valid && bmbCmd.ready) {
+        inWriteBurst := !bmbCmd.last
+        nextWriteAddr := beatWordAddr(blockBits - 1 downto 0) + 2
+      }
     }
   }
 
@@ -334,7 +359,8 @@ case class BmbSdramCtrl32(
   val pipeIsBurst = Reg(Bool()) init(False)
 
   // Capture into pipeline on high-half response from SDRAM controller
-  val highHalfFire = rsp.valid && rsp.context.isHigh && !rsp.context.isFill
+  val swallowed = if (hasBursts) rsp.context.isFill || rsp.context.isMidBurst else rsp.context.isFill
+  val highHalfFire = rsp.valid && rsp.context.isHigh && !swallowed
   when(highHalfFire && (!pipeValid || io.bmb.rsp.fire)) {
     // Capture when pipe is empty OR pipe is being consumed this cycle
     pipeValid := True
@@ -371,7 +397,7 @@ case class BmbSdramCtrl32(
   // Accept low-half responses immediately (just buffer them);
   // accept high-half responses when pipe is empty or being consumed
   rsp.ready := Mux(
-    rsp.context.isFill,
+    swallowed,
     True,                                  // fill responses: always swallow
     Mux(
       rsp.context.isHigh,

@@ -66,20 +66,19 @@ nothing depends on ranks below a measurement that could mislead someone.
 10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
 11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
 12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#228](#item-228)** — The stack cache moves one word at a time and waits for each: some 23 cycles a word on the A-E115FB, so a call off the chip costs 3 to 5 times one on it. Bursts, or several words on their way at once
-14. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-15. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-16. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-17. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-18. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-19. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-20. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-21. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-22. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-23. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-24. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
-25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-26. **[#235](#item-235)** — Three settings of a design that nothing builds, and a simulation of the display that shows nothing
+13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+23. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
+24. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+25. **[#235](#item-235)** — Three settings of a design that nothing builds, and a simulation of the display that shows nothing
 
 ## 2. All items — summary
 
@@ -142,7 +141,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 - **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 - **[226](#item-226)** — The Pico programmers have to run unattended
-- **[228](#item-228)** — The stack cache moves one word at a time; bursts, or several words on their way at once
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[235](#item-235)** — Three settings that nothing builds, and a display simulation that shows nothing
 
@@ -334,6 +332,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-223"></a>**[223](status/item-223.md)** — ~~Platform plan step 4: a platform on its own, and the newcomer path~~ — CLOSED 2026-12-26: `make -C java platform JOP_PRESET=<preset>` writes an archive with that design's Java library, linker, simulator and bitstream and a `jop` command; with a JDK alone it builds and simulates, on Linux, Windows and macOS, and with openFPGALoader it loads and runs a board, on the Colorlight i5, the EP4CGX150 and the A-E115FB. Its images are byte for byte this repository's. `docs/getting-started.md` goes from a clone to a running program. Guard: `check-platform.sh`, `check-platform-run.py`, `PlatformManifestTest`, `FpgaPartTest`, and CI's `platform`, `platform-alone` and guide steps
 - <a id="item-224"></a>**[224](status/item-224.md)** — ~~Platform plan step 5: Java 8's language and library, debugging, Eclipse~~ — CLOSED 2026-12-28: of 56 programs, one feature each, 53 print what desktop Java prints, 23 did before, and the three others are by design or outside it; default methods, lambdas and Java 8's library but for streams, files, threads and dates. `jop debug` lets any Java debugger into a program, in the simulator and on a board, with the same answers as on desktop Java, and `jop eclipse` builds, runs and debugs from Eclipse with nothing installed in it, held against the EP4CGX150. The plugin is [item 231](#item-231). Guard: `check-java8.sh`, `check-java-api.sh`, `check-debug.py`, `check-debug-rtl.sh`, `check-eclipse.py`
 - <a id="item-227"></a>**[227](status/item-227.md)** — ~~A deeper stack: 8,192 words behind a stack cache whatever a preset says, no stack cache on DDR2, and a 16-bit pointer~~ — CLOSED 2026-12-27: `stackcache=<words>`, or a preset's own `stackRegionWordsPerCore`, sets the size, the A-E115FB's DDR2 gets a stack cache if it asks, and the pointer is as wide as the size needs. With 131,072 words a program goes past word 65,536 and back on the A-E115FB with the collector at the bottom, and on a two-core Wukong one core keeps the object the other holds there. `SmpDeepFlush` had passed with a collector that skipped half the stack, and does not now. Guard: `StackCacheSizeTest`, `LongStack` (CI, on the RTL)
+- <a id="item-228"></a>**[228](status/item-228.md)** — ~~The stack cache moves one word at a time~~ — CLOSED 2026-12-28: bursts of 8 words both ways, a line of the L2 at a time on DDR; a deep call costs 206 cycles on the A-E115FB instead of 408, and 187 on the Wukong's SDRAM instead of 320. Guard: `StackPageTransferTest`, `BmbCacheBridgeBurstTest`, `StackCacheDmaFormal`
 - <a id="item-229"></a>**[229](status/item-229.md)** — ~~A real-time mission cannot start on several cores~~ — CLOSED 2026-12-28: the other cores get their threads, a second mission is refused, and the collector finds what the switched-out threads of every core hold; it had looked at its own core's alone. Guard: `SmpMission` (`jopsim-smp`, and on the RTL in CI)
 - <a id="item-230"></a>**[230](status/item-230.md)** — ~~An interrupt or exception that meets a freeze is lost~~ — CLOSED 2026-12-27: on a design with the stack cache, an interrupt that arrived while a bank was moved could be acknowledged and not taken, with interrupts left off for good: on the A-E115FB a program got four timer interrupts and never another. Now only a fetch that goes ahead acknowledges. Guard: `DeepInterrupt` (CI, on the RTL), and a property of `BytecodeFetchStageFormal`
 - <a id="item-232"></a>**[232](status/item-232.md)** — ~~After a reset at the wrong moment no interrupt is ever taken again~~ — CLOSED 2026-12-28: a reset leaves the count of held locks as it was, and above 0 it kept interrupts off, in every program until the FPGA was loaded anew. The start-up sets it to 0; no bitstream changes. Guard: `TimerIntTest` with `AFTER_RESET=1` (CI, on the RTL)
@@ -440,52 +439,6 @@ power brought it back the same day.
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.
-
-<a id="item-228"></a>
-
-### Item 228 — Bursts for the stack cache
-
-**Opened 2026-12-27** (owner), out of [item 227](#item-227): bursts to load and to store
-the stack cache's pages. It has three of 192 words each. When a program goes deeper than
-those, `StackCacheDma` stores a page and loads another, one word at a time, and waits for
-each answer before it asks for the next.
-
-**What it costs,** measured on the A-E115FB (DDR2, 75 MHz), a call and its return:
-
-| | On the chip | Off it, 5,000 or 2,000 calls deep |
-|---|---|---|
-| a small method, 6 words of stack | 142 cycles | 409 |
-| one with 16 more locals, 22 words | 244 | 1,252 |
-
-That is some 23 cycles for a word, each way. At 3 cycles a word the same calls would cost
-about 175 and 370. **An ordinary program gains nothing:** Kfl is as fast with the stack
-cache as without. It is for deep recursion, such as a regular expression on a long text.
-
-**What there is:**
-- `StackCacheDma` can load a page in bursts, with `burstLen` above 0. Only SDRAM
-  designs with several cores have that (`builtCoreConfig`), and it is the one setting for
-  the method cache too, so it cannot simply be turned on.
-- It never stores in bursts: that is one word at a time in every design.
-- On DDR2 and DDR3 a burst alone would gain little. `BmbCacheBridge` takes one, and then
-  looks up its words in the L2 cache one after the other, waiting for each. It can have
-  several single words on their way at once (`outstanding`, 1 by default).
-- **A page is a whole number of the L2's lines,** 24 of 8 words on DDR2 and 48 of 4 on
-  DDR3, and begins at one. A line that is written whole goes in without being read from
-  memory first (`LruCacheCore`), which a single word that misses needs.
-
-**Steps:**
-1. A measurement in the RTL, by memory: cycles to store a page and to load one.
-2. A setting of its own for the stack cache's transfers.
-3. DDR: a line of the L2 at a time, both ways. SDRAM: bursts, both ways.
-4. The proofs of `StackCacheDma` (`StackCacheDmaFormal`) are for `burstLen = 0` only: they
-   have to cover what is built.
-
-**To take care of:** a page at the end of the region moves only the words inside it; one
-word by address goes by the same path, and stays one word; and a halted core's banks have to be in memory
-before it says so, since another core's collector reads them there.
-
-**Done when** the table above is measured again on the A-E115FB and an SDRAM board, with
-`DeepAll`, `SpOvAll`, `LongStack` and `SmpDeepFlush` passing there, and timing met.
 
 <a id="item-231"></a>
 

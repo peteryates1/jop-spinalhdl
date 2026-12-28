@@ -55,7 +55,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
   /** First virtual address past this core's region. */
   val StackEnd: Int = 64 + RegionWords
 
-  case class ArTb(regionWords: Int, debug: Boolean) extends Component {
+  case class ArTb(regionWords: Int, debug: Boolean, syncRam: Boolean) extends Component {
     val coreCfg = JopCoreConfig(
       memConfig = JopMemoryConfig(mainMemSize = 256 * 1024),
       useStackCache = true,
@@ -64,7 +64,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
     // The override leaves `spillWords` at 0, "unbounded". The edge fault needs
     // a known edge, so the extent is set here; the base stays 0, so virtual
     // word j lives at RAM word j - 64.
-    val stackCfg = coreCfg.stackConfig.copy(debug = debug,
+    val stackCfg = coreCfg.stackConfig.copy(debug = debug, useSyncRam = syncRam,
       cacheConfig = coreCfg.stackConfig.cacheConfig.map(_.copy(spillWords = regionWords)))
     val cc = stackCfg.cacheConfig.get
 
@@ -166,7 +166,7 @@ class StackCacheArAccessTest extends AnyFunSuite {
     io.cmdAddr := dma.io.bmb.cmd.fragment.address
   }
 
-  private lazy val compiled = JopSimDefaults.config.compile(ArTb(RegionWords, debug = false))
+  private lazy val compiled = JopSimDefaults.config.compile(ArTb(RegionWords, debug = false, syncRam = true))
 
   /**
    * NOT a whole number of banks: 1024 = 5 x 192 + 64, so the bank at
@@ -175,8 +175,12 @@ class StackCacheArAccessTest extends AnyFunSuite {
    * 192 does not divide, so the bank at [8128, 8320) straddles the end at 8256.
    */
   val StraddleWords: Int = 1024
-  private lazy val compiledDebug = JopSimDefaults.config.compile(ArTb(RegionWords, debug = true))
-  private lazy val compiledStraddle = JopSimDefaults.config.compile(ArTb(StraddleWords, debug = false))
+  private lazy val compiledDebug = JopSimDefaults.config.compile(ArTb(RegionWords, debug = true, syncRam = true))
+  // Banks read without a clock: no design has them, the stack stage still can
+  // (status item 228: their reader for the page transfers answers a cycle later,
+  // as the others' does).
+  private lazy val compiledAsync = JopSimDefaults.config.compile(ArTb(RegionWords, debug = false, syncRam = false))
+  private lazy val compiledStraddle = JopSimDefaults.config.compile(ArTb(StraddleWords, debug = false, syncRam = true))
 
   // ---------------------------------------------------------------------------
   // The decode-stage emulation
@@ -300,8 +304,9 @@ class StackCacheArAccessTest extends AnyFunSuite {
 
   // ---------------------------------------------------------------------------
 
-  test("an AR read and write outside the resident window are served from the spill region") {
-    compiled.doSim("ar-around") { dut =>
+  for ((banks, how) <- Seq((() => compiled) -> "", (() => compiledAsync) -> " (banks read without a clock)"))
+  test("an AR read and write outside the resident window are served from the spill region" + how) {
+    banks().doSim("ar-around") { dut =>
       val mon = start(dut)
       val failures = ArrayBuffer[String]()
       def check(ok: Boolean, what: => String): Unit = if (!ok) failures += what

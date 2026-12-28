@@ -74,6 +74,10 @@ case class StackCacheConfig(
     s"a stack of $spillWords words needs a pointer of more than $virtualSpWidth bits")
   require(burstLen == 0 || (burstLen >= 2 && (burstLen & (burstLen - 1)) == 0),
     "burstLen must be 0 or power-of-2 >= 2")
+  // A burst stays in its aligned block, as the SDRAM bridges need of a write burst
+  // (status item 228): the pages begin at one.
+  require(burstLen == 0 || (spillBaseAddr % burstLen == 0 && bankSize % burstLen == 0),
+    s"pages of $bankSize words from word $spillBaseAddr do not begin at a burst of $burstLen")
 
   /** Physical RAM entries per bank (M9K = 256 words) */
   def bankPhysicalSize: Int = 256
@@ -870,7 +874,8 @@ case class StackStage(
       for (i <- 0 until cc.numBanks) {
         dmaBankDouts(i) := bankRams(i).readAsync(dmaRdAddr)
       }
-      io.dmaBankRdData.get := dmaBankDouts(dmaBankRdSel)
+      // A cycle after the address, as the readSync banks answer.
+      io.dmaBankRdData.get := RegNext(dmaBankDouts(dmaBankRdSel))
     }
 
     // ------------------------------------------------------------------

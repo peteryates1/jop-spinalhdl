@@ -27,6 +27,12 @@ case class JopMemoryConfig(
   mainMemSize: BigInt = 8 * 1024 * 1024,  // 8MB default
   scratchSize: BigInt = 4 * 1024,         // 4KB scratch pad
   burstLen: Int = 0,                      // 0=no burst (pipelined single-word), 4=SDR, 8=DDR3
+  // Words in a burst of the stack cache's page transfers, both ways (status item
+  // 228): its own, since the method cache's `burstLen` is chosen by what helps a
+  // fill among several cores. None = what the built design's memory takes
+  // (JopConfig.builtCoreConfig), or `burstLen` in a core built by hand. 0 or 1 = a
+  // word at a time.
+  stackBurstLen: Option[Int] = None,
   useOcache: Boolean = true,              // Enable object cache
   ocacheWayBits: Int = 4,                 // log2(entries) — 4 = 16 entries
   ocacheIndexBits: Int = 4,              // log2(fields per entry) — 4 = 16 fields
@@ -99,6 +105,8 @@ case class JopMemoryConfig(
   require(addressWidth >= 16 && addressWidth <= 32, "Address width must be 16-32 bits (30 = 1GB)")
   require(burstLen == 0 || (burstLen >= 2 && (burstLen & (burstLen - 1)) == 0),
     "burstLen must be 0 (no burst) or a power of 2 >= 2")
+  require(stackBurstLen.forall(n => n >= 0 && (n & (n - 1)) == 0 && n <= 64),
+    "stackBurstLen must be 0 or a power of two up to 64")
   require(!hasCardTable || cardTableBudgetBytes > 0, "hasCardTable requires cardTableBudgetBytes > 0")
   require(!hasCardTable || cardCount >= 32, "card table too small (need >= 32 cards)")
   require(l2SetCount.forall(n => n >= 2 && (n & (n - 1)) == 0),
@@ -146,8 +154,9 @@ case class JopMemoryConfig(
    *  When A$ is enabled with burst, must also accommodate A$ line fill
    *  (acacheFieldBits elements = fieldCnt * byteCount bytes). */
   private def burstLengthWidth: Int = {
-    val bcLen = if (burstLen <= 1) 2
-                else log2Up(burstLen * byteCount)  // e.g. burstLen=4 → log2Up(16) = 4
+    val longest = burstLen max stackBurstLen.getOrElse(0)
+    val bcLen = if (longest <= 1) 2
+                else log2Up(longest * byteCount)  // e.g. burstLen=4 → log2Up(16) = 4
     if (burstLen > 0 && useAcache) {
       val acLen = log2Up((1 << acacheFieldBits) * byteCount)
       bcLen.max(acLen)

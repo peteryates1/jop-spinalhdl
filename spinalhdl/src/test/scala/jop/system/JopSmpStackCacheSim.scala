@@ -73,15 +73,15 @@ object JopSmpStackCacheSdramSim extends App {
   // The image must be linked for THIS configuration: Const.STACK_SPILL_BASE is
   // in it, and an image built for another preset would read a different region.
   val jopFilePath = if (args.length > 2) args(2)
-    else s"${BuildLayout.default.javaDir(presetName, Seq(cpuCnt.toString))}/apps/SmpGcTest/SmpGcTest.jop"
+    else s"${BuildLayout.default.javaDir(presetName, Seq(s"cores=$cpuCnt"))}/apps/SmpGcTest/SmpGcTest.jop"
   val romFilePath = MicrocodePaths.simulationRom
   val ramFilePath = MicrocodePaths.simulationRam
   val logFilePath = s"build/sim-logs/smp_stackcache_sdram_${cpuCnt}core.log"
 
   require(new java.io.File(jopFilePath).exists,
     s"$jopFilePath is missing — build it with:\n" +
-    s"""  make -C java JOP_PRESET="$presetName $cpuCnt" tools runtime\n""" +
-    s"""  make -C java/apps/SmpGcTest JOP_PRESET="$presetName $cpuCnt"""")
+    s"""  make -C java JOP_PRESET="$presetName cores=$cpuCnt" tools runtime\n""" +
+    s"""  make -C java/apps/SmpGcTest JOP_PRESET="$presetName cores=$cpuCnt"""")
 
   val romData = JopFileLoader.loadMicrocodeRom(romFilePath)
   val ramData = JopFileLoader.loadStackRam(ramFilePath)
@@ -90,7 +90,7 @@ object JopSmpStackCacheSdramSim extends App {
 
   val memWords = (builtCfg.memConfig.mainMemSize / 4).toInt
   val spillWords = builtCfg.memConfig.stackRegionWordsPerCore
-  println(s"=== SMP + stack cache, $cpuCnt cores ($presetName $cpuCnt, as built) ===")
+  println(s"=== SMP + stack cache, $cpuCnt cores ($presetName cores=$cpuCnt, as built) ===")
   println(s"Image:        $jopFilePath ($imageWords words)")
   println(f"Memory:       $memWords%,d words (${builtCfg.memConfig.mainMemSize.toLong / 1024 / 1024} MB), " +
           f"heap ends at ${builtCfg.memConfig.usableMemWords(cpuCnt)}%,d")

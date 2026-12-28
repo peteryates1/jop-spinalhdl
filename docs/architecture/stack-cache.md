@@ -28,7 +28,7 @@ which only ~576 are resident at any moment.
 | `scratchSize` | 64 | fixed by JOP microcode; never spilled |
 | `virtualSpWidth` | 16 | virtual stack address width |
 | `spillBaseAddr` | per core | see below |
-| `burstLen` | 4 | DMA burst length |
+| `burstLen` | 8 as built | words in a burst of a page transfer (`stackBurstLen`), see [What a page costs](#what-a-page-costs) |
 
 Virtual addresses **0..63** are the microcode **scratch** area, held in a
 separate `scratchRam` that is never spilled. `Const.STACK_OFF` is 64, and the GC
@@ -243,6 +243,35 @@ every miss correctly. Without it the window is rebased
 upward on overflow and nothing brings the bank BELOW back until SP itself
 descends — which is how SP came to sit seven words above the window base with
 568 words above it and none below.
+
+## What a page costs
+
+A bank goes to memory and comes back in bursts of 8 words, both ways, since 2026-12-28
+([item 228](../current-status.md#item-228)); before that a word at a time, each waiting for
+the last. In cycles a word, on the RTL (`StackPageCostSim`; the DRAMs answer 20 cycles after
+a command there, which is less than the boards'):
+
+| Memory | Stored: before | now | Loaded: before | now |
+|---|---:|---:|---:|---:|
+| SDRAM, 16 bits | 10.1 | 3.1 | 10.1 | 3.2 |
+| SDRAM, 32 bits | 8.0 | 1.9 | 8.0 | 2.0 |
+| DDR2, the page still in the L2 | 15.1 | 2.6 | 11.0 | 2.4 |
+| DDR2, from the DRAM | | | 14.3 | 5.6 |
+| DDR3, the page still in the L2 | 18.5 | 3.9 | 11.0 | 3.3 |
+| DDR3, from the DRAM | | | 17.8 | 10.0 |
+
+Behind an L2 the gain is that a line is looked up once instead of once for each word, and
+that a line written whole is not read from the DRAM first.
+
+- `StackCacheDma` reads a few words of the bank ahead, so a beat is ready whenever the bus
+  takes one. The next burst waits for the last one's answer.
+- `BmbCacheBridge` collects a write burst into lines, and answers a read burst from one
+  lookup per line. `BmbSdramCtrl32` and `BmbSdramCtrlWide` answer a write burst once, after
+  its last word.
+- **A write burst stays in its aligned block**: the SDRAM bridges count its words in the low
+  address bits only, so that the row and bank comparisons see an unchanged path.
+  `StackCacheConfig` refuses pages that do not begin at a burst.
+- A page at the end of the region is shorter, and so is its last burst.
 
 ## Accesses the window does not cover — served from the spill region
 

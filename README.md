@@ -482,9 +482,9 @@ measure before sizing anything on them.
 | `ep4cgx150Serial` | EP4CGX150, SDR, 80 MHz | 11,319 LEs (8 %) | 5,728 | 408 Kbit (6 %) | +0.886 ns | 2026-12-07 |
 | `ae115fbDdr2` | A-E115FB, DDR2, 75 MHz | 29,057 LEs (25 %) | 18,238 | 1,562 Kbit (39 %) | +0.337 ns | 2026-12-27 |
 | `cyc5000Serial` | CYC5000, SDR, 80 MHz | 3,749 ALMs (40 %) | 5,586 | 211 Kbit (12 %) | +0.697 ns | 2026-12-10 |
-| `wukongSdram` | Wukong, SDR, 100 MHz | 7,039 LUTs (11 %) | 5,637 | 11 blocks (8 %) | +0.284 ns | 2026-12-27 |
-| `wukongDdr3` | Wukong, DDR3, 100 MHz | 12,691 LUTs (20 %) | 11,471 | 26 blocks (19 %) | +0.066 ns | 2026-12-12 |
-| `xc7a100tDbSerial` | XC7A100T, DDR3, 100 MHz | 13,867 LUTs (22 %) | 11,744 | 26 blocks (19 %) | +0.285 ns | 2026-12-13 |
+| `wukongSdram` | Wukong, SDR, 100 MHz | 7,158 LUTs (11 %) | 5,723 | 11 blocks (8 %) | +0.078 ns | 2026-12-28 |
+| `wukongDdr3` | Wukong, DDR3, 100 MHz | 13,642 LUTs (22 %) | 11,873 | 26 blocks (19 %) | +0.283 ns | 2026-12-28 |
+| `xc7a100tDbSerial` | XC7A100T, DDR3, 100 MHz | 14,023 LUTs (22 %) | 12,009 | 26 blocks (19 %) | +0.350 ns | 2026-12-28 |
 | `colorlightDbI5Sdram` | Colorlight i5, SDR, 40 MHz | 13,902 LUTs (57 %) | 5,396 | 19 blocks (33 %) | 53.0 MHz reached | 2026-12-27 |
 | `auSerial` | Alchitry Au, DDR3, 100 MHz | 13,442 LUTs (65 %) | 11,641 | 25 blocks (50 %) | +0.301 ns | 2026-12-14 |
 

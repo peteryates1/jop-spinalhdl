@@ -325,6 +325,14 @@ object PerfCountersOverride {
   * both to ~0.1-0.6 %. `12/5` is that point; `12/6` goes further at twice the
   * comparators. JopCoreConfig validates the combination.
   */
+/** The stack cache's burst (`JopMemoryConfig.stackBurstLen`) for a design that names
+  * none (status item 228). Eight words: a line of the L2 on DDR2, two on DDR3, and a
+  * line is written whole without being read first. On SDRAM it is as long as the
+  * other cores should wait. */
+object StackBurst {
+  def of(memory: MemoryType): Int = if (memory == MemoryType.BRAM) 0 else 8
+}
+
 /** Build-time override for the DRAM L2 size, so a sweep needs no preset edit:
   * `JopTopVerilog auSerial l2sets=256`. Sets must be a power of two.
   *
@@ -614,6 +622,9 @@ case class JopConfig(
     // -- the arbiter sees the same commands on the same cycles -- but on the
     // EP4CGX150 `ep4cgx150Smp 4` missed at one fitter seed of four with it
     // (-0.306 against +0.079), and the CYC5000 gained nothing: both unchanged.
+    val stackBurst: Option[Int] =
+      if (!effectiveUseStackCache(sys)) None
+      else sys.coreConfig.memConfig.stackBurstLen.orElse(Some(StackBurst.of(mt)))
     val registerCmdReady = sys.cpuCnt > 1 && !isBram &&
       (mt == MemoryType.SDRAM_DDR2 || JopBoardSettings.of(assembly.fpgaBoard).registerSdrCmdReady)
     val memConfig =
@@ -635,6 +646,7 @@ case class JopConfig(
         // below always gated both on one predicate and so could not drift --
         // this gives the DDR branch the same property.
         stackRegionWordsPerCore = stackWords,
+        stackBurstLen = stackBurst,
         registerCmdReady = registerCmdReady)
       else if (isBram) cc.memConfig.copy(
         mainMemSize = bramMemSize.map(BigInt(_)).getOrElse(cc.memConfig.mainMemSize),
@@ -644,7 +656,8 @@ case class JopConfig(
         registerCmdReady = registerCmdReady,
         // The spill region follows the DECISION, as in the DDR branch, not the
         // board's default: a preset that asks for the cache gets its region.
-        stackRegionWordsPerCore = stackWords)
+        stackRegionWordsPerCore = stackWords,
+        stackBurstLen = stackBurst)
     cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
 

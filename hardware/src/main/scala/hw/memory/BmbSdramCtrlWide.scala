@@ -79,6 +79,9 @@ case class BmbSdramCtrlWide(
     })
   }
 
+  /** A burst of more than one word can be asked for at all. */
+  private val hasBursts = bmbParameter.access.lengthWidth > 2
+
   /** Context carried through the SdramCtrl pipeline.
     *
     * `isBurst` marks burst read responses so they are not confused with a stale
@@ -90,6 +93,8 @@ case class BmbSdramCtrlWide(
     val context = Bits(bmbParameter.access.contextWidth bits)
     val isBurst = Bool()
     val isFill = Bool()
+    /** A beat of a write burst before its last: a burst has one BMB response. */
+    val isMidBurst = if (hasBursts) Bool() else null
   }
 
   // produceRspOnWrite: BMB requires a response for writes as well as reads, and
@@ -106,6 +111,17 @@ case class BmbSdramCtrlWide(
   // SDRAM word address = BMB byte address >> 2 (32-bit words)
   val sdramWordAddr = (io.bmb.cmd.address >> log2Up(layout.bytePerWord))
     .resize(layout.wordAddressWidth)
+
+  // A write burst goes the single-word way, beat by beat (status item 228). Its
+  // address is the first word's on every beat, so the word's own is counted here:
+  // (only a write has beats) in the low bits alone, since A WRITE BURST STAYS IN ITS ALIGNED BLOCK of the
+  // longest burst (StackCacheConfig requires it). The row and bank comparisons that
+  // decide whether a command is taken see the address as before.
+  private val blockBits = if (hasBursts) bmbParameter.access.lengthWidth - 2 else 0
+  val inWriteBurst = if (hasBursts) RegInit(False) else null
+  val nextWriteAddr = if (hasBursts) Reg(UInt(blockBits bits)) else null
+  val beatWordAddr = CombInit(sdramWordAddr)
+  if (hasBursts) when(inWriteBurst) { beatWordAddr(blockBits - 1 downto 0) := nextWriteAddr }
 
   // --- Burst read state (multi-word BMB reads) ---
   val lw = bmbParameter.access.sources.values.head.lengthWidth
@@ -155,6 +171,8 @@ case class BmbSdramCtrlWide(
   // 32-bit word.
   val isBurstRead = io.bmb.cmd.valid && !io.bmb.cmd.isWrite &&
                     io.bmb.cmd.fragment.length > 3
+
+  if (hasBursts) ctrlBus.cmd.context.isMidBurst := False
 
   when(fillActive) {
     // Stream write commands into the SDRAM controller at full speed.
@@ -227,7 +245,7 @@ case class BmbSdramCtrlWide(
     // Single word: straight through, one SDRAM command per BMB command.
     ctrlBus.cmd.valid := io.bmb.cmd.valid
     ctrlBus.cmd.write := io.bmb.cmd.isWrite
-    ctrlBus.cmd.address := sdramWordAddr
+    ctrlBus.cmd.address := beatWordAddr
     ctrlBus.cmd.data := io.bmb.cmd.data
     ctrlBus.cmd.mask := io.bmb.cmd.mask
     ctrlBus.cmd.context.source := io.bmb.cmd.source
@@ -235,6 +253,13 @@ case class BmbSdramCtrlWide(
     ctrlBus.cmd.context.isBurst := False
     ctrlBus.cmd.context.isFill := False
     io.bmb.cmd.ready := ctrlBus.cmd.ready
+    if (hasBursts) {
+      ctrlBus.cmd.context.isMidBurst := !io.bmb.cmd.last
+      when(io.bmb.cmd.fire) {
+        inWriteBurst := !io.bmb.cmd.last
+        nextWriteAddr := beatWordAddr(blockBits - 1 downto 0) + 1
+      }
+    }
   }
 
   // ==========================================================================
@@ -260,7 +285,8 @@ case class BmbSdramCtrlWide(
     fillRspRcvd := fillRspRcvd + 1
   }
 
-  val rspFire = rsp.valid && !rsp.context.isFill
+  val swallowed = if (hasBursts) rsp.context.isFill || rsp.context.isMidBurst else rsp.context.isFill
+  val rspFire = rsp.valid && !swallowed
   when(rspFire && (!pipeValid || io.bmb.rsp.fire)) {
     // Capture when the pipe is empty, or is being consumed this cycle.
     pipeValid := True
@@ -295,7 +321,7 @@ case class BmbSdramCtrlWide(
 
   // Fill responses are always swallowed; real responses are accepted when the
   // pipe is empty or is being consumed.
-  rsp.ready := Mux(rsp.context.isFill, True, !pipeValid || io.bmb.rsp.ready)
+  rsp.ready := Mux(swallowed, True, !pipeValid || io.bmb.rsp.ready)
 
   def bmbPort = io.bmb
   def sdramPort = io.sdram

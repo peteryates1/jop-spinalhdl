@@ -17,8 +17,13 @@ import spinal.lib.bus.bmb._
  *
  * Supported commands:
  *   - Single-word read/write (length=3, i.e. one 4-byte word)
- *   - Burst read (length > 3): decomposed into sequential cache lookups,
- *     returns multi-beat BMB response with last=True on final beat.
+ *   - Burst read (length > 3): one cache lookup for each line it touches, whose
+ *     words are answered a beat each, last=True on the final one.
+ *   - Burst write: its words are collected into lines, and each line is one cache
+ *     write -- of the whole line, which the cache takes without reading it from
+ *     memory first, if the burst covers it. One answer, after the last line
+ *     (status item 228: the stack cache's pages). Until then a burst write was
+ *     refused, and a burst read looked every word up by itself.
  *
  * Mask convention translation:
  *   BMB:          mask bit = 1 means "WRITE this byte"
@@ -180,6 +185,11 @@ class BmbCacheBridge(p: BmbParameter, cacheAddrWidth: Int, cacheDataWidth: Int,
   // Accept any single-beat command whose length matches one BMB data word.
   val cmdIsSingleBeat = io.bmb.cmd.payload.last && (io.bmb.cmd.payload.fragment.length === (bmbDataBytes - 1))
   val cmdSupported = cmdIsReadOrWrite && cmdIsSingleBeat && cmdAlignedOnWord
+  /** A burst of more than one word can be asked for at all. */
+  private val hasBursts = p.access.lengthWidth > bmbByteOffsetWidth
+  val cmdIsBurstWrite = if (hasBursts) io.bmb.cmd.payload.fragment.isWrite && cmdAlignedOnWord &&
+                          (io.bmb.cmd.payload.fragment.length > (bmbDataBytes - 1))
+                        else False
   val cmdIsBurstRead = io.bmb.cmd.payload.fragment.isRead &&
                        io.bmb.cmd.payload.last &&
                        (io.bmb.cmd.payload.fragment.length > (bmbDataBytes - 1)) &&
@@ -203,6 +213,21 @@ class BmbCacheBridge(p: BmbParameter, cacheAddrWidth: Int, cacheDataWidth: Int,
     narrow
   }
 
+  // --- Burst write state ---
+  // The line being collected. `writeBusy` from the first beat taken until the
+  // last line is in the cache; nothing else uses the cache's port meanwhile.
+  val writeBusy = RegInit(False)
+  val writeFull = RegInit(False)      // a line to send, or sent
+  val writeSent = RegInit(False)      // sent, its answer owed
+  val writeEnds = Reg(Bool())         // no line follows it
+  val writeError = Reg(Bool())
+  val writeAddr = Reg(UInt(cacheAddrWidth bits))   // the next beat's word
+  val writeLine = Reg(UInt(cacheAddrWidth bits))   // the collected line's address
+  val writeData = Reg(Bits(cacheDataWidth bits))
+  val writeKeep = Reg(Bits(cacheDataBytes bits))
+  val writeSource = Reg(cloneOf(io.bmb.cmd.payload.fragment.source))
+  val writeContext = Reg(cloneOf(io.bmb.cmd.payload.fragment.context))
+
   // --- Single-beat response return ---
   // Deliberately outside the command-acceptance tree below: returning a
   // response and accepting the next command in the same cycle is the whole
@@ -210,7 +235,7 @@ class BmbCacheBridge(p: BmbParameter, cacheAddrWidth: Int, cacheDataWidth: Int,
   // runs, so this is inhibited then.
   val returnPending = !burstActive && io.cache.rsp.valid
   val returnFire = returnPending && rspFifo.io.push.ready
-  when(!burstActive) {
+  when(!burstActive && !writeBusy) {
     io.cache.rsp.ready := rspFifo.io.push.ready
     when(returnFire) {
       rspFifo.io.push.valid := True
@@ -243,9 +268,8 @@ class BmbCacheBridge(p: BmbParameter, cacheAddrWidth: Int, cacheDataWidth: Int,
         burstCacheReqSent := True
       }
     } otherwise {
-      io.cache.rsp.ready := rspFifo.io.push.ready
+      // The line's answer stays at the port until its last word is passed on.
       when(io.cache.rsp.valid && rspFifo.io.push.ready) {
-        // Extract 32-bit lane from 128-bit cache response
         val burstLaneSelect = if (laneSelWidth == 0) {
           U(0, 1 bits)
         } else {
@@ -268,14 +292,72 @@ class BmbCacheBridge(p: BmbParameter, cacheAddrWidth: Int, cacheDataWidth: Int,
 
         burstWordsDone := nextDone
         burstAddr := burstAddr + bmbDataBytes
-        burstCacheReqSent := False
+        val isLastLane = if (laneCount == 1) True else burstLaneSelect === laneCount - 1
+        when(isLastBeat || isLastLane) {
+          io.cache.rsp.ready := True
+          burstCacheReqSent := False
+        }
 
         when(isLastBeat) {
           burstActive := False
         }
       }
     }
-  } otherwise {
+  } elsewhen(writeBusy && writeFull) {
+    // ---- A collected line goes to the cache ----
+    when(!writeSent) {
+      io.cache.req.valid := True
+      io.cache.req.payload.addr := writeLine.asBits
+      io.cache.req.payload.write := True
+      io.cache.req.payload.data := writeData
+      io.cache.req.payload.mask := writeKeep
+      when(io.cache.req.fire) { writeSent := True }
+    } otherwise {
+      io.cache.rsp.ready := !writeEnds || rspFifo.io.push.ready
+      when(io.cache.rsp.valid && io.cache.rsp.ready) {
+        writeSent := False
+        writeFull := False
+        writeKeep.setAll()
+        writeError := writeError || io.cache.rsp.payload.error
+        when(writeEnds) {
+          writeBusy := False
+          rspFifo.io.push.valid := True
+          rspFifo.io.push.payload.fragment.source := writeSource
+          rspFifo.io.push.payload.fragment.context := writeContext
+          when(writeError || io.cache.rsp.payload.error) {
+            rspFifo.io.push.payload.fragment.opcode := Bmb.Rsp.Opcode.ERROR
+          }
+        }
+      }
+    }
+  } elsewhen(io.bmb.cmd.valid && (writeBusy || cmdIsBurstWrite)) {
+    // ---- Collecting a line ----
+    // The master holds the burst's address on every beat, so the word's own is
+    // counted here. The first beat waits for the single-word slots to drain, as a
+    // burst read does.
+    when(writeBusy || !anyOutstanding) {
+      io.bmb.cmd.ready := True
+      val word = Mux(writeBusy, writeAddr, io.bmb.cmd.payload.fragment.address(cacheAddrWidth - 1 downto 0))
+      val lane = if (laneSelWidth == 0) U(0, 1 bits) else word(cacheByteOffsetWidth - 1 downto bmbByteOffsetWidth)
+      when(!writeBusy) {
+        writeError := False
+        writeKeep.setAll()
+        writeSource := io.bmb.cmd.payload.fragment.source
+        writeContext := io.bmb.cmd.payload.fragment.context
+      }
+      writeBusy := True
+      writeAddr := word + bmbDataBytes
+      writeLine := (word >> cacheByteOffsetWidth) << cacheByteOffsetWidth
+      for (l <- 0 until laneCount) {
+        when(if (laneCount == 1) True else lane === l) {
+          writeData(l * bmbDataWidth, bmbDataWidth bits) := io.bmb.cmd.payload.fragment.data
+          writeKeep(l * bmbDataBytes, bmbDataBytes bits) := ~io.bmb.cmd.payload.fragment.mask
+        }
+      }
+      writeEnds := io.bmb.cmd.payload.last
+      writeFull := io.bmb.cmd.payload.last || (if (laneCount == 1) True else lane === laneCount - 1)
+    }
+  } elsewhen(!writeBusy) {
     when(io.bmb.cmd.valid && cmdIsBurstRead) {
       // A burst takes over io.cache.rsp wholesale — it matches responses to
       // beats by counting, not by id — so it may only start once the

@@ -43,7 +43,7 @@ object JopSmpStackLocalSim extends App {
   val config = jop.config.Presets("wukongSdrSmpSim", s"cores=${cpuCnt}")
   val jsys = config.system
   val builtCfg = config.builtCoreConfig(jsys, jsys.coreConfig)
-  val appDir = BuildLayout.default.javaDir(presetName, Seq(cpuCnt.toString))
+  val appDir = BuildLayout.default.javaDir(presetName, Seq(s"cores=$cpuCnt"))
   val maxCycles = if (args.nonEmpty) args(0).toInt else 100000000
   val jopFilePath = if (args.length > 1) args(1) else s"$appDir/apps/Small/SmpStackLoop.jop"
   val romData = JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)

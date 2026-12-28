@@ -17,10 +17,11 @@ import jop.pipeline.StackCacheConfig
  * Used by the 3-bank rotating stack cache to spill (write to ext mem) and fill
  * (read from ext mem) banks as the stack pointer crosses bank boundaries.
  *
- * Burst support: transfers in burstLen-word chunks for efficient SDRAM/DDR3 access.
- *   SDR:  burstLen=4 → 192/4 = 48 bursts per bank, ~336 cycles, ~3.4us at 100MHz
- *   DDR3: burstLen=8 → 192/8 = 24 bursts per bank, ~168 cycles, ~1.7us at 100MHz
- *   BRAM: burstLen=0 → 192 single-word transfers, ~384 cycles
+ * A transfer goes in bursts of `burstLen` words, both ways, or a word at a time if
+ * that is 0 (status item 228). The last burst is shorter if the page is: a page at
+ * the end of the stack's region moves only the words inside it. Within a burst a
+ * word moves every cycle the bus takes one; the next burst waits for the last one's
+ * answer.
  *
  * The DMA has its own BMB master port, arbitrated locally within JopCore against
  * the memory controller's BMB port. Memory controller gets priority.
@@ -77,63 +78,92 @@ case class StackCacheDma(
 
   object State extends SpinalEnum {
     val IDLE,
-        // Spill: read bank RAM, issue BMB write
-        SPILL_READ, SPILL_CMD, SPILL_WAIT,
-        // Fill: issue BMB read, write to bank RAM (pipelined: capture then write)
-        FILL_CMD, FILL_WAIT,
-        FILL_WRITE, FILL_WRITE_BURST, FILL_WRITE_LAST,
+        SPILL_CMD,   // a write burst's beats, from the bank or `singleWrData`
+        SPILL_WAIT,  // its answer
+        FILL_CMD,    // a read burst's command
+        FILL_WAIT,   // its beats
+        FILL_LAST,   // the last beat's write into the bank
         DONE
       = newElement()
   }
 
   val state = Reg(State()) init(State.IDLE)
 
-  // Transfer counters
-  val wordsDone = Reg(UInt(8 bits)) init(0)
+  val burstLen = cacheConfig.burstLen
+  private val burst = burstLen max 1
+  require(burst * 4 <= (1 << bmbParam.access.lengthWidth),
+    s"a burst of $burst words needs a BMB length of ${log2Up(burst * 4)} bits, not ${bmbParam.access.lengthWidth}")
+
   val totalWords = Reg(UInt(8 bits)) init(0)
+  /** Words the bus has taken (a spill) or given (a fill). */
+  val wordsDone = Reg(UInt(8 bits)) init(0)
+  /** Words in this burst and after it. */
+  val remaining = Reg(UInt(8 bits)) init(0)
   val baseAddr = Reg(UInt(bmbParam.access.addressWidth bits)) init(0)
   val bankIdx = Reg(UInt(2 bits)) init(0)
   val isSpillReg = Reg(Bool()) init(False)
   val isSingleReg = Reg(Bool()) init(False)
 
-  // Spill: data read from bank RAM (1-cycle latency, so we read first then send)
+  /** Words of this burst already moved, and how many it has. */
+  val beat = Reg(UInt(log2Up(burst) max 1 bits)) init(0)
+  val shortBurst = remaining < burst
+  val lastBeat = if (burst == 1) True
+                 else beat === Mux(shortBurst, remaining.resize(beat.getWidth) - 1, U(burst - 1, beat.getWidth bits))
+  val isLastBurst = remaining <= burst
+
+  /** A single word, and the register between the bus and a bank: the SDRAM
+    * controller's output reaches no further in its cycle (it missed by 2.2 ns). */
   val spillData = Reg(Bits(32 bits)) init(0)
 
-  // Burst tracking
-  val burstLen = cacheConfig.burstLen
-  val wordsInBurst = if (burstLen > 0) burstLen else 1
-  val burstWordsSent = Reg(UInt(log2Up(wordsInBurst.max(2)) + 1 bits)) init(0)
+  // ==========================================================================
+  // Reading the bank ahead of the bus
+  // ==========================================================================
+  //
+  // The bank answers a cycle after its address, so a few words are read ahead
+  // and a beat is ready whenever the bus takes one.
+
+  private val aheadDepth = if (burst == 1) 2 else 4
+  val ahead = StreamFifoLowLatency(Bits(32 bits), aheadDepth)
+  val readIdx = Reg(UInt(8 bits)) init(0)
+  val readOwed = Reg(UInt(log2Up(aheadDepth + 1) bits)) init(0)   // asked for or waiting in `ahead`
+  val reading = state === State.SPILL_CMD || state === State.SPILL_WAIT
+  val readNow = reading && !isSingleReg && readIdx =/= totalWords && readOwed =/= aheadDepth
+  when(readNow) { readIdx := readIdx + 1 }
+  ahead.io.flush := False   // a page's words are all sent, so it ends empty
+  ahead.io.push.valid := RegNext(readNow) init(False)
+  ahead.io.push.payload := io.bankRdData
+  ahead.io.pop.ready := False
 
   // ==========================================================================
-  // BMB Defaults
+  // Defaults
   // ==========================================================================
 
   io.bmb.cmd.valid := False
   io.bmb.cmd.last := True
   io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-  io.bmb.cmd.fragment.address := 0
-  io.bmb.cmd.fragment.length := 3  // 4 bytes (single word)
+  // A burst's address is its first word's, on every beat.
+  io.bmb.cmd.fragment.address := baseAddr
+  io.bmb.cmd.fragment.length := (if (burst == 1) U(3, bmbParam.access.lengthWidth bits)
+    else Mux(shortBurst,
+      ((remaining.resize(log2Up(burst) + 1) << 2) - 1).resize(bmbParam.access.lengthWidth),
+      U(burst * 4 - 1, bmbParam.access.lengthWidth bits)))
   io.bmb.cmd.fragment.source := 0
   io.bmb.cmd.fragment.context := 0
   if (bmbParam.access.canWrite) {
-    io.bmb.cmd.fragment.data := 0
+    io.bmb.cmd.fragment.data := Mux(isSingleReg, spillData, ahead.io.pop.payload)
     io.bmb.cmd.fragment.mask := B"1111"
   }
   io.bmb.rsp.ready := True
 
-  // ==========================================================================
-  // Bank RAM port defaults
-  // ==========================================================================
-
-  io.bankRdAddr := wordsDone.resized
-  io.bankWrAddr := 0
-  io.bankWrData := 0
-  io.bankWrEn := False
+  io.bankRdAddr := readIdx
   io.bankSelect := bankIdx
 
-  // ==========================================================================
-  // Status
-  // ==========================================================================
+  // A word from the bus is written to the bank a cycle later.
+  val captured = Reg(Bool()) init(False)
+  captured := False
+  io.bankWrAddr := (wordsDone - 1).resized
+  io.bankWrData := spillData
+  io.bankWrEn := captured && !isSingleReg
 
   io.busy := state =/= State.IDLE
   io.done := False
@@ -143,162 +173,75 @@ case class StackCacheDma(
   // State Machine Logic
   // ==========================================================================
 
+  /** The burst is through: the next one, or the end. */
+  private def nextBurst(again: SpinalEnumElement[State.type], end: SpinalEnumElement[State.type]): Unit = {
+    beat := 0
+    remaining := remaining - burst      // past 0 after a short burst, which is the last
+    baseAddr := baseAddr + burst * 4
+    state := again
+    when(isLastBurst) { state := end }
+  }
+
+  val readTaken = False
+  when(readNow =/= readTaken) {
+    when(readNow) { readOwed := readOwed + 1 } otherwise { readOwed := readOwed - 1 }
+  }
+
   switch(state) {
     is(State.IDLE) {
       when(io.start) {
         totalWords := io.wordCount
+        remaining := io.wordCount
         baseAddr := io.extAddr
         bankIdx := io.bank
         isSpillReg := io.isSpill
         isSingleReg := io.single
         wordsDone := 0
-        burstWordsSent := 0
+        readIdx := 0
+        beat := 0
         when(io.single) {
           totalWords := 1
-          when(io.isSpill) {
-            // The word is already in hand: no bank read, straight to the bus.
-            spillData := io.singleWrData
-            state := State.SPILL_CMD
-          }.otherwise {
-            state := State.FILL_CMD
-          }
-        }.elsewhen(io.isSpill) {
-          // Spill: start by reading first word from bank RAM
-          io.bankRdAddr := 0
-          io.bankSelect := io.bank
-          state := State.SPILL_READ
-        }.otherwise {
-          // Fill: start by issuing BMB read
-          state := State.FILL_CMD
+          remaining := 1
+          spillData := io.singleWrData
         }
+        state := State.FILL_CMD
+        when(io.isSpill) { state := State.SPILL_CMD }
       }
-    }
-
-    // ========================================================================
-    // Spill Path: bank RAM → external memory
-    // ========================================================================
-
-    is(State.SPILL_READ) {
-      // Bank RAM has 1-cycle read latency (readAsync from registered address).
-      // Read address was set in previous cycle; data is now available.
-      // For first word, address was set in IDLE → SPILL_READ transition.
-      io.bankRdAddr := wordsDone.resized
-      io.bankSelect := bankIdx
-      spillData := io.bankRdData
-      state := State.SPILL_CMD
     }
 
     is(State.SPILL_CMD) {
-      // Issue single-word BMB write with the data read from bank RAM
-      io.bmb.cmd.valid := True
+      io.bmb.cmd.valid := isSingleReg || ahead.io.pop.valid
       io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.WRITE
-      io.bmb.cmd.fragment.address := baseAddr + (wordsDone << 2).resized
-      io.bmb.cmd.fragment.length := 3
-      io.bmb.cmd.last := True
-      if (bmbParam.access.canWrite) {
-        io.bmb.cmd.fragment.data := spillData
-        io.bmb.cmd.fragment.mask := B"1111"
-      }
+      io.bmb.cmd.last := lastBeat
+      ahead.io.pop.ready := io.bmb.cmd.ready && !isSingleReg
       when(io.bmb.cmd.fire) {
-        state := State.SPILL_WAIT
+        readTaken := !isSingleReg
+        wordsDone := wordsDone + 1
+        beat := beat + 1
+        when(lastBeat) { state := State.SPILL_WAIT }
       }
     }
 
     is(State.SPILL_WAIT) {
-      when(io.bmb.rsp.fire) {
-        wordsDone := wordsDone + 1
-        when(wordsDone === totalWords - 1) {
-          state := State.DONE
-        }.otherwise {
-          // Pre-read next word from bank RAM
-          io.bankRdAddr := (wordsDone + 1).resized
-          io.bankSelect := bankIdx
-          state := State.SPILL_READ
-        }
-      }
+      when(io.bmb.rsp.fire) { nextBurst(State.SPILL_CMD, State.DONE) }
     }
-
-    // ========================================================================
-    // Fill Path: external memory → bank RAM
-    // ========================================================================
 
     is(State.FILL_CMD) {
       io.bmb.cmd.valid := True
-      io.bmb.cmd.fragment.opcode := Bmb.Cmd.Opcode.READ
-
-      if (burstLen > 0) {
-        // Burst path: issue burst read for burstLen words at a time
-        io.bmb.cmd.fragment.address := baseAddr + (wordsDone << 2).resized
-        io.bmb.cmd.fragment.length := (burstLen * 4 - 1)
-        burstWordsSent := 0
-        // A single-word access reads one word, not a burst.
-        when(isSingleReg) { io.bmb.cmd.fragment.length := 3 }
-      } else {
-        // Single-word path
-        io.bmb.cmd.fragment.address := baseAddr + (wordsDone << 2).resized
-        io.bmb.cmd.fragment.length := 3
-      }
-
-      when(io.bmb.cmd.fire) {
-        state := State.FILL_WAIT
-      }
+      when(io.bmb.cmd.fire) { state := State.FILL_WAIT }
     }
 
     is(State.FILL_WAIT) {
-      // Pipeline register: capture BMB response data this cycle, write to
-      // bank RAM next cycle.  Breaks the long combinational path from
-      // SDRAM controller output (za_valid/readdata) through BmbSdramCtrl32
-      // response assembly to bank RAM write, fixing -2.2ns setup violation.
       when(io.bmb.rsp.fire) {
-        spillData := io.bmb.rsp.fragment.data  // Reuse spillData reg as pipeline buffer
+        spillData := io.bmb.rsp.fragment.data
+        captured := True
         wordsDone := wordsDone + 1
-
-        if (burstLen > 0) {
-          val nextBurstWord = burstWordsSent + 1
-          burstWordsSent := nextBurstWord
-
-          when(wordsDone === totalWords - 1) {
-            state := State.FILL_WRITE_LAST
-          }.elsewhen(nextBurstWord === U(burstLen)) {
-            state := State.FILL_WRITE_BURST
-          }.otherwise {
-            state := State.FILL_WRITE
-          }
-        } else {
-          when(wordsDone === totalWords - 1) {
-            state := State.FILL_WRITE_LAST
-          }.otherwise {
-            state := State.FILL_WRITE_BURST
-          }
-        }
-        // The word stays in `spillData` for `singleRdData`; nothing is
-        // written to a bank.
-        when(isSingleReg) { state := State.DONE }
+        beat := beat + 1
+        when(lastBeat) { nextBurst(State.FILL_CMD, State.FILL_LAST) }
       }
     }
 
-    // Write pipelined response data to bank RAM (1 cycle after capture)
-    is(State.FILL_WRITE) {
-      io.bankWrAddr := (wordsDone - 1).resized
-      io.bankWrData := spillData
-      io.bankWrEn := True
-      io.bankSelect := bankIdx
-      state := State.FILL_WAIT  // Continue waiting for next burst word
-    }
-
-    is(State.FILL_WRITE_BURST) {
-      io.bankWrAddr := (wordsDone - 1).resized
-      io.bankWrData := spillData
-      io.bankWrEn := True
-      io.bankSelect := bankIdx
-      state := State.FILL_CMD   // Issue next burst read
-    }
-
-    is(State.FILL_WRITE_LAST) {
-      io.bankWrAddr := (wordsDone - 1).resized
-      io.bankWrData := spillData
-      io.bankWrEn := True
-      io.bankSelect := bankIdx
+    is(State.FILL_LAST) {
       state := State.DONE
     }
 

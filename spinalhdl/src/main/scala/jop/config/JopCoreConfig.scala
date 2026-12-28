@@ -641,7 +641,7 @@ case class JopCoreConfig(
     useSyncRam = useSyncRam.getOrElse(true),
     memoryStyle = resolvedMemoryStyle,
     cacheConfig = if (useStackCache) Some(StackCacheConfig(
-      burstLen = memConfig.burstLen,
+      burstLen = memConfig.stackBurstLen.filter(_ != 1).getOrElse(if (memConfig.stackBurstLen.isDefined) 0 else memConfig.burstLen),
       wordAddrWidth = memConfig.addressWidth - 2,
       // The region this core owns, so StackStage can fault at its edge instead
       // of spilling into the next core's.

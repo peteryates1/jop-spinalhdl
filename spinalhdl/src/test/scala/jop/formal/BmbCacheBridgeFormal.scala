@@ -24,7 +24,7 @@ import jop.ddr3.BmbCacheBridge
  * Properties verified:
  * - a full slot table blocks new single-beat commands (never more than N in flight)
  * - a slot is only ever freed by a response carrying its own id
- * - a burst never overlaps single-beat work
+ * - a burst never overlaps single-beat work, nor a write burst either
  * - burst wordsDone never exceeds wordsTotal
  * - unsupported command returns ERROR opcode
  * - responsive cache drains the slots (no deadlock)
@@ -161,6 +161,27 @@ class BmbCacheBridgeFormal extends SpinalFormalFunSuite {
       })
   }
 
+  test("a write burst never overlaps other work") {
+    formalConfig
+      .withBMC(10)
+      .doVerify(new Component {
+        val dut = FormalDut(dutOf())
+        assumeInitial(ClockDomain.current.isResetActive)
+        setupDut(dut)
+        // The cache answers what it was asked, a collected line and a burst's too.
+        when(dut.io.cache.rsp.valid) { assume(dut.retSlotBusy || dut.writeSent || dut.burstCacheReqSent) }
+
+        when(pastValidAfterReset()) {
+          when(dut.writeBusy) {
+            assert(!dut.anyOutstanding && !dut.burstActive)
+            // A line goes out once, whole or not, before its answer is taken.
+            when(dut.io.cache.req.valid) { assert(dut.writeFull && !dut.writeSent && dut.io.cache.req.payload.write) }
+          }
+          when(dut.writeSent) { assert(dut.writeBusy && dut.writeFull) }
+        }
+      })
+  }
+
   test("unsupported command returns ERROR opcode") {
     formalConfig
       .withBMC(6)
@@ -176,8 +197,9 @@ class BmbCacheBridgeFormal extends SpinalFormalFunSuite {
         assume(!dut.io.cache.rsp.valid)
 
         when(pastValidAfterReset()) {
-          // When a valid unsupported command is presented and accepted
-          when(dut.io.bmb.cmd.valid && !dut.cmdSupported && !dut.cmdIsBurstRead) {
+          // When a valid unsupported command is presented and accepted. A write burst is
+          // supported since status item 228, and its beats are not commands of their own.
+          when(dut.io.bmb.cmd.valid && !dut.cmdSupported && !dut.cmdIsBurstRead && !dut.cmdIsBurstWrite && !dut.writeBusy) {
             // cmd is accepted
             assert(dut.io.bmb.cmd.ready)
             // Response pushed with ERROR opcode

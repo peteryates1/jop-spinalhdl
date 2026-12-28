@@ -112,7 +112,9 @@ jobs:
   readme-walkthrough:
     needs: build-microcode
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 15 minutes as a rule; a slow runner took just over 30 on 2026-12-28 and was cut off
+    # with every step passed.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -919,6 +921,28 @@ jobs:
           if ! grep -q 'PASS: 4 ok of 4 tests' longstack.log; then
             echo "::error::LongStack: a stack of 131,072 words does not hold past word 65,536, or loses objects to the collector"
             grep -E 'to word|Uncaught|FAIL' longstack.log || tail -40 longstack.log
+            exit 1
+          fi
+
+      # THE STACK CACHE ON SDRAM, as the Wukong builds it: pages in bursts (item 228),
+      # two cores on one bus, and a collector that reads the other core's stack from
+      # where its banks were written. The runs above keep the stack in block RAM, a
+      # word at a time.
+      - name: Build SmpGcTest.jop for two cores with a stack cache
+        if: matrix.app == 'DeepAll'
+        run: |
+          make -C java JOP_PRESET="wukongSdrSmpSim cores=2" tools runtime
+          make -C java/apps/SmpGcTest JOP_PRESET="wukongSdrSmpSim cores=2"
+          ls -l build/wukongSdrSmpSim-cores2/java/apps/SmpGcTest/SmpGcTest.jop
+
+      - name: Run it on the SDRAM controller
+        if: matrix.app == 'DeepAll'
+        run: |
+          sbt -J-Xmx4g --no-colors "Test/runMain jop.system.JopSmpStackCacheSdramSim 2 40000000" 2>&1 \
+            | sed -r 's/\x1B\[[0-9;]*[mK]//g' | tee smpstack.log
+          if ! grep -q 'PASS: 2 cores with a stack cache' smpstack.log; then
+            echo "::error::Two cores with a stack cache on SDRAM: a reference on the other core's stack was lost, or the run did not end"
+            grep -E 'SMPGC|STACKROOT|FAIL' smpstack.log || tail -40 smpstack.log
             exit 1
           fi
 

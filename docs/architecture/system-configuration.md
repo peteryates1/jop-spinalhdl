@@ -377,6 +377,7 @@ A core's memory. Defined in `jop/memory/JopMemoryConfig.scala`.
 | `mainMemSize` | BigInt | 8 MB | Main memory. Of an SDR SDRAM that is larger, only this much is used |
 | `scratchSize` | BigInt | 4 KB | Scratchpad RAM |
 | `burstLen` | Int | 0 | Words in a burst: 4 with several cores on SDR, 0 (single words) otherwise; the build sets it |
+| `stackBurstLen` | Option[Int] | None | Words in a burst of the stack cache's page transfers, both ways. None is 8 where a design has a stack cache; 0 is a word at a time |
 | `useOcache` | Boolean | true | The object cache |
 | `ocacheWayBits` | Int | 4 | log2 of its entries: 16 |
 | `ocacheIndexBits` | Int | 4 | log2 of the fields in one: 16 |
@@ -422,7 +423,7 @@ from main memory as the stack grows and shrinks ([design](stack-cache.md)). Defi
 | `virtualSpWidth` | Int | 16 | Stack pointer width; more if the stack needs it |
 | `spillBaseAddr` | Int | 0x780000 | Where this core's stack is in main memory; see [above](#stack-cache-spill-addressing) |
 | `spillWords` | Int | 0 | How large it is, from `stackRegionWordsPerCore` |
-| `burstLen` | Int | 4 | Words in a burst; the core's `burstLen` |
+| `burstLen` | Int | 4 | Words in a burst of a page transfer; the core's `stackBurstLen` |
 | `wordAddrWidth` | Int | 24 | Address width in words |
 
 ## Device Configuration

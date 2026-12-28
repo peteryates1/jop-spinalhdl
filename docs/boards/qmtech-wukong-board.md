@@ -518,7 +518,7 @@ no vendor IP besides ClkWiz).
 - **Clock**: Board 50 MHz → ClkWiz → 100 MHz system + 100 MHz -108° SDRAM clock
 - **Memory**: 32 MB SDR SDRAM, CAS=3, direct BMB (no cache)
 - **Features**: Hang detector, DiagUart mux, heartbeat LED (board clock domain)
-- **Timing**: met, WNS +0.284 ns (2026-12-27)
+- **Timing**: met, WNS +0.078 ns (2026-12-28)
 - **Build**: `make jop-sdram-generate && make jop-sdram-build`
 
 ### JopDdr3WukongTop — DDR3 Basic (wukongDdr3)

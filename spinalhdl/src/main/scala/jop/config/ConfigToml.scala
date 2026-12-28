@@ -120,7 +120,7 @@ object ConfigToml {
 
   val memorySpec = Spec(classOf[JopMemoryConfig], Seq(
     "dataWidth" -> IntK, "addressWidth" -> IntK, "mainMemSize" -> BigIntK, "scratchSize" -> BigIntK,
-    "burstLen" -> IntK, "useOcache" -> BoolK, "ocacheWayBits" -> IntK, "ocacheIndexBits" -> IntK,
+    "burstLen" -> IntK, "stackBurstLen" -> OptionK(IntK), "useOcache" -> BoolK, "ocacheWayBits" -> IntK, "ocacheIndexBits" -> IntK,
     "ocacheMaxIndexBits" -> IntK, "useAcache" -> BoolK, "acacheWayBits" -> IntK, "acacheFieldBits" -> IntK,
     "acacheMaxIndexBits" -> IntK, "ocacheInvalOnStidx" -> BoolK, "acacheInvalOnStidx" -> BoolK,
     "stackRegionWordsPerCore" -> IntK, "hasBackendFill" -> BoolK, "hasCardTable" -> BoolK,

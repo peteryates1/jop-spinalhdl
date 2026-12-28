@@ -13,8 +13,8 @@ import spinal.lib.bus.bmb._
  * master that writes bytes or bursts; JOP writes single whole words, and has no
  * use for it.
  *
- *  - A BURST becomes single writes, with one response: the controllers put every
- *    beat of a longer write at its first address.
+ *  - A BURST becomes single writes, with one response. (The controllers took no
+ *    longer write until status item 228; they do now, of whole words.)
  *  - A PART OF A WORD, on a board whose memory has its byte masks tied off
  *    (`byteMasks` false; the Colorlight modules), is read, merged and written
  *    whole. There the chip stores all four bytes whatever the mask says, and a
