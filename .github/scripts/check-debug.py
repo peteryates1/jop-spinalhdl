@@ -292,9 +292,11 @@ class Jdb:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.heard = queue.Queue()
         threading.Thread(target=self.listen, daemon=True).start()
-        # Its first prompt is ">"; the one that names the thread follows once it has heard
-        # that the program waits at its start.
-        self.until(r"\w[\w ]*\[\d+\] $", "its start")
+        # It prints two prompts, one of its own and one when it has heard that the program
+        # waits at its start, in either order. The first is ">", or names the thread too if it
+        # comes second; and the later one can be late: taken for the answer to a command, it
+        # puts every answer one behind (CI, 2026-12-28; 1 start in 120 has two that look alike).
+        self.until(r"(> |\w+\[\d+\] )[\s\S]*(> |\w+\[\d+\] )$", "its start")
 
     def listen(self):
         while b := os.read(self.process.stdout.fileno(), 65536):
