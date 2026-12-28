@@ -538,3 +538,39 @@ called itself 6,239 times and used up the machine's memory. They take switches n
 
 **Not done:** more than eight breakpoints; a program's input while it is debugged; a design
 whose platform has `debug` without being asked.
+
+## 5.7, Eclipse without a plugin (2026-12-28)
+
+`jop eclipse Main.java` writes an ordinary Eclipse project around a program:
+[the guide](../getting-started.md#in-eclipse) says how it is used. Nothing is installed in
+Eclipse.
+
+- **The library stands where a JRE would.** Eclipse's builder takes that. The editor marks
+  what JOP does not have, `java.io.File` for one, and shows the library's source.
+- **`jop` still builds the image,** with javac. What Eclipse compiles is for its editor only.
+- **One launch to debug.** It is a launch group: `jop debug`, and Eclipse's debugger as soon as
+  that says it listens. A group finds its parts by name alone, in the whole workspace, so
+  every launch has the project's name in its own.
+- **Launches are started from their files,** in the guide. Eclipse puts them in the menu of its
+  Debug button only if that was opened once before they came.
+- **The board's launches** are written with `--port`, since only the user knows the port.
+
+**The test is Eclipse itself.** `check-eclipse.py` starts it on a screen nobody sees, with a
+driver inside, which imports, builds, launches and debugs, and reads what Eclipse then has.
+
+| | |
+|---|---|
+| Eclipse 4.39 and 4.32, with the simulator | 51 acts, 111 lines: variables of every type, steps, the library's source, a changed variable, a condition, an exception, a program stopped by hand, one that does not compile |
+| Eclipse 4.39 with the EP4CGX150, `ep4cgx150Serial debug` | run, breakpoint, steps, a changed variable, a condition: 19 acts |
+
+**What it found:** the characters of a constant string have a handle of two words, with no
+type. `jop debug` read the first letter as the type and ended. jdb had never looked there; an
+IDE does whenever it shows a string. A fault while answering costs the debugger that one
+answer now, and not its session.
+
+**Guard:** `check-eclipse.py`, the job `eclipse` in CI, with an Eclipse 4.32 SDK from Eclipse's
+archive; a constant string's characters in `check-debug.py`. **Proved red** with 17 breaks. Five
+lines of the project files turned out to do nothing and are gone.
+
+**Not done:** it was not tried on Windows or macOS; running a method for the debugger, so
+Eclipse shows an object's fields but not its `toString`.

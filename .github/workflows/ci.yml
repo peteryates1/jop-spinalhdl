@@ -1169,6 +1169,45 @@ jobs:
       - name: A debugger finds a program on the RTL as on desktop Java
         run: .github/scripts/check-debug-rtl.sh
 
+  # ECLIPSE (status item 224, step 5.7): the project `jop eclipse` writes, in Eclipse
+  # itself, on a screen nobody sees: imported, built, launched and debugged. The Eclipse is
+  # one that stays where it is, 285 MB, kept in the cache.
+  eclipse:
+    needs: platform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ECLIPSE: archive.eclipse.org/eclipse/downloads/drops4/R-4.32-202406010610/eclipse-SDK-4.32-linux-gtk-x86_64.tar.gz
+      ECLIPSE_SHA512: 94ef5350273ee15396d6d3a98678d987f71602bc6572b84733081afb60ebc1047ca331585533511e50ecdebae0dd30a1ee9540d449f653724c0340347e190e71
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform
+
+      - name: Cache Eclipse
+        uses: actions/cache@v4
+        with:
+          path: eclipse.tar.gz
+          key: eclipse-sdk-4.32
+
+      - name: Install Eclipse, and a screen for it
+        run: |
+          [ -s eclipse.tar.gz ] || curl -fsSL --retry 3 -o eclipse.tar.gz "https://$ECLIPSE"
+          echo "$ECLIPSE_SHA512  eclipse.tar.gz" | sha512sum -c
+          sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0t64
+          mkdir alone && tar -C alone -xzf eclipse.tar.gz && tar -C alone -xzf platform.tar.gz
+
+      - name: Eclipse builds, runs and debugs a program on JOP
+        run: .github/scripts/check-eclipse.py alone/jop-ep4cgx150Serial alone/eclipse
+
   # No checkout, no sbt, no make: the archive and a JDK. macOS at night and by hand
   # only: on 2026-12-26 GitHub had no such machine for 15 minutes and gave the job up,
   # and a push was red with nothing wrong in it.

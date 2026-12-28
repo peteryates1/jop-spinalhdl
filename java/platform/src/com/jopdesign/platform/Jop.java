@@ -45,6 +45,7 @@ public final class Jop {
 		"       jop debug <image.jop | Main.java> [--port <serial port>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
+		"       jop eclipse <Main.java> [--port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
 		"       jop info",
 		"",
 		"  build  compiles Main.java, with the classes it uses from its own source folder and",
@@ -60,6 +61,9 @@ public final class Jop {
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
 		"         time is up; given a source file, builds it first",
+		"  eclipse  writes an Eclipse project around Main.java, with launches that build, simulate",
+		"         and debug it, and with --port run it and debug it on the board. Import it with",
+		"         File > Import > Existing Projects into Workspace",
 		"  info   what this platform is");
 
 	/** A mistake of the user's, told in one line. */
@@ -125,6 +129,8 @@ public final class Jop {
 			int seconds = number("--timeout", option(args, "--timeout").orElse("0"));
 			return withImage(args, image -> onBoard(image, port, seconds));
 		}
+		case "eclipse":
+			return eclipse(args);
 		case "info":
 			none(args);
 			System.out.print(new String(Files.readAllBytes(home.resolve("platform.toml")), StandardCharsets.UTF_8));
@@ -135,6 +141,23 @@ public final class Jop {
 		default:
 			throw new Refused("no command '" + command + "'\n" + USAGE);
 		}
+	}
+
+	private int eclipse(List<String> args) throws Exception {
+		Eclipse.Options with = new Eclipse.Options();
+		with.port = option(args, "--port").orElse(null);
+		with.load = option(args, "--load").orElse("");
+		with.listen = number("--listen", option(args, "--listen").orElse("8000"));
+		if (with.port == null && !with.load.isEmpty()) throw new Refused("--load is for a board, whose console --port names");
+		Path main = source(args, options(args, "--src"), options(args, "--no-inline"));
+		with.src = src;
+		for (Path p : src) with.build.addAll(List.of("--src", p.toAbsolutePath().normalize().toString()));
+		for (Path p : noInline) with.build.addAll(List.of("--no-inline", p.toString()));
+		Path root = root(main);
+		Path project = new Eclipse(home, root, main, with).write(jars(home.resolve("lib")));
+		if (project == null) throw new Refused("there is an Eclipse project around " + main + " already, and jop did not write it");
+		System.out.println(project + "  is an Eclipse project: File > Import > Existing Projects into Workspace");
+		return 0;
 	}
 
 	private interface Use {
@@ -220,21 +243,30 @@ public final class Jop {
 
 	private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
 
-	private void build(Path main, Path out) throws Exception {
-		JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
-		if (javac == null) throw new Refused("this Java has no compiler: a JDK is needed, not a JRE");
-
+	private static String packageOf(Path main) throws IOException {
 		Matcher m = PACKAGE.matcher(new String(Files.readAllBytes(main), StandardCharsets.UTF_8));
-		String pkg = m.find() ? m.group(1) : "";
-		String simple = main.getFileName().toString().replace(".java", "");
-		String name = pkg.isEmpty() ? simple : pkg + "." + simple;
-		// The folder its packages start in.
+		return m.find() ? m.group(1) : "";
+	}
+
+	/** The folder its packages start in. */
+	private static Path root(Path main) throws IOException {
+		String pkg = packageOf(main);
 		Path root = main.toAbsolutePath().normalize().getParent();
 		if (!pkg.isEmpty()) {
 			Path folders = Paths.get(pkg.replace('.', '/'));
 			if (!root.endsWith(folders)) throw new Refused(main + " is in package " + pkg + ", so it belongs in a folder " + folders);
 			for (int i = 0; i < folders.getNameCount(); ++i) root = root.getParent();
 		}
+		return root;
+	}
+
+	private void build(Path main, Path out) throws Exception {
+		JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+		if (javac == null) throw new Refused("this Java has no compiler: a JDK is needed, not a JRE");
+		String pkg = packageOf(main);
+		String simple = main.getFileName().toString().replace(".java", "");
+		String name = pkg.isEmpty() ? simple : pkg + "." + simple;
+		Path root = root(main);
 
 		Path work = Files.createTempDirectory("jop-build");
 		try {

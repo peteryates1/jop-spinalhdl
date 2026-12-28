@@ -77,7 +77,8 @@ main[1] cont
 ```
 
 The program goes on with your number and prints it. `next`, `step`, `where`, `dump` and
-`catch` work as in any Java, and so does an IDE's "Remote Java Application" on port 8000.
+`catch` work as in any Java, and so does an IDE's "Remote Java Application" on port 8000;
+for Eclipse there is [a shorter way](#in-eclipse).
 What does not: having JOP run a method for you, as `print` does with an object's
 `toString`; `dump` shows its fields.
 
@@ -88,6 +89,41 @@ it. On the i5 below that is `SWITCHES=debug` in step 7 and
 ```
 $ ./jop debug Hello.java --port /dev/ttyACM0
 ```
+
+### In Eclipse
+
+Any Eclipse with its Java tools will do; nothing is installed in it. `jop eclipse` writes a
+project around your program, into the folder its source is in (or the one above, if that is
+called `src`):
+
+```
+$ mkdir ../hello && cp Hello.java ../hello
+$ ./jop eclipse ../hello/Hello.java
+```
+
+In Eclipse, **File > Import > General > Existing Projects into Workspace**, and choose that
+folder. The editor knows JOP's library and its source, and marks what JOP does not have.
+
+The project's folder `launches` has what you can start: right-click a file there.
+
+| File | Menu | It |
+|---|---|---|
+| `hello Hello simulate` | Run As | builds the program and runs it in the simulator |
+| `hello Hello debug in the simulator` | Debug As | the same, under Eclipse's debugger: breakpoints, also with a condition, stepping, variables |
+| `hello Hello build` | Run As | makes the image, `Hello.jop` |
+
+Once started, they are in the menus of the toolbar's buttons as well.
+
+For a board, name the port its console is on, and what `jop load` needs. Then there are
+three more: load the FPGA, run on the board, debug on the board.
+
+```
+$ ./jop eclipse ../hello/Hello.java --port /dev/ttyACM0 --load "-b colorlight-i5"
+```
+
+Run `jop eclipse` again when the platform's folder has moved, or for another program in
+the same project; it writes its files anew and leaves alone a project it did not write. The
+files name folders and ports of your computer, so do not share them.
 
 ## On a Colorlight i5
 

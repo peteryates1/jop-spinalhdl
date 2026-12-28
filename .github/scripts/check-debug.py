@@ -429,6 +429,16 @@ set array[1] = 60
 cont""", "Cached"))
         if "sum 22\nfield 50, element 60\n" not in (text := target.ends()):
             fail(f"the program does not see what the debugger has changed: {text}")
+        # The fields of a string that is a constant, which an IDE looks at to show one. Its
+        # characters are laid out as no other array is; and a desktop's are bytes.
+        target = Program([jop, "debug", f"{SOURCES}/demo/Debuggee.java", "--listen", "0"])
+        text = "".join(t for _, t in hold(target, session("""stop at demo.Debuggee:@main
+run
+print demo.Debuggee.text.value
+dump demo.Debuggee.text.value
+cont""", "Debuggee")))
+        if "instance of char[11]" not in text or "s, t, a, t, i, c,  , t, e, x, t" not in text:
+            fail(f"a constant string has not the characters it has: {text}{target.ends()}")
         # One that nothing catches: it halts there without being asked.
         subprocess.run(["javac", "-g", "-source", "8", "-target", "8", "-Xlint:-options", "-d", work, f"{SOURCES}/demo/Uncaught.java"], check=True)
         commands = ["run", "where", "locals", "cont"]

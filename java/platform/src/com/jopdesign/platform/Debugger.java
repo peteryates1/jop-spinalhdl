@@ -486,6 +486,9 @@ final class Debugger implements Target.Listener {
 		// As far as the type: a constant's handle has no more.
 		int[] h = jop.memory(core, (int) object, symbols.layout("type") + 1);
 		if (h[symbols.layout("pointer")] == 0) throw new Jdwp.Error(Jdwp.INVALID_OBJECT);
+		// The characters of a constant string (StringInfo in the linker): their handle ends
+		// after the length, one more word follows, and then they do.
+		if (h[symbols.layout("pointer")] == object + 3) h[symbols.layout("type")] = PRIMITIVES.indexOf('C');
 		return h;
 	}
 
@@ -618,6 +621,10 @@ final class Debugger implements Target.Listener {
 			// A program can be over as soon as it is let go, before the last of its cores is.
 			error = jop.ended() ? Jdwp.VM_DEAD : Jdwp.INTERNAL;
 			if (error == Jdwp.INTERNAL) System.err.println("jop: " + e.getMessage());
+		} catch (RuntimeException e) {
+			// A fault here costs the debugger this answer, not its session.
+			error = Jdwp.INTERNAL;
+			System.err.println("jop: no answer to " + r.set + "." + r.command + ": " + e);
 		}
 		peer.answer(r, error, d);
 		if (after != null) after.run();
