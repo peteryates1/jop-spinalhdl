@@ -56,7 +56,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
 2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with one core; how many full cores and how large the caches is to be measured, within what its small heat sink allows
-3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; its memory fix waits for that to be tested
+3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
 4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -487,20 +487,27 @@ three times, and 40 to 44 °C on the chip. The memory test found [item 236](#ite
 **Opened 2026-12-29,** found by the first program that could read it
 ([item 238](#item-238)). The chip is made for up to 85 °C.
 
-| | Temperature |
-|---|---|
-| JOP's DDR3 design, `auSerial xadc` | 86 to 88 °C, at most 89.5 |
-| The design in its flash, as at power-up | 89 °C, steady |
-| Its logic stopped over JTAG | 67 °C after two and a half minutes, still falling |
+It has no heat sink: under the IO board that sat on top there is no room for one (owner). The
+owner took that board off the same day.
+
+| | Under the IO board | In the open |
+|---|---|---|
+| JOP's DDR3 design, `auSerial xadc` | 86 to 88 °C, at most 89.5 | 86 °C, at most 86.4 |
+| The design in its flash, as at power-up | 89 °C, steady | 83 °C after eight minutes, still rising a little |
+| Its logic stopped over JTAG | 67 °C after two and a half minutes, still falling | |
 
 JTAG and JOP read the same. Vivado's design meets its timing for 85 °C, not above, so a test
 that passes there proves less than it seems, and one that fails may be the heat.
 
+**Tested in the open, 2026-12-29,** with the sensor and the repair of [item 236](#item-236):
+DoAll 75 of 75; `MemSoak` wrote and read back all 234 MB once with 0 wrong, and was then
+stopped, short of its three passes, by the time it was given.
+
 **It is left with its logic stopped** (JSHUTDOWN over JTAG), which lasts until it is loaded or
 its power is switched.
 
-**Open:** what is on the chip, and whether a heat sink or air helps (owner); then `DoAll` and
-`MemSoak` with the new bitstream, which has the repair of [item 236](#item-236) too.
+**Open:** some degrees more: moving air, or a heat sink while the IO board is off (owner). Then
+`MemSoak` to its end.
 
 <a id="item-231"></a>
 
