@@ -42,7 +42,7 @@ case class MigBehavioralModel(
   private val wordBytes = dataWidth / 8          // 16 for 128-bit
   private val wordCount = (memSizeBytes / wordBytes).toInt
   private val wordAddrBits = log2Up(wordCount)
-  private val byteOffsetBits = log2Up(wordBytes)
+  private val burstBits = log2Up(jop.ddr3.MigAddress.Burst)   // app_addr counts 16-bit words
 
   val io = new Bundle {
     val app_addr          = in Bits(addrWidth bits)
@@ -82,7 +82,7 @@ case class MigBehavioralModel(
   lfsr := (lfsr(0) ## (lfsr(15) ^ lfsr(0)) ## lfsr(14 downto 1)).asUInt
 
   // Command acceptance
-  val cmdWordAddr = io.app_addr(wordAddrBits + byteOffsetBits - 1 downto byteOffsetBits).asUInt
+  val cmdWordAddr = io.app_addr(wordAddrBits + burstBits - 1 downto burstBits).asUInt
   val isReadCmd = io.app_cmd === B"3'x1"
   val isWriteCmd = io.app_cmd === B"3'x0"
 
@@ -352,7 +352,7 @@ case class JopCoreWithMigTestHarness(
  */
 object JopSmallGcMigSim extends App {
 
-  val jopFilePath = jop.utils.SimApp.jop("Small", "HelloWorld")
+  val jopFilePath = jop.utils.SimApp.jop("Small", "GcStressTest")
   val romFilePath = MicrocodePaths.simulationRom
   val ramFilePath = MicrocodePaths.simulationRam
   val logFilePath = "build/sim-logs/small_gc_mig_simulation.log"

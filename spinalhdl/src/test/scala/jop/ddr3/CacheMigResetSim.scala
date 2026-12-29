@@ -152,7 +152,7 @@ class CacheMigResetSim extends AnyFunSuite {
         now += 1
         dut.io.app_rd_data_valid #= false
         if (dut.io.app_en.toBoolean && dut.io.app_cmd.toInt == 1) {
-          val line = (dut.io.app_addr.toBigInt >> WORD_SHIFT)
+          val line = MigAddress.line(dut.io.app_addr.toBigInt)
           pending.enqueue((now + LATENCY, expected(line)))
         }
         if (pending.nonEmpty && pending.head._1 <= now) {

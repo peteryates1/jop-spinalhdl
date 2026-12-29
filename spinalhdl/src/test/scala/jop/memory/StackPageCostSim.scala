@@ -141,7 +141,7 @@ class StackPageBench(mem: PageMemory, latency: Int, burst: Int = 0, mshrs: Int =
       a.app_wdf_rdy := !io.stall
       val rd = a.app_en && !io.stall && a.app_cmd === B"001"
       val wr = a.app_en && !io.stall && a.app_cmd === B"000"
-      val (d, v) = dram(a.app_addr.asUInt >> 4, wr, rd, a.app_wdf_data, a.app_wdf_mask)
+      val (d, v) = dram(a.app_addr.asUInt >> log2Up(jop.ddr3.MigAddress.Burst), wr, rd, a.app_wdf_data, a.app_wdf_mask)
       a.app_rd_data := d; a.app_rd_data_valid := v
   }
 }

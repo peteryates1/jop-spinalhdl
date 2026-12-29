@@ -81,7 +81,6 @@ class CacheToMigAdapter(addrWidth: Int = 28, maxOutstanding: Int = 8) extends Co
     val debugOutstanding = out UInt(log2Up(maxOutstanding + 1) bits)
   }
 
-  private val addrAlignBits = log2Up(128 / 8)
   val writeCmd = B"3'x0"
   val readCmd = B"3'x1"
 
@@ -96,11 +95,18 @@ class CacheToMigAdapter(addrWidth: Int = 28, maxOutstanding: Int = 8) extends Co
   val owed = Reg(UInt(log2Up(maxOutstanding + 1) bits)) init (0)
   val room = owed < maxOutstanding
 
-  // MIG app_addr is byte-space addressed; low bits must be zero for 128-bit transactions.
-  def alignedAddr(addr: Bits): Bits = {
+  // APP_ADDR COUNTS THE CHIP'S 16-BIT WORDS, NOT BYTES: ten column bits, then the
+  // row's, the bank's and the rank's (the MIG's own ui_cmd.v). A 128-bit line is a
+  // burst of eight, so its lowest three bits are zero. Until 2026-12-29 the byte
+  // address went out: every other line of the chip stayed unused, the top address
+  // bit fell on the rank, which a one-rank core ignores, and the upper half of the
+  // memory was the lower half again (status item 236).
+  private val dqBytes = 2
+  private val beats = 128 / 8 / dqBytes
+  def appAddr(byteAddr: Bits): Bits = {
     val a = UInt(io.app_addr.getWidth bits)
-    a := addr.asUInt.resized
-    a(addrAlignBits - 1 downto 0) := 0
+    a := (byteAddr.asUInt >> log2Up(dqBytes)).resized
+    a(log2Up(beats) - 1 downto 0) := 0
     a.asBits
   }
 
@@ -113,7 +119,7 @@ class CacheToMigAdapter(addrWidth: Int = 28, maxOutstanding: Int = 8) extends Co
   val portReady = io.app_rdy && (!headIsWrite || io.app_wdf_rdy)
   val issue = head.valid && portReady && room
 
-  io.app_addr     := alignedAddr(head.payload.addr)
+  io.app_addr     := appAddr(head.payload.addr)
   io.app_cmd      := Mux(headIsWrite, writeCmd, readCmd)
   io.app_en       := issue
   io.app_wdf_data := head.payload.wdata

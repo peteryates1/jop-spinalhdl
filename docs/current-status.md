@@ -55,28 +55,30 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
-2. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-3. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-4. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-5. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-6. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-7. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-8. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-9. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-10. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-11. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-12. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-13. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-14. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-15. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-16. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-17. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-18. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-19. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-23. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with one core; how many full cores and how large the caches is to be measured, within what its small heat sink allows
+3. **[#238](#item-238)** — JOP should read the FPGA's own temperature and supply voltages: every 7-series chip has the sensors
+4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
 
 ## 2. All items — summary
 
@@ -139,6 +141,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
+- **[237](#item-237)** — The QMTECH XC7K325T development board: JOP runs; more cores and larger caches to be measured
+- **[238](#item-238)** — JOP should read the FPGA's temperature and supply voltages
 
 ### Closed
 
@@ -336,6 +340,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-233"></a>**[233](status/item-233.md)** — ~~A young collection can free what an old object refers to~~ — CLOSED 2026-12-28: the last word of the card table was not read if the last card was the first in it, one heap in 32, with one core as with several. Guard: `CardEdgeTest` (`jopsim-gc`)
 - <a id="item-234"></a>**[234](status/item-234.md)** — ~~The documents have fallen behind the code~~ — CLOSED 2026-12-28: what users follow is corrected, 37 old pages are marked as history, `docs/README.md` lists every page; and `l2sets=` works on DDR2 (it was ignored). Guard: `check-docs-facts.py` (`make check-build`), `L2SetsTest`
 - <a id="item-235"></a>**[235](status/item-235.md)** — ~~Three settings that nothing builds, and a display simulation that shows nothing~~ — CLOSED 2026-12-28: `arbiterType`, `interconnect` and `monitors` are gone, and a test holds every setting to a reader; the simulation reads the screen back in CI, and found the text display itself wrong: since 2026-03-18 the last four and a half rows were the first ones again. Guard: `ConfigTomlTest`, `VgaTextTest`, `JopVgaBramSim`
+- <a id="item-236"></a>**[236](status/item-236.md)** — ~~Every DDR3 board used half its memory~~ — CLOSED 2026-12-29: the MIG counts 16-bit words and was given byte addresses, so the upper 128 MB were the lower ones again, and a program with more than that alive wrote over itself; four models of the MIG had the same mistake. 234 MB written and read back on the XC7A100T and the XC7K325T. Guard: `CacheToMigAdapterAddressTest`, `MemSoak`
 
 ### Records
 
@@ -410,7 +415,12 @@ in its place. On
 **Steps:**
 1. **Written 2026-12-27, not run:** `stress.py` in pico-dirtyJtag, a host that misbehaves.
    It needs a probe with nothing on its JTAG pins: the spare Pico.
-2. **Written, tested on the build machine, not on a probe:** the faults above, and one more
+   **Run 2026-12-29,** on it. The old firmware stops answering in the first round, and a USB
+   reset does not bring it back. The new one had one more fault: a half-sent command waited
+   2 s from the LAST byte, so a host that kept asking kept it alive. With that mended: 6,961
+   rounds in an hour, back within 2.4 s, never started again; and made to hang three times, its
+   watchdog brought it back each time. The night is running.
+2. **Written, tested on the build machine, and by step 1 on a probe:** the faults above, and one more
    found on the way: after `03 00 00`, a transfer of no bits, dirtyJtag's code waits for
    ever, by its test on the build machine. 20 breaks of the new code, each by itself, were
    noticed by `make -C test`; the change to the UART's DMA interrupt has no test there.
@@ -435,8 +445,57 @@ sent, `03 20 FF`, is a transfer of 1,056 bytes to this firmware, whose buffer ho
 it waits for the rest until it is restarted. Switching its
 power brought it back the same day.
 
+**A third one, 2026-12-29:** the Wukong's Pico 2 W, moved to another board. JTAG and its second
+serial port worked; the first took characters and sent none. `usb_serial_map --reset` mended it.
+
+**What counts** (owner, 2026-12-29): that it does not happen, or that it can be mended from here
+when it does. That something notices by itself is not needed.
+
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself.
+
+<a id="item-237"></a>
+
+### Item 237 — The QMTECH XC7K325T development board
+
+**Opened 2026-12-29** (owner). It stands in the Wukong's place for a while, on the Wukong's
+Pico: JTAG, and the console on PMOD header J11. [Its document](boards/qmtech-xc7k325t-board.md)
+has the pins, the console and what is particular to it.
+
+**Done 2026-12-29:** board, assembly, unit and probe; the preset `xc7k325tDdr3`, one core at
+100 MHz, built with Vivado 2026.2 (the free Basic licence): 14,050 LUTs of 203,800, slack
++0.961 ns, 1.0 W by Vivado's estimate. DoAll 75 of 75, 234 MB of its DDR3 written and read back
+three times, and 40 to 44 °C on the chip. The memory test found [item 236](#item-236).
+
+**Open:**
+1. **How many full cores,** all four compute units and the caches each. By the Artix-7 builds:
+   some 7,500 LUTs shared and 14,400 a core, so 10 or 11 at 80 to 85 % of the chip, if the
+   clock holds; the path to the memory is what slowed the Wukong's 6 and 8 cores.
+2. **Larger caches.** Eight such cores leave some 380 of 445 block RAMs. First the L2, which all
+   cores share (`l2sets=`), with `ScaleL2`; then the method cache's size (`mcache=`).
+3. **The heat sink is small** (owner). Up in steps, the temperature read at each
+   (`make temp`); the bitstream shuts the chip down at 125 °C.
+4. `make temp` needs an openFPGALoader that reads the sensor on Kintex-7: one line, tried in a
+   private build, not installed.
+
+<a id="item-238"></a>
+
+### Item 238 — JOP should read the FPGA's temperature and supply voltages
+
+**Opened 2026-12-29** (owner). Every 7-series FPGA has one XADC, which measures the chip's
+temperature and its supplies, and logic can read it. A Java program could then report them, or
+do less when it is hot. It concerns the Wukong, the XC7A100T, the i9+, the Au and the XC7K325T.
+
+**There is one XADC to a chip,** and in a DDR3 design the MIG has it, to follow the
+temperature with its timing. Two ways:
+- **Temperature alone:** the MIG gives it out (`device_temp`, 12 bits), and JOP leaves it
+  unconnected. Little work, DDR3 designs only.
+- **All of it, preferred:** a JOP device owns the XADC and hands the MIG its temperature
+  (`XADC_En` off in `mig.prj`, then `device_temp_i` is an input). The same device serves the
+  designs without DDR3.
+
+A new device is described with RegIf, as `jop.io.Gpio` is. The over-temperature limit the MIG
+sets today (125 °C, INIT_53) goes to the device with the XADC.
 
 <a id="item-231"></a>
 

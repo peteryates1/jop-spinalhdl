@@ -164,8 +164,7 @@ object CacheMigMshrSim extends App {
         val rdy = dut.io.app_rdy.toBoolean
         val wdfRdy = dut.io.app_wdf_rdy.toBoolean
         if (dut.io.app_en.toBoolean && rdy) {
-          val a = dut.io.app_addr.toBigInt
-          val line = (a / LINE_BYTES).toInt
+          val line = MigAddress.line(dut.io.app_addr.toBigInt).toInt
           val isWrite = dut.io.app_cmd.toBigInt == 0
           if (isWrite) {
             if (!dut.io.app_wdf_wren.toBoolean || !wdfRdy) {
