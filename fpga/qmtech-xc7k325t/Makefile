@@ -5,6 +5,8 @@
 #
 #   make create-ip   # the MIG IP, once
 #   make             # Verilog and bitstream
+#   make smp CORES=4 # several cores, every compute unit in each; then program,
+#                    # download, ... with CFG="xc7k325tSmp cores=4"
 #   make temp        # the chip's temperature and supplies, over JTAG
 #   make program
 #   make download    # the application, over the serial console
@@ -31,10 +33,13 @@ IP_DIR    := $(REPO_ROOT)/build/ip/qmtech-xc7k325t
 MIG_XCI   := $(IP_DIR)/mig_7series_0/mig_7series_0.xci
 XDC_GEN    = $(CFG_DIR)/vivado/qmtech_xc7k325t.xdc
 BOARD_XDC := $(CURDIR)/constraints/board.xdc
-BIT_FILE   = $(CFG_DIR)/vivado/build/JopDdr3K325Top.bit
+# The top is JopDdr3K325Top with one core and JopSmpDdr3K325Top with several: its
+# name is read off the Verilog, which the configuration's directory has one of.
+TOP_NAME   = $$(basename $(CFG_DIR)/rtl/Jop*K325Top.v .v)
+BIT_FILE   = $(or $(wildcard $(CFG_DIR)/vivado/build/Jop*K325Top.bit),$(CFG_DIR)/vivado/build/Jop*K325Top.bit)
 
 .DEFAULT_GOAL := all
-.PHONY: all create-ip xdc build program temp clean
+.PHONY: all create-ip xdc build smp program temp clean
 
 all: build
 
@@ -45,15 +50,19 @@ xdc: generate
 	cd $(REPO_ROOT) && sbt "runMain jop.generate.XdcGeneratorMain $(CFG) --write build/$(CFG_NAME)/vivado/$(notdir $(XDC_GEN))"
 
 build: xdc
-	$(VIVADO_ENV) && JOP_TOP=JopDdr3K325Top JOP_PART=$(PART) \
+	$(VIVADO_ENV) && top=$(TOP_NAME) && JOP_TOP=$$top JOP_PART=$(PART) \
 	  JOP_BUILD_DIR=$(CFG_DIR)/vivado/build \
-	  JOP_RTL=$(CFG_DIR)/rtl/JopDdr3K325Top.v \
+	  JOP_RTL=$(CFG_DIR)/rtl/$$top.v \
 	  JOP_IP=$(MIG_XCI) \
 	  JOP_PLL_TCL="$(wildcard $(CFG_DIR)/ip/*.tcl)" \
 	  JOP_XDC="$(XDC_GEN) $(BOARD_XDC)" \
 	  $(CLOSURE_DIRECTIVES) \
-	  JOP_SUMMARY=$(CFG_DIR)/rtl/JopDdr3K325Top.summary.txt \
+	  JOP_SUMMARY=$(CFG_DIR)/rtl/$$top.summary.txt \
 	  $(VIVADO) -mode batch -source $(NP_TCL)
+
+CORES ?= 2
+smp:
+	$(MAKE) build CFG="xc7k325tSmp cores=$(CORES)"
 
 program: program-bit
 

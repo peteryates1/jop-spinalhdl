@@ -458,7 +458,7 @@ object ConstraintDriftTest {
       Case(p, Seq(dbV5Base), notInOracles = ports.map(_ -> dbV5Unverified).toMap)
     } ++
     same(Seq("auSerial"), Seq(alchitryAu)) ++
-    same(Seq("xc7k325tDdr3"), Seq(k325Probe), notInOracles = Map(
+    same(Seq("xc7k325tDdr3", "xc7k325tSmp"), Seq(k325Probe), notInOracles = Map(
       "resetn" -> "the jig has no reset; U26 is sys_rst_n in the vendor's Test01_led_key")) ++
     same(Seq("colorlightDbI9PlusSdram", "colorlightDbI9PlusEth", "colorlightDbI9PlusEth1000"),
       Seq(i9Db, i9DbEth), notInOracles = Map("sdram_clk" -> i9SdramUnverified, "sdram_RASn" -> i9SdramUnverified,

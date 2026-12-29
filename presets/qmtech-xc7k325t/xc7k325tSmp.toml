@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# xc7k325tSmp -- QMTECH XC7K325T development board: DDR3, several FULL cores,
+# every bytecode in hardware that can be (integer, long, float, double), and
+# four L2 misses in flight. `cores=` sets how many (status item 237).
+#
+# A preset as data (status item 220, step 3.2.4): the build reads it as
+# written, and the switches vary it (cores=, l2sets=, ...). Each field is named
+# as in its configuration class; one left out has its class's default.
+
+assembly = "qmtech-xc7k325t"
+
+[[systems]]
+name = "smp"
+memory = "ddr3"
+bootMode = "Serial"
+clkFreq = "100 MHz"
+cpuCnt = 2
+
+[systems.coreConfig]
+useDspMul = true
+bytecodes = { "*" = "hw" }
+
+[systems.coreConfig.memConfig]
+hasBackendFill = true
+hasCardTable = true
+cardTableBudgetBytes = 16384
+l2MshrCount = 4
+
+[systems.devices.uart]
+type = "uart"
+part = "PICO_UART1"
+
+# The chip's temperature and supplies: it has a small heat sink.
+[systems.devices.xadc]
+type = "xadc"
+
+[[systems.plls]]
+reference = "CLK50M"
+outputs = [
+  { role = "MigSys", mhz = 100.0, tolerancePpm = 1000 },
+  { role = "MigRef", mhz = 200, tolerancePpm = 50000 },
+]
+module = "ddr3_clk"
+instance = "pll"

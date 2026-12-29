@@ -139,6 +139,7 @@ them.
 | `xc7a100tDbFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 100 Mb/s, VGA text, SD card |
 | `xc7a100tDbSmp` | ddr3 | 100 | 2 | Several cores |
 | `xc7k325tDdr3` | ddr3 | 100 | 1 | The XC7K325T development board (Kintex-7) |
+| `xc7k325tSmp` | ddr3 | 100 | 2 | The same with several cores, every compute unit in each |
 
 #### QMTECH Wukong V3
 
