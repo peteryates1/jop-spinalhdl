@@ -34,6 +34,7 @@ class FpgaPartTest extends AnyFunSuite {
     "colorlight-db-i9plus"      -> Board.named("colorlight-i9plus"),
     "cluster-carrier-mesh"      -> Board.named("colorlight-i9plus"),
     "qmtech-xc7a100t-dbfpga-v5" -> Board.named("qmtech-xc7a100t"),
+    "qmtech-xc7k325t"           -> Board.named("qmtech-xc7k325t"),
     "qmtech-xc7a100t-wukong"    -> Board.named("qmtech-wukong-xc7a100t"))
 
   private val PartLine = """^PART\s*[:?]?=\s*(\S+)\s*$""".r
@@ -83,6 +84,7 @@ class FpgaPartTest extends AnyFunSuite {
       Board.named("a-e115fb")         -> "EP4CE115F23I7",
       Board.named("qmtech-wukong-xc7a100t")  -> "XC7A100T-2FGG676C",
       Board.named("qmtech-xc7a100t")  -> "XC7A100T-2FGG676C",
+      Board.named("qmtech-xc7k325t")  -> "XC7K325T-1FFG676C",
       Board.named("max1000")         -> "10M08SAU169C8G")
     for ((board, code) <- expected)
       assert(board.fpga.map(_.name).contains(code), s"${board.name}: ${board.fpga.map(_.name)}")

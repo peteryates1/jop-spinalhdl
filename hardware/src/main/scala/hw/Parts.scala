@@ -57,6 +57,7 @@ object FpgaFamily {
   case object CycloneV   extends FpgaFamily { val manufacturer = Manufacturer.Altera; override val quartusFamilyName = "Cyclone V" ; override def pll = Some(AlteraAltpll(quartusFamilyName)) }
   case object MAX10      extends FpgaFamily { val manufacturer = Manufacturer.Altera; override val quartusFamilyName = "MAX 10" ; override def pll = Some(AlteraAltpll(quartusFamilyName)) }
   case object Artix7     extends FpgaFamily { val manufacturer = Manufacturer.Xilinx; override def pll = Some(XilinxClkWiz) }
+  case object Kintex7    extends FpgaFamily { val manufacturer = Manufacturer.Xilinx; override def pll = Some(XilinxClkWiz) }
   case object ECP5       extends FpgaFamily { val manufacturer = Manufacturer.Lattice; override def pll = Some(LatticeEcpPll) }
 }
 
@@ -174,6 +175,11 @@ object FpgaDevice {
 
   def XC7A100T = FpgaDevice("XC7A100T", FpgaFamily.Artix7, "FGG676", artix7, SpeedGrade(1),
     les = 101440, dspBlocks = 240, bramKbits = 4860, idcode = 0x03631093L)
+
+  /** QMTECH XC7K325T development board: -1, from its manual. `les` is logic cells,
+    * as XC7A100T above. */
+  def XC7K325T = FpgaDevice("XC7K325T", FpgaFamily.Kintex7, "FFG676", g("C1", "C2", "I1", "I2"), SpeedGrade(1),
+    les = 326080, dspBlocks = 840, bramKbits = 16020, idcode = 0x03651093L)
 
   /** Colorlight i5 v7.0 module. `les` is LUT4 count, not Altera LEs — the two are
     * not comparable, so don't read across to the Cyclone entries above.

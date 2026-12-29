@@ -134,6 +134,16 @@ of the board -- so this alias names whatever it is currently plugged into,
 the way `terasic` does. Unplugging it and using it elsewhere silently
 retargets this alias'''
 
+[xc7k325t]
+serial = "0B383D0435D957EC"
+kind = "pico"
+idcode = "03651093"
+device = "XC7K325T — Kintex-7 (QMTECH XC7K325T development board)"
+description = '''
+QMTECH XC7K325T development board, on the Wukong's Pico 2 W since 2026-12-29
+(user, temporarily): `wukong` and this alias name the same cable, and only the
+IDCODE says which board is on it. Read 03651093 through it that day'''
+
 [colorlight-db]
 serial = "4636323337051B1B"
 kind = "pico"

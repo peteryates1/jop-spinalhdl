@@ -43,6 +43,7 @@ program of your own on JOP, in a simulator or on a board.
 | [QMTECH EP4CGX150](boards/qmtech-ep4cgx150-board.md) | Cyclone IV GX, SDR SDRAM |
 | [QMTECH Wukong](boards/qmtech-wukong-board.md) | Artix-7, DDR3 and SDR SDRAM |
 | [QMTECH XC7A100T](boards/qmtech-xc7a100t-board.md) | Artix-7, DDR3 |
+| [QMTECH XC7K325T](boards/qmtech-xc7k325t-board.md) | Kintex-7, DDR3 |
 | [A-E115FB](boards/ep4ce115-ddr2-board.md) | Cyclone IV E, 1 GB of DDR2 |
 | [Colorlight i5](boards/colorlight-i5-bringup.md) | ECP5, SDR SDRAM, free tools |
 | [QMTECH 10CL025](boards/qmtech-10cl025-board.md) | Cyclone 10 LP; no design uses it yet |

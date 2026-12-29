@@ -172,6 +172,7 @@ if {$phys ne ""} { phys_opt_design -directive $phys }
 write_checkpoint -force [file join $build_dir post_route.dcp]
 report_utilization -file [file join $build_dir utilization_impl.rpt]
 report_timing_summary -file [file join $build_dir timing_summary.rpt]
+report_power -file [file join $build_dir power.rpt]
 
 # Waive combinatorial-loop DRC from SpinalHDL StreamFifoLowLatency (SD native
 # controller): transparent-latch loops that are functionally correct but flagged.

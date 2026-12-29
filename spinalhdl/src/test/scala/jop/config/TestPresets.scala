@@ -45,6 +45,7 @@ object TestPresets {
     "xc7a100tDbSerial"         -> Presets("xc7a100tDbSerial"),
     "xc7a100tDbFull"           -> Presets("xc7a100tDbFull"),
     "xc7a100tDbSmp(2)"         -> Presets("xc7a100tDbSmp", "cores=2"),
+    "xc7k325tDdr3"             -> Presets("xc7k325tDdr3"),
     "ae115fbDdr2"              -> Presets("ae115fbDdr2"),
     "colorlightI5Bram"         -> Presets("colorlightI5Bram"),
     "colorlightI5Sdram"        -> Presets("colorlightI5Sdram"),

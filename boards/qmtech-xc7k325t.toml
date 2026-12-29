@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH XC7K325T development board (Kintex-7 + MT41K128M16JT DDR3), the one
+# with a Raspberry Pi CM4 socket: docs/boards/qmtech-xc7k325t-board.md. NOT
+# QMTECH's XC7K325T core board, which has the same FPGA and DDR3 wiring and
+# different LEDs and connectors.
+#
+# Pins from the board's schematic, V01 of 2023-11-20. The clock, LEDs and SW3
+# are also in the vendor's Test01_led_key; J11's pins 1 and 2 were found on the
+# board by fpga/bringup/qmtech-xc7k325t-uart-probe (2026-12-29).
+#
+# Not described: the CM4 socket and its GPIO, HDMI, USB hub, Ethernet jack
+# (all the CM4's, not the FPGA's), the configuration flash and the
+# transceivers.
+
+fpga = "XC7K325T-1FFG676C"   # -1: the hardware manual, section 2.2.2
+config-voltage = 3.3
+
+[clocks]
+CLK50M = { mhz = 50, pin = "F22" }
+
+# Pins managed by the MIG IP: bank 34, 1.5 V. No chip select, and no reference
+# resistors for on-chip termination (VRN and VRP, U4 and T7, are open).
+[[devices]]
+part = "MT41K128M16JT-125:K"
+role = "ddr3"
+
+# LED2, LED3, LED4: lit by a 0.
+[[devices]]
+part = "LED"
+[devices.pins]
+led = ["R26", "P26", "N26"]
+
+# SW3, the vendor's reset, and SW2: 0 when pressed. SW1 is PROGRAM_B, which
+# makes the FPGA load itself again.
+[[devices]]
+part = "SWITCH"
+[devices.pins]
+reset = "U26"
+sw2 = "V26"
+
+# The board has no serial port the FPGA can reach. This lab's console is a Pico
+# on PMOD header J11 (setup/units.toml), its second UART on pins 1 and 2 as on
+# the Wukong's J11. Directions are the FPGA's.
+[[devices]]
+part = "PICO_UART1"
+[devices.pins]
+TXD = "J11:2"
+RXD = "J11:1"
+
+# The PMOD headers: 5 and 11 are GND, 6 and 12 are 3V3.
+[connectors.J11]
+1 = "C16"
+2 = "A17"
+3 = "A18"
+4 = "A20"
+7 = "B16"
+8 = "B17"
+9 = "A19"
+10 = "B20"
+
+[connectors.J12]
+1 = "E21"
+2 = "D23"
+3 = "D25"
+4 = "F23"
+7 = "E22"
+8 = "D24"
+9 = "E25"
+10 = "F24"
+
+[connectors.J13]
+1 = "A24"
+2 = "B26"
+3 = "D26"
+4 = "F25"
+7 = "A23"
+8 = "B25"
+9 = "C26"
+10 = "E26"
+
+# The 50-pin header: 1, 2, 47 and 48 are GND, 3 and 4 VCCO_12 (3V3 through R31
+# and R32), 49 and 50 5V.
+[connectors.JP5]
+5 = "AD21"
+6 = "AE21"
+7 = "AE22"
+8 = "AF22"
+9 = "AE23"
+10 = "AF23"
+11 = "V21"
+12 = "W21"
+13 = "Y22"
+14 = "AA22"
+15 = "AF24"
+16 = "AF25"
+17 = "AB21"
+18 = "AC21"
+19 = "AB22"
+20 = "AC22"
+21 = "AD23"
+22 = "AD24"
+23 = "AC23"
+24 = "AC24"
+25 = "AD25"
+26 = "AE25"
+27 = "AA23"
+28 = "AB24"
+29 = "AA25"
+30 = "AB25"
+31 = "Y23"
+32 = "AA24"
+33 = "AD26"
+34 = "AE26"
+35 = "AB26"
+36 = "AC26"
+37 = "W23"
+38 = "W24"
+39 = "Y25"
+40 = "Y26"
+41 = "W25"
+42 = "W26"
+43 = "V23"
+44 = "V24"
+45 = "U24"
+46 = "U25"

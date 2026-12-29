@@ -448,6 +448,8 @@ object LitexBoardsTest {
     "cyc5000" -> "not in litex-boards, which has the CYC1000 (trenz_cyc1000), another board",
     "colorlight-atari800-base-v1.0" -> "the Atari 800 project's own base board",
     "alchitry-io-v2" -> "not in litex-boards",
+    "qmtech-xc7k325t" -> ("litex-boards' qmtech_xc7k325t is QMTECH's CORE board, with other LEDs, buttons and " +
+      "headers; what the two share, the clock on F22 and the 47 DDR3 pins, agreed on 2026-12-29"),
     "j11-uart-adapter" -> "a rig adapter on the Wukong's J11, not a product")
 
   // ------------------------------------------------------------ known differences

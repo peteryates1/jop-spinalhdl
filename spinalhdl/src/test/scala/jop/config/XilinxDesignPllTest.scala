@@ -23,7 +23,7 @@ class XilinxDesignPllTest extends AnyFunSuite {
 
   private def presets: Seq[(String, JopConfig)] = for {
     (name, cfg) <- AllConfigs.named
-    if cfg.fpgaFamily == FpgaFamily.Artix7
+    if cfg.fpgaFamily.manufacturer == Manufacturer.Xilinx
   } yield (name, cfg)
 
   /** Parameterised points the flows build: the clocks a design moves to. */
@@ -48,14 +48,14 @@ class XilinxDesignPllTest extends AnyFunSuite {
     Seq(PllOutput(PllRole.MigSys, BigDecimal(p.migInputMhz), tolerancePpm = 1000),
         PllOutput(PllRole.MigRef, 200, tolerancePpm = 50000))
 
-  test("no Artix-7 board declares a PLL: every design on one defines its own") {
-    val artix = SystemAssembly.all.flatMap(_.boards).filter(_.fpga.exists(_.family == FpgaFamily.Artix7))
-    assert(artix.map(_.name).distinct.size == 4, artix.map(_.name))
+  test("no Xilinx board declares a PLL: every design on one defines its own") {
+    val xilinx = SystemAssembly.all.flatMap(_.boards).filter(_.fpga.exists(_.family.manufacturer == Manufacturer.Xilinx))
+    assert(xilinx.map(_.name).distinct.size == 5, xilinx.map(_.name))
     // No board declares a PLL any more (AlteraDesignPllTest holds that).
     val names = presets.map(_._1)
     for (n <- Seq("wukongSdram", "wukongDdr3", "wukongFull", "wukongBram", "wukongSdrFull",
                   "wukongDualIndependent", "colorlightDbI9PlusEth", "xc7a100tDbSerial", "xc7a100tDbEth",
-                  "xc7a100tDbMii", "xc7a100tDbFull", "auSerial", "auMinimal"))
+                  "xc7a100tDbMii", "xc7a100tDbFull", "auSerial", "auMinimal", "xc7k325tDdr3"))
       assert(names.contains(n), names)
     // The blackboxes that stood in for them, matched to IPs by name only.
     for (c <- Seq("jop.ddr3.ClkWizBlackBox", "jop.system.SdramExerciserClkWiz",
@@ -186,7 +186,7 @@ class XilinxDesignPllTest extends AnyFunSuite {
   // knew nothing of the preset -- is what this step removes; every Vivado run
   // that builds a design sources the definitions generated with it.
   private val flows = Seq("fpga/qmtech-xc7a100t-wukong/Makefile", "fpga/colorlight-db-i9plus/Makefile",
-    "fpga/qmtech-xc7a100t-dbfpga-v5/Makefile", "fpga/alchitry-au/Makefile", "fpga/alchitry-au-ddr3-test/Makefile")
+    "fpga/qmtech-xc7a100t-dbfpga-v5/Makefile", "fpga/qmtech-xc7k325t/Makefile", "fpga/alchitry-au/Makefile", "fpga/alchitry-au-ddr3-test/Makefile")
 
   /** Builds with no PLL: the DB_FPGA V5's bring-up jigs, and the Au's flash
     * programmer, which runs on the board's 100 MHz clock. */

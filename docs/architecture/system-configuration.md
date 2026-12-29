@@ -138,6 +138,7 @@ them.
 | `xc7a100tDbEth` | ddr3 | 100 | 1 | The same at 1 Gb/s (GMII), which loses frames ([item 170](../current-status.md#item-170)) |
 | `xc7a100tDbFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 100 Mb/s, VGA text, SD card |
 | `xc7a100tDbSmp` | ddr3 | 100 | 2 | Several cores |
+| `xc7k325tDdr3` | ddr3 | 100 | 1 | The XC7K325T development board (Kintex-7) |
 
 #### QMTECH Wukong V3
 

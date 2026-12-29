@@ -188,3 +188,6 @@ spinalhdl/repro/
 .cnxerr
 qmegawiz_errors_log.txt
 fpga/bringup/*/build/
+
+# Vivado 2026.2 leaves this where it is run
+vivado_featurestore.json

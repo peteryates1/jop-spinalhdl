@@ -24,3 +24,4 @@
 
 [vivado]
 "2025.2" = "/opt/xilinx/2025.2/Vivado"
+"2026.2" = "/opt/xilinx/2026.2/Vivado"   # Kintex-7 too, with the free Basic licence

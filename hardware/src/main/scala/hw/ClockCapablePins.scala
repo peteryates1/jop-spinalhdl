@@ -44,6 +44,11 @@ object ClockCapablePins {
     ("XC7A50T", "FGG484") -> Set(
       "B17", "C18", "D17", "E19", "H3", "H4", "J19", "J20", "K4", "K18",
       "L3", "L19", "R4", "T5", "U20", "V4", "V18", "W19", "Y4", "Y18"),
+    // 64 clock-capable, 32 P side (Vivado 2026.2, the first here with the part)
+    ("XC7K325T", "FFG676") -> Set(
+      "AA3", "AA4", "AA9", "AA10", "AA17", "AA23", "AB2", "AB11", "AB16", "AB17", "AC4", "AC9",
+      "AC18", "AC23", "C12", "D23", "E10", "E11", "E18", "F17", "F22", "G11", "G17", "G22",
+      "G24", "H17", "N21", "P23", "R21", "R22", "Y22", "Y23"),
     // 24 clock-capable, 12 P side
     ("XC7A35T", "FTG256") -> Set(
       "C11", "D4", "D13", "E3", "E11", "E12", "F4", "F5", "N11", "N13", "N14", "P10"),

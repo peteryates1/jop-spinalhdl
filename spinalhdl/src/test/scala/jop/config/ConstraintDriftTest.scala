@@ -371,6 +371,11 @@ object ConstraintDriftTest {
       "usb_rx" -> "an alias of ser_rxd on the same ball, for tops that name it so",
       "usb_tx" -> "an alias of ser_txd on the same ball"))
 
+  /** The XC7K325T board's: its clock and LEDs are the vendor's, its J11 pins measured: pin 1 heard the
+    * Pico and pin 2 answered it, 2026-12-29. */
+  private val k325Probe = Oracle("fpga/bringup/qmtech-xc7k325t-uart-probe/uart_probe.xdc", Vivado,
+    rename = Map("clk" -> "clk_in", "ser_rxd" -> "j11[0]", "ser_txd" -> "j11[1]"))
+
   /** The bring-up design that first ran the i9+ on the fpga-db-colorlight-i5
     * base board (2026-10-10), from the board's netlist. */
   private val i9Db = Oracle("fpga/bringup/colorlight-db-i9plus/colorlight_db_i9plus.xdc", Vivado,
@@ -453,6 +458,8 @@ object ConstraintDriftTest {
       Case(p, Seq(dbV5Base), notInOracles = ports.map(_ -> dbV5Unverified).toMap)
     } ++
     same(Seq("auSerial"), Seq(alchitryAu)) ++
+    same(Seq("xc7k325tDdr3"), Seq(k325Probe), notInOracles = Map(
+      "resetn" -> "the jig has no reset; U26 is sys_rst_n in the vendor's Test01_led_key")) ++
     same(Seq("colorlightDbI9PlusSdram", "colorlightDbI9PlusEth", "colorlightDbI9PlusEth1000"),
       Seq(i9Db, i9DbEth), notInOracles = Map("sdram_clk" -> i9SdramUnverified, "sdram_RASn" -> i9SdramUnverified,
         "sdram_CASn" -> i9SdramUnverified, "sdram_WEn" -> i9SdramUnverified, "sdram_BA" -> i9SdramUnverified,
@@ -464,10 +471,10 @@ object ConstraintDriftTest {
 
   /** The assemblies that have run JOP -- the primary five (Colorlight i5 on
     * either carrier, i9+, EP4CGX150, Wukong DDR3 and SDR, A-E115FB DDR2) and the
-    * CYC5000, MAX1000, Alchitry Au and XC7A100T + DB_FPGA V5. Every preset built
+    * CYC5000, MAX1000, Alchitry Au, XC7A100T + DB_FPGA V5 and XC7K325T. Every preset built
     * on one of them must be compared to an oracle here. */
   val hardwareVerified: Set[String] = Set(
     "colorlight-i5", "colorlight-db-i5", "colorlight-db-i9plus",
     "qmtech-ep4cgx150-db-v4", "qmtech-ep4cgx150-db-v5", "wukong-xc7a100t", "a-e115fb",
-    "cyc5000", "max1000", "alchitry-au-v2", "qmtech-xc7a100t-db-v5")
+    "cyc5000", "max1000", "alchitry-au-v2", "qmtech-xc7a100t-db-v5", "qmtech-xc7k325t")
 }

@@ -57,6 +57,7 @@ CLOSURE_FLOWS = """
 alchitry-au:bitstream
 qmtech-xc7a100t-dbfpga-v5:ddr3-build
 qmtech-xc7a100t-wukong:ddr3-build
+qmtech-xc7k325t:build
 qmtech-xc7a100t-wukong:ddr3-smp-bitstream
 qmtech-xc7a100t-wukong:dual-build
 qmtech-xc7a100t-wukong:jop-sdram-build

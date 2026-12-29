@@ -142,7 +142,8 @@ jop/
 │   ├── qmtech-ep4cgx150-sdram/     # primary SDRAM board (Quartus)
 │   ├── qmtech-ep4cgx150-sdram-test/# SDRAM exerciser
 │   ├── qmtech-xc7a100t-dbfpga-v5/  # DDR3 + DB_FPGA V5 (Vivado)
-│   └── qmtech-xc7a100t-wukong/     # Wukong DDR3/SDR/dual (Vivado)
+│   ├── qmtech-xc7a100t-wukong/     # Wukong DDR3/SDR/dual (Vivado)
+│   └── qmtech-xc7k325t/            # Kintex-7 DDR3 (Vivado 2026.2)
 ├── java/
 │   ├── tools/src/             # JOPizer, PreLinker, Jopa, common framework
 │   ├── runtime/src/           # JOP runtime + the Java 8 library (OpenJDK)
@@ -468,6 +469,7 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 | [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), full 256MB addressed, GC working ([details](docs/gc/ddr3-gc-hang.md)) |
 | [QMTECH Wukong V3](docs/boards/qmtech-wukong-board.md) | Xilinx Artix-7 (XC7A100T) | MT41K128M16JT DDR3 (256MB) + W9825G6KH SDR SDRAM (32MB) | Vivado | 100 MHz — full featured (all 4 CUs + DSP imul), DoAll 68/68 on hardware; Ethernet GMII at 1 Gb/s with TCP/IP (2026-10-12, [details](docs/peripherals/networking.md#qmtech-wukong-v3-gmii-at-1-gbs)); SMP GC at 4, 6 and 8 cores |
 | [QMTECH XC7A100T + DB_FPGA V5](docs/boards/qmtech-xc7a100t-board.md) | Xilinx Artix-7 (XC7A100T-FGG676) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — end-to-end on hardware, DoAll 68/68 (2026-09-11), GC verified. UART and DirtyJTAG both via the on-board RP2040 |
+| [QMTECH XC7K325T development board](docs/boards/qmtech-xc7k325t-board.md) | Xilinx Kintex-7 (XC7K325T-1FFG676C) | MT41K128M16JT DDR3 (256MB) | Vivado 2026.2 | 100 MHz, one core, DoAll 75/75 on hardware (2026-12-29); the whole memory written and read back |
 | [Colorlight i5 v7.0](docs/boards/colorlight-i5-bringup.md) | Lattice ECP5 (LFE5U-25F) | 8 MB SDR SDRAM (32-bit) | **yosys / nextpnr-ecp5 / ecppack** | 40 MHz — DoAll 68/68 (2026-09-11). The only board needing **no vendor tools**; UART and JTAG both over the ext board's DAPLink |
 | Colorlight i9+ v6.1 on the fpga-db-colorlight-i5 base board ([networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs)) | Xilinx Artix-7 (XC7A50T) | 8 MB SDR SDRAM (M12L64322A) | Vivado | 50-80 MHz — DoAll 68/68 at 80 MHz; Ethernet RGMII at 100 Mb/s (`colorlightDbI9PlusEth`) and 1000 Mb/s (`colorlightDbI9PlusEth1000`, 2026-11-10) with TCP/IP at 50 MHz. Programming (dirtyJtag) and console (USB CDC) both through the base board's RP2040-STAMP. A v6.0 module passes DoAll and TCP/IP at both speeds (2026-11-10); at 1000 Mb/s TCP echo runs at 63 kB/s, and a hardware UDP echo in the MAC carries the link at line rate, 989.9 Mb/s with no FCS error ([networking](docs/peripherals/networking.md#hardware-udp-echo)) |
 | [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | **Fit check only** — board not at this site. 8k LEs against the EP4CGX150's 149k, so it catches area regressions early. No 1- or 2-core configuration is known to fit yet (status item 84) |
@@ -485,6 +487,7 @@ measure before sizing anything on them.
 | `wukongSdram` | Wukong, SDR, 100 MHz | 7,158 LUTs (11 %) | 5,723 | 11 blocks (8 %) | +0.078 ns | 2026-12-28 |
 | `wukongDdr3` | Wukong, DDR3, 100 MHz | 13,642 LUTs (22 %) | 11,873 | 26 blocks (19 %) | +0.283 ns | 2026-12-28 |
 | `xc7a100tDbSerial` | XC7A100T, DDR3, 100 MHz | 14,023 LUTs (22 %) | 12,009 | 26 blocks (19 %) | +0.350 ns | 2026-12-28 |
+| `xc7k325tDdr3` | XC7K325T, DDR3, 100 MHz | 14,050 LUTs (7 %) | 12,014 | 26 blocks (6 %) | +0.961 ns | 2026-12-29 |
 | `colorlightDbI5Sdram` | Colorlight i5, SDR, 40 MHz | 13,902 LUTs (57 %) | 5,396 | 19 blocks (33 %) | 53.0 MHz reached | 2026-12-27 |
 | `auSerial` | Alchitry Au, DDR3, 100 MHz | 13,442 LUTs (65 %) | 11,641 | 25 blocks (50 %) | +0.301 ns | 2026-12-14 |
 

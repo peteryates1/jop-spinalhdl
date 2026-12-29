@@ -64,6 +64,7 @@ class TopPortPinTest extends AnyFunSuite {
   val migBoardDir: Map[String, String] = Map(
     "qmtech-wukong-xc7a100t" -> "fpga/qmtech-xc7a100t-wukong",
     "qmtech-xc7a100t"        -> "fpga/qmtech-xc7a100t-dbfpga-v5",
+    "qmtech-xc7k325t"        -> "fpga/qmtech-xc7k325t",
     "alchitry-au-v2"         -> "fpga/alchitry-au")
 
   private def read(p: Path): String = new String(Files.readAllBytes(p), StandardCharsets.UTF_8)

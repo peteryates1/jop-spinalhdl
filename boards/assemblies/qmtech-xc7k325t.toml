@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+
+# QMTECH XC7K325T development board, on its own
+
+boards = ["qmtech-xc7k325t"]

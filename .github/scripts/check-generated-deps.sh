@@ -140,7 +140,7 @@ echo "  all Quartus flows regenerate their constraints"
 # the Quartus flow must be added here, which is the moment to ask whether it
 # generates its constraints.
 # ---------------------------------------------------------------------------
-declared_unguarded="alchitry-au alchitry-au-ddr3-test cluster-carrier-mesh colorlight-db-i5 colorlight-db-i9plus colorlight-i5 qmtech-xc7a100t-dbfpga-v5 qmtech-xc7a100t-wukong"
+declared_unguarded="alchitry-au alchitry-au-ddr3-test cluster-carrier-mesh colorlight-db-i5 colorlight-db-i9plus colorlight-i5 qmtech-xc7a100t-dbfpga-v5 qmtech-xc7a100t-wukong qmtech-xc7k325t"
 
 all_boards=$(ls fpga/*/Makefile 2>/dev/null | sed 's|fpga/||;s|/Makefile||' | sort)
 unguarded=$(comm -23 <(printf '%s\n' "$all_boards") <(printf '%s\n' "$boards" | sort))
@@ -204,6 +204,7 @@ fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_sdram.xdc|qmtech-xc7a100t-
 fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_echo.xdc|qmtech-xc7a100t-dbfpga-v5:create-uart-echo|design|stand-alone bring-up exerciser, not a JOP build
 fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_loopback.xdc|qmtech-xc7a100t-dbfpga-v5:loopback-create|design|stand-alone bring-up exerciser, not a JOP build
 fpga/qmtech-xc7a100t-dbfpga-v5/vivado/constraints/uart_txgen.xdc|qmtech-xc7a100t-dbfpga-v5:txgen-create|design|stand-alone bring-up exerciser, not a JOP build
+fpga/qmtech-xc7k325t/constraints/board.xdc|qmtech-xc7k325t:build|design|shut-down on overheating (small heat sink), and no DCI on the DDR3 (no reference resistors): facts no JopConfig knows
 fpga/alchitry-au/vivado/constraints/alchitry_au_v2.xdc|alchitry-au:flash-programmer|design|FlashProgrammerDdr3Top is a stand-alone top, not a JopConfig preset, and names its UART usb_rx/usb_tx
 fpga/alchitry-au/vivado/constraints/flash.xdc|alchitry-au:flash-programmer|design|SPI configuration-flash pins and properties for the stand-alone flash programmer
 fpga/alchitry-au-ddr3-test/vivado/constraints/alchitry_au_v2.xdc|alchitry-au-ddr3-test:project|design|stand-alone DDR3 exerciser (Ddr3ExerciserTop), not a JopConfig preset

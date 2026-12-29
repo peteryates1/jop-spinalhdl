@@ -69,6 +69,8 @@ object JopBoardSettings {
       Board.named("colorlight-i5")    -> JopBoardSettings(entitySuffix = "I5"),
       Board.named("colorlight-i9plus") -> JopBoardSettings(entitySuffix = "I9Plus", useStackCache = true),
       Board.named("a-e115fb")         -> JopBoardSettings(entitySuffix = "Ae115fb"),
+      Board.named("qmtech-xc7k325t")  -> JopBoardSettings(entitySuffix = "K325",
+        migDir = Some("fpga/qmtech-xc7k325t")),
       // 14/5 from eight cores: 32 blocks of 512 B, the tuning guide's floor.
       // `wukongDdr3Smp 8 Ddr3_366`, two placements each (2026-12-13):
       //   13/6  54,896 LUTs (86.6 %), WNS -0.112 / -0.299 ns
