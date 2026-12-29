@@ -249,7 +249,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | invokespecial | 0xB7 | MC | T | InvokeSpecial (private methods, constructors) |
 | invokestatic | 0xB8 | MC | T | Static, all static helper methods |
 | invokeinterface | 0xB9 | MC | T | Iface (extensive: A/B/C interfaces, D/E/F/X/Y/Z classes) |
-| invokesuper | 0xEC | MC | -- | Not emitted since 2026-12-27: a super call is an invokespecial ([item 225](current-status.md#item-225)) |
+| resEC | 0xEC | noim | -- | Was `invokesuper` until 2026-12-29: a super call is an invokespecial ([item 225](current-status.md#item-225)) |
 
 ### 1.15 Object Operations
 
@@ -306,7 +306,6 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | NullPointerException (putfield ref) | JV (putfield_ref) | T | NullPointer T7, PutRef | Java-level via getField |
 | NullPointerException (invokeinterface) | MC (null_pointer) | T | NullPointer T9 | Microcode null check |
 | NullPointerException (invokespecial) | MC (null_pointer) | T | NullPointer T3 | Separated from invokestatic |
-| NullPointerException (invokesuper) | MC (null_pointer) | -- | -- | Its null check was wrong; nothing emits it now ([item 225](current-status.md#item-225)) |
 | NullPointerException (aaload on null) | HW (HANDLE_READ) | T | NullPointer T12 | Hardware handle=0 check |
 | NullPointerException (aastore on null) | JV (aastore) | T | PutRef (refa[0] on null) | |
 | NullPointerException (iaload on null) | HW (HANDLE_READ) | T | NullPointer T10 | Hardware handle=0 check |
@@ -325,7 +324,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 ### 2.2 Summary
 
 - **Well tested**: NPE (13 sub-tests: explicit throw, invokevirtual, getfield/putfield int/long/ref, invokespecial, invokeinterface, iaload, iastore, aaload), AIOOBE (negative + upper bounds), CCE (4 catches), athrow (8 tests), ArithmeticException (div-by-zero, idiv + irem + ldiv + lrem), StackOverflowError (throw+catch), IllegalMonitorStateException (throw+catch + HW exception path via IO_EXCPT)
-- **Remaining gaps**: none known. NPE on invokesuper was held to be untestable, for `this` is never null; the check threw for a first argument of 0 instead, found 2026-12-27 ([item 225](current-status.md#item-225))
+- **Remaining gaps**: none known. `invokesuper`, whose null check was wrong, is gone since 2026-12-29 ([item 225](current-status.md#item-225))
 
 ---
 
@@ -629,4 +628,4 @@ All 10 originally recommended tests have been implemented, plus 2 additional tes
 - **SwapTest**: Tests SWAP bytecode (0x5F) via BCEL injection (javac never emits it)
 - **HwExceptionTest**: Tests StackOverflowError (throw+catch), IllegalMonitorStateException (throw+catch + HW exception path via IO_EXCPT)
 
-NPE on invokesuper, once listed here as untestable: see [item 225](current-status.md#item-225)
+NPE on `invokesuper`, once listed here as untestable: the instruction is gone ([item 225](current-status.md#item-225))

@@ -257,7 +257,6 @@ Each bytecode's microcode issues a fixed number of simple reads:
 |---|---|
 | `invokestatic` | 3 |
 | `invokevirtual`, `invokespecial` | 4 |
-| `invokesuper` | 5 |
 | `invokeinterface` | 6 |
 | Each return, `ldc`, `arraylength`, `instanceof` | 1 |
 

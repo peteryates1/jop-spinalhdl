@@ -76,8 +76,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 20. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
 21. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 22. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-23. **[#225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word. Nothing uses it since 2026-12-27; to be removed with the next change that makes every bitstream anew
-24. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+23. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
 
 ## 2. All items — summary
 
@@ -138,7 +137,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
-- **[225](#item-225)** — The microcode's `invokesuper` looks for null in the wrong word; nothing uses it any more
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 
@@ -329,6 +327,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-220"></a>**[220](status/item-220.md)** — ~~Platform plan step 3: devices and configuration as data~~ — CLOSED 2026-12-26: presets, boards and assemblies are data files; device types are open, and one described with RegIf gets its Java driver, constants, SVD and JopSim model from its description; such devices sit in a wide I/O window, several of a type if wanted; a component from another repository is plugged in by a link (`jop-sha256`, 20 times as fast as software); a RISC-V system runs on the i5 from the hardware layer alone (`riscv-spinalhdl`); and the 18 cores the presets have are declared in `tested.toml` and run DoAll every night. The RTL of the 63 designs from before stayed identical throughout. Guard: `ConfigTomlTest`, `PresetFilesTest`, `BoardFilesTest`, `DeviceRegistryTest`, `RegIfGeneratorsTest`, `IoWindowTest`, `TwoDevicesTest`, `ComponentsTest`, `TestedCoresTest`, `check-generated-deps.sh`, CI's GPIO and component differentials and its `tested-cores` job; `make check-users` for the other repositories
 - <a id="item-223"></a>**[223](status/item-223.md)** — ~~Platform plan step 4: a platform on its own, and the newcomer path~~ — CLOSED 2026-12-26: `make -C java platform JOP_PRESET=<preset>` writes an archive with that design's Java library, linker, simulator and bitstream and a `jop` command; with a JDK alone it builds and simulates, on Linux, Windows and macOS, and with openFPGALoader it loads and runs a board, on the Colorlight i5, the EP4CGX150 and the A-E115FB. Its images are byte for byte this repository's. `docs/getting-started.md` goes from a clone to a running program. Guard: `check-platform.sh`, `check-platform-run.py`, `PlatformManifestTest`, `FpgaPartTest`, and CI's `platform`, `platform-alone` and guide steps
 - <a id="item-224"></a>**[224](status/item-224.md)** — ~~Platform plan step 5: Java 8's language and library, debugging, Eclipse~~ — CLOSED 2026-12-28: of 56 programs, one feature each, 53 print what desktop Java prints, 23 did before, and the three others are by design or outside it; default methods, lambdas and Java 8's library but for streams, files, threads and dates. `jop debug` lets any Java debugger into a program, in the simulator and on a board, with the same answers as on desktop Java, and `jop eclipse` builds, runs and debugs from Eclipse with nothing installed in it, held against the EP4CGX150. The plugin is [item 231](#item-231). Guard: `check-java8.sh`, `check-java-api.sh`, `check-debug.py`, `check-debug-rtl.sh`, `check-eclipse.py`
+- <a id="item-225"></a>**[225](status/item-225.md)** — ~~The microcode's `invokesuper` looks for null in the wrong word~~ — CLOSED 2026-12-29: gone from the microcode (45 words), from JopSim and from the instruction table; nothing had used it since item 224. DoAll passes on all five boards with new bitstreams. Guard: `JopInstructionTest`, every instruction of JOP's own in the microcode is emitted by something
 - <a id="item-227"></a>**[227](status/item-227.md)** — ~~A deeper stack: 8,192 words behind a stack cache whatever a preset says, no stack cache on DDR2, and a 16-bit pointer~~ — CLOSED 2026-12-27: `stackcache=<words>`, or a preset's own `stackRegionWordsPerCore`, sets the size, the A-E115FB's DDR2 gets a stack cache if it asks, and the pointer is as wide as the size needs. With 131,072 words a program goes past word 65,536 and back on the A-E115FB with the collector at the bottom, and on a two-core Wukong one core keeps the object the other holds there. `SmpDeepFlush` had passed with a collector that skipped half the stack, and does not now. Guard: `StackCacheSizeTest`, `LongStack` (CI, on the RTL)
 - <a id="item-228"></a>**[228](status/item-228.md)** — ~~The stack cache moves one word at a time~~ — CLOSED 2026-12-28: bursts of 8 words both ways, a line of the L2 at a time on DDR; a deep call costs 206 cycles on the A-E115FB instead of 408, and 187 on the Wukong's SDRAM instead of 320. Guard: `StackPageTransferTest`, `BmbCacheBridgeBurstTest`, `StackCacheDmaFormal`
 - <a id="item-229"></a>**[229](status/item-229.md)** — ~~A real-time mission cannot start on several cores~~ — CLOSED 2026-12-28: the other cores get their threads, a second mission is refused, and the collector finds what the switched-out threads of every core hold; it had looked at its own core's alone. Guard: `SmpMission` (`jopsim-smp`, and on the RTL in CI)
@@ -458,21 +457,6 @@ stopped on purpose comes back by itself.
   Eclipse itself.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
-
-<a id="item-225"></a>
-
-### Item 225 — The microcode's `invokesuper` looks for null in the wrong word
-
-**Opened 2026-12-27** (from [item 224](#item-224), step 5.4). `invokesuper` in
-`asm/src/jvm_call.inc` keeps a copy of the constant pool's address on the stack while it
-works out where the object is, and does not count it. So its null check reads the first
-argument, and `super.method(0)` threw a `NullPointerException`.
-- **No program is affected now:** the linker makes a direct call instead, and
-  `InvokeSuper` in DoAll holds it to that.
-- **It is still in every bitstream,** as an instruction that nothing emits.
-- **Done when** it is gone from the microcode, from JopSim and from `JopInstr`. That
-  changes the ROM, so every bitstream has to be made again: do it with the next change
-  that needs that, such as [item 222](#item-222).
 
 <a id="item-221"></a>
 
