@@ -283,6 +283,7 @@ See [SDR SDRAM GC Hang](gc/sdr-sdram-gc-hang.md) for the full investigation.
 | 19 | A$ fill interleaving — 4 single-word reads could be interleaved by arbiter | Core hang in 4+ core SDRAM |
 | 21 | `System.arraycopy` doesn't invalidate A$ — `wrMem()` bypasses cache invalidation | Stale array data after copy |
 | 26 | Hardware exception wrote to I/O 0x04 instead of 0x84 after I/O base change | Exceptions silently ignored |
+| 31 | DDR3 addressed in bytes where the MIG counts 16-bit words: the upper 128 MB of 256 were the lower ones again ([item 236](current-status.md#item-236), fixed 2026-12-29) | A program with more than ~128 MB alive overwrites itself, its code first. Every DDR3 bitstream older than the fix |
 | 30 | A$ `lineEnc` uses `hitTagVec` (handle-only) instead of `hitVec` (full match) — corrupted RAM address when multiple regions of same array cached | `Arrays.sort()` failure, data corruption on multi-region array access |
 
 ### Other Pipeline/I/O Bugs

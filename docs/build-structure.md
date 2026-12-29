@@ -198,6 +198,7 @@ happens to work on this die at this temperature, not a build that works.
 | `cyc5000-sdram` | Trenz CYC5000 | Quartus | ✅ |
 | `qmtech-xc7a100t-wukong` | Wukong XC7A100T | Vivado | ✅ |
 | `qmtech-xc7a100t-dbfpga-v5` | XC7A100T + DB_FPGA V5 | Vivado | ✅ |
+| `qmtech-xc7k325t` | QMTECH XC7K325T development board | Vivado 2026.2 | ✅ |
 | `alchitry-au` | Alchitry Au V2 (XC7A35T) | Vivado | ✅ |
 | `alchitry-au-ddr3-test` | **same board**, DDR3 exerciser project | Vivado | shared Tcl ✅ |
 | `colorlight-i5` | Colorlight i5 (ECP5) | yosys/nextpnr | n/a — sole ECP5 |

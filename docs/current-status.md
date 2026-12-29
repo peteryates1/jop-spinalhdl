@@ -1647,7 +1647,8 @@ separated "board broken" from "our design broken".
 | Colorlight i5 (ECP5, 8 MB SDR) on its ext board | DAPLink on the ext board (`i5`) | `openFPGALoader -b colorlight_i5` — also the UART bridge. The module moved to the second base board on 2026-10-27 |
 | Colorlight i5 (ECP5, 8 MB SDR) on the SECOND fpga-db-colorlight-i5 base board | that unit's RP2040-STAMP, pico-dirtyJtag (`colorlight-db-i5`, since 2026-10-27) | `make -C fpga/colorlight-db-i5 [CFG=colorlightDbI5Eth] program` (`--assert-device`, then openFPGALoader through the stamp); console `colorlight-db-i5-0` at 1 Mbaud. DoAll 68/68 on `colorlightDbI5Sdram` and `colorlightDbI5Eth` |
 | CYC5000 (Cyclone V, 8 MB SDR) | on-board Arrow USB Blaster TEI0050 (`cyc5000`) | `openFPGALoader -b cyc5000` on an **.rbf** — see below |
-| Alchitry Au V2 (XC7A35T, DDR3) | on-board FT2232H (`alchitry`) | `make -C fpga/alchitry-au program` (Vivado hw target) |
+| Alchitry Au V2 (XC7A35T, DDR3) | on-board FT2232H (`alchitry`) | `make -C fpga/alchitry-au program` (openFPGALoader since 2026-11-03) |
+| QMTECH XC7K325T development board (DDR3), in the Wukong's place since 2026-12-29 | the Wukong's Pico 2 W (`xc7k325t`) | `make -C fpga/qmtech-xc7k325t program`; console `wukong-pico-1` at 2 Mbaud |
 
 **The Alchitry Au is the smallest part in the set and the only one where fit is
 the binding constraint** — XC7A35T, 20,800 LUTs. Brought up end-to-end
@@ -1895,6 +1896,7 @@ before the retry (the script's own retry cannot work).
 |---|---|---|
 | EP4CGX150 | `make -C fpga/qmtech-ep4cgx150-sdram program` | `… /dev/ttyUSB0 2000000` |
 | XC7A100T | `make -C fpga/qmtech-xc7a100t-dbfpga-v5 ddr3-program` | `… /dev/ttyACM0 2000000` |
+| XC7K325T | `make -C fpga/qmtech-xc7k325t program` | `make -C fpga/qmtech-xc7k325t download` |
 | Colorlight i5 | `make -C fpga/colorlight-i5 program` | `… <DAPLink by-id> 1000000` |
 | CYC5000 | `make -C fpga/cyc5000-sdram program` | `… /dev/ttyUSB2 2000000` |
 | Wukong | `openFPGALoader -c dirtyJtag --busdev-num "$(jtag_probe_map --busdev wukong)" <bit>` | `… /dev/ttyUSB3 1000000` |

@@ -6,75 +6,54 @@ via [pico-dirtyJtag](https://github.com/phdussud/pico-dirtyJtag) and
 
 This is an alternative to the Altera USB-Blaster or Quartus Programmer.
 It works with any FPGA that openFPGALoader supports, including all Altera
-Cyclone and Xilinx Artix-7 boards used by this project.
+Cyclone and Xilinx 7-series boards used by this project.
 
-## Requirements
+## Wiring, building and the firmware's settings
 
-- Raspberry Pi Pico (RP2040)
-- [Pico SDK 2.2.0](https://github.com/raspberrypi/pico-sdk) at `~/pico-sdk`
-- openFPGALoader: `sudo apt install openfpgaloader`
-- Debug probe (CMSIS-DAP) for flashing the Pico, or USB cable for UF2 drag-and-drop
+They are the firmware's own, in the repository `pico-dirtyJtag`, so not repeated here:
 
-## Wiring
+- its `README.md` has the build of each board (a Pico 2 W, a Pico, an RP2040-STAMP);
+- its `LOCAL_SETUP.md` has each board's pins, what was changed from upstream and why.
 
-Connect the Pico to the FPGA's JTAG header:
-
-| Signal | Pico GPIO | Pico Pin | FPGA |
-|--------|-----------|----------|------|
-| TCK    | GP2       | 4        | TCK  |
-| TMS    | GP3       | 5        | TMS  |
-| TDI    | GP4       | 6        | TDI  |
-| TDO    | GP5       | 7        | TDO  |
-| GND    | —         | 3 or 8   | GND  |
-
-These are the same pins used by the pico-fpga firmware, so no rewiring
-is needed when switching between firmwares.
-
-## Building the Firmware
-
-The pico-dirtyJtag source is at `~/pico-dirtyJtag` with these local
-modifications from upstream:
-
-1. **Custom pin assignments** in `dirtyJtagConfig.h` — TCK=GP2, TMS=GP3,
-   TDI=GP4, TDO=GP5 (upstream defaults are GP16–19).
-2. **Multicore disabled** in `dirtyJtag.c` — `#define MULTICORE` commented
-   out. The multicore USB handling causes bulk transfer timeouts with Pico
-   SDK 2.2.0.
-3. **CDC↔UART bridge reliability fixes** in `cdc_uart.c` — used as the JOP
-   serial console/download bridge (FPGA UART0 ↔ host `/dev/ttyACM1`):
-   - `dma_handler` NULL-guard for uninitialised interfaces (master
-     `488f86f`) — an uninitialised `uart_devices[1]` corrupted the TX DMA
-     write address so nothing was transmitted.
-   - RX→USB forwarding rewrite (master `36809d0`) — the stock
-     `FULL_SWO_PACKET`/`n_checks>4` batching (from the SWO-trace use case)
-     dropped the tail of small bursts, so the 4-byte JOP download checksum
-     came back short and console output lost characters. Now forwards
-     received bytes immediately and clamps each `tud_cdc_n_write` to the
-     contiguous span before the ring-buffer wrap. Verified: reliable JOP
-     downloads at full 2 Mbaud with no host-side throttling.
-
-```bash
-cd ~/pico-dirtyJtag/build
-PICO_SDK_PATH=~/pico-sdk cmake ..
-make -j$(nproc)
-```
+You need the Pico SDK 2.2.0 and openFPGALoader. With more than one such probe on the machine
+openFPGALoader has to be the patched one, which honours `--busdev-num`
+(`fpga/scripts/jtag_probe_map` says why).
 
 ## Flashing the Pico
 
-Via SWD debug probe:
+Hold BOOTSEL, connect USB and copy `dirtyJtag.uf2` to the drive that appears. Or, without
+touching it, by a debug probe on its SWD pins:
 
 ```bash
-sudo openocd -f interface/cmsis-dap.cfg -f target/rp2040.cfg \
-  -c "adapter speed 5000; program ~/pico-dirtyJtag/build/dirtyJtag.elf verify reset exit"
+openocd -f interface/cmsis-dap.cfg -c "adapter serial <the debug probe's>" \
+  -f target/rp2040.cfg -c "adapter speed 1000" \
+  -c "program build/dirtyJtag.elf verify reset exit"
 ```
 
-Or via UF2: hold BOOTSEL, connect USB, copy `dirtyJtag.uf2` to the
-RPI-RP2 mass storage drive.
+**Name the debug probe by its serial number.** Without it openocd takes the first device that
+speaks CMSIS-DAP, and a USB-Blaster made from a Pico does too: on 2026-12-29 it took the
+A-E115FB's cable, whose debug pins go to another board's probe, in use. To be sure which Pico
+is on the other end, restart it first (`-c "init; reset run; exit"`) and see which one comes
+back on USB with a new address.
 
-The Pico appears as USB device `1209:c0ca` ("DirtyJTAG"). Verify with:
+The Pico appears as USB device `1209:c0ca` ("DirtyJTAG"), `lsusb` shows it.
+
+## A probe that is stuck
+
+A loader that is stopped in the middle, or bytes that are no command, can leave the firmware
+waiting for ever: `usb bulk read failed -7`, `Fail to get version`, or a serial port that is
+silent. **The firmware from before 2026-12-27 does not come out of it by a USB reset.** Unplug
+it, or start it again by a debug probe, as above.
+
+The firmware since then drops what it cannot use and has a watchdog. On a spare Pico it took an
+hour of misuse, 6,961 rounds, and answered within 2.4 seconds each time; made to hang, it came
+back by itself (2026-12-29, [item 226](current-status.md#item-226)). The probes in use still
+have the older one. The newer one says how it is, also while it works:
 
 ```bash
-lsusb | grep 1209
+python3 probe.py                       # in pico-dirtyJtag: every probe
+python3 probe.py <serial> restart
+python3 probe.py <serial> bootloader   # new firmware without the button
 ```
 
 ## Programming FPGAs
@@ -145,10 +124,10 @@ The limit is USB latency, not the clock: the Terasic keeps 9-10 packets on their
 
 | Board | FPGA | Status |
 |-------|------|--------|
-| A-E115FB | Altera Cyclone IV EP4CE115F23I7 | Working — SRAM programming verified |
-| QMTECH EP4CGX150 | Altera Cyclone IV GX | Should work (same openFPGALoader Altera flow) |
-| Trenz CYC5000 | Altera Cyclone V | Should work |
-| Alchitry Au V2 | Xilinx Artix-7 XC7A35T | Should work (openFPGALoader supports Artix-7) |
+| QMTECH Wukong, XC7A100T + DB_FPGA V5 | Xilinx Artix-7 XC7A100T | in daily use |
+| QMTECH XC7K325T development board | Xilinx Kintex-7 XC7K325T | works (2026-12-29) |
+| Colorlight i9+, i5 on their base boards | Xilinx Artix-7 XC7A50T, Lattice ECP5 | in daily use |
+| A-E115FB | Altera Cyclone IV EP4CE115F23I7 | worked; it has a USB-Blaster now |
 
 ## Performance
 
@@ -156,31 +135,11 @@ Programming 3.5 MB (EP4CE115) takes about 60 seconds at the default
 6 MHz JTAG clock. This is slower than a USB-Blaster (~6 seconds) but
 requires only a $4 Pico and four wires.
 
-## Switching Firmwares
-
-The same Pico and wiring supports two firmwares:
-
-- **pico-dirtyJtag** — FPGA programming via openFPGALoader
-- **pico-fpga** — logic analyzer, UART bridge, JTAG scripting
-
-Switch by flashing the desired firmware:
-
-```bash
-# To dirtyJtag (FPGA programming)
-sudo openocd -f interface/cmsis-dap.cfg -f target/rp2040.cfg \
-  -c "adapter speed 5000; program ~/pico-dirtyJtag/build/dirtyJtag.elf verify reset exit"
-
-# To pico-fpga (debug tool)
-sudo openocd -f interface/cmsis-dap.cfg -f target/rp2040.cfg \
-  -c "adapter speed 5000; program ~/pico-fpga/build/pico_fpga.elf verify reset exit"
-```
-
 ## VM USB Passthrough
 
-When running inside a VM (QEMU/KVM), the DirtyJTAG USB device must be
-passed through to the guest. The VID:PID is `1209:c0ca`, which is
-different from the pico-fpga device (`2e8a:000a`). Both need separate
-passthrough rules if switching between firmwares.
+In a virtual machine the host has to pass the device through, `1209:c0ca`. **A Pico with other
+firmware is another device:** a USB-Blaster is `09fb:6001`, the boot loader `2e8a:0003` or
+`:000f`. After a change it is gone from the machine until the host passes that one as well.
 
 ## Troubleshooting
 
@@ -191,10 +150,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="c0ca", MODE="0666"
 ```
 Then: `sudo udevadm control --reload-rules && sudo udevadm trigger`
 
-**"usb bulk read failed -7"** — the multicore build has this issue with
-SDK 2.2.0. Ensure `#define MULTICORE` is commented out in `dirtyJtag.c`
-and rebuild.
+**"usb bulk read failed -7"** — the probe is [stuck](#a-probe-that-is-stuck).
 
-**Device not detected after flash** — in a VM, you need to add the
-`1209:c0ca` USB device to the guest after flashing. The old `2e8a:000a`
-passthrough rule won't match the new firmware.
+**Device not detected after flashing** — in a virtual machine, see
+[above](#vm-usb-passthrough).

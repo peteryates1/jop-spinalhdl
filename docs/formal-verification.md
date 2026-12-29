@@ -26,7 +26,7 @@ when first counted on 2026-08-31.
 | | BmbMemoryControllerFormal | 9 | Busy correctness, exception/copy returns to IDLE, READ/WRITE_WAIT completion + hold, IDLE stability |
 | **DDR3 Subsystem** | LruCacheCoreFormal | 12 | Busy correctness, memCmd gating, evict/refill commands, error recovery, no-deadlock, **2 bugs found and fixed** (see below) |
 | | LruCacheCoreInitFormal | 3 | Cache-invalidate-on-init: tags cleared before first use |
-| | CacheToMigAdapterFormal | 7 | Busy correctness, no-deadlock, IDLE stability, MIG signal gating, read data capture, write completion |
+| | CacheToMigAdapterFormal | 7 | Busy correctness, no-deadlock, IDLE stability, MIG signal gating, read data capture, write completion. Not the address: `CacheToMigAdapterAddressTest` simulates that |
 | | BmbCacheBridgeFormal | 8 | pendingRsp blocks commands, burst wordsDone bounded, unsupported cmd returns ERROR, no-deadlock, write rsp zero data |
 | **I/O Subsystem** | CmpSyncFormal | 8 | Lock mutual exclusion, signal broadcast, gcHalt isolation, lock owner exempt from gcHalt; the stop-the-world acknowledgement: `haltViolated` and `othersHalted` track whether the halt is honoured (items 157, 158) |
 | | IhluFormal | 6 | Signal broadcast, gcHalt isolation, lock owner exemption, FSM transitions, lock allocation ownership, queue bounds |

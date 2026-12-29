@@ -50,6 +50,10 @@ All peripherals are built into the main board:
 
 **Component**: Micron MT41K128M16JT-125 — DDR3L, 2 Gbit (256 MB), 16-bit.
 
+**Rebuild a bitstream older than 2026-12-29 before using more than 128 MB of it**
+([item 236](../current-status.md#item-236)): its upper half was the lower half again. The
+Wukong was off the bench that day, so the mended adapter has not run on it yet.
+
 Same DDR3 chip as the Alchitry Au V2 and the QMTECH XC7A100T Core Board.
 
 | Parameter | Value |

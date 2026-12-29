@@ -247,7 +247,7 @@ normal I/O when VREF is not used.
 
 ### DB_FPGA Peripheral Pin Assignments (XC7A100T)
 
-Derived by mapping the [EP4CGX150 cross-reference](qmtech-ep4cgx150-board.md#dbfpga-peripheral-to-connector-cross-reference)
+Derived by mapping the [EP4CGX150 cross-reference](qmtech-ep4cgx150-board.md#db_fpga-peripheral-to-connector-cross-reference)
 connector pin numbers to XC7A100T FPGA pins via the tables above. The DB_FPGA
 connector pinout is identical across all QMTECH core boards.
 
@@ -432,8 +432,14 @@ Same as Alchitry Au V2:
 ```
 JOP pipeline → BmbMemoryController → BMB bus → BmbCacheBridge → LruCacheCore → CacheToMigAdapter → MIG
   28-bit word     (aoutAddr<<2).resized   30-bit byte   addr(27:0)→28-bit   28-bit cache    28-bit MIG
-  [27:26]=type                            [29:28]=00    strips type bits     line addr       app_addr
+  [27:26]=type                            [29:28]=00    strips type bits     bytes           16-bit words
 ```
+
+The last step halves the address, for the MIG counts the chip's 16-bit words. **A bitstream
+built before 2026-12-29 does not, and has 128 MB of the 256**
+([item 236](../current-status.md#item-236)): with more than that alive, a program overwrites
+itself. Since then 234 MB have been written and read back here three times, without a wrong bit
+(`MemSoak`).
 
 ## FPGA Resource Budget
 
@@ -493,6 +499,6 @@ The U2/U4 connector mapping above provides the FPGA pin for each connector pin.
 To determine DB_FPGA peripheral pin assignments for this core board, cross-reference
 the DB_FPGA connector pinout with the tables above.
 
-For reference, the EP4CGX150 core board's [cross-reference table](qmtech-ep4cgx150-board.md#dbfpga-peripheral-to-connector-cross-reference)
+For reference, the EP4CGX150 core board's [cross-reference table](qmtech-ep4cgx150-board.md#db_fpga-peripheral-to-connector-cross-reference)
 shows which DB_FPGA connector pins correspond to which peripherals — the connector
 pin numbers are the same across all QMTECH core boards, only the FPGA pin names differ.

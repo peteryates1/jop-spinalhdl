@@ -220,6 +220,7 @@ commit. The test compares 817 pins and 9 clock frequencies on 11 boards:
 | Colorlight i9+ | 80 on the module, 106 SODIMM pins | agree |
 | Alchitry Au V2, MAX1000 | 12 and 49 | agree |
 | A-E115FB | 7 | agree; the clock on A11 differs |
+| QMTECH XC7K325T development board | none by the test | LiteX has QMTECH's core board; the clock and the 47 DDR3 pins the two share agreed by hand, 2026-12-29 |
 
 Each board's clocks are compared for frequency too. The two PHYs on a
 Colorlight module share MDC, MDIO and reset, so those three balls count once

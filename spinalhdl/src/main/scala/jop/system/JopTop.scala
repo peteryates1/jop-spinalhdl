@@ -357,7 +357,7 @@ case class JopTop(
       // 5. DDR3 MIG (provides ui_clk for system clock)
       if (isDdr3) {
         val hasCs = board.ddr3HasCs
-        // MIG app_addr = physical byte-address width (256 MB → 28, 1 GB → 30),
+        // MIG app_addr: as wide as a byte address (256 MB → 28), as it counts 16-bit words and has a rank bit;
         // must match the cache/adapter (createDdr3Path derives the same) and the
         // generated MIG IP.
         val migAddrW = memDevice.map(md => log2Up((md.sizeBytes / 4).toInt) + 2).getOrElse(28)

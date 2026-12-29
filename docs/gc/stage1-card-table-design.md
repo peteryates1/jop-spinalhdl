@@ -64,7 +64,7 @@ against `config.addrWidth` / `fillAddrWidth`, so they widen automatically — on
 the adapter and the `createDdr3Path` default are the gap.
 
 ### A.2 Address widths across targets
-From the [EP4CE115 board doc](../boards/ep4ce115-ddr2-board.md#address-mapping-for-jop)
+From the [EP4CE115 board doc](../boards/ep4ce115-ddr2-board.md#how-jop-uses-the-ddr2)
 (authoritative for the 1 GB mapping) and the current DDR3 build:
 
 | Layer | 256 MB DDR3 | 1 GB DDR2 / DDR3 | Notes |
@@ -73,7 +73,7 @@ From the [EP4CE115 board doc](../boards/ep4ce115-ddr2-board.md#address-mapping-f
 | Physical word addr | 26 | 28 | `memWords = memSizeBytes/4` |
 | BMB byte addr (`cacheAddrWidth`) | 28 | 30 | word + 2 |
 | Cache **line** addr → backend | 24 | 26 | byte − log2(lineBytes) |
-| Backend local addr | 28 (MIG, byte) | 26 (DDR2 `local_address`, line) | MIG aligns low 4 |
+| Backend local addr | 28 (MIG: 27 of 16-bit words, and the rank) | 26 (DDR2 `local_address`, line) | the byte address halved, low 3 zero ([item 236](../current-status.md#item-236)) |
 
 > ⚠️ **Verify the exact derivation** of `cacheAddrWidth` vs
 > `memConfig.addressWidth` vs `bmbParameter.access.addressWidth` in

@@ -438,6 +438,10 @@ make monitor  # 1 Mbaud on /dev/ttyUSB1
 
 ## Full 256MB DDR3 Addressing (2026-02-27)
 
+> **Half of it was missing until 2026-12-29** ([item 236](../current-status.md#item-236)). The
+> last step below is wrong: the MIG's `app_addr` counts 16-bit words, and was given bytes, so
+> the upper 128 MB were the lower ones again. The run below had too little alive to notice.
+
 The MT41K128M16JT is 256MB, but JOP initially only addressed 64MB due to
 `addressWidth = 26` (24-bit physical word address = 64MB). The MIG interface
 already supports 28-bit byte addresses — the limitation was purely in JOP's

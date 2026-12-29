@@ -195,6 +195,38 @@ fpga/scripts/usb_serial_map --reset <alias> # USB-level reset; the tty name chan
 Identify adapters and probes by **serial**, never by `/dev/ttyUSB<n>` or port
 path — both move on every replug.
 
+### A Pico probe answers no more, or one of its serial ports is dead
+
+`usb bulk read failed -7` and `Fail to get version` from openFPGALoader mean that the
+probe's firmware is stuck, not that the board is dead. A port that takes characters and
+sends none, beside one that works, is the same.
+
+```bash
+fpga/scripts/usb_health                     # which probes and consoles do not answer
+fpga/scripts/usb_serial_map --reset <alias> # helps for some faults
+```
+
+If that does not help, the Pico has to start again: replug it, or restart it over its debug
+port ([how](docs/pico-dirtyjtag-setup.md#a-probe-that-is-stuck)).
+
+---
+
+## A program dies at random once it holds a lot of data
+
+On a DDR3 board, look at when the bitstream was built. Before 2026-12-29 the upper 128 MB of the
+256 were the lower ones again ([item 236](docs/current-status.md#item-236)), and a program that
+kept more than that overwrote itself. Rebuild it.
+
+To see whether a memory keeps what is written to it, all of it:
+
+```bash
+make -C java JOP_PRESET=<preset> tools runtime
+make -C java/apps/Small JOP_PRESET=<preset> APP_NAME=MemSoak
+fpga/scripts/hw_verify.py <preset> --app Small/MemSoak --expect-text "MEM OK" --timeout 2000
+```
+
+It takes 25 minutes for 256 MB at 100 MHz, and names the bits that were wrong.
+
 ---
 
 ## Simulate before debugging hardware

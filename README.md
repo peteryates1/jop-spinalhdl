@@ -2,7 +2,7 @@
 
 A complete reimplementation of the [Java Optimized Processor](https://github.com/jop-devel/jop) (JOP) in [SpinalHDL](https://spinalhdl.github.io/SpinalDoc-RTD/). JOP is a hardware implementation of the Java Virtual Machine as a soft-core processor for FPGAs, originally developed by Martin Schoeberl. See [jopdesign.com](https://www.jopdesign.com/) for the original project.
 
-This port runs Java programs on FPGA hardware. The primary development platform is the **QMTECH EP4CGX150** (Altera Cyclone IV GX + SDR SDRAM), which supports single-core and SMP configurations with stable garbage collection — validated at 1, 4, 8 and 12 cores; 16 does not fit the device. The **QMTECH Wukong V3** (Xilinx Artix-7 XC7A100T + DDR3) hosts the widest range of configurations — seven from one directory, including `wukongFull` with all four hardware compute units and gigabit Ethernet, though the default `ddr3-build` is the integer-only `wukongDdr3`. And the **A-E115FB** (Cyclone IV E + 1 GB DDR2) is the large-memory platform.
+This port runs Java programs on FPGA hardware. The primary development platform is the **QMTECH EP4CGX150** (Altera Cyclone IV GX + SDR SDRAM), which supports single-core and SMP configurations with stable garbage collection — validated at 1, 4, 8 and 12 cores; 16 does not fit the device. The **QMTECH Wukong V3** (Xilinx Artix-7 XC7A100T + DDR3) hosts the widest range of configurations — seven from one directory, including `wukongFull` with all four hardware compute units and gigabit Ethernet, though the default `ddr3-build` is the integer-only `wukongDdr3`. And the **A-E115FB** (Cyclone IV E + 1 GB DDR2) is the large-memory platform. The largest FPGA is the **QMTECH XC7K325T** board's Kintex-7, with one core so far ([item 237](docs/current-status.md#item-237)).
 
 **Current state and open work items are tracked in [docs/current-status.md](docs/current-status.md)** — start there rather than here if you are picking the project up.
 
@@ -10,7 +10,7 @@ Built with [Claude Code](https://code.claude.com/docs/en/quickstart).
 
 ## Status
 
-**Working on hardware** on eight boards: every one in
+**Working on hardware** on nine boards: every one in
 [the table below](#supported-fpga-boards) but the MAX1000, whose part is too small. The
 clock is 36 to 100 MHz, depending on the board and the number of cores.
 
@@ -173,7 +173,8 @@ working on JOP itself.
 
   The FPGA flows find Quartus, Vivado and Questa through your setup's
   `host.toml` (`setup/host.toml`, or `$JOP_SETUP/host.toml`):
-  `[quartus] "25.1" = ...`, `[vivado] "2025.2" = ...`.
+  `[quartus] "25.1" = ...`, `[vivado] "2025.2" = ...`. The Artix-7 boards are built with
+  Vivado 2025.2; the Kintex-7 board needs 2026.2, whose free Basic licence covers it.
 
 ### Build and Run Simulation
 
@@ -360,6 +361,11 @@ cd fpga/alchitry-au && make all && make run
 # XC7A100T + DB_FPGA V5
 cd fpga/qmtech-xc7a100t-dbfpga-v5 && make ddr3-build ddr3-program ddr3-download
 
+# QMTECH XC7K325T development board (Kintex-7). Needs Vivado 2026.2, and a serial
+# adapter on PMOD header J11: docs/boards/qmtech-xc7k325t-board.md.
+cd fpga/qmtech-xc7k325t && make create-ip    # once per checkout
+make && make program download monitor
+
 # A-E115FB — 1 GB DDR2. Needs Quartus 18.1: Intel dropped Cyclone IV DDR2
 # ALTMEMPHY after that version.
 cd fpga/a-e115fb-ddr2 && make all && make program download monitor
@@ -396,6 +402,7 @@ sbt "runMain jop.system.JopTopVerilog auSerial"          # Alchitry Au V2 DDR3
 sbt "runMain jop.system.JopTopVerilog wukongDdr3"        # Wukong DDR3
 sbt "runMain jop.system.JopTopVerilog wukongFull"        # Wukong DDR3, all CUs + DSP
 sbt "runMain jop.system.JopTopVerilog xc7a100tDbSerial"  # XC7A100T + DB_FPGA DDR3
+sbt "runMain jop.system.JopTopVerilog xc7k325tDdr3"      # XC7K325T DDR3 (Kintex-7)
 sbt "runMain jop.system.JopTopVerilog ep4cgx150DbFull"   # QMTECH + DB_FPGA V4: Ethernet (MII), VGA, SD
 sbt "runMain jop.system.JopTopVerilog ae115fbDdr2"       # A-E115FB 1 GB DDR2
 sbt "runMain jop.system.JopTopVerilog ae115fbDdr2Eth"    # A-E115FB + Ethernet (GMII, 1 Gb/s)
@@ -466,13 +473,13 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 | [QMTECH EP4CGX150](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | BRAM (on-chip) | Quartus Prime | Working at 50-60 MHz (`ep4cgx150Bram` 50, `ep4cgx150BramSerial` and `ep4cgx150BramGc` 60). JTAG bank is **2.5 V**, so a bare 3.3 V Pico overdrives it: use a USB-Blaster or a level-shifted probe ([why](docs/pico-dirtyjtag-setup.md)) |
 | [Trenz CYC5000](https://www.trenz-electronic.de/en/CYC5000-with-Altera-Cyclone-V-E-5CEBA2-C8-8-MByte-SDRAM/TEI0050-01-AAH13A) | Altera Cyclone V E (5CEBA2U15C8N) | W9864G6JT SDR SDRAM (8 MB) | Quartus Prime | 80 MHz — DoAll 68/68 (2026-09-11). Its FT2232H "Arrow USB Blaster" is invisible to Quartus; program with `openFPGALoader -b cyc5000` (needs `.rbf`, not `.sof`) |
 | [A-E115FB](docs/boards/ep4ce115-ddr2-board.md) | Altera Cyclone IV E (EP4CE115F23I7) | 1 GB DDR2 SODIMM (also BRAM) | Quartus Prime 18.1 | 75 MHz — largest heap; DoAll 68/68, the GC suite on ~1.07 GB, and Ethernet at 1 Gb/s on the bottom board's 88E1111 (GMII, [details](docs/peripherals/networking.md#a-e115fb-gmii-at-1-gbs)), all on hardware 2026-10-12 ([bring-up](docs/boards/ae115fb-ddr2-bringup.md)). On the **Terasic USB-Blaster** since 2026-10-12. Its JTAG pins run from bank 1, which jumper J2 sets — 2.5 V here; the header's VTREF reads 3.25 V because it is tied to 3.3 V, not to the bank. Any 3.3 V blaster is within the JTAG inputs' 4.1 V rating, so a bare Pico needs no shifter ([board doc](docs/boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)). The board's 1.8 V banks are the DDR2's |
-| [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), full 256MB addressed, GC working ([details](docs/gc/ddr3-gc-hang.md)) |
+| [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), GC working; all 256 MB used by a bitstream built since 2026-12-29 ([item 236](docs/current-status.md#item-236)), not run here since ([details](docs/gc/ddr3-gc-hang.md)) |
 | [QMTECH Wukong V3](docs/boards/qmtech-wukong-board.md) | Xilinx Artix-7 (XC7A100T) | MT41K128M16JT DDR3 (256MB) + W9825G6KH SDR SDRAM (32MB) | Vivado | 100 MHz — full featured (all 4 CUs + DSP imul), DoAll 68/68 on hardware; Ethernet GMII at 1 Gb/s with TCP/IP (2026-10-12, [details](docs/peripherals/networking.md#qmtech-wukong-v3-gmii-at-1-gbs)); SMP GC at 4, 6 and 8 cores |
-| [QMTECH XC7A100T + DB_FPGA V5](docs/boards/qmtech-xc7a100t-board.md) | Xilinx Artix-7 (XC7A100T-FGG676) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — end-to-end on hardware, DoAll 68/68 (2026-09-11), GC verified. UART and DirtyJTAG both via the on-board RP2040 |
+| [QMTECH XC7A100T + DB_FPGA V5](docs/boards/qmtech-xc7a100t-board.md) | Xilinx Artix-7 (XC7A100T-FGG676) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — end-to-end on hardware, DoAll 75/75 and the whole memory written and read back (2026-12-29), GC verified. UART and DirtyJTAG both via the on-board RP2040 |
 | [QMTECH XC7K325T development board](docs/boards/qmtech-xc7k325t-board.md) | Xilinx Kintex-7 (XC7K325T-1FFG676C) | MT41K128M16JT DDR3 (256MB) | Vivado 2026.2 | 100 MHz, one core, DoAll 75/75 on hardware (2026-12-29); the whole memory written and read back |
 | [Colorlight i5 v7.0](docs/boards/colorlight-i5-bringup.md) | Lattice ECP5 (LFE5U-25F) | 8 MB SDR SDRAM (32-bit) | **yosys / nextpnr-ecp5 / ecppack** | 40 MHz — DoAll 68/68 (2026-09-11). The only board needing **no vendor tools**; UART and JTAG both over the ext board's DAPLink |
 | Colorlight i9+ v6.1 on the fpga-db-colorlight-i5 base board ([networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs)) | Xilinx Artix-7 (XC7A50T) | 8 MB SDR SDRAM (M12L64322A) | Vivado | 50-80 MHz — DoAll 68/68 at 80 MHz; Ethernet RGMII at 100 Mb/s (`colorlightDbI9PlusEth`) and 1000 Mb/s (`colorlightDbI9PlusEth1000`, 2026-11-10) with TCP/IP at 50 MHz. Programming (dirtyJtag) and console (USB CDC) both through the base board's RP2040-STAMP. A v6.0 module passes DoAll and TCP/IP at both speeds (2026-11-10); at 1000 Mb/s TCP echo runs at 63 kB/s, and a hardware UDP echo in the MAC carries the link at line rate, 989.9 Mb/s with no FCS error ([networking](docs/peripherals/networking.md#hardware-udp-echo)) |
-| [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | **Fit check only** — board not at this site. 8k LEs against the EP4CGX150's 149k, so it catches area regressions early. No 1- or 2-core configuration is known to fit yet (status item 84) |
+| [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | **Fit check only.** 8k LEs against the EP4CGX150's 149k, so it catches area regressions early. No 1- or 2-core configuration is known to fit yet (status item 84) |
 
 ### Resource Usage
 
@@ -513,7 +520,7 @@ and the [estimates for Artix-7](docs/analysis/artix7-core-estimates.md).
 - **SDRAM system (primary)**: Serial boot over UART into SDR SDRAM using Altera `altera_sdram_tri_controller` (QMTECH EP4CGX150 at 80 MHz + Trenz CYC5000 at 80 MHz). Single-core and SMP via `JopConfig` presets.
 - **SMP (2-core)**: 2-core SMP with round-robin BMB arbiter, hardware locks for `monitorenter`/`monitorexit` (`Ihlu`, one for each object, or `CmpSync`, one for all), per-core `Sys` with unique CPU ID, boot synchronization via `IO_SIGNAL`, and GC stop-the-world halt via `IO_GC_HALT`. Verified on QMTECH EP4CGX150, CYC5000, and Alchitry Au V2 hardware (both cores running independently with per-core LED watchdog)
 - **BRAM system**: Complete system with on-chip memory (QMTECH EP4CGX150, Altera Cyclone IV, 50-60 MHz; Wukong XC7A100T, Xilinx Artix-7, 100 MHz)
-- **DDR3 system**: Serial boot over UART through 32KB 4-way write-back cache into DDR3 at 100 MHz (Alchitry Au V2, Xilinx Artix-7, full 256MB addressed). Single-core and 2-core SMP verified with GC (67K+ rounds single-core at 8MB, 1870+ rounds at 256MB). Standalone `Ddr3ExerciserTop` memory test and `Ddr3TraceReplayerTop` BMB trace verification also available.
+- **DDR3 system**: Serial boot over UART through 32KB 4-way write-back cache into DDR3 at 100 MHz (Alchitry Au V2, Wukong, XC7A100T, XC7K325T). Single-core and 2-core SMP verified with GC (67K+ rounds single-core at 8MB, 1870+ rounds at 256MB). Until 2026-12-29 the upper 128 MB were the lower ones again: a DDR3 bitstream older than that must be rebuilt before a program keeps more than about 128 MB alive ([item 236](docs/current-status.md#item-236)). Standalone `Ddr3ExerciserTop` memory test and `Ddr3TraceReplayerTop` BMB trace verification also available.
 - **Microcode tooling**: Jopa assembler generates VHDL and Scala outputs from `jvm.asm`
 - **GC support**: Generational collector by default, over a mark-compact base. Major collection evacuates instead of sliding-compacting, which removed the address sort and made it 2.6-3.2x faster (859 ms at 36k live objects on the EP4CGX150, from 2.2 s; [item 6](docs/current-status.md#item-6), [details](docs/gc/major-gc-evacuation.md)). New objects allocate in a nursery carved off the top of the heap; a hardware card table (`CardTable`, per-core, sized from `cardTableBudgetBytes`) records tenure→nursery pointers so minor collections need not scan the tenured set. Minor pause is bounded by a young-object cap derived from measured per-handle sweep cost, and the dirty-card scan is limited to the two used tenure regions rather than the whole span. Hardware `memCopy` for object relocation, hardware zero-fill DMA for free space, `MAX_HANDLES` cap (65536). **Generational mode is unsound without the card table**, so `GC.init` detects its absence (`IO_CARD_SHIFT == 0`) and falls back to classic mark-compact, naming the active collector at boot. SMP GC uses `IO_GC_HALT` to freeze other cores during collection. Design notes: [stage 1 card table](docs/gc/stage1-card-table-design.md), [stage 2 generational](docs/gc/stage2-generational-design.md), [stage 3 follow-ups](docs/gc/stage3-followups.md)
 - **Hardware exception detection**: Null pointer and array bounds checks fully enabled — NPE fires on handle address 0, ABE fires on negative index (MSB) or index >= array length. Wired through Sys `exc` pulse to `sys_exc` microcode handler. Div-by-zero handled via Java `throw JVMHelp.ArithExc` in f_idiv/f_irem/f_ldiv/f_lrem.
@@ -551,7 +558,7 @@ Lower-priority or longer-term items:
 
 - **Bus**: SpinalHDL BMB (Bus Master Bridge). BRAM gives single-cycle accept, next-cycle response (matches original SimpCon `rdy_cnt=1`). SDRAM and DDR3 stall automatically via busy signal.
 - **Memory controller**: Layer 1 is combinational (simple rd/wr). Layer 2 is a state machine for multi-cycle operations (bytecode fill, getfield, array access). BC fill is pipelined — issues the next read while writing the previous response to JBC RAM, saving ~1 cycle per word. Configurable burst reads (`burstLen=4` for SDR SDRAM). Hardware `memCopy` state machine for GC object relocation.
-- **DDR3 subsystem** (`jop.ddr3` package): Write-back cache bridge (`BmbCacheBridge`) converts 32-bit BMB transactions to 128-bit cache lines (truncates BMB address to `cacheAddrWidth` bits, stripping type bits). `LruCacheCore` provides a 4-way set-associative 32 KB write-back cache by default (512 sets of 16-byte lines, `l2SetCount`; BRAM-based, PLRU replacement). `CacheToMigAdapter` interfaces with the Xilinx MIG DDR3 controller. Full 256MB DDR3 addressed (`addressWidth=28`, 28-bit word address including 2 type bits → 26-bit physical = 256MB). Clock wizard generates 100 MHz system and 200 MHz reference clocks from the board oscillator.
+- **DDR3 subsystem** (`jop.ddr3` package): Write-back cache bridge (`BmbCacheBridge`) converts 32-bit BMB transactions to 128-bit cache lines (truncates BMB address to `cacheAddrWidth` bits, stripping type bits). `LruCacheCore` provides a 4-way set-associative 32 KB write-back cache by default (512 sets of 16-byte lines, `l2SetCount`; BRAM-based, PLRU replacement). `CacheToMigAdapter` interfaces with the Xilinx MIG DDR3 controller, whose address counts the chip's 16-bit words and not bytes. Full 256MB DDR3 addressed (`addressWidth=28`, 28-bit word address including 2 type bits → 26-bit physical = 256MB). Clock wizard generates 100 MHz system and 200 MHz reference clocks from the board oscillator.
 - **Object cache**: Fully associative field value cache (16 entries, 16 fields each). Getfield hits return data in 0 busy cycles (combinational tag match, registered data output). Putfield does write-through on tag hit. FIFO replacement, invalidated on array stores and explicit `cinval`.
 - **Array cache**: Fully associative element value cache (16 entries, 4 elements per line). iaload hits return in 0 busy cycles; misses fill the entire 4-element aligned line (burst read on SDRAM to prevent interleaving). iastore does write-through on tag hit. Tags include handle address and upper index bits so different array regions map to different lines. SMP-safe via cross-core snoop invalidation (`CacheSnoopBus` — each core's iastore broadcasts on snoop bus, other cores selectively invalidate matching lines). Note: raw memory writes (`Native.wrMem`) bypass A$ — `System.arraycopy` calls `Native.invalidate()` after copy loops to ensure coherency.
 - **Handle format**: `H[0]` = data pointer, `H[1]` = array length. Array elements start at `data_ptr[0]`.

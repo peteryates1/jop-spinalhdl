@@ -439,7 +439,7 @@ The TypeConversion test exercises d2i, d2l, d2f, f2d, i2d, l2d conversions separ
 | JopSmallGcBramSim | BRAM | Small (GC) | 20M | GC allocation + collection |
 | JopSmallGcSdramSim | SDRAM | Small (GC) | 5M | GC over SDRAM |
 | JopSmallGcCacheSim | DDR3/Cache | Small (GC) | - | DDR3 cache path (LruCacheCore) |
-| JopSmallGcMigSim | DDR3/MIG | Small (GC) | - | DDR3 MIG stub path |
+| JopSmallGcMigSim | DDR3/MIG | Small (GcStressTest) | 60M | GC through `CacheToMigAdapter` and a model of the MIG; not in CI |
 | JopSmallGcHighLatencySim | DDR3 model | Small (GC) | - | GC under high DDR3 latency (20-60 cycles) |
 | JopSmallGcGhdlSim | BRAM | Small (GC) | - | GHDL-compatible sim (non-Verilator) |
 | JopEchoSim | BRAM | echo.asm | - | UART echo microcode, bit-serial RX/TX |
