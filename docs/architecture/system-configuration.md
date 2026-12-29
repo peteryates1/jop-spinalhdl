@@ -208,6 +208,7 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 | `stack=<words>` | The on-chip stack, a power of two from 256 (`ramWidth`) |
 | `stackcache=<words>` | A stack cache, and the size of the stack behind it, a power of two from 1,024 |
 | `debug` | What `jop debug` needs on a board; `debug=<n>` for `n` breakpoints instead of 8 |
+| `xadc` | The FPGA's temperature and supply voltages, as a device: a Xilinx 7-series board with one system |
 
 ## Memory Layout
 
@@ -454,6 +455,7 @@ one to copy, and `examples/component/` one from another repository
 | `vgatext` | VgaText | VGA text-mode controller |
 | `cfgflash` | BmbCfgFlash | SPI config flash (W25Q128/SST26) |
 | `gpio` | Gpio | 1-32 pins, each an input or an output (`width`) |
+| `xadc` | Xadc | The FPGA's temperature and supply voltages (Xilinx 7-series) |
 
 ### I/O Address Map
 

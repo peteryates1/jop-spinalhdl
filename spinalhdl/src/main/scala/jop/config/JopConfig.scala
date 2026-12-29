@@ -440,6 +440,17 @@ object DebugOverride {
   }
 }
 
+/** `xadc`: the FPGA's temperature and supply voltages, as a device (status item
+  * 238). A design that has it already is left as it is. */
+object XadcOverride {
+  def apply(c: JopConfig): JopConfig = {
+    require(c.systems.size == 1, s"xadc: ${c.designName} has ${c.systems.size} systems, and nothing says which has the sensor")
+    c.copy(systems = c.systems.map(s =>
+      if (s.effectiveDevices.values.exists(_.deviceType == DeviceType.Xadc)) s
+      else s.copy(devices = s.devices + ("xadc" -> DeviceInstance(DeviceType.Xadc)))))
+  }
+}
+
 object MCacheOverride {
   def apply(c: JopConfig, spec: String): JopConfig = {
     val parts = spec.split("/")
@@ -699,6 +710,10 @@ case class JopConfig(
         require(assembly.findDevice(part).isDefined,
           s"System '${sys.name}' device '$name' references part " +
           s"'$part' but assembly '${assembly.name}' has none")
+      }
+      inst.deviceType.refusalOn(fpgaFamily).foreach { why =>
+        throw new IllegalArgumentException(
+          s"System '${sys.name}' device '$name' (${inst.deviceType.key}) cannot be on ${fpgaFamily}: $why")
       }
     }
   }

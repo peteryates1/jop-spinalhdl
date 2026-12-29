@@ -38,13 +38,14 @@ beside `Const.java`, in the build's `java/gen/com/jopdesign/hw/`
 | `VgaText` | VGA text controller | `IO_VGA` | `DeviceType.VgaText` |
 | `VgaDma` | VGA DMA framebuffer | `IO_VGA_DMA` | `DeviceType.VgaDma` |
 | `Gpio` | General-purpose pins | `IO_GPIO` | `DeviceType.Gpio` |
+| `Xadc` | The FPGA's temperature and supplies | `IO_XADC` | `DeviceType.Xadc` |
 
 A device is present when the preset lists it among its devices, e.g. a
 `[systems.devices.eth]` table with `type = "ethernet"` in its file,
 `presets/<assembly>/<name>.toml`. The
 generated `Const.java` gives every device an address, and each optional one a
 presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
-`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`; `HAS_SD_CARD` and `HAS_VGA`
+`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`, `HAS_XADC`; `HAS_SD_CARD` and `HAS_VGA`
 are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), or
 `IO_ABSENT_WIDE` (-256..-129) for one described with RegIf: blocks the allocator
 never hands out, so they decode to nothing and read 0. The
@@ -660,6 +661,34 @@ V4's five LEDs. One of them carries the type's names: the one the design calls
 Gpio display = Gpio.getInstance();              // the first
 Gpio leds = Gpio.getInstance(Const.IO_LEDS);    // another, by its address
 ```
+
+---
+
+## Xadc -- The FPGA's Temperature and Supplies
+
+Every Xilinx 7-series FPGA has one sensor. `xc7k325tDdr3` has the device; any other
+one-system preset of a 7-series board gets it with the switch `xadc`:
+`make ... CFG="xc7a100tDbSerial xadc"`.
+
+```java
+Xadc x = Xadc.getInstance();		// null if this build has none
+int milliC = Sensors.milliCelsius(x.temperature);
+int milliV = Sensors.milliVolts(x.vccint);
+if ((x.status & Const.XADC_STATUS_HOT) != 0) { /* do less */ }
+```
+
+| Field | Register | Value |
+|---|:---:|---|
+| `temperature`, `temperatureMax` | +0, +1 | now, and the highest since the FPGA was configured |
+| `vccint`, `vccintMin` | +2, +3 | the logic's 1.0 V, and the lowest |
+| `vccaux`, `vccauxMin` | +4, +5 | the 1.8 V, and the lowest |
+| `vccbram`, `vccbramMin` | +6, +7 | the block RAMs' 1.0 V, and the lowest |
+| `status` | +8 | `READY`, and the alarms `HOT` (85 C, until below 60), `OVER_TEMPERATURE` (125 C), `VCCINT_BAD`, `VCCAUX_BAD`, `VCCBRAM_BAD` |
+
+All are read-only 12-bit codes, new every 0.2 ms: a step is 0.12 C, or 0.7 mV. There
+is no interrupt. A DDR3 design reads the sensor whether or not it has the device,
+because its memory controller follows the temperature. The test app is
+`java/apps/Small/src/test/XadcTest.java`, which prints the readings on a board.
 
 ---
 

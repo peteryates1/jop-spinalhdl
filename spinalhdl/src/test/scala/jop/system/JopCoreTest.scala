@@ -134,6 +134,10 @@ case class JopCoreTestHarness(
     jopCore.devicePin[Bool]("uart", "rxd") := (if (uartRx) io.rxd else True)
   require(!uartRx || jopCore.devicePins.contains("uart"), "uartRx needs a UART device in coreConfig")
 
+  // The FPGA's sensor as a simulation has it, and as JopSim's XadcSim does (status item 238).
+  DeviceTypes.allOf(config.effectiveDevices, DeviceType.Xadc).foreach { xadc =>
+    jop.io.Xadc.nominal(jopCore.devicePin[hw.periph.XadcReadings](xadc, "readings"))
+  }
   // Each GPIO's pads with nothing outside them: a driven pin reads what it drives,
   // an undriven one 0. JopSim's GpioSim is the same (status item 220).
   DeviceTypes.allOf(config.effectiveDevices, DeviceType.Gpio).foreach { gpio =>

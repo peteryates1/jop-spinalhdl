@@ -1786,6 +1786,19 @@ jobs:
           .github/scripts/jopsim-differential.sh Small IoWindowTest "IOWINDOW OK 8 checks" 2>&1 | tee differential-iowindow.log
           grep -q '^PASS: JopSim and the RTL printed the same' differential-iowindow.log
 
+      # The FPGA's temperature and voltage sensor (status item 238): a device of
+      # nine registers and no pins or interrupt, whose readings the RTL simulation
+      # and JopSim's model both fix. RED with JopSim's VCCAUX given as 1.0 V.
+      - name: JopSim against the RTL (the sensor)
+        if: matrix.group == 'differentials'
+        env:
+          JOP_PRESET: xc7k325tDdr3
+        run: |
+          make -C java tools runtime
+          make -C java/apps/Small APP_NAME=XadcTest APP_PKG=test
+          .github/scripts/jopsim-differential.sh Small XadcTest "XADC OK 10 checks" 2>&1 | tee differential-xadc.log
+          grep -q '^PASS: JopSim and the RTL printed the same' differential-xadc.log
+
       # Two devices of one type (item 220, step 3.8): one driver class, two
       # objects, two JopSim models. RED with the second object built in the
       # first one's handle: eight of the nine checks fail.

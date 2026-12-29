@@ -52,6 +52,7 @@ memory.
 | `CacheToMigAdapterAddressTest` | red: "line 0 of the chip is 0x0 and 0x8000000" | green |
 | `MemSoak`, XC7A100T | exception | 61,276,160 words (234 MB), three passes, 0 wrong |
 | `MemSoak`, XC7K325T | exception | the same, 0 wrong |
+| `MemSoak`, A-E115FB (DDR2, an adapter of its own) | not run | 250,019,840 words, 954 MB of its 1 GB, three passes, 0 wrong |
 
 Also after the change: all 37 tests of `jop.ddr3`, `jop.ddr2` and the stack pages with
 `CacheToMigAdapterFormal`; the simulations `CacheMigMshrSim`, `StackPageCostSim`,

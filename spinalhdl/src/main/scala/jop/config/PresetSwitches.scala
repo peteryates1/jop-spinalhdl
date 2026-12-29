@@ -46,13 +46,14 @@ object PresetSwitches {
   val valued: Seq[String] = Seq("cores", "mhz", "mig", "mshrs", "mem")
 
   /** The build's own switches, which JopTopVerilog.resolvePreset applies
-    * after these: `perf` is bare, `debug` can be, the rest take a value. */
+    * after these: `perf` and `xadc` are bare, `debug` can be, the rest take a value. */
   val buildSwitches: Seq[String] = Seq("perf", "uart", "mcache", "l2sets", "bc", "methodmax", "baud", "stack",
-    "stackcache", "debug")
+    "stackcache", "debug", "xadc")
 
   /** Whether `arg` is one of the build's own switches. */
   def isBuildSwitch(arg: String): Boolean =
-    Seq("perf", "debug").exists(arg.equalsIgnoreCase) || buildSwitches.drop(1).exists(n => arg.toLowerCase.startsWith(n + "="))
+    Seq("perf", "debug", "xadc").exists(arg.equalsIgnoreCase) ||
+      buildSwitches.filterNot(Seq("perf", "xadc").contains).exists(n => arg.toLowerCase.startsWith(n + "="))
 
   /** Every switch, in the order a configuration's directory names them
     * (BuildLayout.configName; the owner's choice, 2026-12-25): the preset's

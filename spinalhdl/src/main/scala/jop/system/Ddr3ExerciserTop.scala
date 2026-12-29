@@ -96,6 +96,7 @@ case class Ddr3ExerciserTop() extends Component {
   mig.io.app_sr_req  := False
   mig.io.app_ref_req := False
   mig.io.app_zq_req  := False
+  mig.io.device_temp_i := hw.periph.XadcSensor.on(mig.io.ui_clk, 100000000).temperature
 
   // ========================================================================
   // MIG UI Clock Domain (100 MHz)

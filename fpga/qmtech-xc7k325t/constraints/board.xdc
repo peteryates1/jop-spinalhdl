@@ -5,8 +5,9 @@
 # XdcGenerator cannot write it.
 
 # THE FPGA SHUTS DOWN WHEN IT OVERHEATS: the board has a small heat sink (user,
-# 2026-12-29). The limit is the sensor's, and the MIG, which owns the sensor,
-# sets it to 125 C (INIT_53 = CA33 in its tempmon).
+# 2026-12-29). This line alone does not do it: the sensor's own setup has the
+# limit, 125 C, and can turn the signal off, as the MIG's does. The design's
+# keeps it on (hw.periph.XadcSensor; status item 238).
 set_property BITSTREAM.CONFIG.OVERTEMPPOWERDOWN ENABLE [current_design]
 
 # NO ON-CHIP TERMINATION ON THE DDR3 DATA LINES. It is calibrated against two

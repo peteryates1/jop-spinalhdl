@@ -24,7 +24,9 @@ case class TopWiringContext(
   config: JopConfig,
   simulation: Boolean,
   systemReset: Bool = null,
-  pllResult: PllResult = null
+  pllResult: PllResult = null,
+  /** The sensor's readings, in a design whose DDR3 controller has made it read already. */
+  sensor: Option[hw.periph.XadcReadings] = None
 ) {
   val manufacturer: Manufacturer = config.fpgaFamily.manufacturer
   val isAltera: Boolean = manufacturer == Manufacturer.Altera
@@ -70,6 +72,10 @@ trait DeviceTopWiring {
   // item 216, step 3): JopTop makes them and the constraints bind them. Until
   // then this trait listed them here, in `topPins`, a second table. One
   // wiring may serve several types: VgaTopWiring is both VGAs'.
+
+  /** Whether the device has top-level ports. Not one wired to something inside
+    * the FPGA, as the chip's sensor is. */
+  def hasPorts: Boolean = true
 
   /**
    * Create clock domains needed before mainArea.
@@ -420,6 +426,23 @@ object GpioTopWiring extends DeviceTopWiring {
       pad.writeEnable := drive(i)
     }
     cluster.devicePin[Bits](instanceName, "pinsIn") := pads.map(_.read).asBits
+  }
+}
+
+object XadcTopWiring extends DeviceTopWiring {
+  override def hasPorts: Boolean = false
+
+  def wireDevice(
+    instanceName: String,
+    cluster: JopCluster,
+    ioPins: Map[String, Data],
+    clockDomains: DeviceClockDomains,
+    ctx: TopWiringContext
+  ): Unit = {
+    val readings = cluster.devicePin[hw.periph.XadcReadings](instanceName, "readings")
+    if (ctx.simulation) Xadc.nominal(readings)
+    else readings := ctx.sensor.getOrElse(
+      hw.periph.XadcSensor.on(ClockDomain.current.readClockWire, ctx.config.system.clkFreq.toLong))
   }
 }
 

@@ -56,7 +56,13 @@ The chip has a small heat sink (2026-12-29), so:
 - `make temp` in `fpga/qmtech-xc7k325t` reads the chip's own temperature and supply voltages over
   JTAG, while a design runs. openFPGALoader reads them on Artix-7 only; until it is patched here
   the command refuses.
-- The bitstream makes the FPGA shut down at 125 °C (`constraints/board.xdc`).
+- JOP reads the same sensor itself, through the device `xadc`
+  ([programmer's guide](../programmers-guide.md#available-devices)); `Small/XadcTest` prints the
+  readings.
+- The FPGA shuts itself down at 125 °C. That needs two things: the setting in
+  `constraints/board.xdc`, and the sensor's own, which the design makes since it reads the sensor
+  ([item 238](../current-status.md#item-238)). **Bitstreams built before that have it OFF:** the
+  MIG owned the sensor there, and turns the over-temperature signal off.
 - Every build leaves Vivado's estimate in `build/<config>/vivado/build/power.rpt`.
 
 ## Things to know

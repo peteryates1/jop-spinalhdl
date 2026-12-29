@@ -6,7 +6,7 @@
 package jop.config
 
 import spinal.core._
-import hw.Manufacturer
+import hw.{FpgaFamily, Manufacturer}
 import hw.binding.PortRequest
 import jop.io._
 
@@ -56,6 +56,9 @@ trait DeviceType {
     * pins, and for the UART, whose ports JopTop wires itself (its hang
     * detector and clock crossing). */
   def topWiring: Option[DeviceTopWiring] = None
+
+  /** Why an FPGA of `family` cannot have one, if it cannot. */
+  def refusalOn(family: FpgaFamily): Option[String] = None
 
   def create(cfg: JopCoreConfig, params: Map[String, Any], ctx: DeviceContext): Component with HasBusIo
 
@@ -316,6 +319,23 @@ object DeviceType {
     override def topWiring: Option[DeviceTopWiring] = Some(GpioTopWiring)
     def component(p: Map[String, Any]) = jop.io.Gpio(width = int(p, "width"))
     override def simModel(p: Map[String, Any]) = Some(s"new GpioSim(${int(p, "width")})")
+  }
+
+  /** The FPGA's temperature and supply voltages (status item 238). It has no
+    * pins: the top gives it what the chip's one sensor reads. */
+  case object Xadc extends RegIfDeviceType {
+    val key = "xadc"
+    val device = "Xadc"
+    val addrBits: Int = jop.io.Xadc.ADDR_BITS
+    val interruptCount = 0
+    override def several: Boolean = false
+    override def topWiring: Option[DeviceTopWiring] = Some(XadcTopWiring)
+    override def refusalOn(family: FpgaFamily): Option[String] = family match {
+      case FpgaFamily.Artix7 | FpgaFamily.Kintex7 => None
+      case _ => Some("it is the sensor of a Xilinx 7-series FPGA")
+    }
+    def component(p: Map[String, Any]) = jop.io.Xadc()
+    override def simModel(p: Map[String, Any]) = Some("new XadcSim()")
   }
 }
 

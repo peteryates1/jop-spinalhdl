@@ -58,6 +58,9 @@ class MigBlackBox(hasCs: Boolean = true, appAddrWidth: Int = 28) extends BlackBo
     val ui_clk_sync_rst    = out Bool()
     val init_calib_complete = out Bool()
     val device_temp        = out Bits(12 bits)
+    /** The chip's temperature, from hw.periph.XadcSensor: every board's mig.prj leaves
+      * the FPGA's one sensor to the design (status item 238). */
+    val device_temp_i      = in Bits(12 bits)
 
     val sys_rst = in Bool()
   }

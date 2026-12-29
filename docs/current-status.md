@@ -56,7 +56,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
 2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with one core; how many full cores and how large the caches is to be measured, within what its small heat sink allows
-3. **[#238](#item-238)** — JOP should read the FPGA's own temperature and supply voltages: every 7-series chip has the sensors
+3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; its memory fix waits for that to be tested
 4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
 6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
@@ -142,7 +142,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: JOP runs; more cores and larger caches to be measured
-- **[238](#item-238)** — JOP should read the FPGA's temperature and supply voltages
+- **[239](#item-239)** — The Alchitry Au's FPGA is too hot
 
 ### Closed
 
@@ -341,6 +341,8 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-234"></a>**[234](status/item-234.md)** — ~~The documents have fallen behind the code~~ — CLOSED 2026-12-28: what users follow is corrected, 37 old pages are marked as history, `docs/README.md` lists every page; and `l2sets=` works on DDR2 (it was ignored). Guard: `check-docs-facts.py` (`make check-build`), `L2SetsTest`
 - <a id="item-235"></a>**[235](status/item-235.md)** — ~~Three settings that nothing builds, and a display simulation that shows nothing~~ — CLOSED 2026-12-28: `arbiterType`, `interconnect` and `monitors` are gone, and a test holds every setting to a reader; the simulation reads the screen back in CI, and found the text display itself wrong: since 2026-03-18 the last four and a half rows were the first ones again. Guard: `ConfigTomlTest`, `VgaTextTest`, `JopVgaBramSim`
 - <a id="item-236"></a>**[236](status/item-236.md)** — ~~Every DDR3 board used half its memory~~ — CLOSED 2026-12-29: the MIG counts 16-bit words and was given byte addresses, so the upper 128 MB were the lower ones again, and a program with more than that alive wrote over itself; four models of the MIG had the same mistake. 234 MB written and read back on the XC7A100T and the XC7K325T. Guard: `CacheToMigAdapterAddressTest`, `MemSoak`
+- <a id="item-238"></a>**[238](status/item-238.md)** — ~~JOP should read the FPGA's temperature and supply voltages~~ — CLOSED 2026-12-29: the device `xadc`, on any 7-series board. The design has the chip's one sensor now and gives the DDR3 controller its temperature. The controller had turned the shutdown at 125 °C off; it is on, and was seen to work. Guard: `XadcTest`, `XadcDesignTest`
+- <a id="item-240"></a>**[240](status/item-240.md)** — ~~A program load sticks when the computer is busy for a moment~~ — CLOSED 2026-12-29: `download.py` and `jop run` caught up after a pause faster than the line, and a Pico 2 W's serial bridge dropped 4,096 bytes; 14 of 60 loads stuck on the XC7K325T, now none. Guard: `test_download.py`, `check-platform-run.py`
 
 ### Records
 
@@ -474,28 +476,31 @@ three times, and 40 to 44 °C on the chip. The memory test found [item 236](#ite
 2. **Larger caches.** Eight such cores leave some 380 of 445 block RAMs. First the L2, which all
    cores share (`l2sets=`), with `ScaleL2`; then the method cache's size (`mcache=`).
 3. **The heat sink is small** (owner). Up in steps, the temperature read at each
-   (`make temp`); the bitstream shuts the chip down at 125 °C.
+   (`Small/XadcTest`, or `make temp`); the chip shuts down at 125 °C ([item 238](#item-238)).
 4. `make temp` needs an openFPGALoader that reads the sensor on Kintex-7: one line, tried in a
    private build, not installed.
 
-<a id="item-238"></a>
+<a id="item-239"></a>
 
-### Item 238 — JOP should read the FPGA's temperature and supply voltages
+### Item 239 — The Alchitry Au's FPGA is too hot
 
-**Opened 2026-12-29** (owner). Every 7-series FPGA has one XADC, which measures the chip's
-temperature and its supplies, and logic can read it. A Java program could then report them, or
-do less when it is hot. It concerns the Wukong, the XC7A100T, the i9+, the Au and the XC7K325T.
+**Opened 2026-12-29,** found by the first program that could read it
+([item 238](#item-238)). The chip is made for up to 85 °C.
 
-**There is one XADC to a chip,** and in a DDR3 design the MIG has it, to follow the
-temperature with its timing. Two ways:
-- **Temperature alone:** the MIG gives it out (`device_temp`, 12 bits), and JOP leaves it
-  unconnected. Little work, DDR3 designs only.
-- **All of it, preferred:** a JOP device owns the XADC and hands the MIG its temperature
-  (`XADC_En` off in `mig.prj`, then `device_temp_i` is an input). The same device serves the
-  designs without DDR3.
+| | Temperature |
+|---|---|
+| JOP's DDR3 design, `auSerial xadc` | 86 to 88 °C, at most 89.5 |
+| The design in its flash, as at power-up | 89 °C, steady |
+| Its logic stopped over JTAG | 67 °C after two and a half minutes, still falling |
 
-A new device is described with RegIf, as `jop.io.Gpio` is. The over-temperature limit the MIG
-sets today (125 °C, INIT_53) goes to the device with the XADC.
+JTAG and JOP read the same. Vivado's design meets its timing for 85 °C, not above, so a test
+that passes there proves less than it seems, and one that fails may be the heat.
+
+**It is left with its logic stopped** (JSHUTDOWN over JTAG), which lasts until it is loaded or
+its power is switched.
+
+**Open:** what is on the chip, and whether a heat sink or air helps (owner); then `DoAll` and
+`MemSoak` with the new bitstream, which has the repair of [item 236](#item-236) too.
 
 <a id="item-231"></a>
 

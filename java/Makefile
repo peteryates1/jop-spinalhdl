@@ -86,6 +86,7 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/JopIoBusInterface.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/RegIfMap.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Gpio.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Xadc.scala \
                $(wildcard $(PROJECT_ROOT)/hardware/src/main/scala/hw/periph/*.scala) \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/JavaDriver.scala \
                $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml) \

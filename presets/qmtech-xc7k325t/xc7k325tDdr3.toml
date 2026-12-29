@@ -29,6 +29,10 @@ cardTableBudgetBytes = 16384
 type = "uart"
 part = "PICO_UART1"
 
+# The chip's temperature and supplies: it has a small heat sink.
+[systems.devices.xadc]
+type = "xadc"
+
 [[systems.plls]]
 reference = "CLK50M"
 outputs = [

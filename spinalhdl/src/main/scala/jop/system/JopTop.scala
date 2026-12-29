@@ -205,7 +205,7 @@ case class JopTop(
     } else {
       sys.effectiveDevices.toSeq
     }
-    val wired = allDevices.filter(_._2.deviceType.topWiring.isDefined)
+    val wired = allDevices.filter(_._2.deviceType.topWiring.exists(_.hasPorts))
     for ((name, ports) <- DeviceTypes.portRequests(wired, config.fpgaFamily.manufacturer)) yield {
       require(ports.nonEmpty, s"$name: a device JopTop wires must request its ports (DeviceType.ports)")
       name -> ports.map(_._1).zip(Request.make(ports.map(_._2)).ordered).map { case (own, (port, signal)) => (own, port, signal) }
@@ -265,6 +265,7 @@ case class JopTop(
     var systemReset: Bool = null
     var ddr3Mig: MigBlackBox = null
     var ddr2Ctl: jop.ddr2.Ddr2BlackBox = null
+    var sensor: Option[hw.periph.XadcReadings] = None
 
     val effectiveMainCd: ClockDomain = if (simulation) {
       ClockDomain.current
@@ -383,6 +384,9 @@ case class JopTop(
         ddr3Mig.io.app_sr_req  := False
         ddr3Mig.io.app_ref_req := False
         ddr3Mig.io.app_zq_req  := False
+        // The chip's one sensor, for the MIG and for an `xadc` device (status item 238).
+        sensor = Some(hw.periph.XadcSensor.on(ddr3Mig.io.ui_clk, sys.clkFreq.toLong))
+        ddr3Mig.io.device_temp_i := sensor.get.temperature
       }
 
       // 5b. DDR2 controller (A-E115FB). Like the MIG it must sit outside the
@@ -506,7 +510,7 @@ case class JopTop(
 
     // 6. Device Clock Domains (delegated to DeviceTopWiring)
     deviceClockDomains = {
-      val ctx = TopWiringContext(config, simulation, systemReset, pllResult)
+      val ctx = TopWiringContext(config, simulation, systemReset, pllResult, sensor)
       sys.effectiveDevices.toSeq.flatMap { case (name, inst) =>
         inst.deviceType.topWiring.map(_.createClockDomains(ctx, portsOf(name)))
       }.foldLeft(DeviceClockDomains())(_ orElse _)
@@ -620,7 +624,7 @@ case class JopTop(
       // Device Wiring (delegated to DeviceTopWiring)
       // ==============================================================
 
-      val wiringCtx = TopWiringContext(config, simulation, systemReset, pllResult)
+      val wiringCtx = TopWiringContext(config, simulation, systemReset, pllResult, sensor)
       for ((instanceName, inst) <- sys.effectiveDevices) {
         inst.deviceType.topWiring.foreach { wiring =>
           wiring.wireDevice(instanceName, cluster, portsOf(instanceName), deviceClockDomains, wiringCtx)
@@ -811,6 +815,7 @@ case class JopTop(
     ddr3Mig.io.app_sr_req  := False
     ddr3Mig.io.app_ref_req := False
     ddr3Mig.io.app_zq_req  := False
+    ddr3Mig.io.device_temp_i := hw.periph.XadcSensor.on(ddr3Mig.io.ui_clk, sys0.clkFreq.toLong).temperature
 
     val cd0 = ClockDomain(
       clock = ddr3Mig.io.ui_clk,
