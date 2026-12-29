@@ -45,7 +45,7 @@ except ImportError:  # pragma: no cover - reported in main()
 
 
 MAX_RETRIES = 3
-CHUNK_SIZE = 4096  # bytes per write() call for efficient buffering
+CHUNK_SIZE = 256  # bytes per write() call: a bridge that is full drops the whole of one
 READY_BYTE = 0xAA  # FPGA sends this when ready
 READY_ACK = 0x55   # Host sends this to acknowledge
 READY_TIMEOUT = 30  # seconds to wait for FPGA ready
@@ -149,30 +149,29 @@ def wait_for_ready(ser):
 def stream_download(ser, data, total_words):
     """Stream packed data to serial port in chunks with progress.
 
-    Paced to the line rate. Most paths apply USB backpressure, so write()
-    blocks and the pacing below sleeps ~0 — the CH340 and the DB V5's RP2040
-    both behave that way. The Wukong's Pico 2 W CDC-UART bridge does not: it
-    accepts 47 KB at USB speed and drops whatever its buffer cannot drain at
-    115200, which showed up as "Sent in 0.1s (820 KB/s)" followed by a checksum
-    timeout with 0 bytes back. Sleeping off the shortfall between elapsed and
-    theoretical time self-limits to the line rate and costs nothing on paths
-    that already backpressure.
+    NEVER FASTER THAN THE LINE, nor after a pause. Most paths apply USB
+    backpressure, so write() blocks and the pacing sleeps ~0 -- the CH340 and
+    the DB V5's RP2040 both behave that way. A Pico 2 W's CDC-UART bridge does
+    not: it accepts bytes at USB speed and drops what its buffer cannot hold,
+    and the loader in the FPGA then waits for ever for the rest.
+
+    So each write has its own time, a little more than the line takes, counted
+    from the write before it. Until 2026-12-29 the time was counted from the
+    start, in writes of 4096 bytes: with no margin, and any pause of the
+    computer's was caught up with at USB speed. On the XC7K325T board, 14 of 60
+    loads stuck, each time short of exactly 4096 bytes (test_download.py).
     """
     total_bytes = len(data)
-    sent = 0
-    # 10 bits per byte on the wire: 8 data + start + stop.
-    bytes_per_sec = ser.baudrate / 10.0
-    start = time.time()
-    while sent < total_bytes:
-        chunk_end = min(sent + CHUNK_SIZE, total_bytes)
-        ser.write(data[sent:chunk_end])
-        sent = chunk_end
-        behind = sent / bytes_per_sec - (time.time() - start)
-        if behind > 0:
-            time.sleep(behind)
-        words_sent = sent // 4
-        if words_sent % 128 == 0 or sent == total_bytes:
-            print_progress(words_sent, total_words)
+    # 10 bits per byte on the wire: 8 data + start + stop; and 2 % over.
+    seconds_per_byte = 10.0 / ser.baudrate * 1.02
+    due = time.monotonic()
+    for sent in range(0, total_bytes, CHUNK_SIZE):
+        chunk = data[sent:sent + CHUNK_SIZE]
+        ser.write(chunk)
+        due = max(due, time.monotonic()) + len(chunk) * seconds_per_byte
+        time.sleep(max(0.0, due - time.monotonic()))
+        if sent % 8192 == 0:
+            print_progress(sent // 4, total_words)
     print_progress(total_words, total_words)
     sys.stderr.write("\n")
     # Wait for all data to be transmitted

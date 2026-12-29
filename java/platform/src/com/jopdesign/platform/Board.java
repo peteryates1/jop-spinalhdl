@@ -42,7 +42,7 @@ final class Board implements AutoCloseable {
 	private static final int READY = 0xAA;
 	private static final int ACK = 0x55;
 	private static final int TRIES = 3;
-	private static final int CHUNK = 4096;
+	private static final int CHUNK = 512;
 	private static final int WRITE_SECONDS = 10;
 
 	/** Something is wrong with the board, the cable or the port. */
@@ -294,15 +294,19 @@ final class Board implements AutoCloseable {
 		while (next(20) >= 0) ;
 	}
 
-	/** No faster than the line: some USB bridges take it all at once, and lose what
-	 *  they cannot hold. */
+	/** No faster than the line, nor after a pause of the computer's: some USB bridges
+	 *  take it all at once, and lose what they cannot hold. So each piece has its own
+	 *  time, counted from the piece before it, as fpga/scripts/download.py does. */
 	private void send(byte[] data) throws Trouble, InterruptedException {
-		long began = System.nanoTime();
+		long due = System.nanoTime();
 		for (int at = 0; at < data.length; at += CHUNK) {
 			int n = Math.min(CHUNK, data.length - at);
 			write(data, at, n);
-			long due = began + (at + n) * 10_000_000_000L / baud;
-			long early = (due - System.nanoTime()) / 1_000_000;
+			long now = System.nanoTime();
+			if (due - now < 0) due = now;
+			due += n * 10_000_000_000L / baud;
+			// To the millisecond above, for a sleep is of whole ones.
+			long early = (due - System.nanoTime() + 999_999) / 1_000_000;
 			if (early > 0) Thread.sleep(early);
 		}
 	}

@@ -149,6 +149,7 @@ check-build:
 	@.github/scripts/check-test-packages.sh
 	@.github/scripts/check-target-javac.sh
 	@python3 fpga/scripts/test_hw_verify.py
+	@python3 fpga/scripts/test_download.py
 	@python3 fpga/scripts/test_jop_setup.py
 	@python3 fpga/scripts/test_usb_health.py
 

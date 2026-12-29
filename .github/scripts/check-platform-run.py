@@ -17,6 +17,8 @@ program runs. It checks every byte it is sent, and misbehaves on purpose:
   silent        no ready byte: an error that names the port and the speed
   held          the port is open elsewhere: refused, for each would get half
   stalled       it stops reading in the middle: an error, and not a wait for ever
+  paused        the computer stops for a moment in the middle. What comes after is no
+                faster than the line: some USB bridges drop what they cannot hold
 
 What it cannot show is a real port: the speed, the break, the USB bridge. Those were
 measured on boards, and are in docs/status/item-223.md.
@@ -24,10 +26,13 @@ measured on boards, and are in docs/status/item-223.md.
 PROVED RED 2026-12-26 with Board.java sending each word's low byte first ("word 0 is
 ..."), and with its resend left out ("damaged once"). The first of them hung, for the
 stand-in had stopped reading: `stalled` is that case, and Board's writes have a limit.
+PROVED RED 2026-12-29 with Board.java as it was, counting its time from the start: 29,889
+bytes ahead of the line after the pause.
 """
 import os
 import pty
 import select
+import signal
 import subprocess
 import sys
 import threading
@@ -47,12 +52,24 @@ def words(path):
 
 
 class StandIn(threading.Thread):
-    def __init__(self, fd, image, damage=0, silent=False, stall=None):
+    BYTES_PER_SECOND = 2000000 / 10
+
+    def __init__(self, fd, image, damage=0, silent=False, stall=None, pause=None):
         super().__init__(daemon=True)
         self.fd, self.image, self.damage, self.silent, self.stall = fd, image, damage, silent, stall
         self.notes = []
         self.got = bytearray()
         self.over = False
+        self.pause = pause
+        self.sender = None
+        # A bridge's buffer, emptied at the line's speed: the most it had to hold.
+        self.held, self.since, self.most = 0.0, time.monotonic(), 0.0
+
+    def stop_sender(self):
+        """As a busy computer does; it goes on 0.2 s later."""
+        self.pause = None
+        os.kill(self.sender, signal.SIGSTOP)
+        threading.Timer(0.2, os.kill, (self.sender, signal.SIGCONT)).start()
 
     def wait(self, seconds):
         """What has come within this time, or nothing."""
@@ -60,7 +77,11 @@ class StandIn(threading.Thread):
             raise EOFError
         if select.select([self.fd], [], [], seconds)[0]:
             try:
-                self.got += os.read(self.fd, 4096)
+                came = os.read(self.fd, 4096)
+                now = time.monotonic()
+                self.held = max(0.0, self.held - (now - self.since) * self.BYTES_PER_SECOND) + len(came)
+                self.since, self.most = now, max(self.most, self.held)
+                self.got += came
             except OSError:
                 time.sleep(0.01)        # nobody has the other end open
 
@@ -85,6 +106,8 @@ class StandIn(threading.Thread):
             del self.got[:self.got.index(b"\x55") + 1]
             total = 0
             for i, want in enumerate(self.image):
+                if i == self.pause:
+                    self.stop_sender()
                 if i == self.stall:
                     self.notes.append("stalled")
                     return
@@ -117,12 +140,19 @@ def run(platform, image_path, *extra, held=False, **how):
     if not held:
         os.close(theirs)
     board = StandIn(ours, words(image_path), **how)
+    p = subprocess.Popen([os.path.join(platform, "jop"), "run", image_path, "--port", port, *extra],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    board.sender = p.pid
     board.start()
-    p = subprocess.run([os.path.join(platform, "jop"), "run", image_path, "--port", port, *extra],
-                       capture_output=True, timeout=90)
+    try:
+        out, err = p.communicate(timeout=90)
+    finally:
+        p.kill()
     board.over = True
     board.join(10)
-    return p.returncode, p.stdout, p.stderr.decode(errors="replace"), board.notes
+    if how.get("pause"):
+        board.notes.append(round(board.most))
+    return p.returncode, out, err.decode(errors="replace"), board.notes
 
 
 def main():
@@ -147,8 +177,11 @@ def main():
     check("a port another process has open: refused, naming it", rc == 1 and f"in use by process {os.getpid()}" in err and not notes, (rc, err))
     rc, out, err, notes = run(platform, image, stall=100)
     check("a port that stalls: an error, not a wait for ever", rc == 1 and "takes no more data" in err and notes == ["reset", "stalled"], (rc, err, notes))
+    rc, out, err, notes = run(platform, image, "--timeout", "20", pause=2000)
+    check("a pause of the computer's is not caught up with", rc == 0 and notes[:-1] == ["reset", "started"] and notes[-1] <= 2048,
+          f"{notes[-1]} bytes ahead of the line, {(rc, err, notes)}")
     if failed:
-        sys.exit(f"FAIL: jop run, {len(failed)} of 7")
+        sys.exit(f"FAIL: jop run, {len(failed)} of 8")
     print("PASS: jop run speaks the boot loader's protocol")
 
 
