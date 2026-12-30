@@ -61,5 +61,5 @@ Also after the change: all 37 tests of `jop.ddr3`, `jop.ddr2` and the stack page
 `JopDdr3SerialBootSim`. `JopSmallGcMigSim`, which CI does not run, had been waiting for the text
 of a program that was since renamed; it runs `GcStressTest` now.
 
-**The Alchitry Au** has written and read back its whole memory once, 0 wrong, and not yet three
-times: it runs too hot ([item 239](../current-status.md#item-239)). **A bitstream older than this still has the fault.**
+**The Alchitry Au** the same, 0 wrong, three times, on 2026-12-30, once it had a heat sink
+([item 239](../current-status.md#item-239)). **A bitstream older than this still has the fault.**
