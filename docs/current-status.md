@@ -603,10 +603,12 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   | GPIO, LEDs, buttons, XADC | values shown and set |
   | Ethernet | the computer's network, by a TAP device or a socket |
   | VGA | a window; at two million cycles a second about one picture a second |
-- **Order:** ~~the UART~~; ~~the project file and its commands~~ (2026-12-30: `jop.toml` and the
-  repository's `jop`, [the guide](programmers-guide.md#a-project-for-a-design-of-this-repository);
-  a design of one's own beside the presets is still to come); ~~the wizard, the page and the
-  launches~~; then the devices, one by one.
+- **Order** (owner, 2026-12-30). Done: the UART, the project file and its commands
+  ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)), the wizard, the page
+  and the launches. To do: 1. a design of one's own beside the presets; 2. microcode, for two uses:
+  **the boot code**, from reset and with the download over the console, and **what a bytecode does**,
+  from a Java program at a breakpoint down into its microcode and back; 3. the FPGA's design built and
+  loaded from Eclipse; 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.
 - **Steps:**
   1. ~~Build what is there and run its tests.~~ Done 2026-12-30, Maven 3.9.9 in a copy. A clone does
      not build: it needs a `jopsim.jar` that is not in the repository, and an `icons` folder that
