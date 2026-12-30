@@ -80,7 +80,6 @@ nothing depends on ranks below a measurement that could mislead someone.
 24. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 25. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 26. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-27. **[#242](#item-242)** — The debugger has a serial port of its own where a board has two; today it shares the console's
 
 ## 2. All items — summary
 
@@ -145,7 +144,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
-- **[242](#item-242)** — A serial port of its own for the debugger
 - **[239](#item-239)** — The Alchitry Au's FPGA is too hot
 
 ### Closed
@@ -347,6 +345,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-236"></a>**[236](status/item-236.md)** — ~~Every DDR3 board used half its memory~~ — CLOSED 2026-12-29: the MIG counts 16-bit words and was given byte addresses, so the upper 128 MB were the lower ones again, and a program with more than that alive wrote over itself; four models of the MIG had the same mistake. 234 MB written and read back on the XC7A100T and the XC7K325T. Guard: `CacheToMigAdapterAddressTest`, `MemSoak`
 - <a id="item-238"></a>**[238](status/item-238.md)** — ~~JOP should read the FPGA's temperature and supply voltages~~ — CLOSED 2026-12-29: the device `xadc`, on any 7-series board. The design has the chip's one sensor now and gives the DDR3 controller its temperature. The controller had turned the shutdown at 125 °C off; it is on, and was seen to work. Guard: `XadcTest`, `XadcDesignTest`
 - <a id="item-240"></a>**[240](status/item-240.md)** — ~~A program load sticks when the computer is busy for a moment~~ — CLOSED 2026-12-29: `download.py` and `jop run` caught up after a pause faster than the line, and a Pico 2 W's serial bridge dropped 4,096 bytes; 14 of 60 loads stuck on the XC7K325T, now none. Guard: `test_download.py`, `check-platform-run.py`
+- <a id="item-242"></a>**[242](status/item-242.md)** — ~~The debugger shares the console's serial port, also where a board has two~~ — CLOSED 2026-12-30: `debug=<part>` gives it the second one, `--debug-port` in `jop debug` and `jop eclipse`; all of `check-debug.py` passes so on four boards
 
 ### Records
 
@@ -632,7 +631,7 @@ its power is switched.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
      shows the platform and changes it.
   5. Run and debug, in the simulator and on a board, by the launches `jop eclipse` writes.
-     On a board with [item 242](#item-242)'s second port, the console stays open beside.
+     On a board with a second port ([item 242](#item-242)) the console stays open beside.
   6. The driver of `check-eclipse.py` does all of it in both Eclipse versions.
 - **Later, if wanted:** debugging microcode on a board. The design's part for it is
   `DebugConfig(microcode = true)`, the messages are in 1.1
@@ -641,31 +640,6 @@ its power is switched.
   Eclipse itself.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
-
-<a id="item-242"></a>
-
-### Item 242 — A serial port of its own for the debugger
-
-**Opened 2026-12-30** (owner, who wants two serial ports on a board for this: one the console, one
-the debugger's). Today `jop debug --port` takes the console's line over: a break and a `D` make it
-the debugger's, and what the program prints comes in frames. No other program can have the console
-open meanwhile, and a program that reads it finds a zero byte or two.
-
-**Done 2026-12-30.** `debug=<part>` after the preset's name, for instance `debug=PICO_UART0`, and
-`--debug-port` for `jop debug` and `jop eclipse` ([how](architecture/serial-remote-debug.md#a-line-of-its-own)).
-On the XC7K325T (+0.952 ns) and the Wukong (+0.554 ns) all of `check-debug.py` passes with the
-console on one line and the debugger on the other. `DebugLineTest` holds the pins on four boards,
-`DebugLineTopTest` a question and its answer at the pins of the whole top.
-
-**Open:** the XC7A100T and the Colorlight i9+ on the board: their pins are proven by a loopback,
-the design is not built. The i5's second channel is not connected on its unit; a board with one
-line keeps sharing it.
-
-**Seen on the way, cause not known:** the Pico's serial port was at 9,600 baud, twice, while the
-computer said 2,000,000. Asking for the same speed again changed nothing, asking for another did.
-A USB reset, a load of the FPGA or a restart of the Pico does not bring it about. `jop debug` and
-`jop run` ask for another speed first. A port that takes characters and sends none, as the Wukong's did
-on 2026-12-29 ([item 226](#item-226)), may be the same.
 
 <a id="item-221"></a>
 
