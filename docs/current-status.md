@@ -605,19 +605,15 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   | VGA | a window; at two million cycles a second about one picture a second |
 - **Order:** ~~the UART~~; ~~the project file and its commands~~ (2026-12-30: `jop.toml` and the
   repository's `jop`, [the guide](programmers-guide.md#a-project-for-a-design-of-this-repository);
-  a design of one's own beside the presets is still to come); the wizard, the page and the
-  launches; then the devices, one by one.
-- **By size** (read 2026-12-30): of 16,000 lines without the tests some 3,000 stay: the microcode
-  editor, its syntax, and the microcode simulator with its debugger. All that builds, deploys,
-  synthesizes, generates drivers, knows boards or speaks the debug protocol goes.
+  a design of one's own beside the presets is still to come); ~~the wizard, the page and the
+  launches~~; then the devices, one by one.
 - **Steps:**
   1. ~~Build what is there and run its tests.~~ Done 2026-12-30, Maven 3.9.9 in a copy. A clone does
      not build: it needs a `jopsim.jar` that is not in the repository, and an `icons` folder that
      was empty and so was never kept. With today's jar and without the folder: 344 tests, 324
      pass, 15 are skipped, and 5 fail, all of its target for the old JopSim, which goes.
-  2. The microcode part. **The editor** against today's `jvm.asm`: its parser stops at line 238, a
-     constant with a comment behind it; it does not know `dspmul`, `lddsp`, `lddsph`, `ldop`, `sthw`
-     and `stop`, and knows four that are gone. Its table of instructions is to come from ours.
+  2. The microcode part. ~~The editor against today's `jvm.asm`~~: done 2026-12-30, its
+     instructions are held to `Instruction.java` by a test.
      **To run microcode, the hardware's description in simulation** (owner, 2026-12-30), not the
      plugin's own simulator, which does nothing for arrays, fields and `sthw` and has no method
      cache. That one stays until it is seen how the other does.
@@ -639,19 +635,21 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
      `jop run --port` and `jop debug`: DoAll 75 of 75, and all of `check-debug.py` over the two
      ports. What is typed in a terminal is the program's input. **To do:** the plugin steps
      microinstructions on it; CI; the other devices.
-  3. What goes, goes; what is left must build and pass by itself.
-  4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
-     shows the platform and changes it.
-  5. Run and debug, in the simulator and on a board, by the launches `jop eclipse` writes.
-     On a board with a second port ([item 242](#item-242)) the console stays open beside.
-  6. The driver of `check-eclipse.py` does all of it in both Eclipse versions.
+  3. ~~What goes, goes~~: 18,000 lines, 2026-12-30, on the branch `jop-command`.
+  4. ~~The wizard and the page.~~ 2026-12-30. A new JOP project is a name and a preset; its builder is
+     `jop make`, a mistake in `jop.toml` is a problem at its line, and the page changes that file.
+  5. ~~Run and debug~~, 2026-12-30: in the simulator, on the simulated design and on the board, by
+     `jop`. `JopProjectTest` does all of it in Eclipse's windows (2025-12), 62 tests in all, on the
+     Kintex too (`JOP_BOARD`). It found three faults of `jop`'s: no Altera preset could be simulated as
+     a design (`JopModelTest`); `cores=99` was not refused without Verilator (`PresetSwitchesTest`);
+     and a terminal that came late to `jop model --console`, or read slowly, missed the output
+     (`check-project.py`): the program begins when a terminal has opened the port.
+  6. The same in the newest Eclipse: 4.42 needs a Java 25 JDK for its tests; the plugin loads there.
+     The repository's own CI, with a jop-spinalhdl beside it.
 - **Later, if wanted:** debugging microcode on a board. The design's part for it is
   `DebugConfig(microcode = true)`, the messages are in 1.1
   ([the table](architecture/serial-remote-debug.md#the-debug-protocol-version-11)).
-- **To reuse:** `java/platform/test/eclipse/Driver.java` and `check-eclipse.py`, which test in
-  Eclipse itself.
-- **Done when** someone with the plugin and a platform's folder makes a project by the
-  wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
+- **Done when** someone with the plugin and this repository makes a project by the wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
 
 <a id="item-221"></a>
 

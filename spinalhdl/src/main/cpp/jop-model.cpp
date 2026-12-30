@@ -21,7 +21,8 @@
 // <link>` sends one, and it runs until this is stopped.
 //
 // A <link> is a serial port: a pseudo-terminal, to which a symbolic link of that name is
-// made. A terminal opens it as it opens a board's. As on a board, what nobody has read is
+// made. A terminal opens it as it opens a board's, and an image begins when one has.
+// As on a board, what nobody has read is
 // lost once the line's buffer is full, and a break and an R reset the machine
 // (jop.system.UartResetEscape). A pseudo-terminal carries no break; `jop` sends one as a zero
 // at a sixteenth of the line's speed, and the speed it set can be seen here.
@@ -42,6 +43,7 @@
 #include <poll.h>
 #include <sstream>
 #include <string>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <termios.h>
@@ -85,6 +87,24 @@ static volatile sig_atomic_t stopped = 0;
 // program has open.
 struct Port {
 	int here = -1;
+	std::string name;
+
+	// Has a program the other end open?
+	bool open() const {
+		pollfd p = { here, POLLIN, 0 };
+		return poll(&p, 1, 0) <= 0 || !(p.revents & POLLHUP);
+	}
+	// Until the other end has read what was sent, or two seconds no more of it: what is
+	// not read when this end closes is lost.
+	void drain() const {
+		int there = ::open(name.c_str(), O_RDONLY | O_NOCTTY | O_NONBLOCK), left = 0, before = -1;
+		for (int same = 0; same < 100; before = left) {
+			usleep(20000);
+			if (ioctl(there, FIONREAD, &left) || left == 0 && before == 0) break;
+			same = left == before ? same + 1 : 0;
+		}
+		close(there);
+	}
 
 	void make(std::string link) {
 		if (link[0] != '/') {
@@ -94,8 +114,8 @@ struct Port {
 		}
 		here = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
 		if (here < 0 || grantpt(here) || unlockpt(here)) refuse("no pseudo-terminal is to be had");
-		const char *name = ptsname(here);
-		int there = open(name, O_RDWR | O_NOCTTY);
+		name = ptsname(here);
+		int there = ::open(name.c_str(), O_RDWR | O_NOCTTY);
 		termios t;
 		tcgetattr(there, &t);
 		cfmakeraw(&t);
@@ -107,9 +127,9 @@ struct Port {
 			if (!S_ISLNK(s.st_mode)) refuse(link + " is there already, and is no link");
 			unlink(link.c_str());
 		}
-		if (symlink(name, link.c_str())) refuse("cannot make " + link);
+		if (symlink(name.c_str(), link.c_str())) refuse("cannot make " + link);
 		links.push_back(link);
-		fprintf(stderr, "jop-model: %s is %s\n", link.c_str(), name);
+		fprintf(stderr, "jop-model: %s is %s\n", link.c_str(), name.c_str());
 	}
 	// Is it set to a tenth of a usual speed or less? What is sent then is a break.
 	bool slow() {
@@ -238,6 +258,12 @@ int main(int argc, char **argv) {
 
 	bool begun = false;
 	int quiet = 0;
+	// A program can be over before there is a terminal to see it. A debugger has it wait by itself.
+	if (console && file && !port && !terminal.open()) {
+		fprintf(stderr, "jop-model: the program begins when a terminal opens it\n");
+		while (!stopped && !terminal.open()) usleep(50000);
+		usleep(300000);  // for it to set the port up, which may throw away what is there
+	}
 	auto began = std::chrono::steady_clock::now();
 	while (!over && !stopped && !(most && cycles >= most)) {
 		if (cycles % 256 == 0 || quiet > 400) {
@@ -306,6 +332,11 @@ int main(int argc, char **argv) {
 	fflush(stdout);
 	if (!answers.empty()) answer();
 	show();
+	for (int i = 0; i < 100 && !printed.empty() && terminal.open(); ++i) {
+		usleep(20000);
+		show();
+	}
+	if (console && terminal.open()) terminal.drain();
 	if (port) close(debugger);
 	double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
 	if (getenv("JOP_MODEL_SPEED")) fprintf(stderr, "jop-model: %ld cycles in %.1f s, %.2f million a second\n", cycles, s, cycles / s / 1e6);

@@ -722,7 +722,7 @@ repository has changed, and not otherwise. `jop make` does only that. The board 
 design: that is built and loaded as before.
 
 `jop model --console /tmp/jop` gives the program a serial port of that name, for PuTTY or any
-other terminal; `jop model --board --console /tmp/jop` is a board that waits there for
+other terminal, and begins it when one has opened that; `jop model --board --console /tmp/jop` is a board that waits there for
 `jop run --port /tmp/jop` ([more](architecture/serial-remote-debug.md#the-hardware-as-a-program)).
 
 ---

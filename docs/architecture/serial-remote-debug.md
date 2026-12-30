@@ -108,7 +108,7 @@ jop run Hello.jop --port /tmp/jop
 jop debug Hello.java --port /tmp/jop --debug-port /tmp/jop.debug     # a platform made with debug=<part>
 ```
 
-`--console` also goes with an image, which is then there at once, and a terminal on that port is
+`--console` also goes with an image, which begins when a terminal has opened that port; the terminal is
 the program's `System.out` and `System.in`.
 
 It has the microcode's part too (`DebugConfig(microcode = true)`): steps of a microinstruction and

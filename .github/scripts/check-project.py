@@ -16,12 +16,14 @@ once, again when jop.toml asks for another design or the repository is newer, an
 otherwise. Mistakes are told in one line. With --port, `jop run` on the board that is there,
 which has to hold xc7k325tDdr3.
 """
+import errno
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 JOP = os.path.join(ROOT, "jop")
@@ -81,7 +83,29 @@ except FileNotFoundError:
 if verilator:
     if runs("model"):
         fail("jop model makes the platform again")
-    print("  on the simulated design")
+    # A terminal that comes late, after a program so short would be over, and reads at its leisure.
+    port = os.path.join(work, "console")
+    p = subprocess.Popen([os.path.join(ROOT, "jop"), "model", "--console", port], cwd=work, stderr=subprocess.PIPE, text=True)
+    said = p.stderr.readline()
+    if not said.startswith(f"jop-model: {port} is /dev/pts/"):
+        fail(f"jop model --console says\n{said}")
+    time.sleep(12)
+    heard = b""
+    try:
+        with open(port, "rb", buffering=0) as f:
+            while c := f.read(4096):
+                heard += c
+                time.sleep(0.5)
+    except FileNotFoundError:
+        pass
+    except OSError as e:  # the other end is gone
+        if e.errno != errno.EIO:
+            raise
+    if b"Hello from JOP" not in heard or b"JVM exit!" not in heard:
+        fail(f"a terminal that is late and slow sees only {heard}")
+    if p.wait(10):
+        fail(f"jop model --console ends with {p.returncode}")
+    print("  on the simulated design, and with a terminal for its console")
 else:
     print("  without the simulated design: Verilator is not installed")
 
