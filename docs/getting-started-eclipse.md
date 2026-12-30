@@ -13,7 +13,6 @@ tools. With [Verilator](https://verilator.org) and g++ you can also run programs
 itself, simulated.
 
 ```
-git clone https://github.com/peteryates1/jop-spinalhdl
 git clone -b jop-command https://github.com/peteryates1/jop-eclipse
 cd jop-eclipse
 mvn clean verify -DskipTests
@@ -25,8 +24,9 @@ the end, and let Eclipse start again. The plugin is not signed, so it asks wheth
 
 ## A first program
 
-1. **File > New > Project > JOP > JOP Project.** Give it a name, and the first time say where
-   `jop-spinalhdl` is. Choose a design: they are listed under the board they are for, and
+1. **File > New > Project > JOP > JOP Project.** Give it a name. It needs a copy of
+   `jop-spinalhdl`, the repository JOP is made from: **Clone a Copy for This Project** fetches one into
+   the project, or choose one you have, which projects can share. Then choose a design: they are listed under the board they are for, and
    `colorlightI5Sdram` is a good one to begin with. You need no board for the simulator.
 2. **Finish.** The project has a program, `Hello.java`, and its design is made: about a minute,
    and longer the very first time, when sbt downloads what it needs. After that nothing is made
@@ -71,7 +71,7 @@ program begins when the terminal has opened the port. What you type is its input
 ## On a board
 
 Eclipse does not build or load the FPGA's design yet, so that is one command each in
-`jop-spinalhdl`. For the Colorlight i5 on its extension board, with free tools
+the folder of `jop-spinalhdl` the project uses. For the Colorlight i5 on its extension board, with free tools
 ([what to install](getting-started.md#on-a-colorlight-i5)):
 
 ```
@@ -102,6 +102,7 @@ until the power goes; run your program as often as you like.
 | nothing is built | **Project > Build Automatically** is off |
 
 *The project, running, debugging, the serial port, the settings and the design of its own are
-run in Eclipse 2025-12 by the plugin's own test, `JopProjectTest`; the installation was tried in
+run in Eclipse 2025-12 by the plugin's own test, `JopProjectTest`; cloning is tested from a copy on
+the same computer; the installation was tried in
 a new Eclipse 2025-12 on 2026-12-30. On a board it was run on the QMTECH XC7K325T, not on the
 i5.*
