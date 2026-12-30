@@ -766,9 +766,20 @@ echo "  a component plugged in is an input of Const.java, jopsim.jar, the RTL an
 # the one directory the generator writes.
 # PROVED RED 2026-12-30 on the DDR3 flow as it was, and with its app's preset
 # left unquoted.
+# The job that runs this on GitHub has no sbt (it failed there the day it was
+# written), and the question here is make's: so BuildLayoutMain is stood in for,
+# by its rule for one switch without a value.
+stub=$(mktemp -d); trap 'rm -rf "$stub"' EXIT
+cat > "$stub/sbt" <<'EOF'
+#!/usr/bin/env bash
+read -r _ main preset switch _ out <<<"$1"
+[ "$main" = jop.generate.BuildLayoutMain ] && [ -n "$out" ] || { echo "stub sbt: $*" >&2; exit 1; }
+echo "build/$preset-$switch" > "$out"
+EOF
+chmod +x "$stub/sbt"
 for f in "ddr3-generate DDR3_CFG wukongDdr3" "jop-sdram-generate SDRAM_CFG wukongSdram"; do
   read -r target var preset <<<"$f"
-  steps=$(make -n -C fpga/qmtech-xc7a100t-wukong "$target" "$var=$preset xadc" 2>&1)
+  steps=$(PATH="$stub:$PATH" make -n -C fpga/qmtech-xc7a100t-wukong "$target" "$var=$preset xadc" 2>&1)
   if ! command grep -qF "XdcGeneratorMain $preset xadc --write build/$preset-xadc/" <<<"$steps" ||
      ! command grep -qF "JOP_PRESET=\"$preset xadc\"" <<<"$steps"; then
     echo "  FAIL make $target $var=\"$preset xadc\" does not build in build/$preset-xadc:"
