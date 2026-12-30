@@ -208,7 +208,7 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 | `baud=<n>` | The console's rate, 2,000,000 if the preset does not say |
 | `stack=<words>` | The on-chip stack, a power of two from 256 (`ramWidth`) |
 | `stackcache=<words>` | A stack cache, and the size of the stack behind it, a power of two from 1,024 |
-| `debug` | What `jop debug` needs on a board; `debug=<n>` for `n` breakpoints instead of 8 |
+| `debug` | What `jop debug` needs on a board; `debug=<n>` for `n` breakpoints instead of 8. **`debug=<part>`** gives the debugger the board's second serial line, for instance `debug=PICO_UART0`; without a part it shares the console's |
 | `xadc` | The FPGA's temperature and supply voltages, as a device: a Xilinx 7-series board with one system |
 
 ## Memory Layout
@@ -504,6 +504,7 @@ What a Java debugger needs in the hardware, which the switch `debug` sets. Defin
 | `breakpoints` | Int | 8 | Breakpoints each core has, 1 to 8 |
 | `console` | Boolean | true | It shares the console's UART; if not, the cluster has a port for it (simulation) |
 | `microcode` | Boolean | false | Also what is for debugging the microcode |
+| `part` | Option[String] | None | The board's device that is its own serial line, with `console` false |
 
 ## CacheConfig
 

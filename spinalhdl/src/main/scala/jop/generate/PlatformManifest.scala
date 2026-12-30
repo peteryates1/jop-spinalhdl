@@ -44,7 +44,11 @@ object PlatformManifest {
       entry("boot", s.bootMode.toString.toLowerCase)
       devices.values.find(_.deviceType == DeviceType.Uart).foreach(u => line(s"console-baud = ${ConsoleRate.of(u)}"))
       // `jop debug` on the board; the simulator needs nothing.
-      for (d <- s.coreConfig.debug) line(s"debug-breakpoints = ${d.breakpoints}")
+      for (d <- s.coreConfig.debug) {
+        line(s"debug-breakpoints = ${d.breakpoints}")
+        // Its own serial line, if it does not share the console's.
+        d.part.foreach(entry("debug-line", _))
+      }
       entry("core", TestedCores.describe(config.builtCoreConfig(s, s.coreConfigs.head)))
       val at = config.ioAddressMap
       val interrupts = DeviceTypes.interruptNumbers(devices)

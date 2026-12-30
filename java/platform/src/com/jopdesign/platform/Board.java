@@ -79,6 +79,10 @@ final class Board implements AutoCloseable {
 		} catch (IOException e) {
 			throw new Trouble("cannot open " + port + ": " + e.getMessage() + ". Are you allowed to use it?");
 		}
+		// Another speed first. A USB bridge has been found at 9600 baud, twice, while the
+		// system said what it was asked for; asking for the same again changed nothing, and
+		// asking for another did (2026-12-30, a Pico with pico-dirtyJtag; cause not known).
+		speed(baud / 2);
 		speed(baud);
 		Thread reader = new Thread(this::read, "console");
 		reader.setDaemon(true);
@@ -208,6 +212,12 @@ final class Board implements AutoCloseable {
 		return new Line();
 	}
 
+	/** A line that is the debugger's always. */
+	Line line() {
+		arrived.clear();
+		return new Line();
+	}
+
 	/** The bytes of the debug protocol, until this is closed. */
 	final class Line extends InputStream {
 
@@ -246,9 +256,14 @@ final class Board implements AutoCloseable {
 			}
 		}
 
+		/** Nothing more is to come: whoever reads finds the end. */
+		void end() {
+			closed = true;
+		}
+
 		@Override
 		public void close() {
-			closed = true;
+			end();
 		}
 	}
 

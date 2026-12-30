@@ -50,6 +50,9 @@ once at 2 Mbaud, no byte wrong.
 
 Pins 5 and 11 are ground, 6 and 12 are 3.3 V.
 
+Pins 3 and 4 are for the debugger, `CFG="xc7k325tDdr3 debug=PICO_UART0"`
+([how](../architecture/serial-remote-debug.md#a-line-of-its-own)).
+
 At 2 Mbaud the link lost nothing: 3,120,000 characters, none dropped or changed (`UartStream`,
 2026-12-29, on the Wukong's Pico).
 

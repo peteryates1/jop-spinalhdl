@@ -53,6 +53,15 @@ object JopPorts {
     if (txOnly(params)) Seq(tx) else Seq(tx, rx)
   }
 
+  /** The debugger's own line (`debug=<part>`, status item 242), beside the
+    * console's: `dbg_txd` and `dbg_rxd`. A part that carries both, as the DB
+    * V5's RP2040, names its second channel's signals TXD1 and RXD1. */
+  def debugLine(second: Boolean): Seq[PortRequest] = {
+    val n = if (second) "1" else ""
+    Seq(PortRequest.bool(s"TXD$n", "dbg_txd", PortDir.Out).copy(drive = Some(8)),
+      PortRequest.bool(s"RXD$n", "dbg_rxd", PortDir.In).copy(defaultPull = Some(PortPull.Up)))
+  }
+
   /** The reset button's port: the board's SWITCH `reset` signal, on the port
     * JopConfig.resetInput names. Only the Altera and Lattice tops without
     * DRAM make it; the Xilinx `resetn` and the DDR2 top's `reset` are the

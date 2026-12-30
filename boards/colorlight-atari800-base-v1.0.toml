@@ -60,6 +60,14 @@ part = "STAMP_CDC0"
 TXD = "SODIMM:153"
 RXD = "SODIMM:155"
 
+# The stamp's uart0, GPIO16/GPIO17: a second line, for the debugger
+# (`debug=STAMP_CDC1`). Not connected on the unit that carries the i5.
+[[devices]]
+part = "STAMP_CDC1"
+[devices.pins]
+TXD = "SODIMM:125"
+RXD = "SODIMM:127"
+
 [[devices]]
 part = "LED"
 [devices.pins]

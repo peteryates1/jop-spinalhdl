@@ -97,6 +97,10 @@ object JopTopVerilog {
           line(f"${p}Console:     $part$detail")
         }
       }
+      for ((part, requests) <- jopConfig.debugLine) {
+        val pins = jopConfig.assembly.pinMapping(part)
+        line(f"${p}Debugger:    $part ${requests.flatMap(_.signals).map(sig => s"$sig=${pins(sig)}").mkString(", ")}")
+      }
       val bc = sys.coreConfig.bytecodes
       if (bc.nonEmpty)
         line(f"${p}HW bytecodes: ${bc.toSeq.sortBy(_._1).map { case (k, v) => s"$k=$v" }.mkString(", ")}")

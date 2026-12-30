@@ -42,10 +42,11 @@ public final class Jop {
 	private static final String USAGE = String.join("\n",
 		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]... [--debug]",
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
-		"       jop debug <image.jop | Main.java> [--port <serial port>] [--listen <port>]",
+		"       jop debug <image.jop | Main.java> [--port <serial port> [--debug-port <serial port>]]",
+		"                 [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
-		"       jop eclipse <Main.java> [--port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
+		"       jop eclipse <Main.java> [--port <serial port>] [--debug-port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
 		"       jop info",
 		"",
 		"  build  compiles Main.java, with the classes it uses from its own source folder and",
@@ -56,7 +57,8 @@ public final class Jop {
 		"         --max stops it after that many instructions",
 		"  debug  runs a program in the simulator, or on the board whose console is on this",
 		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
-		"         computer's port 8000 or the one named; it waits for one first",
+		"         computer's port 8000 or the one named; it waits for one first. A design whose",
+		"         debugger has a serial line of its own takes that one's port as --debug-port",
 		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
@@ -119,8 +121,10 @@ public final class Jop {
 		case "debug": {
 			int port = number("--listen", option(args, "--listen").orElse("8000"));
 			String board = option(args, "--port").orElse(null);
+			String own = option(args, "--debug-port").orElse(null);
+			if (board == null && own != null) throw new Refused("--debug-port is for a board, whose console --port names");
 			debug = true;
-			return withImage(args, image -> board == null ? debug(image, port) : debugOnBoard(image, board, port));
+			return withImage(args, image -> board == null ? debug(image, port) : debugOnBoard(image, board, own, port));
 		}
 		case "load":
 			return load(args);
@@ -146,8 +150,11 @@ public final class Jop {
 	private int eclipse(List<String> args) throws Exception {
 		Eclipse.Options with = new Eclipse.Options();
 		with.port = option(args, "--port").orElse(null);
+		with.debugPort = option(args, "--debug-port").orElse(null);
 		with.load = option(args, "--load").orElse("");
 		with.listen = number("--listen", option(args, "--listen").orElse("8000"));
+		if (with.port == null && with.debugPort != null) throw new Refused("--debug-port is for a board, whose console --port names");
+		if (with.port != null) ownLine(with.debugPort);
 		if (with.port == null && !with.load.isEmpty()) throw new Refused("--load is for a board, whose console --port names");
 		Path main = source(args, options(args, "--src"), options(args, "--no-inline"));
 		with.src = src;
@@ -358,14 +365,16 @@ public final class Jop {
 	 * a program over that line as well: so the cores are asked to halt, which they do at
 	 * their first bytecode; then the line is the boot loader's until it has the program.
 	 */
-	private int debugOnBoard(Path file, String port, int listen) throws Exception {
+	private int debugOnBoard(Path file, String port, String own, int listen) throws Exception {
 		if (!Pattern.compile("(?m)^debug-breakpoints = ").matcher(Files.readString(home.resolve("platform.toml"))).find()) {
 			throw new Refused("this platform's design has no part for a debugger. Whoever makes it adds debug to the preset, "
 				+ "as in JOP_PRESET=\"" + fact("preset") + " debug\"; without, jop debug works in the simulator, with no --port");
 		}
+		ownLine(own);
 		Debugger debugger = new Debugger(new Symbols(file));
 		int[] image = Board.image(file);
 		int baud = Integer.parseInt(fact("console-baud"));
+		if (own != null) return debugOnTwoLines(debugger, image, port, own, baud, listen);
 		try (Board board = new Board(port, baud)) {
 			board.reset();
 			try (Board.Line line = board.debugger()) {
@@ -387,6 +396,56 @@ public final class Jop {
 			try (Board.Line line = board.debugger()) {
 				Target target = new Target(line, line.out, debugger);
 				target.awaitStart();
+				try (ServerSocket server = Debugger.listen(listen)) {
+					debugger.serve(target, server);
+				}
+			}
+			return 0;
+		}
+	}
+
+	/** Whether --debug-port was given and the design's debugger has a line of its own: both or neither. */
+	private void ownLine(String debugPort) throws IOException {
+		Matcher m = Pattern.compile("(?m)^debug-line = \"(.*)\"$").matcher(Files.readString(home.resolve("platform.toml")));
+		boolean has = m.find();
+		if (has && debugPort == null) {
+			throw new Refused("this design's debugger has a serial line of its own, " + m.group(1)
+				+ " on the board: which port is it? --debug-port <port>" + Board.present());
+		}
+		if (!has && debugPort != null) throw new Refused("this design's debugger has no line of its own; it shares the console's, so leave out --debug-port");
+	}
+
+	/**
+	 * The console on one line, the debugger on another. So the cores stay halted by the one
+	 * while the boot loader takes the program by the other, and what the program prints comes
+	 * as it is.
+	 */
+	private int debugOnTwoLines(Debugger debugger, int[] image, String port, String own, int baud, int listen) throws Exception {
+		if (Files.exists(Paths.get(own)) && Files.exists(Paths.get(port)) && Files.isSameFile(Paths.get(port), Paths.get(own))) {
+			throw new Refused("--port and --debug-port are the same port: the console is on the one, the debugger on the other");
+		}
+		try (Board console = new Board(port, baud); Board lineOf = new Board(own, baud)) {
+			console.reset();
+			try (Board.Line line = lineOf.line()) {
+				Target target;
+				try {
+					target = new Target(line, line.out, debugger);
+				} catch (Target.Refusal e) {
+					throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + own + " its debugger's line?");
+				}
+				console.load(image);
+				target.awaitStart();
+				Thread prints = new Thread(() -> {
+					try {
+						// The program is over: nothing answers the debugger any more.
+						if (console.console(0)) line.end();
+					} catch (Board.Trouble | InterruptedException e) {
+						System.err.println("jop: " + e.getMessage());
+						line.end();
+					}
+				}, "prints");
+				prints.setDaemon(true);
+				prints.start();
 				try (ServerSocket server = Debugger.listen(listen)) {
 					debugger.serve(target, server);
 				}

@@ -135,6 +135,11 @@ case class JopTop(
     val ser_txd_1 = isMultiSystem generate uart1("TXD")
     val ser_rxd_1 = isMultiSystem generate uart1("RXD")
 
+    // The debugger's own line (`debug=<part>`), beside the console's.
+    private val debugger = config.debugLine.map { case (_, requests) => Request.make(requests) }
+    val dbg_txd = debugger.map(_.apply(config.debugLine.get._2.head.signals.head))
+    val dbg_rxd = debugger.map(_.apply(config.debugLine.get._2.last.signals.head))
+
     /** Active-low reset button. Present only on boards that map a SWITCH
       * "reset" pin -- see hasResetButton. */
     val reset_n = hasResetButton generate Request.make(Seq(JopPorts.reset(resetButton.get)))("reset")
@@ -611,6 +616,20 @@ case class JopTop(
       // ==============================================================
 
       cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.ser_rxd
+
+      // The debugger's own line. The console's rate, and like the console it is
+      // the system's: a reset of JOP resets it.
+      for (rxd <- io.dbg_rxd; txd <- io.dbg_txd) {
+        val line = jop.io.JopUartCtrl(sys.coreConfigs.head.uartBaudRate, sys.clkFreq)
+        val transport = cluster.io.debugTransport.get
+        line.io.rxd := rxd
+        line.io.writeBreak := False
+        line.io.read.ready := True
+        transport.rxByte.valid := line.io.read.valid
+        transport.rxByte.payload := line.io.read.payload
+        line.io.write << transport.txByte
+        txd := line.io.txd
+      }
 
       // Per-core UART TX (when enabled)
       if (sys.hasPerCoreUart) {

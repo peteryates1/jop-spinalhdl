@@ -46,6 +46,10 @@ trait BoardDesign {
     * silently discarding the whole `set_clock_groups`. */
   def devices: Map[String, DeviceInstance]
 
+  /** The debugger's own serial line, if the design has one: the board's device
+    * it is on, and its ports (JopPorts.debugLine). */
+  def debugLine: Option[(String, Seq[hw.binding.PortRequest])] = None
+
   /** Reset port, pin and polarity, or None if the design has no reset input. */
   def resetInput: Option[ResetInput]
 

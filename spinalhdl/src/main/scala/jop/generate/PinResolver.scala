@@ -130,12 +130,14 @@ object PinResolver {
     val leds = hw.binding.Request.bind(assembly, hw.binding.Resource("LED", assembly.ledMapping),
       Seq(JopPorts.leds(design.ledCount)), PinKind.Led).map(enrich)
     val devices = devicePins(assembly, design.devices).map(bind(_, PinKind.Device)).map(withChoices)
+    val debugger = design.debugLine.toSeq.flatMap { case (part, requests) =>
+      hw.binding.Request.bind(assembly, part, requests, PinKind.Device) }.map(enrich)
     val reset = design.resetInput.map(r => bind(PinAssignment(r.pin, r.port), PinKind.Reset(r.activeLow))).toSeq
     // Ports the design has but the board does not wire (Board.parkedPins),
     // those no request above has bound. Gated on the interface, not merely on
     // the board declaring them: an sdram_* port exists only when the design
     // uses SDR, and then the SDRAM's request binds it.
-    val bound = (clock ++ sdramClk ++ leds ++ sdram ++ devices ++ reset).map(_.port).toSet
+    val bound = (clock ++ sdramClk ++ leds ++ sdram ++ devices ++ debugger ++ reset).map(_.port).toSet
     val parked = assembly.boards.flatMap(_.parkedPins).filterNot {
       case (port, _) => (port.startsWith("sdram_") && !design.usesSdr) || bound(port)
     }.map { case (port, ref) =>
@@ -143,7 +145,7 @@ object PinResolver {
         sys.error(s"parked pin $port -> $ref does not resolve on ${assembly.name}"))
       bind(PinAssignment(ball, port), PinKind.Parked)
     }
-    clock ++ sdramClk ++ leds ++ sdram ++ devices ++ reset ++ parked
+    clock ++ sdramClk ++ leds ++ sdram ++ devices ++ debugger ++ reset ++ parked
   }
 
   /** Resolve device pins. Each device with a devicePart binds the ports

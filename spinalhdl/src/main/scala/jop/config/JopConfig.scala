@@ -99,6 +99,9 @@ case class JopSystem(
     require(pcc.length == cpuCnt,
       s"System '$name': perCoreConfigs length (${pcc.length}) must match cpuCnt ($cpuCnt)"))
 
+  /** The board's device the console is on. */
+  def consolePart: Option[String] = devices.values.find(_.deviceType == DeviceType.Uart).flatMap(_.devicePart)
+
   /** This system at `mhz`, its PLLs with it (`PllDefinition.atSystemClock`).
     * A preset derived at another clock -- `ep4cgx150Smp(8, 50)` -- would
     * otherwise keep its base's PLL and fail the check above. */
@@ -423,20 +426,38 @@ object StackCacheOverride {
   }
 }
 
-/** `debug`, or `debug=<breakpoints>`: what a Java debugger needs, `jop debug` on a board
-  * (status item 224, step 5.6; jop.debug). It shares the line of the console, so a
-  * system has to have one. */
+/** `debug`, `debug=<breakpoints>` or `debug=<part>`: what a Java debugger needs,
+  * `jop debug` on a board (status item 224, step 5.6; jop.debug). It shares the
+  * line of the console, so a system has to have one; or it has a line of its own,
+  * the device `part` of the board (status item 242), and the console is left alone. */
 object DebugOverride {
   def apply(c: JopConfig, spec: String): JopConfig = {
-    val breakpoints = if (spec.isEmpty) jop.debug.DebugConfig().breakpoints else spec.toIntOption.getOrElse(0)
+    val part = if (spec.isEmpty || spec.toIntOption.nonEmpty) None else Some(spec)
+    val breakpoints = spec.toIntOption.getOrElse(jop.debug.DebugConfig().breakpoints)
     require(breakpoints >= 1 && breakpoints <= 8, s"debug=$spec: breakpoints are 1 to 8")
     for (s <- c.resolvedSystems) {
       val uarts = s.effectiveDevices.values.count(_.deviceType == DeviceType.Uart)
       require(uarts == 1, s"debug: the debugger shares the console's UART, and system '${s.name}' of " +
         s"${c.designName} has " + (if (uarts == 0) "none" else s"$uarts UARTs"))
     }
+    for (p <- part) {
+      require(c.systems.size == 1, s"debug=$p: ${c.designName} has ${c.systems.size} systems, and one line can be only one's")
+      def balls(p: String, second: Boolean): Set[String] = {
+        val mapping = c.assembly.pinMapping(p)
+        val signals = JopPorts.debugLine(second).flatMap(_.signals)
+        if (signals.forall(mapping.contains)) signals.map(mapping).toSet else Set.empty
+      }
+      val console = c.systems.head.consolePart
+      val taken = console.toSet[String].flatMap(balls(_, second = false))
+      def free(p: String) = { val b = balls(p, console.contains(p)); b.nonEmpty && (b intersect taken).isEmpty }
+      require(free(p), {
+        val usable = c.assembly.allDevices.map(_.part).distinct.filter(free)
+        s"debug=$p: " + (if (balls(p, second = false).nonEmpty) s"$p is the console's line" else s"${c.assembly.name} has no serial line $p") +
+          "; lines the debugger can have: " + (if (usable.isEmpty) "none, so `debug` alone, which shares the console's" else usable.mkString(", "))
+      })
+    }
     c.copy(systems = c.systems.map(sys => PresetSwitches.onCores(sys)(_.copy(
-      debug = Some(jop.debug.DebugConfig(breakpoints = breakpoints))))))
+      debug = Some(jop.debug.DebugConfig(breakpoints = breakpoints, console = part.isEmpty, part = part))))))
   }
 }
 
@@ -487,6 +508,11 @@ case class JopConfig(
         "which the generated top does not have yet")
 
   override def plls: Seq[PllDefinition] = systems.flatMap(_.plls)
+
+  override def debugLine: Option[(String, Seq[hw.binding.PortRequest])] = for {
+    s    <- systems.headOption
+    part <- s.coreConfig.debug.flatMap(_.part)
+  } yield part -> JopPorts.debugLine(second = s.consolePart.contains(part))
 
   // Every PLL is instantiated in one top and generated into one ip/, so names
   // are unique across systems as well as within one (the Wukong's dual).

@@ -36,6 +36,8 @@ final class Eclipse {
 		List<String> build = new ArrayList<>();
 		/** The board's console, or null for the simulator alone. */
 		String port;
+		/** The debugger's own line, if the design has one. */
+		String debugPort;
 		/** openFPGALoader's options, as one line. */
 		String load = "";
 		int listen = 8000;
@@ -123,7 +125,8 @@ final class Eclipse {
 		if (options.port != null) {
 			if (Files.isDirectory(home.resolve("fpga"))) tool(name + " load the FPGA", "load" + (options.load.isEmpty() ? "" : " " + options.load), true);
 			command(what + " run on the board", "run", "--port", options.port);
-			debug(what + " debug on the board", "--port", options.port);
+			if (options.debugPort == null) debug(what + " debug on the board", "--port", options.port);
+			else debug(what + " debug on the board", "--port", options.port, "--debug-port", options.debugPort);
 		}
 		return project;
 	}

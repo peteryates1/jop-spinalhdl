@@ -2,7 +2,7 @@
 
 `jop debug` lets any Java debugger, `jdb` or an IDE, debug a program on JOP: breakpoints,
 steps, frames, variables, objects, exceptions. It works with the simulator, and with a
-board over its console's serial port, since 2026-12-27
+board over its console's serial port, or one of its own, since 2026-12-27
 ([status item 224](../current-status.md#item-224), steps 5.5 and 5.6). How to use it is in
 [Getting started](../getting-started.md).
 
@@ -47,6 +47,7 @@ the Wukong from 17,338 LUTs to 18,779; one on the i5 from 13,902 cells to 15,278
 | Part | What it does |
 |---|---|
 | `DebugLink`, in `jop.io.Uart` | **Shares the console's line,** the one serial line every board has. A break and a `D` make it the debugger's, as a break and an `R` reset the board; nothing a program can be sent looks like either. From then on commands come in, and what the program prints goes out in frames of its own. |
+| or a line of its own | `debug=<part>` after the preset's name: a second UART with the ports `dbg_txd` and `dbg_rxd`, at the console's speed ([below](#a-line-of-its-own)). The console's UART is then as in any design. |
 | `DebugProtocol` | Bytes to commands, answers to bytes |
 | `DebugController` | Does what they say, for all the cores. It reads and writes memory as one more core on the bus. |
 | `DebugStop`, one to a core | Stops it, and holds its breakpoints |
@@ -65,6 +66,27 @@ the Wukong from 17,338 LUTs to 18,779; one on the i5 from 13,902 cells to 15,278
 **To start a program halted,** `jop debug --port` resets the board and asks its cores to
 halt while the boot loader waits. They do so at their first bytecodes. It gives the line
 back for the boot loader to take the program, and asks for it again.
+
+### A line of its own
+
+Where the board has a second serial line, the debugger can have it (since 2026-12-30,
+[item 242](../current-status.md#item-242)). The console is then left alone: what the program
+prints comes as it is, and it can be read while the debugger stops and steps.
+
+| Preset of | Switch | Console |
+|---|---|---|
+| XC7K325T | `debug=PICO_UART0` | `PICO_UART1` |
+| Wukong | `debug=PICO_UART0`, or `PICO_UART1` | CH340N |
+| XC7A100T with the DB V5 | `debug=RP2040`, whose second channel it takes | the RP2040's first |
+| Colorlight i9+ on its base board | `debug=STAMP_CDC1` | `STAMP_CDC0` |
+
+```
+jop debug Hello.java --port <the console> --debug-port <the debugger's>
+```
+
+`jop debug` loads the program over the console, prints what it prints, and ends when it ends.
+Both have the console's speed. A part the board does not have, and the console's own, are
+refused, with the parts there are.
 
 ## The debug protocol, version 1.1
 
@@ -90,7 +112,7 @@ The next command comes after the answer to the last. A damaged frame is dropped.
 `81` is no, with a reason: 1 not halted, 2 no breakpoint is free, 4 no such address, 5 no
 such breakpoint, `FF` anything else. Two come by themselves:
 - `C0`, a core has halted: why (0 by hand, 1 breakpoint, 2 step, 3 reset) and which slot.
-- `C1`, from a board: what the program prints.
+- `C1`, from a board whose debugger shares the console's line: what the program prints.
 
 A design made with `DebugConfig(microcode = true)`, which only the simulations have, also
 knows `03`, one microinstruction; breakpoints of type 0, on a microinstruction, and 1, on a

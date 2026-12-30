@@ -49,6 +49,13 @@ part = "PICO_UART1"
 TXD = "J11:2"
 RXD = "J11:1"
 
+# The Pico's first UART: a second line, for the debugger (`debug=PICO_UART0`).
+[[devices]]
+part = "PICO_UART0"
+[devices.pins]
+TXD = "J11:4"
+RXD = "J11:3"
+
 # The PMOD headers: 5 and 11 are GND, 6 and 12 are 3V3.
 [connectors.J11]
 1 = "C16"

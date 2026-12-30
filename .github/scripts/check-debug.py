@@ -5,7 +5,7 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 """`jop debug` against desktop Java (status item 224, step 5.5).
 
-    check-debug.py <platform folder> [--rtl <port> [stackcache=<words>] | --port <serial port>]
+    check-debug.py <platform folder> [--rtl <port> [stackcache=<words>] | --port <serial port> [--debug-port <serial port>]]
 
 java/platform/test/demo/Debuggee.java is run twice, by the JDK and by JOP in the
 simulator, each waiting for a debugger; and jdb, which every JDK has, holds the same
@@ -252,6 +252,8 @@ cont => The application exited
 
 RTL = sys.argv[sys.argv.index("--rtl") + 1:] if "--rtl" in sys.argv else None
 BOARD = sys.argv[sys.argv.index("--port") + 1] if "--port" in sys.argv else None
+# The debugger's own line, on a design made with debug=<part> (status item 242).
+OWN = ["--debug-port", sys.argv[sys.argv.index("--debug-port") + 1]] if "--debug-port" in sys.argv else []
 # It simulates some 100,000 cycles a second, and a program begins after 2 million.
 PATIENCE = 200 if RTL else 30
 
@@ -261,7 +263,7 @@ class Program:
 
     def __init__(self, command, cores=1):
         if BOARD and "debug" in command[:2]:
-            command = command + ["--port", BOARD]
+            command = command + ["--port", BOARD] + OWN
         env = dict(os.environ, JOP_SIMULATOR=f"{HERE}/rtl-simulator.py", JOP_RTL_PORT=RTL[0], JOP_RTL_DESIGN=" ".join([f"cores={cores}"] + RTL[1:])) if RTL else None
         self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         # If the check fails in the middle, it goes too, and the simulator it started.

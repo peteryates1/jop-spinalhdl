@@ -126,7 +126,7 @@ object ConfigToml {
     "broadcastStores" -> BoolK, "registerCmdReady" -> BoolK, "l2MshrCount" -> IntK))
 
   val debugSpec = Spec(classOf[jop.debug.DebugConfig], Seq(
-    "breakpoints" -> IntK, "console" -> BoolK, "microcode" -> BoolK))
+    "breakpoints" -> IntK, "console" -> BoolK, "microcode" -> BoolK, "part" -> OptionK(StringK)))
 
   val coreSpec = Spec(classOf[JopCoreConfig], Seq(
     "dataWidth" -> IntK, "pcWidth" -> IntK, "instrWidth" -> IntK, "jpcWidth" -> IntK, "ramWidth" -> IntK,

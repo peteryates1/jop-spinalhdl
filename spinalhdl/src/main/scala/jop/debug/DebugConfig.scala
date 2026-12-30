@@ -12,13 +12,17 @@ package jop.debug
  * @param console     The debugger shares the console's UART, whose line every board has
  *                    (DebugLink). Without, the cluster has a port of its own for it, which
  *                    is what the simulations use.
+ * @param part        That port's own serial line: the board's device it is on (`debug=<part>`);
+ *                    None in the simulations, which bring their bytes themselves
  * @param microcode   Also what is for debugging the microcode: steps of a
  *                    microinstruction, breakpoints on its addresses, all sixteen registers
  */
 case class DebugConfig(
   breakpoints: Int = 8,
   console: Boolean = true,
-  microcode: Boolean = false
+  microcode: Boolean = false,
+  part: Option[String] = None
 ) {
   require(breakpoints >= 1 && breakpoints <= 8, s"breakpoints is 1 to 8, not $breakpoints")
+  require(part.isEmpty || !console, "the debugger has a line of its own or shares the console's, not both")
 }

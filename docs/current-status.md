@@ -646,16 +646,21 @@ the debugger's). Today `jop debug --port` takes the console's line over: a break
 the debugger's, and what the program prints comes in frames. No other program can have the console
 open meanwhile, and a program that reads it finds a zero byte or two.
 
-**There already:** `DebugConfig(console = false)` gives the cluster a port for the debugger's bytes,
-used in simulation. **Missing:** a UART on it, its pins, the switch, and the second port in
-`jop debug`, `jop eclipse` and the lab's settings.
+**Done 2026-12-30.** `debug=<part>` after the preset's name, for instance `debug=PICO_UART0`, and
+`--debug-port` for `jop debug` and `jop eclipse` ([how](architecture/serial-remote-debug.md#a-line-of-its-own)).
+On the XC7K325T (+0.952 ns) and the Wukong (+0.554 ns) all of `check-debug.py` passes with the
+console on one line and the debugger on the other. `DebugLineTest` holds the pins on four boards,
+`DebugLineTopTest` a question and its answer at the pins of the whole top.
 
-**Boards with a second channel that works,** 4 MB out and back on 2026-12-30: XC7K325T, Wukong,
-XC7A100T, Colorlight i9+. The i5's is not connected on its unit; a board with one line keeps
-sharing it.
+**Open:** the XC7A100T and the Colorlight i9+ on the board: their pins are proven by a loopback,
+the design is not built. The i5's second channel is not connected on its unit; a board with one
+line keeps sharing it.
 
-**Done when** on such a board the console runs in a terminal while a debugger is attached, stops
-and steps, neither disturbing the other, shown by `check-debug.py`.
+**Seen on the way, cause not known:** the Pico's serial port was at 9,600 baud, twice, while the
+computer said 2,000,000. Asking for the same speed again changed nothing, asking for another did.
+A USB reset, a load of the FPGA or a restart of the Pico does not bring it about. `jop debug` and
+`jop run` ask for another speed first. A port that takes characters and sends none, as the Wukong's did
+on 2026-12-29 ([item 226](#item-226)), may be the same.
 
 <a id="item-221"></a>
 
