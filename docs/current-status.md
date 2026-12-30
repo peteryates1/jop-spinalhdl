@@ -55,7 +55,7 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed. All six run firmware that recovers by itself since 2026-12-30; open is a night of the stress test on a Pico 2 W and on `pico-usb-blaster`
-2. **[#241](#item-241)** — One Pico for the Kintex and the Wukong: the board `fpga-stack` is ordered and has two JTAG ports, four serial ports and a debug input; our firmware does one JTAG port and two serial ports
+2. **[#241](#item-241)** — One Pico for the Kintex and the Wukong: the board `fpga-stack` is ordered and has two JTAG ports, four serial ports and a debug input; our firmware does one JTAG port and two serial ports. Waits for the board
 3. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with up to twelve full cores; what a real program gains from them and from larger caches is to be measured
 4. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
 5. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
@@ -80,6 +80,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 24. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 25. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 26. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+27. **[#242](#item-242)** — The debugger has a serial port of its own where a board has two; today it shares the console's
 
 ## 2. All items — summary
 
@@ -144,6 +145,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
+- **[242](#item-242)** — A serial port of its own for the debugger
 - **[239](#item-239)** — The Alchitry Au's FPGA is too hot
 
 ### Closed
@@ -478,7 +480,7 @@ probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W com
 
 ### Item 241 — One Pico for the Kintex and the Wukong
 
-**Opened 2026-12-30** (owner). The board `fpga-stack` 1.0 is ordered (EasyEDA, `~/boards/fpga-stack`;
+**Opened 2026-12-30** (owner). **Waits for the board** (owner, the same day). `fpga-stack` 1.0 is ordered (EasyEDA, `~/boards/fpga-stack`;
 frozen, a change is a 1.1). One Pico on it takes the place of the two boards' programmers:
 
 | Connector | For | Pico |
@@ -493,8 +495,10 @@ each. And two of them linked through their debug pins, so that each can reset an
 
 **The link needs no other board.** J1 to J4 are signal, ground, signal, as J7 is (SWCLK, ground,
 SWDIO), and every line is a plain resistor away from its GPIO: 330 ohm. So the firmware can make
-one of them a debug probe, and a straight 3-wire cable goes from it to the other board's J7. JOP
-uses one serial port on each FPGA board, so two of the four are free. By reading; not tried.
+one of them a debug probe, and a straight 3-wire cable goes from it to the other board's J7. By
+reading; not tried. **But two serial ports on each FPGA board are wanted** (owner): the console,
+and the debugger's. One Pico for both boards then has none left for the link; with one Pico each,
+two are left.
 
 **There already, in pico-usb-blaster,** on the A-E115FB's carrier:
 - a CMSIS-DAP probe beside the JTAG port, in use (`src/cmsis_dap`);
@@ -509,7 +513,7 @@ uses one serial port on each FPGA board, so two of the four are free. By reading
    two for JTAG, four for these, one for the debug probe.
 3. openFPGALoader takes the first interface always: a choice of port (local patch, as the choice of
    device was), and the lab's settings with it.
-4. The debug probe on J2 or J4, from pico-usb-blaster.
+4. The debug probe on a serial connector that is free, from pico-usb-blaster.
 5. The sense pins: no JTAG into a board without power, and `probe.py` says which has it.
 6. On the hardware: both ports loaded at once, all serial ports at once, then
    [item 226](#item-226)'s night, with the Pico 2 W that comes free.
@@ -611,6 +615,20 @@ its power is switched.
 - **What it would be:** a wizard that does what `jop eclipse` does; a page that shows a
   project's platform and changes it; the microcode editor and its simulator, held against
   today's `jvm.asm`. It calls the `jop` command and keeps no facts of its own.
+- **By size** (read 2026-12-30): of 16,000 lines without the tests some 3,000 stay: the microcode
+  editor, its syntax, and the microcode simulator with its debugger. All that builds, deploys,
+  synthesizes, generates drivers, knows boards or speaks the debug protocol goes.
+- **Steps:**
+  1. Build what is there and run its tests, as the state to start from.
+  2. The microcode part against today's `jvm.asm`: the parser, then the simulator against
+     JOP's own results, instruction by instruction. A test in each repository that notices when
+     the two part.
+  3. What goes, goes; what is left must build and pass by itself.
+  4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
+     shows the platform and changes it.
+  5. Run and debug, in the simulator and on a board, by the launches `jop eclipse` writes.
+     On a board with [item 242](#item-242)'s second port, the console stays open beside.
+  6. The driver of `check-eclipse.py` does all of it in both Eclipse versions.
 - **Later, if wanted:** debugging microcode on a board. The design's part for it is
   `DebugConfig(microcode = true)`, the messages are in 1.1
   ([the table](architecture/serial-remote-debug.md#the-debug-protocol-version-11)).
@@ -618,6 +636,26 @@ its power is switched.
   Eclipse itself.
 - **Done when** someone with the plugin and a platform's folder makes a project by the
   wizard, runs and debugs it, and edits microcode, each shown by a test in Eclipse.
+
+<a id="item-242"></a>
+
+### Item 242 — A serial port of its own for the debugger
+
+**Opened 2026-12-30** (owner, who wants two serial ports on a board for this: one the console, one
+the debugger's). Today `jop debug --port` takes the console's line over: a break and a `D` make it
+the debugger's, and what the program prints comes in frames. No other program can have the console
+open meanwhile, and a program that reads it finds a zero byte or two.
+
+**There already:** `DebugConfig(console = false)` gives the cluster a port for the debugger's bytes,
+used in simulation. **Missing:** a UART on it, its pins, the switch, and the second port in
+`jop debug`, `jop eclipse` and the lab's settings.
+
+**Boards with a second channel that works,** 4 MB out and back on 2026-12-30: XC7K325T, Wukong,
+XC7A100T, Colorlight i9+. The i5's is not connected on its unit; a board with one line keeps
+sharing it.
+
+**Done when** on such a board the console runs in a terminal while a debugger is attached, stops
+and steps, neither disturbing the other, shown by `check-debug.py`.
 
 <a id="item-221"></a>
 
