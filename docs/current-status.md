@@ -625,7 +625,8 @@ its power is switched.
   2. The microcode part against today's `jvm.asm`: the parser, then the simulator against
      JOP's own results, instruction by instruction. **Read 2026-12-30:** the parser stops at line 238,
      a constant with a comment behind it. It does not know `dspmul`, `lddsp`, `lddsph`, `ldop`,
-     `stastr`, `sthw`, `stop` and `stpsr`, and knows four that are gone. A test in each repository that notices when
+     `sthw` and `stop`, and knows four that are gone: `stmul`, `ldmul`, `atmstart` and `atmend`. Its
+     simulator does nothing for arrays, fields and `sthw`, and has no method cache. A test in each repository that notices when
      the two part.
   3. What goes, goes; what is left must build and pass by itself.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
