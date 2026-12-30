@@ -1170,6 +1170,10 @@ jobs:
           mkdir -p build/alone && tar -C build/alone -xzf build/ep4cgx150Serial/platform.tar.gz
           .github/scripts/check-debug.py build/alone/jop-ep4cgx150Serial
 
+      # jop.toml: its design is made when there is something new, and only then (item 231).
+      - name: A project has its design made for it
+        run: .github/scripts/check-project.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: platform

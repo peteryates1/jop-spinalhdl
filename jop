@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+# jop, for a project with a jop.toml: makes the platform it asks for when there is none or
+# it is out of date, and gives the command to that platform's own jop. `jop help` says more.
+# A platform somebody was given has a jop of its own and needs no repository.
+here=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd) || exit 2
+src=$here/java/platform/src/com/jopdesign/platform
+classes=$here/build/jop-command
+java=${JAVA_HOME:+$JAVA_HOME/bin/}
+if [ ! -f "$classes/made" ] || [ -n "$(find "$src" -newer "$classes/made" -print -quit)" ]; then
+	mkdir -p "$classes" && "${java}javac" --release 17 -encoding UTF-8 -d "$classes" "$src"/*.java && touch "$classes/made" || exit 2
+fi
+exec "${java}java" "-Djop.repository=$here" -cp "$classes" com.jopdesign.platform.Project "$@"

@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Peter Yates
+// Part of jop-spinalhdl, derived from JOP, the Java Optimized Processor
+// (Martin Schoeberl et al.).
+
+package com.jopdesign.platform;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * A project for JOP (status item 231): a folder with a jop.toml, which says which design its
+ * programs are for. The platform of that design, with the design as a program to simulate it
+ * on, is made in the project's .jop when there is none, when jop.toml asks for another, and
+ * when the repository has changed since; and the command goes to that platform's own jop.
+ *
+ * WHAT MAKING ONE TAKES is the repository's Makefile's business, not this class's: it runs
+ * `make platform`. What is out of date is judged by time alone, over everything a platform
+ * is made of; so a change that does not matter makes it again, and none is missed.
+ */
+final class Project {
+
+	private static final String FILE = "jop.toml";
+
+	private static final String USAGE = String.join("\n",
+		"usage: jop init <preset> [<switch>...]   writes a jop.toml here for a design of the repository",
+		"       jop presets                       which there are, by board",
+		"",
+		"and in a folder with a jop.toml, or below one:",
+		"       jop make                          makes its platform, if there is something new",
+		"       jop build|sim|model|debug ...     with the program jop.toml names, or another",
+		"       jop run ...                       on the board at the port jop.toml names",
+		"       jop debug --board                 the same, for a debugger",
+		"       jop <any other command>           as the platform's own jop has it: jop platform help",
+		"",
+		"jop.toml:",
+		"  preset = \"xc7k325tDdr3\"            # the design",
+		"  switches = [\"cores=2\"]             # what is changed in it",
+		"  main = \"src/Hello.java\"            # the program",
+		"  src = [\"../library/src\"]           # folders with more of its classes",
+		"  port = \"/dev/ttyACM0\"              # the board's console",
+		"  debug-port = \"/dev/ttyACM1\"        # its debugger's line, if it has one of its own");
+
+	/** A mistake of the user's, told in one line. */
+	static final class Refused extends RuntimeException {
+		private static final long serialVersionUID = 1;
+
+		Refused(String why) {
+			super(why);
+		}
+	}
+
+	private static final List<String> KEYS = List.of("preset", "switches", "main", "src", "port", "debug-port");
+	private static final List<String> LISTS = List.of("switches", "src");
+
+	private final Path repository;
+	private final Path folder;
+	private final Map<String, List<String>> says;
+
+	private Project(Path repository, Path folder) throws IOException {
+		this.repository = repository;
+		this.folder = folder;
+		this.says = read(folder.resolve(FILE));
+	}
+
+	public static void main(String[] args) throws Exception {
+		try {
+			Path repository = Paths.get(System.getProperty("jop.repository"));
+			List<String> rest = new ArrayList<>(List.of(args));
+			System.exit(run(repository, Paths.get("").toAbsolutePath(), rest));
+		} catch (Refused e) {
+			System.err.println("jop: " + e.getMessage());
+			System.exit(1);
+		}
+	}
+
+	private static int run(Path repository, Path here, List<String> args) throws Exception {
+		String command = args.isEmpty() ? "help" : args.get(0);
+		switch (command) {
+		case "help": case "-h": case "--help":
+			System.out.println(USAGE);
+			return 0;
+		case "presets":
+			for (Map.Entry<String, List<String>> b : presets(repository).entrySet()) {
+				System.out.println(b.getKey());
+				for (String p : b.getValue()) System.out.println("  " + p);
+			}
+			return 0;
+		case "init":
+			return init(repository, here, args.subList(1, args.size()));
+		default:
+		}
+		Path folder = here;
+		while (folder != null && !Files.isRegularFile(folder.resolve(FILE))) folder = folder.getParent();
+		if (folder == null) throw new Refused("no " + FILE + " here or above: jop init <preset> writes one, and jop presets lists them");
+		Project project = new Project(repository, folder);
+		Path platform = project.platform();
+		if (command.equals("make")) {
+			System.out.println(platform);
+			return 0;
+		}
+		List<String> line = new ArrayList<>(List.of(platform.resolve("jop").toString()));
+		line.addAll(command.equals("platform") ? args.subList(1, args.size()) : project.completed(args));
+		return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
+	}
+
+	/** The presets there are, by the boards they are for. */
+	private static Map<String, List<String>> presets(Path repository) throws IOException {
+		Map<String, List<String>> all = new LinkedHashMap<>();
+		try (Stream<Path> files = Files.walk(repository.resolve("presets"), 2)) {
+			files.filter(f -> f.toString().endsWith(".toml")).sorted().forEach(f ->
+				all.computeIfAbsent(f.getParent().getFileName().toString(), k -> new ArrayList<>())
+					.add(f.getFileName().toString().replace(".toml", "")));
+		}
+		return all;
+	}
+
+	private static int init(Path repository, Path here, List<String> args) throws IOException {
+		if (args.isEmpty()) throw new Refused("for which design? jop init <preset> [<switch>...]; jop presets lists them");
+		Path file = here.resolve(FILE);
+		if (Files.exists(file)) throw new Refused(file + " is there already");
+		known(repository, args.get(0));
+		StringBuilder text = new StringBuilder("# A project for JOP; `jop help` says what can be in here.\npreset = " + quoted(args.get(0)) + "\n");
+		if (args.size() > 1) text.append("switches = [").append(args.subList(1, args.size()).stream().map(Project::quoted).collect(Collectors.joining(", "))).append("]\n");
+		// The program, if there is one to be seen.
+		List<Path> mains;
+		try (Stream<Path> files = Files.walk(here, 8)) {
+			mains = files.filter(f -> f.toString().endsWith(".java") && isMain(f)).limit(2).toList();
+		}
+		if (mains.size() == 1) text.append("main = ").append(quoted(here.relativize(mains.get(0)).toString())).append("\n");
+		Files.writeString(file, text);
+		System.out.println(file + (mains.size() == 1 ? "" : "  names no program yet: add main = \"<file>.java\""));
+		return 0;
+	}
+
+	private static final Pattern MAIN = Pattern.compile("\\bstatic\\s+(final\\s+)?void\\s+main\\s*\\(");
+
+	private static boolean isMain(Path f) {
+		try {
+			return MAIN.matcher(Files.readString(f)).find();
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	private static void known(Path repository, String preset) throws IOException {
+		if (presets(repository).values().stream().noneMatch(p -> p.contains(preset))) {
+			throw new Refused("the repository has no preset " + preset + "; jop presets lists them");
+		}
+	}
+
+	private static String quoted(String s) {
+		return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+	}
+
+	// ---- jop.toml: a key, and a string or a list of strings ----
+
+	private static final Pattern LINE = Pattern.compile("([\\w-]+)\\s*=\\s*(\\[.*\\]|\"(?:[^\"\\\\]|\\\\.)*\")\\s*(#.*)?");
+	private static final Pattern STRING = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
+
+	private static Map<String, List<String>> read(Path file) throws IOException {
+		Map<String, List<String>> all = new LinkedHashMap<>();
+		int number = 0;
+		for (String line : Files.readAllLines(file)) {
+			++number;
+			String at = file + ":" + number + ": ";
+			line = line.strip();
+			if (line.isEmpty() || line.startsWith("#")) continue;
+			Matcher m = LINE.matcher(line);
+			if (!m.matches()) throw new Refused(at + "a line is <key> = \"<text>\" or <key> = [\"<text>\", ...]");
+			String key = m.group(1);
+			if (!KEYS.contains(key)) throw new Refused(at + "there is no '" + key + "'; there are " + String.join(", ", KEYS));
+			if (all.containsKey(key)) throw new Refused(at + key + " is there twice");
+			if (m.group(2).startsWith("[") != LISTS.contains(key)) throw new Refused(at + key + (LISTS.contains(key) ? " is a list, in [ ]" : " is one, not a list"));
+			List<String> values = new ArrayList<>();
+			for (Matcher s = STRING.matcher(m.group(2)); s.find();) values.add(s.group(1).replaceAll("\\\\(.)", "$1"));
+			all.put(key, values);
+		}
+		if (!all.containsKey("preset")) throw new Refused(file + " names no preset");
+		return all;
+	}
+
+	private String one(String key) {
+		return says.containsKey(key) ? says.get(key).get(0) : null;
+	}
+
+	/** The command with what jop.toml says and the command line leaves out. */
+	private List<String> completed(List<String> args) {
+		List<String> all = new ArrayList<>(args);
+		String command = all.get(0);
+		boolean onBoard = command.equals("run") || command.equals("debug") && all.remove("--board");
+		if (onBoard && !all.contains("--port")) {
+			if (one("port") == null) throw new Refused("which port is the board's console on? port = \"...\" in " + folder.resolve(FILE) + ", or --port");
+			all.addAll(List.of("--port", one("port")));
+			if (command.equals("debug") && one("debug-port") != null && !all.contains("--debug-port")) all.addAll(List.of("--debug-port", one("debug-port")));
+		}
+		boolean program = List.of("build", "sim", "model", "debug", "run", "eclipse").contains(command) && !all.contains("--board");
+		if (program && all.stream().noneMatch(a -> a.endsWith(".java") || a.endsWith(".jop"))) {
+			if (one("main") == null) throw new Refused("which program? main = \"...\" in " + folder.resolve(FILE) + ", or name it");
+			all.add(1, folder.resolve(one("main")).toString());
+			for (String s : says.getOrDefault("src", List.of())) all.addAll(List.of("--src", folder.resolve(s).normalize().toString()));
+		}
+		return all;
+	}
+
+	// ---- its platform ----
+
+	/** All that a platform is made of. */
+	private static final List<String> PARTS = List.of("spinalhdl/src/main", "hardware/src/main", "boards", "presets", "components", "asm/src",
+		"java/runtime", "java/fat32", "java/net", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "build.sbt");
+
+	private long newest() throws IOException {
+		long newest = 0;
+		for (String part : PARTS) {
+			Path p = repository.resolve(part);
+			if (!Files.exists(p)) continue;
+			try (Stream<Path> files = Files.find(p, 99, (f, a) -> a.isRegularFile() && !f.toString().contains(File.separator + "target" + File.separator))) {
+				newest = Math.max(newest, files.mapToLong(Project::changed).max().orElse(0));
+			} catch (UncheckedIOException e) {
+				throw e.getCause();
+			}
+		}
+		return newest;
+	}
+
+	private static long changed(Path f) {
+		try {
+			return Files.readAttributes(f, BasicFileAttributes.class).lastModifiedTime().toMillis();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private Path platform() throws Exception {
+		known(repository, one("preset"));
+		String design = (one("preset") + " " + String.join(" ", says.getOrDefault("switches", List.of()))).trim();
+		Path own = folder.resolve(".jop");
+		Path record = own.resolve("made.properties");
+		Properties made = new Properties();
+		if (Files.exists(record)) try (var in = Files.newBufferedReader(record)) { made.load(in); }
+		// Before it is made: what changes meanwhile is seen the next time.
+		long newest = newest();
+		Path platform = own.resolve(made.getProperty("platform", "none"));
+		if (design.equals(made.getProperty("design")) && Files.isRegularFile(platform.resolve("jop"))
+			&& Long.parseLong(made.getProperty("newest", "0")) >= newest) return platform;
+
+		System.err.println("jop: making the platform of " + design + (Files.exists(record) ? ", which has changed" : "") + "; about a minute");
+		Files.createDirectories(own);
+		Files.writeString(own.resolve(".gitignore"), "*\n");
+		boolean model = on("verilator");
+		if (!model) System.err.println("jop: without the simulated design, for verilator is not installed");
+		Path log = own.resolve("make.log");
+		int rc = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"))
+			.redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
+		String said = Files.readString(log);
+		Matcher tar = Pattern.compile("(?m)^=== (\\S+\\.tar\\.gz): .*unpacks to (\\S+)/$").matcher(said);
+		if (rc != 0 || !tar.find()) {
+			// What the design refuses is in its own words.
+			String why = Stream.of(said.split("\n")).filter(l -> l.contains("Exception: ")).map(l -> l.replaceFirst(".*Exception: (requirement failed: )?", "")).findFirst().orElse(null);
+			throw new Refused(why != null ? why : "it cannot be made; " + log + " says why:\n" + Stream.of(said.split("\n")).skip(Math.max(0, said.split("\n").length - 8)).collect(Collectors.joining("\n")));
+		}
+		Path fresh = Files.createTempDirectory(own, "new");
+		if (new ProcessBuilder("tar", "-C", fresh.toString(), "-xzf", tar.group(1)).inheritIO().start().waitFor() != 0) throw new Refused(tar.group(1) + " cannot be unpacked");
+		Path at = own.resolve(tar.group(2));
+		if (Files.exists(at)) delete(at);
+		Files.move(fresh.resolve(tar.group(2)), at);
+		Files.delete(fresh);
+		made.setProperty("design", design);
+		made.setProperty("platform", tar.group(2));
+		made.setProperty("newest", Long.toString(newest));
+		try (var out = Files.newBufferedWriter(record)) { made.store(out, "what is made here, by jop"); }
+		return at;
+	}
+
+	private static boolean on(String program) throws IOException, InterruptedException {
+		try {
+			Process p = new ProcessBuilder(program, "--version").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+			return p.waitFor(20, TimeUnit.SECONDS) && p.exitValue() == 0;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	private static void delete(Path folder) throws IOException {
+		try (Stream<Path> all = Files.walk(folder)) {
+			for (Path p : all.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
+		}
+	}
+}

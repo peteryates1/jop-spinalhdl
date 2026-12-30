@@ -692,6 +692,41 @@ because its memory controller follows the temperature. The test app is
 
 ---
 
+## A project for a design of this repository
+
+A folder with your Java and a `jop.toml`, which says which design it is for. `jop` here is the
+repository's, `<repository>/jop`; put a link to it on your path.
+
+```bash
+cd hello                    # with src/Hello.java
+jop init xc7k325tDdr3       # writes jop.toml; jop presets lists what there is
+jop sim                     # in JopSim
+jop model                   # on the design itself, simulated; needs Verilator
+jop debug --model           # the same, for jdb or an IDE to attach to on port 8000
+jop run                     # on the board
+jop debug --board           # on the board, with a debugger
+```
+
+```toml
+preset = "xc7k325tDdr3"
+switches = ["debug=PICO_UART0"]     # what is changed in it
+main = "src/Hello.java"
+src = ["../library/src"]            # folders with more of its classes
+port = "/dev/ttyACM0"               # the board's console
+debug-port = "/dev/ttyACM1"         # its debugger's line, if it has one of its own
+```
+
+The first command makes the design's [platform](#writing-java-for-jop-without-this-repository)
+in `.jop`, in about a minute; it is made again when `jop.toml` asks for another design or the
+repository has changed, and not otherwise. `jop make` does only that. The board has to hold the
+design: that is built and loaded as before.
+
+`jop model --console /tmp/jop` gives the program a serial port of that name, for PuTTY or any
+other terminal; `jop model --board --console /tmp/jop` is a board that waits there for
+`jop run --port /tmp/jop` ([more](architecture/serial-remote-debug.md#the-hardware-as-a-program)).
+
+---
+
 ## Writing Java for JOP without this repository
 
 `make -C java platform JOP_PRESET=<preset>` writes `build/<config>/platform.tar.gz`: a
@@ -702,7 +737,8 @@ nothing else; for a board, openFPGALoader, and Linux or macOS.
 tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
 ./jop build Hello.java      # Hello.jop, the same image this repository makes
 ./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
-./jop debug Hello.java      # the same, for jdb or an IDE to attach to on port 8000;
+./jop model Hello.java      # on the design itself, simulated, if the platform was made with MODEL=yes
+./jop debug Hello.java      # in the simulator, for jdb or an IDE to attach to on port 8000;
                             # with --port /dev/ttyACM0 on the board, if its design has debug,
                             # and --debug-port if the debugger has a line of its own
 ./jop eclipse Hello.java    # an Eclipse project around it, which does all this from there

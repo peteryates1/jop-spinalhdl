@@ -603,7 +603,9 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   | GPIO, LEDs, buttons, XADC | values shown and set |
   | Ethernet | the computer's network, by a TAP device or a socket |
   | VGA | a window; at two million cycles a second about one picture a second |
-- **Order** (proposed): the UART; the project file and its commands; the wizard, the page and the
+- **Order:** ~~the UART~~; ~~the project file and its commands~~ (2026-12-30: `jop.toml` and the
+  repository's `jop`, [the guide](programmers-guide.md#a-project-for-a-design-of-this-repository);
+  a design of one's own beside the presets is still to come); the wizard, the page and the
   launches; then the devices, one by one.
 - **By size** (read 2026-12-30): of 16,000 lines without the tests some 3,000 stay: the microcode
   editor, its syntax, and the microcode simulator with its debugger. All that builds, deploys,

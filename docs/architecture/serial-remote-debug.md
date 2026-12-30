@@ -95,7 +95,7 @@ processor, made C++ by Verilator, with some two million cycles a second. It runs
 `jop debug` uses it in the simulator's place:
 
 ```
-build/xc7k325tDdr3/model/jop-model Hello.jop
+build/xc7k325tDdr3/model/jop-model Hello.jop          # or jop model, and jop debug --model
 JOP_SIMULATOR=$PWD/build/xc7k325tDdr3/model/jop-model jop debug Hello.java
 ```
 

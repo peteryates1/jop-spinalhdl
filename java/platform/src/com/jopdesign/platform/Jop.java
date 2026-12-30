@@ -42,8 +42,10 @@ public final class Jop {
 	private static final String USAGE = String.join("\n",
 		"usage: jop build <Main.java> [-o <image.jop>] [--src <dir>]... [--no-inline <class>]... [--debug]",
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
-		"       jop debug <image.jop | Main.java> [--port <serial port> [--debug-port <serial port>]]",
-		"                 [--listen <port>]",
+		"       jop model <image.jop | Main.java> [--console <name>] [--cycles <most>]",
+		"       jop model --board --console <name> [--debug-line <name>]",
+		"       jop debug <image.jop | Main.java> [--model | --port <serial port> [--debug-port <serial port>]]",
+		"                 [--console <name>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
 		"       jop eclipse <Main.java> [--port <serial port>] [--debug-port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
@@ -55,7 +57,10 @@ public final class Jop {
 		"         image what a debugger needs",
 		"  sim    runs an image in the simulator; given a source file, builds it first.",
 		"         --max stops it after that many instructions",
-		"  debug  runs a program in the simulator, or on the board whose console is on this",
+		"  model  the same on the design itself, simulated: exact, and some fifteen times",
+		"         slower. --console makes it a serial port of that name, for a terminal; with",
+		"         --board it waits there for jop run --port, as a board does",
+		"  debug  runs a program in the simulator, with --model in the simulated design, or on the board whose console is on this",
 		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
 		"         computer's port 8000 or the one named; it waits for one first. A design whose",
 		"         debugger has a serial line of its own takes that one's port as --debug-port",
@@ -118,13 +123,20 @@ public final class Jop {
 			String max = option(args, "--max").orElse("0");
 			return withImage(args, image -> simulate(image, max));
 		}
+		case "model":
+			return model(args);
 		case "debug": {
+			boolean onModel = args.remove("--model");
+			String console = option(args, "--console").orElse(null);
+			if (console != null && !onModel) throw new Refused("--console goes with --model");
 			int port = number("--listen", option(args, "--listen").orElse("8000"));
 			String board = option(args, "--port").orElse(null);
 			String own = option(args, "--debug-port").orElse(null);
 			if (board == null && own != null) throw new Refused("--debug-port is for a board, whose console --port names");
+			if (onModel && board != null) throw new Refused("--model or --port, not both: it runs on the one or the other");
+			List<String> other = onModel ? console == null ? List.of(modelProgram()) : List.of(modelProgram(), "--console", console) : null;
 			debug = true;
-			return withImage(args, image -> board == null ? debug(image, port) : debugOnBoard(image, board, own, port));
+			return withImage(args, image -> board == null ? debug(image, port, other) : debugOnBoard(image, board, own, port));
 		}
 		case "load":
 			return load(args);
@@ -334,20 +346,56 @@ public final class Jop {
 		return new ProcessBuilder(command).inheritIO().start().waitFor();
 	}
 
+	private String modelProgram() {
+		Path program = home.resolve("model/jop-model");
+		if (!Files.isRegularFile(program)) {
+			throw new Refused("this platform has no simulated design. Whoever makes it adds MODEL=yes to make platform; jop sim needs none");
+		}
+		return program.toString();
+	}
+
+	/** On the design itself, simulated: its end is the program's, or for a board whoever stops it. */
+	private int model(List<String> args) throws Exception {
+		List<String> command = new ArrayList<>(List.of(modelProgram()));
+		for (String o : new String[] { "--console", "--debug-line", "--cycles" }) {
+			option(args, o).ifPresent(v -> command.addAll(List.of(o, v)));
+		}
+		if (args.remove("--board")) {
+			none(args);
+			if (!command.contains("--console")) throw new Refused("--console <name>: where is the board's serial port to be?");
+			command.add("--board");
+			return started(command);
+		}
+		return withImage(args, image -> {
+			command.add(1, image.toAbsolutePath().toString());
+			return started(command);
+		});
+	}
+
+	private static int started(List<String> command) throws Exception {
+		Process p = new ProcessBuilder(command).inheritIO().start();
+		// It removes the serial port's name when it is told to stop.
+		Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+		return p.waitFor();
+	}
+
 	/** The simulator halted at the program's start, with the debugger's end between it
 	 *  and whoever attaches. */
-	private int debug(Path image, int port) throws Exception {
+	private int debug(Path image, int port, List<String> model) throws Exception {
 		Debugger debugger = new Debugger(new Symbols(image));
 		try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
 			List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true", "-Djopsim.debug=" + door.getLocalPort()));
 			command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 			command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString()));
-			// For the repository's own tests: the hardware's description, simulated, in its place.
+			// The design itself in its place; or for the repository's own tests another program.
 			String other = System.getenv("JOP_SIMULATOR");
-			if (other != null) command = List.of(other, image.toAbsolutePath().toString(), Integer.toString(door.getLocalPort()));
+			if (model != null || other != null) {
+				command = new ArrayList<>(model != null ? model : List.of(other));
+				command.addAll(1, List.of(image.toAbsolutePath().toString(), Integer.toString(door.getLocalPort())));
+			}
 			Process simulator = new ProcessBuilder(command).inheritIO().start();
 			Runtime.getRuntime().addShutdownHook(new Thread(simulator::destroy));
-			door.setSoTimeout(other == null ? 20_000 : 300_000);
+			door.setSoTimeout(model == null && other == null ? 20_000 : 300_000);
 			try (Socket jop = door.accept(); ServerSocket server = Debugger.listen(port)) {
 				jop.setTcpNoDelay(true);
 				debugger.serve(new Target(jop.getInputStream(), jop.getOutputStream(), debugger), server);

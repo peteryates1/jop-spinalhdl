@@ -22,6 +22,9 @@
 # The bitstream goes in if there is one, but only if its RTL is what the design
 # generates now and it meets timing: else this stops, saying which. DESIGN=no leaves
 # it out. Without one, `jop load` says the platform has none.
+#
+# MODEL=yes puts the design in as a program too, for `jop model`: half a minute more, and
+# only for Linux on this kind of processor.
 
 PLATFORM_NAME := $(notdir $(JOP_CFG_DIR))
 PLATFORM_TAR  := $(abspath $(PROJECT_ROOT)/$(JOP_CFG_DIR)/platform$(if $(JOP_INSTANCE),-$(JOP_INSTANCE)).tar.gz)
@@ -80,6 +83,10 @@ platform-in:
 	if [ -f $(PLATFORM_WORK)/gen/jop.svd ]; then cp $(PLATFORM_WORK)/gen/jop.svd $(PLATFORM_DIR)/; fi
 # The FPGA design, if it has been built.
 	$(if $(PLATFORM_BITS),python3 $(PLATFORM_DESIGN) add $(PROJECT_ROOT)/$(JOP_CFG_DIR) $(PLATFORM_DIR),@echo "=== without an FPGA design$(if $(filter no,$(DESIGN)),$(comma) as DESIGN=no asks,: it has not been built)")
+# The design as a program (model.mk), if MODEL=yes asks for it.
+	$(if $(filter yes,$(MODEL)),$(MAKE) --no-print-directory model && for k in simulation serial; do \
+	  mkdir -p $(PLATFORM_DIR)/model/$$k && cp $(MODEL_DIR)/$$k/jop-model $(MODEL_DIR)/$$k/*.bin $(PLATFORM_DIR)/model/$$k/ || exit 1; done \
+	  && cp $(MODEL_DIR)/jop-model $(PLATFORM_DIR)/model/,@:)
 # Whole or not at all: written beside its place, then moved onto it.
 	tar -C $(PLATFORM_WORK) -czf $(PLATFORM_TAR).new jop-$(PLATFORM_NAME)
 	mv $(PLATFORM_TAR).new $(PLATFORM_TAR)
