@@ -551,7 +551,7 @@ Lower-priority or longer-term items:
 - Memory controller — remaining VHDL features: address translation on read paths (for concurrent GC), data cache control signals, fast-path array access (`iald23`)
 - Interrupt handling — timer interrupts verified; UART RX/TX interrupts exercised in simulation; scheduler preemption not tested
 - DDR3 burst optimization — method cache fills could use burst reads through the cache bridge
-- An Eclipse plugin ([item 231](docs/current-status.md#item-231)), and running a method for the debugger
+- What the Eclipse plugin does not do yet ([item 231](docs/current-status.md#item-231)), and running a method for the debugger
 - Java 8 streams, files, `Thread` and dates — the rest of Java 8 is there since 2026-12-27, language and library: [Java on JOP](docs/java-on-jop.md) says what a program finds, and fourteen programs print the same on JOP as on desktop Java (`.github/scripts/check-java8.sh`). What comes next is in [item 224](docs/current-status.md#item-224)
 - Performance measurement / benchmarking
 
@@ -574,6 +574,7 @@ Lower-priority or longer-term items:
 with:
 
 - [Getting started](docs/getting-started.md) — a Java program of your own on JOP, in a simulator or on a board
+- [Getting started in Eclipse](docs/getting-started-eclipse.md) — the same with the plugin: a project, run, debug, a design of your own
 - [Java on JOP](docs/java-on-jop.md) — what of Java 8 is there
 - [Building JOP](docs/build-structure.md) — how a build is put together and what to type
 - [Configuration reference](docs/architecture/system-configuration.md) — every preset, switch and parameter

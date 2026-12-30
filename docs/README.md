@@ -11,6 +11,7 @@ program of your own on JOP, in a simulator or on a board.
 | Page | What it tells you |
 |------|-------------------|
 | [Getting started](getting-started.md) | Build the platform, run a program, debug it |
+| [Getting started in Eclipse](getting-started-eclipse.md) | The same with the plugin, and a design of your own |
 | [Java on JOP](java-on-jop.md) | What of Java 8 is there, and what behaves differently |
 | [Programmer's guide](programmers-guide.md) | The devices, from Java |
 | [Sample applications](sample-applications.md) | The programs that come with it |

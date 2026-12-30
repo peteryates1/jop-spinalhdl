@@ -605,7 +605,9 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   | VGA | a window; at two million cycles a second about one picture a second |
 - **Order** (owner, 2026-12-30). Done: the UART, the project file and its commands
   ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)), the wizard, the page
-  and the launches. To do: 1. a design of one's own beside the presets; 2. microcode, for two uses:
+  and the launches. a design of the project's
+  own, begun from a preset (`jop design`), and [the guide](getting-started-eclipse.md). To do:
+  1. a page for every setting of such a design, from `ConfigToml`'s description; 2. microcode, for two uses:
   **the boot code**, from reset and with the download over the console, and **what a bytecode does**,
   from a Java program at a breakpoint down into its microcode and back; 3. the FPGA's design built and
   loaded from Eclipse; 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.

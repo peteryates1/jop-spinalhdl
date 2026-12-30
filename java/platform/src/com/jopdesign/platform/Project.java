@@ -315,7 +315,9 @@ final class Project {
 		Path log = own.resolve("make.log");
 		ProcessBuilder make = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"));
 		if (given != null) make.environment().put("JOP_DESIGN", given.toString()); else make.environment().remove("JOP_DESIGN");
-		int rc = make.redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
+		// The microcode first, which a fresh clone has not; nothing is done if it is there.
+		int rc = new ProcessBuilder("make", "-C", repository.resolve("asm").toString(), "all").redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
+		if (rc == 0) rc = make.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start().waitFor();
 		String said = Files.readString(log);
 		if (given != null) said = said.replace(given.toString(), folder.resolve(one("design")).toString());
 		Matcher tar = Pattern.compile("(?m)^=== (\\S+\\.tar\\.gz): .*unpacks to (\\S+)/$").matcher(said);

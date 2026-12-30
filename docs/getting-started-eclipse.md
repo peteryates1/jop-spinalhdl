@@ -1,0 +1,107 @@
+# Getting started in Eclipse
+
+JOP is a processor that runs Java bytecode itself. This page takes you from nothing to a
+program of your own on it, written, run and debugged in Eclipse: first in a simulator, which
+needs no hardware, then on a board. [Getting started](getting-started.md) does the same from
+the command line.
+
+## Set it up, once
+
+You need Linux with a JDK (21), [sbt](https://www.scala-sbt.org/download/), gcc, make and
+Python 3.11 or later, Maven 3.9 to make the plugin, and Eclipse 2025-12 or later with its Java
+tools. With [Verilator](https://verilator.org) and g++ you can also run programs on the design
+itself, simulated.
+
+```
+git clone https://github.com/peteryates1/jop-spinalhdl
+git clone -b jop-command https://github.com/peteryates1/jop-eclipse
+cd jop-eclipse
+mvn clean verify -DskipTests
+```
+
+In Eclipse, **Help > Install New Software > Add > Local**, and choose
+`jop-eclipse/com.jopdesign.site/target/repository`. Tick **JOP Eclipse Tooling**, go through to
+the end, and let Eclipse start again. The plugin is not signed, so it asks whether you trust it.
+
+## A first program
+
+1. **File > New > Project > JOP > JOP Project.** Give it a name, and the first time say where
+   `jop-spinalhdl` is. Choose a design: they are listed under the board they are for, and
+   `colorlightI5Sdram` is a good one to begin with. You need no board for the simulator.
+2. **Finish.** The project has a program, `Hello.java`, and its design is made: about a minute,
+   and longer the very first time, when sbt downloads what it needs. After that nothing is made
+   again until something has changed.
+3. **Right-click the project > Run As > JOP Program in the Simulator.** The console shows JOP
+   starting, and then `Hello from JOP, 1 to 100 is 5050`.
+
+**Now change it** and run it again. The editor knows JOP's library, so what JOP does not have is
+marked as an error while you type. [Java on JOP](java-on-jop.md) says what differs.
+
+## Look inside it
+
+Double-click in the margin beside the `println` for a breakpoint, then **Debug As > JOP Program
+in the Simulator**. Eclipse stops there. The Variables view has `sum`: change it, press
+**Resume**, and the program prints your number. Stepping and conditions work as in any Java
+program. What does not is having JOP run a method for you, as Eclipse's Display view does.
+
+## The three places it can run
+
+| Run As, Debug As > JOP Program | It is | It needs |
+|---|---|---|
+| in the Simulator | quick, and what you want most of the time | nothing more |
+| on the Simulated Design | the hardware itself, exact, some fifteen times slower | Verilator |
+| on the Board | the real thing | the board, holding this design |
+
+**A terminal of its own.** On the simulated design the program's console can be a serial port.
+In **Run > Run Configurations** choose the one *(design)*, and set *Serial port to make* to
+`/tmp/jop`. Run it, and open `/tmp/jop` in PuTTY (*Serial*, any speed) or another terminal. The
+program begins when the terminal has opened the port. What you type is its input.
+
+## Your own design
+
+**Right-click the project > Properties > JOP** shows what the project is for.
+
+- **Changed in it** is for small changes: `cores=2`, for instance, with a design that takes it
+  (`wukongSdrSmp` does). The
+  [list of switches](architecture/system-configuration.md) has them all.
+- **Make It a Design of Its Own** copies the design's file into the project as `design.toml`, and
+  opens it: clocks, cores, caches, compute units and devices are yours to change. Save it, and
+  the design is made again. A mistake is a problem at its line.
+
+## On a board
+
+Eclipse does not build or load the FPGA's design yet, so that is one command each in
+`jop-spinalhdl`. For the Colorlight i5 on its extension board, with free tools
+([what to install](getting-started.md#on-a-colorlight-i5)):
+
+```
+make -C fpga/colorlight-i5 bitstream SWITCHES=debug
+openFPGALoader -b colorlight-i5 build/colorlightI5Sdram-debug/nextpnr/JopSdramI5Top.bit
+```
+
+`debug` adds the part that lets Eclipse debug on the board. Then, in **Properties > JOP**:
+
+| | |
+|---|---|
+| Changed in it | `debug`, as the design in the FPGA has |
+| Board's console | the board's serial port, `/dev/ttyACM0` for instance |
+| Debugger's own line | empty, unless the design has one ([boards that do](architecture/serial-remote-debug.md#a-line-of-its-own)) |
+
+**Run As** and **Debug As > JOP Program on the Board** do the rest. The design stays in the FPGA
+until the power goes; run your program as often as you like.
+
+## If it does not work
+
+| It says | It means |
+|---|---|
+| `Say where jop-spinalhdl is` | **Window > Preferences > JOP** has the folder of the repository |
+| a problem at `jop.toml` or `design.toml` | the design cannot be made as it is written there |
+| `it cannot be made; ...make.log says why` | something is missing on your computer; that file has the details |
+| `Which project?` | a run configuration names no JOP project |
+| `no JOP answers on /dev/...` | load the FPGA first; or it is another port: a board with two may have them the other way round |
+| nothing is built | **Project > Build Automatically** is off |
+
+*The project, running, debugging, the serial port, the settings and the design of its own are
+run in Eclipse 2025-12 by the plugin's own test, `JopProjectTest`; the installation was tried in
+a new Eclipse 2025-12 on 2026-12-30. On a board it was run on the QMTECH XC7K325T, not on the
+i5.*

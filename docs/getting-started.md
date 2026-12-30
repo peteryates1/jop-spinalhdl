@@ -92,7 +92,8 @@ $ ./jop debug Hello.java --port /dev/ttyACM0
 
 ### In Eclipse
 
-Any Eclipse with its Java tools will do; nothing is installed in it. `jop eclipse` writes a
+With the plugin, Eclipse does all of this page itself: [getting started in
+Eclipse](getting-started-eclipse.md). Without it, any Eclipse with its Java tools will do. `jop eclipse` writes a
 project around your program, into the folder its source is in (or the one above, if that is
 called `src`):
 
