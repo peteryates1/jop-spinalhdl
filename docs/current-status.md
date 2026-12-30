@@ -55,30 +55,31 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed. All six run firmware that recovers by itself since 2026-12-30; open is a night of the stress test on a Pico 2 W and on `pico-usb-blaster`
-2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with up to twelve full cores; what a real program gains from them and from larger caches is to be measured
-3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
-4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
-5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
-6. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
-7. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
-8. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
-9. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
-10. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
-11. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
-12. **[#20](#item-20)** — Decide whether the double group gets microcode at all
-13. **[#27](#item-27)** — The `aastore` type check's cost was never measured
-14. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
-15. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
-16. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
-17. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
-18. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
-19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
-20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
-21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+2. **[#241](#item-241)** — One Pico for the Kintex and the Wukong: the board `fpga-stack` is ordered and has two JTAG ports, four serial ports and a debug input; our firmware does one JTAG port and two serial ports
+3. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with up to twelve full cores; what a real program gains from them and from larger caches is to be measured
+4. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
+5. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
+6. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
+7. **[#55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it, which is reads ([179](#item-179)). Needs read-after-write forwarding and an SMP story
+8. **[#4](#item-4)** — Copy phase — 79-82% of the minor pause and the dominant remaining term
+9. **[#39](#item-39)** — The L2 hit path is serial — 3 cycles per hit, 58-61 % of the DRAM access interval. **[50](#item-50) raises the priority of this**: bytecode fill is a sequential burst and improved only 3 % with a 32 KB L2 in front of DDR3, which is what a 3-cycle hit would predict
+10. **[#5](#item-5)** — The BMB arbiter sets the clock ceiling — FREQUENCY, not core count
+11. **[#18](#item-18)** — Software/microcode fallback coverage is uneven — 18 of 32 configurables
+12. **[#19](#item-19)** — Write the missing `_sw` microcode handlers
+13. **[#20](#item-20)** — Decide whether the double group gets microcode at all
+14. **[#27](#item-27)** — The `aastore` type check's cost was never measured
+15. **[#7](#item-7)** — Root-scan floor: 2.2 / 4.7 / 8.5 ms across SDR / DDR3 / DDR2
+16. **[#40](#item-40)** — A leaner MSHR entry — each holds a full cache line of write data a read miss never uses
+17. **[#42](#item-42)** — Secondary-hit merging is not implemented — a request to a line being filled replays
+18. **[#21](#item-21)** — Colorlight i5 is EBR-bound in BRAM-only builds, not logic-bound
+19. **[#11](#item-11)** — Application benchmark exists (`java/apps/JbeBench`) — remaining questions it should answer
+20. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
+21. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
+22. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
+23. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
+24. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+25. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+26. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
 
 ## 2. All items — summary
 
@@ -142,6 +143,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
+- **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
 - **[239](#item-239)** — The Alchitry Au's FPGA is too hot
 
 ### Closed
@@ -469,7 +471,48 @@ when it does. That something notices by itself is not needed.
 **Done when** the stress test runs for a night on each kind of probe, and one that is
 stopped on purpose comes back by itself. The second is met by all six. The night was run on a
 Pico with `pico-dirtyJtag`; not on a Pico 2 W, nor with `pico-usb-blaster`, for the test needs a
-probe with nothing on its JTAG pins, and none is left.
+probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W comes free with
+[item 241](#item-241) (owner).
+
+<a id="item-241"></a>
+
+### Item 241 — One Pico for the Kintex and the Wukong
+
+**Opened 2026-12-30** (owner). The board `fpga-stack` 1.0 is ordered (EasyEDA, `~/boards/fpga-stack`;
+frozen, a change is a 1.1). One Pico on it takes the place of the two boards' programmers:
+
+| Connector | For | Pico |
+|---|---|---|
+| J5, J6 | JTAG of the Kintex and of the Wukong, each with a pin that senses the target's 3.3 V | TCK, TDO, TDI, TMS, sense: GP12-15 and 11; GP22, 26-28 and 21 |
+| J1, J2 | two serial ports of the Kintex | GP0/1, GP4/5: the chip's own UARTs |
+| J3, J4 | two serial ports of the Wukong | GP19/20, GP17/18: only by PIO |
+| J7 | the Pico's own debug pins | |
+
+**The aim** (owner): one Pico serves both FPGA boards. If that proves a problem, two boards, one
+each. And two of them linked through their debug pins, so that each can reset and load the other.
+
+**The link needs no other board.** J1 to J4 are signal, ground, signal, as J7 is (SWCLK, ground,
+SWDIO), and every line is a plain resistor away from its GPIO: 330 ohm. So the firmware can make
+one of them a debug probe, and a straight 3-wire cable goes from it to the other board's J7. JOP
+uses one serial port on each FPGA board, so two of the four are free. By reading; not tried.
+
+**There already, in pico-usb-blaster,** on the A-E115FB's carrier:
+- a CMSIS-DAP probe beside the JTAG port, in use (`src/cmsis_dap`);
+- branch `dual-jtag`: two JTAG ports in one image, as two USB interfaces. Both worked, by Quartus
+  and openFPGALoader. **Open there:** with one port under full load the other could read "TDO is
+  stuck at 0" for some 50 s. Suspected: bytes left over from one session reach the next.
+
+**Steps:**
+1. The JTAG code of pico-dirtyJtag for two ports, each with its own buffers, so that neither waits
+   for the other: a USB interface each. The test on the build machine first, with one port flooded.
+2. Two serial ports by PIO at 2 Mbaud, beside the two UARTs. The chip has eight PIO state machines:
+   two for JTAG, four for these, one for the debug probe.
+3. openFPGALoader takes the first interface always: a choice of port (local patch, as the choice of
+   device was), and the lab's settings with it.
+4. The debug probe on J2 or J4, from pico-usb-blaster.
+5. The sense pins: no JTAG into a board without power, and `probe.py` says which has it.
+6. On the hardware: both ports loaded at once, all serial ports at once, then
+   [item 226](#item-226)'s night, with the Pico 2 W that comes free.
 
 <a id="item-237"></a>
 
