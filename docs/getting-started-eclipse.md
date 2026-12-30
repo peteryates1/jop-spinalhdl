@@ -26,7 +26,8 @@ the end, and let Eclipse start again. The plugin is not signed, so it asks wheth
 
 1. **File > New > Project > JOP > JOP Project.** Give it a name. It needs a copy of
    `jop-spinalhdl`, the repository JOP is made from: **Clone a Copy for This Project** fetches one into
-   the project, or choose one you have, which projects can share. Then choose a design: they are listed under the board they are for, and
+   the project, or choose one you have, which projects can share. (With a fork of your own, put its address in
+   **Window > Preferences > JOP** once, and it is offered from then on.) Then choose a design: they are listed under the board they are for, and
    `colorlightI5Sdram` is a good one to begin with. You need no board for the simulator.
 2. **Finish.** The project has a program, `Hello.java`, and its design is made: about a minute,
    and longer the very first time, when sbt downloads what it needs. After that nothing is made
