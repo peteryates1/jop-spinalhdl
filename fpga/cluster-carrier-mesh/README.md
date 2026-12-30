@@ -179,9 +179,9 @@ was replaced by this one.
 
 ## The pin plan, checked against three sources
 
-1. **The repo's i9+ table** (`boards/colorlight-i9plus.toml`): all 106
-   pins it shares with `plan/pads.csv` agree. It has no entry for 43, 45, 47,
-   53 or 159-198.
+1. **The repo's i9+ table** (`boards/colorlight-i9plus.toml`): all its
+   149 pins agree with `plan/pads.csv`, and a test keeps it so. It has no entry
+   for 53 (below); 43, 45, 47 and 159-198 were added 2026-12-30.
 2. **The wuxx i9+ v6.1 table**, fetched 2026-11-06: all 150 pads agree,
    159-198 included. The only ball it lists twice is T4, at pins 51 and 53.
    The module wires both pins to T4 (confirmed 2026-11-06), so 51 and 53 are

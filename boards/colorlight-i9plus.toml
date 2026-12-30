@@ -82,19 +82,24 @@ DQ = [
 # Pin 53 is ball T4 TOO -- the wuxx table lists T4 at 51 and 53, and the
 # module wires both pins to it (confirmed 2026-11-06). It is left out so
 # that no ball has two pins here; a base board must treat 51 and 53 as one
-# net, never two (fpga/cluster-carrier-mesh/README.md). Pins 43, 45, 47 and
-# 157-200 are not here either, though wuxx lists balls for them; the
-# cluster carrier's plan uses some, and its README records their check
-# against the wuxx table and Vivado's package data.
+# net, never two (fpga/cluster-carrier-mesh/README.md).
+#
+# Pins 43, 45, 47 and 159-198 were missing until 2026-12-30. ColorlightModuleSplitTest
+# holds this table to the cluster carrier's plan/pads.csv.
 #
 # Its table is colorlight_i9plus_v6.1.md. Checked 2026-10-10: equal to the Atari
 # 800 base board netlist's U5 symbol, which names each SODIMM pin by its i9+ ball
-# (0 mismatches over 114 signal pins).
+# (0 mismatches over 114 signal pins). Checked 2026-12-30, all 150 pins: equal to wuxx's
+# table and to the module's symbol in the quad-colorlight-i9+ board; none is used on the
+# module itself, and the ones added that day are user I/Os in Vivado's package data.
 [connectors.SODIMM]
 41 = "R2"
 42 = "P5"
+43 = "P6"
 44 = "T6"
+45 = "R6"
 46 = "U7"
+47 = "T1"
 48 = "U6"
 49 = "T3"
 50 = "U5"
@@ -197,3 +202,43 @@ DQ = [
 154 = "K14"
 155 = "Y21"
 156 = "N22"
+159 = "AB22"
+160 = "J14"
+161 = "W20"
+162 = "J15"
+163 = "Y22"
+164 = "J19"
+165 = "W21"
+166 = "H13"
+167 = "W22"
+168 = "H14"
+169 = "V20"
+170 = "H17"
+171 = "V22"
+172 = "H15"
+173 = "U21"
+174 = "G18"
+175 = "U20"
+176 = "G17"
+177 = "T20"
+178 = "G16"
+179 = "P19"
+180 = "F16"
+181 = "P20"
+182 = "F15"
+183 = "M18"
+184 = "E17"
+185 = "L19"
+186 = "E16"
+187 = "J17"
+188 = "D16"
+189 = "K18"
+190 = "D15"
+191 = "K19"
+192 = "C18"
+193 = "K16"
+194 = "C17"
+195 = "H18"
+196 = "B20"
+197 = "H19"
+198 = "B17"

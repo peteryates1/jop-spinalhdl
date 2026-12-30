@@ -54,6 +54,20 @@ class ColorlightModuleSplitTest extends AnyFunSuite {
     assert(unresolved.isEmpty, unresolved.mkString("\n"))
   }
 
+  test("the i9+'s SODIMM table has every pin that reaches the FPGA, as the cluster carrier's pin plan does") {
+    // The plan's pads.csv was checked against wuxx's table and Vivado's package
+    // data. Until 2026-12-30 the module's table stopped at 156, and a base board
+    // that used 159-198 could not have named its pins.
+    val src = scala.io.Source.fromFile("fpga/cluster-carrier-mesh/plan/pads.csv")
+    val plan = try src.getLines().drop(1).map(_.split(",")).map(f => f(0).toInt -> f(1)).toMap finally src.close()
+    assert(plan.size == 150 && plan(53) == plan(51), "pin 53 is the second pin of 51's ball")
+    val table = Board.named("colorlight-i9plus").connectors("SODIMM")
+    val wrong = (plan - 53).toSeq.sorted.filter { case (pin, ball) => !table.get(pin).contains(ball) }
+    assert(wrong.isEmpty, wrong.mkString("missing or different: ", " ", ""))
+    assert((table.keySet -- plan.keySet).isEmpty)
+    assert(table.values.toSet.size == table.size, "a ball has two pins")
+  }
+
   test("i5 on its ext board: DAPLink console J17/H18, the module's LED, parking on 69-79") {
     val lpf = LpfGenerator.generate(Presets("colorlightI5Sdram"))
     val p = lpfPins(lpf)

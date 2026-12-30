@@ -338,6 +338,9 @@ object LitexBoardsTest {
 
   // ------------------------------------------------------------ the cases
 
+  /** The i9+ SODIMM pins LiteX leaves out, as we did until 2026-12-30. */
+  private lazy val i9plusNotInLitex = Set(43, 45, 47) ++ (159 to 198)
+
   lazy val cases: Seq[Case] = Seq(
     Case(Board.named("qmtech-ep4cgx150"), "qmtech_ep4cgx150",
       // LiteX's J2 is the EP4CGX150's U5, its J3 U4.
@@ -417,7 +420,10 @@ object LitexBoardsTest {
       // As on the i5, LiteX's eth 1 is U9, its eth 0 U5.
       clock("CLK25M", "clk25:0") ++ rgmii("B50612D_U9", 1) ++ rgmii("B50612D_U5", 0) ++
         sdr("M12L64322A", addr = 11, dq = 32, dm = 0, csCke = false) ++
-        Board.named("colorlight-i9plus").connectors("SODIMM").keys.toSeq.sorted.map(n => Pair(s"SODIMM:$n", s"connector dimm:$n"))),
+        Board.named("colorlight-i9plus").connectors("SODIMM").keys.toSeq.sorted.filterNot(i9plusNotInLitex)
+          .map(n => Pair(s"SODIMM:$n", s"connector dimm:$n")),
+      notInLitex = i9plusNotInLitex.toSeq.map(n =>
+        s"SODIMM:$n" -> "LiteX's dimm connector has 106 pins, up to 156, and not these").toMap),
 
     Case(Board.named("alchitry-au-v2"), "alchitry_au_v2",
       clock("CLK100M", "clk100:0") ++
