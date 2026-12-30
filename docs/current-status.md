@@ -622,12 +622,23 @@ its power is switched.
      not build: it needs a `jopsim.jar` that is not in the repository, and an `icons` folder that
      was empty and so was never kept. With today's jar and without the folder: 344 tests, 324
      pass, 15 are skipped, and 5 fail, all of its target for the old JopSim, which goes.
-  2. The microcode part against today's `jvm.asm`: the parser, then the simulator against
-     JOP's own results, instruction by instruction. **Read 2026-12-30:** the parser stops at line 238,
-     a constant with a comment behind it. It does not know `dspmul`, `lddsp`, `lddsph`, `ldop`,
-     `sthw` and `stop`, and knows four that are gone: `stmul`, `ldmul`, `atmstart` and `atmend`. Its
-     simulator does nothing for arrays, fields and `sthw`, and has no method cache. A test in each repository that notices when
-     the two part.
+  2. The microcode part. **The editor** against today's `jvm.asm`: its parser stops at line 238, a
+     constant with a comment behind it; it does not know `dspmul`, `lddsp`, `lddsph`, `ldop`, `sthw`
+     and `stop`, and knows four that are gone. Its table of instructions is to come from ours.
+     **To run microcode, the hardware's description in simulation** (owner, 2026-12-30), not the
+     plugin's own simulator, which does nothing for arrays, fields and `sthw` and has no method
+     cache. That one stays until it is seen how the other does.
+
+     | One core with the debugger's part, on block RAM, running DoAll | Cycles a second |
+     |---|---|
+     | SpinalSim, looking at the pins every cycle, as `JopDebugSim` does | 138,000 |
+     | SpinalSim, not looking | 1,190,000 |
+     | **The same Verilator model in a C++ program, looking every cycle** | **1,985,000** |
+     | A board | 100,000,000 |
+
+     So: that C++ program, made from a preset as the bitstream is, with the debug protocol on a
+     socket. It needs no sbt to run. Two threads make it slower. JopSim does all of DoAll, 3 million
+     bytecodes, in 1.3 s; it stays the quick one, and `check-debug-steps.py` holds it to the RTL.
   3. What goes, goes; what is left must build and pass by itself.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
      shows the platform and changes it.
