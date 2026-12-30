@@ -55,7 +55,7 @@ correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
 1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
-2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with one core; how many full cores and how large the caches is to be measured, within what its small heat sink allows
+2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with up to twelve full cores; what a real program gains from them and from larger caches is to be measured
 3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
 4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
 5. **[#54](#item-54)** — Statics are Kfl's largest stall category (41 %) and no cache touches them. Counted 2026-11-11: the whole region is 1.6-2.3 KB in every image, so one block RAM holds it, worth about 16 % of Kfl's cycles; the SMP design is what is left
@@ -141,7 +141,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[222](#item-222)** — Upgrade SpinalHDL from 1.12.2
 - **[226](#item-226)** — The Pico programmers have to run unattended
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
-- **[237](#item-237)** — The QMTECH XC7K325T development board: JOP runs; more cores and larger caches to be measured
+- **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[239](#item-239)** — The Alchitry Au's FPGA is too hot
 
 ### Closed
@@ -421,7 +421,8 @@ in its place. On
    reset does not bring it back. The new one had one more fault: a half-sent command waited
    2 s from the LAST byte, so a host that kept asking kept it alive. With that mended: 6,961
    rounds in an hour, back within 2.4 s, never started again; and made to hang three times, its
-   watchdog brought it back each time. The night is running.
+   watchdog brought it back each time. **The night, to 2026-12-30: passed.** 69,971 rounds in ten
+   hours, back within 2.4 s each time, never started again.
 2. **Written, tested on the build machine, and by step 1 on a probe:** the faults above, and one more
    found on the way: after `03 00 00`, a transfer of no bits, dirtyJtag's code waits for
    ever, by its test on the build machine. 20 breaks of the new code, each by itself, were
@@ -470,15 +471,47 @@ has the pins, the console and what is particular to it.
 three times, and 40 to 44 °C on the chip. The memory test found [item 236](#item-236).
 
 **Open:**
-1. **How many full cores,** all four compute units and the caches each. By the Artix-7 builds:
-   some 7,500 LUTs shared and 14,400 a core, so 10 or 11 at 80 to 85 % of the chip, if the
-   clock holds; the path to the memory is what slowed the Wukong's 6 and 8 cores.
-2. **Larger caches.** Eight such cores leave some 380 of 445 block RAMs. First the L2, which all
-   cores share (`l2sets=`), with `ScaleL2`; then the method cache's size (`mcache=`).
-3. **The heat sink is small** (owner). Up in steps, the temperature read at each
-   (`Small/XadcTest`, or `make temp`); the chip shuts down at 125 °C ([item 238](#item-238)).
+1. ~~How many full cores.~~ **Twelve fit, and eight already fill the path to the memory**
+   (below).
+2. **Larger caches.** The L2 is measured (below). Still to do: what a real program gains, on
+   several cores, from a larger L2; and the method cache's size (`mcache=`).
+3. ~~The small heat sink.~~ It is enough: 51 °C at most with twelve cores at work.
 4. `make temp` needs an openFPGALoader that reads the sensor on Kintex-7: one line, tried in a
    private build, not installed.
+
+**Several cores, measured 2026-12-29 and 30.** Preset `xc7k325tSmp`, `make smp CORES=n`: every
+core with all its compute units in hardware, four misses in flight, 100 MHz.
+
+| Cores | L2 | LUTs | Block RAM | Slack | Hottest | `Scale` |
+|---|---|---|---|---|---|---|
+| 2 | 32 KB | 36,910 (18 %) | 33.5 | +0.485 ns | 45 °C | 863 |
+| 4 | 32 KB | 67,451 (33 %) | 43.5 | +0.715 ns | 46 °C | 1,450 |
+| 8 | 32 KB | 123,785 (61 %) | 63.5 | +0.334 ns | 48 °C | 2,156 |
+| 8 | 128 KB | 123,810 (61 %) | 90.5 | +0.406 ns | 50 °C | 2,286 |
+| 8 | 512 KB | 123,986 (61 %) | 209.5 | +0.402 ns | 52 °C | 3,605 |
+| 12 | 32 KB | 185,008 (91 %) | 84 | +0.209 ns | 51 °C | 2,207 |
+| 12 | 512 KB | 185,291 (91 %) | 230 | **-0.246 ns** | not run | not run |
+
+`Scale` is in thousand accesses a second, all cores together. Each design that was run passed
+`SmpGcTest`, DoAll 75 of 75, `XadcTest`, and the benchmarks' own sums.
+
+**What the L2 is worth.** `ScaleL2`, all cores together, each core's data beside the next one's:
+
+| Data in all | 8 cores, 32 KB | 8 cores, 128 KB | 8 cores, 512 KB | 12 cores, 32 KB |
+|---|---|---|---|---|
+| 8 KB (12 KB) | 3,568 | 3,568 | 3,568 | 3,564 |
+| 32 KB (48 KB) | 3,536 | 3,568 | 3,568 | 1,980 |
+| 128 KB (192 KB) | 1,816 to 1,864 | 3,552 | 3,568 | 1,860 |
+
+- **It counts whether the data of all cores fits,** and then it is worth about twice.
+- **`Scale` shows the best case:** its data is 512 KB, just what the largest L2 here holds. It is
+  not what a program gains.
+- **Some 3,570 is the most the shared path carries,** with every access found in the L2, for eight
+  cores as for twelve. More cores help only programs that go to the memory less.
+- **Data at equal distances collides.** The L2 has four ways, and the cores' 64 KB buffers lie one
+  after another: with eight cores even 1 KB each ran at 2,400 in 32 KB and 128 KB. `ScaleL2`
+  measured only that until 2026-12-30; now it does both. Those figures move by up to a quarter
+  from run to run.
 
 <a id="item-239"></a>
 

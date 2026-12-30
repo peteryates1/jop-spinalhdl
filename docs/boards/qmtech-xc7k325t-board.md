@@ -51,7 +51,8 @@ At 2 Mbaud the link lost nothing: 3,120,000 characters, none dropped or changed 
 
 ## Heat
 
-The chip has a small heat sink (2026-12-29), so:
+The chip has a small heat sink, 20 x 20 x 10 mm. With twelve cores at work it stayed at 51 °C or
+below (2026-12-29). To watch it:
 
 - `make temp` in `fpga/qmtech-xc7k325t` reads the chip's own temperature and supply voltages over
   JTAG, while a design runs. openFPGALoader reads them on Artix-7 only; until it is patched here
@@ -64,6 +65,12 @@ The chip has a small heat sink (2026-12-29), so:
   ([item 238](../current-status.md#item-238)). **Bitstreams built before that have it OFF:** the
   MIG owned the sensor there, and turns the over-temperature signal off.
 - Every build leaves Vivado's estimate in `build/<config>/vivado/build/power.rpt`.
+
+## Several cores
+
+`make smp CORES=n` in `fpga/qmtech-xc7k325t` builds the preset `xc7k325tSmp`. Twelve full cores
+at 100 MHz are the most tried; they fill 91 % of the logic. Eight already fill the path to the
+memory. [Item 237](../current-status.md#item-237) has the sizes, temperatures and rates.
 
 ## Things to know
 

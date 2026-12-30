@@ -500,7 +500,8 @@ measure before sizing anything on them.
 
 The units differ by family: Altera's Cyclone IV counts Logic Elements, its Cyclone V counts
 larger ALMs, and Xilinx's Artix-7 and Lattice's ECP5 count LUTs. DDR2 and DDR3 designs are larger because of
-the memory controller and the L2 cache. More cores: [core counts](docs/current-status.md#item-5)
+the memory controller and the L2 cache. The XC7K325T holds twelve full cores at 100 MHz
+([item 237](docs/current-status.md#item-237)). More cores: [core counts](docs/current-status.md#item-5)
 and the [estimates for Artix-7](docs/analysis/artix7-core-estimates.md).
 
 ## Implementation Status

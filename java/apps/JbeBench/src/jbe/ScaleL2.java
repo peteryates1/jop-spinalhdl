@@ -45,6 +45,14 @@ import com.jopdesign.sys.Native;
  * The work per phase is held CONSTANT (TOTAL_ACC word-accesses), so rates are
  * directly comparable across sizes -- a smaller set simply gets more passes.
  *
+ * TWO SWEEPS. The buffers are 64 KB each and lie one after another, so the first
+ * words of all of them fall on the SAME sets of any L2 whose ways are 64 KB or
+ * smaller. With more cores than ways they evict each other however little each
+ * one uses: the first sweep shows that conflict, not the capacity. The second,
+ * "spread", starts core n's set n sets into its buffer, so they lie side by side
+ * and only the capacity counts. The largest size fills the buffer and cannot be
+ * spread.
+ *
  * WHAT IT STILL DOES NOT MODEL: a real application's instruction mix. It is a
  * data probe, and `docs/` is emphatic that JbeScale-derived numbers must be
  * checked against DoApp before being acted on. The same caution applies here.
@@ -74,10 +82,12 @@ public class ScaleL2 {
 
 	static int cpuCnt;
 	static int nSizes;
+	/** Phases: every size as it lies, then all but the largest spread. */
+	static int nPhases;
 
 	/** micros[phase * cpuCnt + core], written by that core only. */
 	static int[] micros;
-	/** Per-core checksum of the last phase -- correctness, not speed. */
+	/** Per-core checksum of the first sweep's last phase -- correctness, not speed. */
 	static int[] checks;
 	/** goPhase[0]: the phase core 0 has released. Polled by the others. */
 	static int[] goPhase;
@@ -95,8 +105,15 @@ public class ScaleL2 {
 		}
 	}
 
-	/** One phase: stride-walk the first `size` words of a PRIVATE buffer. */
-	static void runPhase(int id, int phase, int size, int[] buf) {
+	static int sizeOf(int phase) {
+		return SIZES[phase < nSizes ? phase : phase - nSizes];
+	}
+
+	/** One phase: stride-walk `size` words of a PRIVATE buffer. */
+	static void runPhase(int id, int phase, int[] buf) {
+		int size = sizeOf(phase);
+		int base = phase < nSizes ? 0 : (id * size) & (MAXWORDS - 1);
+		int end = base + size;
 		int iters = TOTAL_ACC / size;
 		if (iters < 1) iters = 1;
 		int stride = STRIDE % size;
@@ -105,18 +122,20 @@ public class ScaleL2 {
 		int acc = 0;
 		int t0 = LowLevel.timeMicros();
 		for (int it = 0; it < iters; it++) {
-			int idx = 0;
+			int idx = base;
 			for (int i = 0; i < size; i++) {
 				buf[idx] = buf[idx] + idx + it;
 				acc += buf[idx];
 				idx += stride;
-				if (idx >= size) idx -= size;
+				if (idx >= end) idx -= size;
 			}
 		}
 		int t1 = LowLevel.timeMicros();
 
 		sink = acc;
-		checks[id] = acc;
+		// Not the spread phases: there each core walks other elements, with the
+		// first sweep's values still in them, so the sums differ by design.
+		if (phase < nSizes) checks[id] = acc;
 		micros[phase * cpuCnt + id] = t1 - t0;
 	}
 
@@ -131,14 +150,14 @@ public class ScaleL2 {
 	/** Every core runs every phase; core 0 gates the start of each one. */
 	static void runAll(int id) {
 		int[] buf = new int[MAXWORDS];    // private to this core
-		for (int p = 0; p < nSizes; p++) {
+		for (int p = 0; p < nPhases; p++) {
 			if (id != 0) {
 				// Bounded: a core that never sees its release shows up as a
 				// missing row rather than hanging the run.
 				int spins = 0;
 				while (goPhase[0] < p && spins < 200000000) spins++;
 			}
-			runPhase(id, p, SIZES[p], buf);
+			runPhase(id, p, buf);
 			donePhase[id] = p + 1;
 		}
 	}
@@ -147,13 +166,14 @@ public class ScaleL2 {
 		int cpuId = Native.rdMem(Const.IO_CPU_ID);
 		cpuCnt = Native.rdMem(Const.IO_CPUCNT);
 		nSizes = SIZES.length;
+		nPhases = 2 * nSizes - 1;
 
 		if (cpuId != 0) {
 			runAll(cpuId);
 			for (;;) { }              // park; core 0 owns the report
 		}
 
-		micros = new int[nSizes * cpuCnt];
+		micros = new int[nPhases * cpuCnt];
 		checks = new int[cpuCnt];
 		goPhase = new int[1];
 		donePhase = new int[cpuCnt];
@@ -166,9 +186,9 @@ public class ScaleL2 {
 		Native.wr(1, Const.IO_SIGNAL);   // release the other cores
 
 		int[] buf = new int[MAXWORDS];
-		for (int p = 0; p < nSizes; p++) {
+		for (int p = 0; p < nPhases; p++) {
 			goPhase[0] = p;               // release this phase
-			runPhase(0, p, SIZES[p], buf);
+			runPhase(0, p, buf);
 			donePhase[0] = p + 1;
 			// Wait for every core to finish the phase before starting the next,
 			// so all cores are on the same working set while it is timed.
@@ -181,22 +201,22 @@ public class ScaleL2 {
 			}
 		}
 
-		for (int p = 0; p < nSizes; p++) {
+		for (int p = 0; p < nPhases; p++) {
 			int total = 0;
 			for (int i = 0; i < cpuCnt; i++) {
-				total += ratePerSec(SIZES[p], micros[p * cpuCnt + i]);
+				total += ratePerSec(sizeOf(p), micros[p * cpuCnt + i]);
 			}
 			JVMHelp.wr("  set ");
-			wrInt(SIZES[p] * 4);
+			wrInt(sizeOf(p) * 4);
 			JVMHelp.wr(" B/core  aggregate ");
 			wrInt(total);
 			JVMHelp.wr(" kacc/s  (");
-			wrInt(SIZES[p] * 4 * cpuCnt);
-			JVMHelp.wr(" B total)\r\n");
+			wrInt(sizeOf(p) * 4 * cpuCnt);
+			JVMHelp.wr(p < nSizes ? " B total)\r\n" : " B total, spread)\r\n");
 		}
 
 		// Same deterministic walk on every core over its own buffer, so the
-		// last-phase checksums must agree. A build that violates timing can
+		// first sweep's last checksums must agree. A build that violates timing can
 		// report believable rates and wrong arithmetic; this makes that visible.
 		boolean same = true;
 		for (int i = 1; i < cpuCnt; i++) if (checks[i] != checks[0]) same = false;

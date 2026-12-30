@@ -197,6 +197,12 @@ On the A-E115FB's DDR2 (one core, 2026-12-28) a 64 KB working set runs at 348 ka
 32 KB L2 and at 467, as fast as a small one, with 64 KB (`l2sets=512`). That costs 312 Kbit of
 block RAM, 8 % of the part, and no logic.
 
+On the XC7K325T (eight cores, 2026-12-30) the rate halves, from some 3,550 to 1,850 kacc/s, once
+the data of all cores no longer fits: past 32 KB with the 32 KB L2, not yet at 128 KB with 128 KB.
+**With more cores than the L2 has ways (four), also mind where the data lies:** the same few
+sets for every core halve the rate too, however small the data. `ScaleL2` measures both; its
+"spread" lines are the ones for capacity ([item 237](../current-status.md#item-237)).
+
 ---
 
 ## `l2MshrCount`
