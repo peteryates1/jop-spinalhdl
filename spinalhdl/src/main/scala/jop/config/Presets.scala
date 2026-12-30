@@ -5,6 +5,8 @@
 
 package jop.config
 
+import java.nio.file.{Path, Paths}
+
 /**
  * The presets (status item 220, step 3.2.4): each a data file,
  * presets/<assembly>/<name>.toml, which PresetFiles reads, resolved with its switches
@@ -12,6 +14,11 @@ package jop.config
  * JopConfig, and this resolver was JopTopVerilog.resolvePreset's.
  */
 object Presets {
+
+  /** A design that is no preset of the repository's (status item 231): a file like
+    * theirs, which $JOP_DESIGN names, and which goes by its own name. `jop` sets it for a
+    * project with a design of its own. */
+  def design: Option[Path] = sys.env.get("JOP_DESIGN").filter(_.nonEmpty).map(Paths.get(_))
 
   /** Preset `name` with `switches` ("cores=4", "mhz=60", "cmpsync", ...),
     * as the build resolves it. */
@@ -26,7 +33,8 @@ object Presets {
     * UART ends up wired to a header nobody connected. */
   def resolve(name: String, args: Array[String] = Array.empty,
               presets: PresetFiles = PresetFiles.default,
-              components: Components = Components.default): JopConfig = {
+              components: Components = Components.default,
+              own: Option[Path] = design): JopConfig = {
     // The build's own switches, which the overrides below apply. Until
     // 2026-12-25 presets read positions (args(1) a core count, args(2) a MIG
     // profile), and these had to be stripped first or `wukongDualIndependent
@@ -54,7 +62,11 @@ object Presets {
     // Every preset is a data file, read as it is written (status item 220,
     // step 3.2.4): this repository's, or a component's (step 3.8).
     val everywhere = presets +: components.presets
+    val mine = own.filter(PresetFiles.nameOf(_) == name)
     val base = PresetSwitches(everywhere.filter(_.find(name).isDefined) match {
+      case Seq() if mine.isDefined => PresetFiles.load(mine.get)
+      case found if mine.isDefined => throw new IllegalArgumentException(s"${mine.get}: a preset in " +
+        s"${found.map(_.dir).mkString(" and ")} is called $name too")
       case Seq(one) => one.read(name).get
       case Seq() => throw new IllegalArgumentException(s"Unknown preset: '$name'. The presets " +
         everywhere.filter(_.names.nonEmpty).map(p => s"(${p.dir}): ${p.names.mkString(", ")}").mkString("; "))

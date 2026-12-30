@@ -22,6 +22,7 @@ import scala.jdk.CollectionConverters._
  * working directory as `setup/` is: every build and test runs sbt from there.
  */
 case class PresetFiles(dir: Path) {
+  import PresetFiles.nameOf
 
   private def list(d: Path): Seq[Path] =
     if (!Files.isDirectory(d)) Nil
@@ -30,8 +31,6 @@ case class PresetFiles(dir: Path) {
   /** Every preset file, `<dir>/<assembly>/<name>.toml`. */
   private def files: Seq[Path] =
     list(dir).filter(Files.isDirectory(_)).flatMap(list).filter(p => Files.isRegularFile(p) && p.toString.endsWith(".toml"))
-
-  private def nameOf(p: Path): String = p.getFileName.toString.stripSuffix(".toml")
 
   /** The presets here, by name. */
   def names: Seq[String] = files.map(nameOf).distinct.sorted
@@ -48,19 +47,18 @@ case class PresetFiles(dir: Path) {
   /** Preset `name`'s file; refused if there is none. */
   def file(name: String): Path = find(name).getOrElse(throw new IllegalArgumentException(s"no preset $name in $dir"))
 
-  /** Preset `name`, if it is a file here; a file that does not read is
-    * refused, naming it. */
-  def read(name: String, registry: DeviceRegistry = DeviceRegistry.builtin): Option[JopConfig] = {
-    val found = find(name)
-    if (found.isEmpty) None
-    else {
-      val f = found.get
-      Some(try ConfigToml.read(new String(Files.readAllBytes(f), StandardCharsets.UTF_8), registry)
-        catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"$f: ${e.getMessage}", e) })
-    }
-  }
+  /** Preset `name`, if it is a file here. */
+  def read(name: String, registry: DeviceRegistry = DeviceRegistry.builtin): Option[JopConfig] =
+    find(name).map(PresetFiles.load(_, registry))
 }
 
 object PresetFiles {
   val default: PresetFiles = PresetFiles(Paths.get("presets"))
+
+  def nameOf(p: Path): String = p.getFileName.toString.stripSuffix(".toml")
+
+  /** The configuration in this file; one that does not read is refused, naming it. */
+  def load(f: Path, registry: DeviceRegistry = DeviceRegistry.builtin): JopConfig =
+    try ConfigToml.read(new String(Files.readAllBytes(f), StandardCharsets.UTF_8), registry)
+    catch { case e: IllegalArgumentException => throw new IllegalArgumentException(s"$f: ${e.getMessage}", e) }
 }

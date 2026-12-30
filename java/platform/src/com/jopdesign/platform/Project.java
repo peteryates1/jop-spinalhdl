@@ -41,6 +41,8 @@ final class Project {
 	private static final String USAGE = String.join("\n",
 		"usage: jop init <preset> [<switch>...]   writes a jop.toml here for a design of the repository",
 		"       jop presets                       which there are, by board",
+		"       jop design [<name>.toml]          gives the project a design of its own, to be changed: a file",
+		"                                         that begins as the preset's",
 		"",
 		"and in a folder with a jop.toml, or below one:",
 		"       jop make                          makes its platform, if there is something new",
@@ -51,6 +53,7 @@ final class Project {
 		"",
 		"jop.toml:",
 		"  preset = \"xc7k325tDdr3\"            # the design",
+		"  design = \"design.toml\"             # or one of its own, in place of a preset",
 		"  switches = [\"cores=2\"]             # what is changed in it",
 		"  main = \"src/Hello.java\"            # the program",
 		"  src = [\"../library/src\"]           # folders with more of its classes",
@@ -66,7 +69,7 @@ final class Project {
 		}
 	}
 
-	private static final List<String> KEYS = List.of("preset", "switches", "main", "src", "port", "debug-port");
+	private static final List<String> KEYS = List.of("preset", "design", "switches", "main", "src", "port", "debug-port");
 	private static final List<String> LISTS = List.of("switches", "src");
 
 	private final Path repository;
@@ -110,6 +113,7 @@ final class Project {
 		while (folder != null && !Files.isRegularFile(folder.resolve(FILE))) folder = folder.getParent();
 		if (folder == null) throw new Refused("no " + FILE + " here or above: jop init <preset> writes one, and jop presets lists them");
 		Project project = new Project(repository, folder);
+		if (command.equals("design")) return project.design(args.size() > 1 ? args.get(1) : "design.toml");
 		Path platform = project.platform();
 		if (command.equals("make")) {
 			System.out.println(platform);
@@ -192,7 +196,8 @@ final class Project {
 			for (Matcher s = STRING.matcher(m.group(2)); s.find();) values.add(s.group(1).replaceAll("\\\\(.)", "$1"));
 			all.put(key, values);
 		}
-		if (!all.containsKey("preset")) throw new Refused(file + " names no preset");
+		if (all.containsKey("preset") && all.containsKey("design")) throw new Refused(file + ": a preset or a design, not both");
+		if (!all.containsKey("preset") && !all.containsKey("design")) throw new Refused(file + " names no preset and no design");
 		return all;
 	}
 
@@ -217,6 +222,46 @@ final class Project {
 			for (String s : says.getOrDefault("src", List.of())) all.addAll(List.of("--src", folder.resolve(s).normalize().toString()));
 		}
 		return all;
+	}
+
+	// ---- a design of its own ----
+
+	/** From the preset jop.toml names to a copy of its file, which jop.toml then names. */
+	private int design(String name) throws IOException {
+		if (one("design") != null) throw new Refused("the project has a design of its own already: " + folder.resolve(one("design")));
+		if (!OWN.matcher(name).matches()) throw new Refused(name + ": a design's file is called <name>.toml, of letters, digits and _");
+		known(repository, one("preset"));
+		Path file = folder.resolve(name);
+		if (Files.exists(file)) throw new Refused(file + " is there already");
+		Path preset;
+		try (Stream<Path> files = Files.walk(repository.resolve("presets"), 2)) {
+			preset = files.filter(f -> f.endsWith(one("preset") + ".toml")).findFirst().get();
+		}
+		Files.write(file, Files.readAllBytes(preset));
+		Path toml = folder.resolve(FILE);
+		Files.writeString(toml, Files.readString(toml).replaceFirst("(?m)^\\s*preset\\s*=\\s*\"[^\"]*\"", Matcher.quoteReplacement("design = " + quoted(name))));
+		System.out.println(file);
+		return 0;
+	}
+
+	private static final Pattern OWN = Pattern.compile("[A-Za-z]\\w*\\.toml");
+
+	/**
+	 * The design's file as the build is given it: a copy with the project in its name, which is
+	 * the name of what is built, in a repository that other projects have a design.toml for too.
+	 */
+	private Path given(Path own) throws IOException {
+		Path file = folder.resolve(one("design"));
+		if (!Files.isRegularFile(file)) throw new Refused(file + " is not there; jop design writes one, if jop.toml names a preset");
+		String name = file.getFileName().toString();
+		if (!OWN.matcher(name).matches()) throw new Refused(name + ": a design's file is called <name>.toml, of letters, digits and _");
+		Path copy = own.resolve("design").resolve(name.replace(".toml", String.format("_%08x.toml", file.toRealPath().toString().hashCode())));
+		byte[] text = Files.readAllBytes(file);
+		if (!Files.exists(copy) || !java.util.Arrays.equals(text, Files.readAllBytes(copy))) {
+			Files.createDirectories(copy.getParent());
+			Files.write(copy, text);
+		}
+		return copy;
 	}
 
 	// ---- its platform ----
@@ -248,31 +293,35 @@ final class Project {
 	}
 
 	private Path platform() throws Exception {
-		known(repository, one("preset"));
-		String design = (one("preset") + " " + String.join(" ", says.getOrDefault("switches", List.of()))).trim();
 		Path own = folder.resolve(".jop");
+		Path given = one("design") == null ? null : given(own);
+		if (given == null) known(repository, one("preset"));
+		String design = ((given == null ? one("preset") : given.getFileName().toString().replace(".toml", "")) + " "
+			+ String.join(" ", says.getOrDefault("switches", List.of()))).trim();
 		Path record = own.resolve("made.properties");
 		Properties made = new Properties();
 		if (Files.exists(record)) try (var in = Files.newBufferedReader(record)) { made.load(in); }
 		// Before it is made: what changes meanwhile is seen the next time.
-		long newest = newest();
+		long newest = Math.max(newest(), given == null ? 0 : changed(given));
 		Path platform = own.resolve(made.getProperty("platform", "none"));
 		if (design.equals(made.getProperty("design")) && Files.isRegularFile(platform.resolve("jop"))
 			&& Long.parseLong(made.getProperty("newest", "0")) >= newest) return platform;
 
-		System.err.println("jop: making the platform of " + design + (Files.exists(record) ? ", which has changed" : "") + "; about a minute");
+		System.err.println("jop: making the platform of " + (given == null ? design : one("design")) + (Files.exists(record) ? ", which has changed" : "") + "; about a minute");
 		Files.createDirectories(own);
 		Files.writeString(own.resolve(".gitignore"), "*\n");
 		boolean model = on("verilator");
 		if (!model) System.err.println("jop: without the simulated design, for verilator is not installed");
 		Path log = own.resolve("make.log");
-		int rc = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"))
-			.redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
+		ProcessBuilder make = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"));
+		if (given != null) make.environment().put("JOP_DESIGN", given.toString()); else make.environment().remove("JOP_DESIGN");
+		int rc = make.redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
 		String said = Files.readString(log);
+		if (given != null) said = said.replace(given.toString(), folder.resolve(one("design")).toString());
 		Matcher tar = Pattern.compile("(?m)^=== (\\S+\\.tar\\.gz): .*unpacks to (\\S+)/$").matcher(said);
 		if (rc != 0 || !tar.find()) {
 			// What the design refuses is in its own words.
-			String why = Stream.of(said.split("\n")).filter(l -> l.contains("Exception: ")).map(l -> l.replaceFirst(".*Exception: (requirement failed: )?", "")).findFirst().orElse(null);
+			String why = Stream.of(said.split("\n")).filter(l -> l.contains("Exception: ")).map(l -> l.replaceFirst(".*Exception: ", "").replace("requirement failed: ", "")).findFirst().orElse(null);
 			throw new Refused(why != null ? why : "it cannot be made; " + log + " says why:\n" + Stream.of(said.split("\n")).skip(Math.max(0, said.split("\n").length - 8)).collect(Collectors.joining("\n")));
 		}
 		Path fresh = Files.createTempDirectory(own, "new");

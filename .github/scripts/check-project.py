@@ -5,7 +5,8 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-12-30, each alone in Project.java: another design in jop.toml not noticed,
 # a newer repository not noticed, the platform made every time, the switches left out, and the
-# program looked for in the folder the command is given in.
+# program looked for in the folder the command is given in. The design file's part was red before
+# there was one.
 """A project's jop.toml and the repository's `jop` (status item 231).
 
     check-project.py [--port <console> [--debug-port <its debugger's>]]
@@ -115,7 +116,7 @@ for line, why in (('colour = "red"', "there is no 'colour'"), ('switches = "core
     says(base, line)
     refused(why, "sim")
 says('main = "src/Hello.java"')
-refused("names no preset", "sim")
+refused("names no preset and no design", "sim")
 says(base, 'switches = ["nosuch=1"]')
 refused("unknown argument nosuch=1", "sim")
 says(base, 'switches = ["cores=99"]')
@@ -145,6 +146,32 @@ open(made, "w").write(re.sub(r"newest=(\d+)", lambda m: f"newest={int(m.group(1)
 if not runs("sim"):
     fail("the repository is newer than the platform, and it is not made again")
 print("  made again for another design, and for a newer repository")
+
+# A design of the project's own: a preset to begin with, and then its own file.
+says(base)
+if "design.toml" not in jop("design"):
+    fail("jop design writes no design.toml")
+own = os.path.join(work, "design.toml")
+text = open(own).read()
+if text != open(os.path.join(ROOT, "presets/qmtech-xc7k325t/xc7k325tDdr3.toml")).read():
+    fail("jop design does not begin with the preset's file")
+if (said := open(TOML).read()) != base.replace('preset = "xc7k325tDdr3"', 'design = "design.toml"') + "\n":
+    fail(f"jop design makes jop.toml\n{said}")
+refused("has a design of its own already", "design")
+if not runs("sim") or runs("sim"):
+    fail("the project's own design is not made, once")
+open(own, "w").write(text.replace('name = "main"', 'name = "main"\ncpuCnt = 2'))
+if not runs("sim") or not re.search(r"^cores = 2$", platform(), re.M):
+    fail(f"the design file asks for two cores, and the platform has not\n{platform()}")
+open(own, "w").write(text.replace("hasCardTable = true", "hasCardTabel = true"))
+refused(f"{own}: systems[0].coreConfig.memConfig", "sim")
+open(own, "w").write(text.replace("[[systems.plls]]", "[[systems.plls"))
+refused(f"{own}: TOML: ", "sim")
+os.remove(own)
+refused("design.toml is not there", "sim")
+says(base, 'design = "design.toml"')
+refused("a preset or a design, not both", "sim")
+print("  a design of its own, begun from a preset")
 
 if "--port" in sys.argv:
     port = sys.argv[sys.argv.index("--port") + 1]

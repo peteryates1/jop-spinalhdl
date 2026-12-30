@@ -721,6 +721,11 @@ in `.jop`, in about a minute; it is made again when `jop.toml` asks for another 
 repository has changed, and not otherwise. `jop make` does only that. The board has to hold the
 design: that is built and loaded as before.
 
+**A design of its own:** `jop design` copies the preset's file into the project as `design.toml`,
+and `jop.toml` then says `design = "design.toml"` in place of `preset`. What can be in it is what
+can be in a [preset](architecture/system-configuration.md): the board stays as it is named there,
+and the cores, clocks, caches, compute units and devices are the project's to change.
+
 `jop model --console /tmp/jop` gives the program a serial port of that name, for PuTTY or any
 other terminal, and begins it when one has opened that; `jop model --board --console /tmp/jop` is a board that waits there for
 `jop run --port /tmp/jop` ([more](architecture/serial-remote-debug.md#the-hardware-as-a-program)).

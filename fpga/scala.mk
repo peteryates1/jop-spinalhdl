@@ -30,7 +30,7 @@ SCALA_SRC_DIRS := $(wildcard $(PROJECT_ROOT)/*/src/main/scala $(JOP_COMPONENTS)/
 # every flow's generate stamp and the unit descriptor already take; a
 # wildcard, as no preset need be a file. The boards and assemblies too, which
 # Board.scala held until 2026-12-26 (step 3.7).
-PRESET_SRC     := $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml)
+PRESET_SRC     := $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml $(JOP_DESIGN))
 BOARD_SRC      := $(wildcard $(PROJECT_ROOT)/boards/*.toml $(PROJECT_ROOT)/boards/assemblies/*.toml)
 SCALA_SRC      := $(shell find $(SCALA_SRC_DIRS) -name '*.scala') $(PRESET_SRC) $(BOARD_SRC)
 
