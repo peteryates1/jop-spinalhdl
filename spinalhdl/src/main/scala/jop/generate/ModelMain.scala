@@ -20,23 +20,30 @@ import jop.utils.JopFileLoader
  *
  * WHAT IS NOT THE BOARD'S: the main memory, which is block RAM of `memBytes`
  * and answers in a cycle, so there is no memory controller, no L2, and the
- * cycles are not a board's; the boot loader, for the program is there when it
- * starts; and every device but the system's own and the console's output.
+ * cycles are not a board's; and every device but the system's own and the
+ * console's UART, whose line runs at a tenth of the clock.
+ *
+ * Its microcode is that of `boot`: Simulation, which finds the program in the
+ * memory, or Serial, a board's, whose boot loader takes it over the console
+ * (and says more often that it is ready: `stackRam`).
  */
-case class JopModel(core: JopCoreConfig, cpuCnt: Int, memBytes: Int) extends Component {
+case class JopModel(core: JopCoreConfig, cpuCnt: Int, memBytes: Int, boot: BootMode) extends Component {
   setDefinitionName("JopModel")
   val io = new Bundle {
     /** The debugger's bytes (docs/architecture/serial-remote-debug.md). */
-    val rxValid, txValid, printed = Bool()
-    val rxData, txData, character = Bits(8 bits)
+    val rxValid, txValid = Bool()
+    val rxData, txData = Bits(8 bits)
     in(rxValid, rxData)
-    out(txValid, txData, printed, character)
+    out(txValid, txData)
+    /** The console's line. */
+    val rxd = in Bool()
+    val txd = out Bool()
     /** Every core is halted; core 0 is at its first bytecode or past it; it is asked to halt. */
     val halted, started, asked = out Bool()
   }
   val cluster = JopCluster(cpuCnt = cpuCnt, baseConfig = core,
-    romInit = Some(JopFileLoader.loadMicrocodeRom(MicrocodePaths.simulationRom)),
-    ramInit = Some(JopFileLoader.loadStackRam(MicrocodePaths.simulationRam)),
+    romInit = Some(JopFileLoader.loadMicrocodeRom(MicrocodePaths.rom(boot))),
+    ramInit = Some(JopModel.stackRam(boot)),
     jbcInit = Some(Seq.fill(core.jbcDepth)(BigInt(0))))
   val memory = BmbOnChipRam(p = cluster.bmbParameter, size = memBytes, hexInit = null)
   memory.io.bus << cluster.io.bmb
@@ -48,8 +55,8 @@ case class JopModel(core: JopCoreConfig, cpuCnt: Int, memBytes: Int) extends Com
   transport.txByte.ready := True
   io.txData := transport.txByte.payload
   io.txValid := transport.txByte.valid
-  io.printed := cluster.io.uartTxValid
-  io.character := cluster.io.uartTxData
+  cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.rxd
+  io.txd := cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
   io.halted := cluster.io.halted.asBits.andR
   io.started := cluster.cores(0).io.dbg.started.pull()
   io.asked := cluster.cores(0).io.dbg.halt.pull()
@@ -62,24 +69,48 @@ object JopModel {
     config.resolveMemory(s).fold(s.coreConfig.memConfig.mainMemSize)(m => BigInt(m.sizeBytes)).min(16 << 20).toInt
   }
 
+  /** The microcode's constants, with one of them changed: a board's boot loader says every half
+    * second that it is ready, and half a second of this machine's time is a minute of ours. */
+  def stackRam(boot: BootMode): Seq[BigInt] = {
+    val (halfSecond, soon) = (BigInt(500000), BigInt(5000))
+    val ram = JopFileLoader.loadStackRam(MicrocodePaths.ram(boot))
+    require(ram.count(_ == halfSecond) == (if (boot == BootMode.Serial) 1 else 0),
+      "asm/src/jvm.asm's rdy_timeout_us is not the one constant of 500000 any more")
+    ram.map(w => if (w == halfSecond) soon else w)
+  }
+
+  /** Clock cycles a bit of the console takes; jop-model.cpp has it too. A board's 50 would
+    * only make the simulated machine wait. */
+  val CyclesPerBit = 10
+
   /** The first system's core as it is built, on a memory that is block RAM. */
-  def core(config: JopConfig): JopCoreConfig = {
+  def core(config: JopConfig, boot: BootMode): JopCoreConfig = {
     val s = config.resolvedSystems.head
     val built = config.builtCoreConfig(s, s.coreConfig)
-    built.copy(cpuCnt = s.cpuCnt, clkFreq = s.clkFreq, devices = JopCoreConfig().devices, ioBases = JopCoreConfig().ioBases,
+    val uart = s.effectiveDevices.find(_._2.deviceType == DeviceType.Uart).getOrElse(
+      throw new IllegalArgumentException(s"${config.designName} has no UART, and so no console"))
+    val fast = uart._2.copy(params = uart._2.params + ("baudRate" -> (s.clkFreq.toBigDecimal / CyclesPerBit).toInt))
+    built.copy(cpuCnt = s.cpuCnt, clkFreq = s.clkFreq, devices = Map(uart._1 -> fast), supersetJumpTable = s.copy(bootMode = boot).baseJumpTable,
       debug = Some(DebugConfig(console = false, microcode = true)),
       memConfig = built.memConfig.copy(mainMemSize = memBytes(config), burstLen = 0, stackBurstLen = None, registerCmdReady = false, hasBackendFill = false))
   }
 
-  def apply(config: JopConfig): JopModel = JopModel(core(config), config.resolvedSystems.head.cpuCnt, memBytes(config))
+  def apply(config: JopConfig, boot: BootMode): JopModel =
+    JopModel(core(config, boot), config.resolvedSystems.head.cpuCnt, memBytes(config), boot)
 }
 
-/** `runMain jop.generate.ModelMain <preset> [switches] --to <dir>`: <dir>/JopModel.v and what it reads. */
+/** `runMain jop.generate.ModelMain <preset> [switches] --to <dir>`: JopModel.v with the files it
+  * reads in <dir>/simulation and in <dir>/serial. Two designs, for the addresses of the
+  * microcode's handlers are in it. */
 object ModelMain extends App {
   private val at = args.indexOf("--to")
   require(at > 0 && args.length == at + 2, "ModelMain <preset> [switches] --to <dir>")
   private val named = args.take(at)
   private val config = Presets.resolve(named.head, named)
-  SpinalConfig(targetDirectory = args(at + 1), defaultClockDomainFrequency = FixedFrequency(config.resolvedSystems.head.clkFreq),
-    defaultConfigForClockDomains = ClockDomainConfig(resetKind = SYNC)).generateVerilog(JopModel(config))
+  for (boot <- Seq(BootMode.Simulation, BootMode.Serial)) {
+    val to = new java.io.File(args(at + 1), boot.dirName)
+    to.mkdirs()
+    SpinalConfig(targetDirectory = to.getPath, defaultClockDomainFrequency = FixedFrequency(config.resolvedSystems.head.clkFreq),
+      defaultConfigForClockDomains = ClockDomainConfig(resetKind = SYNC)).generateVerilog(JopModel(config, boot))
+  }
 }

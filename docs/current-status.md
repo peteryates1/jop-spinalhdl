@@ -662,8 +662,11 @@ its power is switched.
      microcode on block RAM. DoAll on it is 75 of 75, 48 million cycles in 21 s. `jop debug` takes it
      for its simulator (`JOP_SIMULATOR`), and all of `check-debug.py --model` passes with one core
      (`xc7k325tDdr3`) and two (`wukongSdrSmp cores=2 mhz=75`). JopSim does DoAll in 1.3 s; it stays
-     the quick one, and `check-debug-steps.py` holds it to the RTL. **To do:** the plugin steps
-     microinstructions on it; CI; its devices are the system's and the console's output only.
+     the quick one, and `check-debug-steps.py` holds it to the RTL. **Its serial ports, the same day:**
+     `--console` and `--debug-line` are pseudo-terminals, and with `--board` it is a board to
+     `jop run --port` and `jop debug`: DoAll 75 of 75, and all of `check-debug.py` over the two
+     ports. What is typed in a terminal is the program's input. **To do:** the plugin steps
+     microinstructions on it; CI; the other devices.
   3. What goes, goes; what is left must build and pass by itself.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
      shows the platform and changes it.

@@ -99,9 +99,22 @@ build/xc7k325tDdr3/model/jop-model Hello.jop
 JOP_SIMULATOR=$PWD/build/xc7k325tDdr3/model/jop-model jop debug Hello.java
 ```
 
+**As a board,** it waits for a program on a serial port, a pseudo-terminal under the name given;
+`jop` and any terminal use it as they use a board's, and one after another programs run on it:
+
+```
+build/xc7k325tDdr3/model/jop-model --board --console /tmp/jop --debug-line /tmp/jop.debug
+jop run Hello.jop --port /tmp/jop
+jop debug Hello.java --port /tmp/jop --debug-port /tmp/jop.debug     # a platform made with debug=<part>
+```
+
+`--console` also goes with an image, which is then there at once, and a terminal on that port is
+the program's `System.out` and `System.in`.
+
 It has the microcode's part too (`DebugConfig(microcode = true)`): steps of a microinstruction and
 breakpoints on its addresses. Its main memory is block RAM, up to 16 MB, so its cycles are not a
-board's; there is no L2, and of the devices only the system's own and what the console prints.
+board's, and a second of its time is about a minute; there is no L2, and of the devices only the
+system's own and the console's UART.
 
 ## The debug protocol, version 1.1
 

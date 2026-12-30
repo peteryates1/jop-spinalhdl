@@ -3,26 +3,39 @@
 // Part of jop-spinalhdl, derived from JOP, the Java Optimized Processor
 // (Martin Schoeberl et al.).
 //
-//     jop-model <image.jop> [<port>] [--cycles <most>]
+//     jop-model <image.jop> [<port>] [--console <link>] [--cycles <most>]
+//     jop-model --board --console <link> [--debug-line <link>]
 //
-// Runs a program on JOP itself: Verilator's C++ of the preset's hardware (JopModel in
-// ModelMain.scala). Nothing here knows what JOP does; it turns the clock, puts the image
-// in the memory, prints what the program prints, and ends at "JVM exit!" as JopSim does.
+// JOP itself as a program: Verilator's C++ of the preset's hardware (JopModel in
+// ModelMain.scala). Nothing here knows what JOP does; it turns the clock and stands in for
+// what is at the pins.
 //
-// With a port it connects to the `jop debug` that listens there, which takes it for its
-// simulator (JOP_SIMULATOR). As JopSim it is then halted when it starts: until the debugger
-// has asked for that, the clock runs only while a command is being answered, and then until
-// core 0 is at its first bytecode. While every core is halted the clock stands still.
+// THE FIRST FORM runs an image, which is in the memory when it starts, and ends at "JVM
+// exit!" as JopSim does. With a port it connects to the `jop debug` that listens there,
+// which takes it for its simulator (JOP_SIMULATOR). As JopSim it is then halted when it
+// starts: until the debugger has asked for that, the clock runs only while a command is
+// being answered, and then until core 0 is at its first bytecode. While every core is halted
+// the clock stands still.
+//
+// THE SECOND is a board: its boot loader waits for a program on its console, `jop run --port
+// <link>` sends one, and it runs until this is stopped.
+//
+// A <link> is a serial port: a pseudo-terminal, to which a symbolic link of that name is
+// made. A terminal opens it as it opens a board's. As on a board, what nobody has read is
+// lost once the line's buffer is full, and a break and an R reset the machine
+// (jop.system.UartResetEscape). A pseudo-terminal carries no break; `jop` sends one as a zero
+// at a sixteenth of the line's speed, and the speed it set can be seen here.
 #include "VJopModel.h"
 #include "VJopModel___024root.h"
 #include "verilated.h"
 #include <arpa/inet.h>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <csignal>
 #include <cstring>
+#include <deque>
 #include <fcntl.h>
 #include <fstream>
 #include <netinet/tcp.h>
@@ -30,8 +43,13 @@
 #include <sstream>
 #include <string>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <termios.h>
 #include <unistd.h>
 #include <vector>
+
+// JopModel.CyclesPerBit.
+static const int BIT = 10;
 
 static void refuse(const std::string &why) {
 	fprintf(stderr, "jop-model: %s\n", why.c_str());
@@ -60,27 +78,85 @@ static std::vector<uint32_t> image(const char *file) {
 	return words;
 }
 
+static std::vector<std::string> links;
+static volatile sig_atomic_t stopped = 0;
+
+// A serial port. Its other end is not kept open here: jop refuses a port that another
+// program has open.
+struct Port {
+	int here = -1;
+
+	void make(std::string link) {
+		if (link[0] != '/') {
+			char cwd[4096];
+			if (!getcwd(cwd, sizeof cwd)) refuse("where am I?");
+			link = std::string(cwd) + "/" + link;
+		}
+		here = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
+		if (here < 0 || grantpt(here) || unlockpt(here)) refuse("no pseudo-terminal is to be had");
+		const char *name = ptsname(here);
+		int there = open(name, O_RDWR | O_NOCTTY);
+		termios t;
+		tcgetattr(there, &t);
+		cfmakeraw(&t);
+		cfsetspeed(&t, B2000000);
+		tcsetattr(there, TCSANOW, &t);
+		close(there);
+		struct stat s;
+		if (!lstat(link.c_str(), &s)) {
+			if (!S_ISLNK(s.st_mode)) refuse(link + " is there already, and is no link");
+			unlink(link.c_str());
+		}
+		if (symlink(name, link.c_str())) refuse("cannot make " + link);
+		links.push_back(link);
+		fprintf(stderr, "jop-model: %s is %s\n", link.c_str(), name);
+	}
+	// Is it set to a tenth of a usual speed or less? What is sent then is a break.
+	bool slow() {
+		termios t;
+		if (tcgetattr(here, &t)) return false;
+		switch (cfgetospeed(&t)) {
+		case B115200: case B230400: case B460800: case B500000: case B576000: case B921600: case B1000000:
+		case B1152000: case B1500000: case B2000000: case B2500000: case B3000000: case B3500000: case B4000000: return false;
+		default: return true;
+		}
+	}
+};
+
 int main(int argc, char **argv) {
-	const char *file = nullptr, *port = nullptr;
+	const char *file = nullptr, *port = nullptr, *console = nullptr, *line = nullptr;
+	bool board = false, usage = false;
 	long most = 0;
 	for (int i = 1; i < argc; ++i) {
-		if (!strcmp(argv[i], "--cycles") && i + 1 < argc) most = atol(argv[++i]);
+		auto option = [&](const char *name) { return !strcmp(argv[i], name) && i + 1 < argc; };
+		if (option("--cycles")) most = atol(argv[++i]);
+		else if (option("--console")) console = argv[++i];
+		else if (option("--debug-line")) line = argv[++i];
+		else if (!strcmp(argv[i], "--board")) board = true;
+		else if (argv[i][0] == '-') usage = true;
 		else if (!file) file = argv[i];
 		else if (!port) port = argv[i];
-		else file = nullptr, i = argc;
+		else usage = true;
 	}
-	if (!file) refuse("usage: jop-model <image.jop> [<port of jop debug>] [--cycles <most>]");
+	if (usage || board == (file != nullptr) || board && !console || line && !board)
+		refuse("usage: jop-model <image.jop> [<port of jop debug>] [--console <link>] [--cycles <most>]\n"
+			"       jop-model --board --console <link> [--debug-line <link>]");
 
 	Verilated::commandArgs(1, argv);
-	std::vector<uint32_t> words = image(file);
+	std::vector<uint32_t> words;
+	if (file) words = image(file);
+	Port terminal, debug;
+	if (console) terminal.make(console);
+	if (line) debug.make(line);
 	// The design reads its microcode from files that are beside this program.
 	char self[4096];
-	ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
-	if (n <= 0) refuse("cannot find itself");
-	self[n] = 0;
+	ssize_t length = readlink("/proc/self/exe", self, sizeof self - 1);
+	if (length <= 0) refuse("cannot find itself");
+	self[length] = 0;
 	*strrchr(self, '/') = 0;
 	if (chdir(self)) refuse(std::string("cannot enter ") + self);
 	if (access("JopModel.v_toplevel_cluster_cores_0_pipeline_fetch__zz_1.bin", R_OK)) refuse(std::string("its microcode is not in ") + self);
+
 	VJopModel jop;
 	auto &m = *jop.rootp;
 	const size_t size = sizeof(m.JopModel__DOT__memory__DOT__ram_symbol0) / sizeof(m.JopModel__DOT__memory__DOT__ram_symbol0[0]);
@@ -94,7 +170,7 @@ int main(int argc, char **argv) {
 		m.JopModel__DOT__memory__DOT__ram_symbol3[i] = w >> 24;
 	}
 
-	int debugger = -1;
+	int debugger = debug.here;
 	if (port) {
 		debugger = socket(AF_INET, SOCK_STREAM, 0);
 		sockaddr_in to{};
@@ -105,6 +181,8 @@ int main(int argc, char **argv) {
 		int on = 1;
 		setsockopt(debugger, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
 	}
+	signal(SIGPIPE, SIG_IGN);
+	for (int s : { SIGINT, SIGTERM, SIGHUP }) signal(s, [](int) { stopped = 1; });
 
 	long cycles = 0;
 	auto tick = [&] {
@@ -114,64 +192,124 @@ int main(int argc, char **argv) {
 		jop.eval();
 		++cycles;
 	};
+	auto reset = [&] {
+		jop.reset = 1;
+		for (int i = 0; i < 20; ++i) tick();
+		jop.reset = 0;
+	};
 	jop.io_rxValid = 0;
-	jop.reset = 1;
-	for (int i = 0; i < 20; ++i) tick();
-	jop.reset = 0;
+	jop.io_rxd = 1;
+	reset();
 	cycles = 0;
 
-	uint8_t in[4096];
-	ssize_t have = 0, next = 0;
-	std::string out, line;
-	bool begun = false, over = false;
-	int quiet = 0;
-	long looked = 0;
-	auto began = std::chrono::steady_clock::now();
-	auto send = [&] {
-		for (size_t at = 0; at < out.size();) {
-			ssize_t n = write(debugger, out.data() + at, out.size() - at);
-			if (n <= 0) { over = true; break; }
-			at += n;
+	bool over = false;
+	// ---- the debugger ----
+	std::deque<uint8_t> asks;
+	std::string answers;
+	auto answer = [&] {
+		for (size_t at = 0; at < answers.size();) {
+			ssize_t n = write(debugger, answers.data() + at, answers.size() - at);
+			if (n > 0) at += n;
+			else if (port) { over = true; break; }
+			else break;  // a serial port nobody reads
 		}
-		out.clear();
+		answers.clear();
 	};
-	signal(SIGPIPE, SIG_IGN);
-	while (!over && !(most && cycles >= most)) {
-		if (port && next == have && (quiet > 80 || cycles - looked >= 200)) {
-			// Nothing to do: wait for the debugger. Else only see whether it has said something.
-			looked = cycles;
-			if (!out.empty()) send();
-			pollfd p{debugger, POLLIN, 0};
-			if (quiet > 80) fflush(stdout);
-			if (poll(&p, 1, quiet > 80 ? -1 : 0) > 0) {
-				have = read(debugger, in, sizeof in);
-				next = 0;
-				if (have <= 0) break;
+	// ---- the console: a byte is ten bits, the lowest first ----
+	std::deque<int> typed;           // a break is -1
+	std::string printed, said;
+	int sending = 0, sent = 0, hearing = -1, heard = 0;
+	bool broken = false;
+	auto print = [&](char c) {
+		if (console) printed.push_back(c); else putchar(c);
+		if (c == '\n') { said.clear(); if (!console) fflush(stdout); }
+		else if (said.size() < 80) said.push_back(c);
+		if (said == "JVM exit!" && !board) {
+			if (console) printed += "\r\n"; else putchar('\n');
+			over = true;
+		}
+	};
+	auto show = [&] {
+		if (printed.empty()) return;
+		ssize_t n = write(terminal.here, printed.data(), printed.size());
+		// Nobody reads, and the pseudo-terminal is full: as on a board, it is lost.
+		if (n > 0) printed.erase(0, n); else if (printed.size() > 65536) printed.clear();
+	};
+
+	bool begun = false;
+	int quiet = 0;
+	auto began = std::chrono::steady_clock::now();
+	while (!over && !stopped && !(most && cycles >= most)) {
+		if (cycles % 256 == 0 || quiet > 400) {
+			if (!answers.empty()) answer();
+			show();
+			bool still = port && quiet > 400 && asks.empty();
+			if (still) fflush(stdout);
+			pollfd p[2] = { { debugger, POLLIN, 0 }, { terminal.here, POLLIN, 0 } };
+			// Without a terminal at the other end the port is always "ready", and has nothing.
+			if (still && terminal.here >= 0 && poll(p + 1, 1, 0) > 0 && !(p[1].revents & POLLIN)) p[1].fd = -1;
+			if (poll(p, 2, still ? -1 : 0) > 0) {
+				uint8_t in[4096];
+				if (p[0].revents) {
+					ssize_t n = read(debugger, in, sizeof in);
+					if (n > 0) asks.insert(asks.end(), in, in + n);
+					else if (port) break;
+				}
+				if (p[1].revents && typed.size() < 65536) {
+					bool slow = terminal.slow();
+					ssize_t n = read(terminal.here, in, sizeof in);
+					for (ssize_t i = 0; i < n; ++i) typed.push_back(slow && in[i] == 0 ? -1 : in[i]);
+				}
 			}
 		}
-		bool given = next < have;
+		// To the debugger's part of JOP, a byte in a cycle.
+		bool given = !asks.empty();
 		jop.io_rxValid = given;
-		if (given) jop.io_rxData = in[next++];
+		if (given) { jop.io_rxData = asks.front(); asks.pop_front(); }
+		// To the console.
+		if (sending == 0 && !typed.empty()) {
+			int b = typed.front();
+			typed.pop_front();
+			if (b < 0) broken = true;
+			else {
+				if (broken && b == 'R') { reset(); begun = false; hearing = -1; }
+				broken = false;
+				sent = b << 1 | 0x200;
+				sending = 10 * BIT;
+			}
+		}
+		if (sending > 0) {
+			jop.io_rxd = sent >> (10 * BIT - sending) / BIT & 1;
+			--sending;
+		} else jop.io_rxd = 1;
 		tick();
 		begun |= jop.io_asked;
-		// Since when there is nothing to do: no core runs, and nothing is said.
-		bool runs = begun && !(jop.io_started && jop.io_halted);
-		quiet = given || runs || jop.io_txValid ? 0 : quiet + 1;
 		if (jop.io_txValid) {
-			out.push_back((char) jop.io_txData);
-			if (out.size() >= 64) send();
+			answers.push_back((char) jop.io_txData);
+			if (answers.size() >= 64) answer();
 		}
-		if (jop.io_printed) {
-			char c = (char) jop.io_character;
-			putchar(c);
-			if (c == '\n') { fflush(stdout); line.clear(); } else if (line.size() < 80) line.push_back(c);
-			if (line == "JVM exit!") { putchar('\n'); over = true; }
+		// From it.
+		if (hearing < 0) {
+			if (!jop.io_txd) { hearing = 0; heard = 0; }
+		} else if (++hearing % BIT == BIT / 2) {
+			int bit = hearing / BIT;
+			if (bit >= 1 && bit <= 8) heard |= jop.io_txd << (bit - 1);
+			if (bit == 9) {
+				if (jop.io_txd) print((char) heard);
+				hearing = -1;
+			}
 		}
+		// Since when there is nothing to do: no core runs, and nothing is said on either line.
+		bool runs = begun && !(jop.io_started && jop.io_halted);
+		quiet = given || runs || jop.io_txValid || hearing >= 0 || sending > 0 ? 0 : quiet + 1;
 	}
 	fflush(stdout);
+	if (!answers.empty()) answer();
+	show();
 	if (port) close(debugger);
 	double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
 	if (getenv("JOP_MODEL_SPEED")) fprintf(stderr, "jop-model: %ld cycles in %.1f s, %.2f million a second\n", cycles, s, cycles / s / 1e6);
 	jop.final();
-	return over || port ? 0 : 1;
+	for (const std::string &l : links) unlink(l.c_str());
+	return over || port || board ? 0 : 1;
 }
