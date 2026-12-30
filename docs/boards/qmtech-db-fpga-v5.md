@@ -22,15 +22,20 @@ Source: `/home/peter/workspaces/pico-dirtyJtag/`
 
 USB interfaces:
 - `/dev/ttyACM0` — UART0 bridge (GPIO0/1 → J3 pins 7/8 → FPGA B5/A5 on XC7A100T)
-- `/dev/ttyACM1` — UART1 / GPIO control (**not working as UART** — hangs on open)
+- `/dev/ttyACM1` — UART1 bridge (GPIO4/5 → J2 pins 42/41 → FPGA R25/P25 on XC7A100T). It works
+  since the firmware of 2026-12-30: 4 MB out and back at 2 Mbaud. The one before left both pins off
 
 **UART0 requirements**: open with `dsrdtr=True` and `dtr=True` — the CDC bridge
 stops forwarding when DTR is deasserted.
 
 **Programming**: `sudo openFPGALoader -c dirtyJtag design.bit`
 
-**Reflash firmware** (if needed): hold SW1 (BOOTSEL) + tap SW2 (RUN) → mount RPI-RP2
+**Reflash firmware** (if needed): hold SW1 (`RP2040_QCS`) + tap SW3 (`RP2040_RUN`) → mount RPI-RP2
 → `cp /home/peter/workspaces/pico-dirtyJtag/build/dirtyJtag.uf2 /media/peter/RPI-RP2/`
+
+**Or by a debug probe on JP4,** the RP2040's debug pins: pin 1 SWCLK, **pin 2 SWDIO, pin 3 GND**.
+Ground is at the end, not in the middle as on a Pico, so a Pico's cable does not fit as it is.
+Loaded this way 2026-12-30.
 
 ### RP2040 GPIO → FPGA Connector Mapping
 
@@ -42,8 +47,8 @@ stops forwarding when DTR is deasserted.
 | GPIO1 | J3_IO8 | 8 | A5 | B22 | UART0 RX (FPGA TX→RP2040) |
 | GPIO2 | J2_IO44 | J2:44 | T24 | AD10 | — |
 | GPIO3 | J2_IO43 | J2:43 | T25 | AC10 | — |
-| GPIO4 | J2_IO42 | J2:42 | R25 | AF12 | UART1 TX (not working) |
-| GPIO5 | J2_IO41 | J2:41 | P25 | AF11 | UART1 RX (not working) |
+| GPIO4 | J2_IO42 | J2:42 | R25 | AF12 | UART1 TX (RP2040→FPGA RX) |
+| GPIO5 | J2_IO41 | J2:41 | P25 | AF11 | UART1 RX (FPGA TX→RP2040) |
 | GPIO16 | J1_5 | — | JTAG TDI | JTAG TDI | DirtyJTAG |
 | GPIO17 | J1_4 | — | JTAG TDO | JTAG TDO | DirtyJTAG |
 | GPIO18 | J1_3 | — | JTAG TCK | JTAG TCK | DirtyJTAG |
@@ -57,10 +62,11 @@ GPIO28-29 conflict with V4 CP2102N UART position (replaced by RP2040 on V5).
 
 | Button | Function |
 |--------|----------|
-| SW1 | RP2040 BOOTSEL (hold during reset to enter USB mass-storage mode) |
-| SW2 | RP2040 RUN (reset) |
+| SW1 | `RP2040_QCS`: BOOTSEL (hold during reset to enter USB mass-storage mode) |
+| SW2 | `RP2040_KEY` |
+| SW3 | `RP2040_RUN`: reset |
 
-Neither button is FPGA-accessible. The FPGA reset comes from the core board (e.g., P4 on XC7A100T).
+None of them is FPGA-accessible. The FPGA reset comes from the core board (e.g., P4 on XC7A100T).
 
 ## Peripherals (shared with V4)
 

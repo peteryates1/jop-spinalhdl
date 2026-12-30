@@ -274,12 +274,11 @@ The RP2040 **UART0** bridge appears on the host as `/dev/ttyACM1` (DirtyJTAG
 CDC0). It is the **working** JOP serial-download/console port — verified at
 2 Mbaud (`download.py ... /dev/ttyACM1 2000000`). Port map on this board:
 `ttyACM0` = Debug Probe, `ttyACM1` = DirtyJTAG CDC0 (FPGA UART0 bridge),
-`ttyACM2` = DirtyJTAG CDC1 (GPIO MUX control).
+`ttyACM2` = DirtyJTAG CDC1 (the UART1 bridge).
 
-A separate attempt to expose RP2040 **UART1** (GPIO4/5 → J2_IO42/IO41) was
-abandoned — that path never became responsive regardless of FPGA pin
-configuration (tested mirrored R25/P25 and direct T24/T25). It is unrelated
-to the working UART0 bridge above.
+The second bridge, RP2040 **UART1** (GPIO4/5 → J2_IO42/IO41 → R25/P25), works since
+2026-12-30: 4 MB out and back at 2 Mbaud on both bridges at once. An earlier attempt had
+been given up; the firmware of the time left both pins off.
 
 **DirtyJTAG firmware note:** reliable full-speed download requires the
 CDC↔UART bridge to be lossless. The stock `cdc_uart.c` RX→USB forwarding
@@ -300,7 +299,7 @@ core-board U4. (Older revisions of this doc paired UART0 with J3 pins
 5/6 — those pins are GND on every QMTECH 64-pin header; the FPGA pin
 B5/A5 was always right, only the J3 pin number was wrong.)
 RP2040 UART0: GPIO0 (TX) -> B5, GPIO1 (RX) -> A5.
-UART1: GPIO4 (TX) -> R25, GPIO5 (RX) -> P25 (unverified).
+UART1: GPIO4 (TX) -> R25, GPIO5 (RX) -> P25 (verified 2026-12-30).
 Requires `dsrdtr=True` and `dtr=True` when opening serial port.
 
 **SD Card (DB_FPGA J3 -> core board U4):**

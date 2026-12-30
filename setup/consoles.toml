@@ -141,8 +141,9 @@ serial = "E662C876C3506A26"
 interface = "03"
 description = '''
 QMTECH XC7A100T + DB_FPGA V5, its Pico's SECOND CDC (if02 control + if03
-data). NOT the console -- silent at every baud when the board is running.
-Registered so the pair is addressable, not because anything uses it'''
+data) = uart1, GPIO4/GPIO5 -> J2.42/.41 -> FPGA R25/P25. NOT the console, and
+no design uses it. It works since the firmware of 2026-12-30 (4 MB out and back
+at 2 Mbaud, by a loopback in the FPGA); the one before left both pins off'''
 
 [colorlight-db-0]
 vidpid = "1209:c0ca"
@@ -185,5 +186,8 @@ interface = "03"
 description = '''
 fpga-db-colorlight-i5 base board, SECOND unit, carrying the i5: RP2040-STAMP
 SECOND CDC = stamp uart0 on GPIO16 (TX) / GPIO17 (RX) -> i5 balls A18 / C17
-(SODIMM 127/125). Loopback-verified like colorlight-db-i5-0 (2026-10-27);
-not yet through the FPGA'''
+(SODIMM 127/125). Loopback-verified like colorlight-db-i5-0 (2026-10-27), but
+DEAD THROUGH THE FPGA, both ways (2026-12-30): the stamp's signal reaches none
+of the i5's balls on the connector, while the same firmware works on the i9+'s
+unit. A contact at the stamp's or the module's socket, to be measured
+(GPIO16 to 127, GPIO17 to 125) when the board stack is next apart'''

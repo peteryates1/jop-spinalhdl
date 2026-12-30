@@ -54,7 +54,7 @@ answer about the evidence costs confidence in every result built on it — then
 correctness defects, then capability gaps, then performance. A broken capability
 nothing depends on ranks below a measurement that could mislead someone.
 
-1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed; neither firmware has a watchdog, and both can wait for ever
+1. **[#226](#item-226)** — The Pico programmers have to run unattended. The one on the XC7A100T's DB V5 refused every USB request for 40 hours and nothing noticed. All six run firmware that recovers by itself since 2026-12-30; open is a night of the stress test on a Pico 2 W and on `pico-usb-blaster`
 2. **[#237](#item-237)** — The QMTECH XC7K325T development board (Kintex-7) runs JOP with up to twelve full cores; what a real program gains from them and from larger caches is to be measured
 3. **[#239](#item-239)** — The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for, whatever is loaded; without the IO board above it, 84 to 86. It has no heat sink
 4. **[#179](#item-179)** — A method call and its return cost ~130 cycles (measured 2026-12-20: 119 on SDR, 72 % microcode execution, 24 % reads) — about half of Kfl's cycles, a third of UdpIp's, over a quarter of Lift's — and `idle/direct` is mostly their memory reads. The largest performance lever, and it keeps predictability: on-chip method tables, a hardware call sequencer, inlining at link time ([analysis](analysis/performance-outlook.md))
@@ -438,13 +438,20 @@ in its place. On
    owner's choice. And `jtag_probe_map` tells a dead probe from a dead board.
 6. openFPGALoader reads away what a killed loader left unread, before it asks for the
    version (local patch, built, not installed).
-7. The new firmware onto each probe. The first time needs a hand on the button, or an SWD
-   probe. **The first is at work since 2026-12-30:** the spare Pico, now the XC7K325T board's
-   (`BOARD_PICO_AS_PICO2_W`, the Pico 2 W's pins). On its first day: DoAll three times, DeepAll,
-   twelve cores with `SmpGcTest` and DoAll, 40 loads of 40 at the first try, and 4 MB out and back
-   on both serial channels at once; its own counts of faults all stayed 0. **To do:** the
-   Wukong's Pico 2 W, the XC7A100T's, and both Colorlight stamps; `pico-usb-blaster`'s on the
-   A-E115FB.
+7. ~~The new firmware onto each probe.~~ **Done 2026-12-30, all six** (owner at the bench):
+
+   | Probe | Loaded by | Made to hang | FPGA loads | Serial channels, 4 MB out and back at 2 Mbaud | DoAll |
+   |---|---|---|---|---|---|
+   | XC7K325T, the former spare | debug probe | 3 times, back each time | 40 of 40 | both | 75 of 75 |
+   | Wukong, Pico 2 W | debug probe | 3 times, 7 s | 40 of 40 | both | 75 of 75 |
+   | XC7A100T, DB V5 | debug probe on JP4 | once, 7 s | 40 of 40 | both, the second for the first time | 75 of 75 |
+   | Colorlight i9+ | debug probe on U4 | once, 7 s | 40 of 40 | both | 75 of 75 |
+   | Colorlight i5 | debug probe on U4 | once, 7 s | 40 of 40 | the first; the second is not connected on that unit | 75 of 75 |
+   | A-E115FB, `pico-usb-blaster` | BOOTSEL | 3 times, 11 s | 10 of 10, Quartus, 41 s each | none | 75 of 75, twice |
+
+   Each counted no fault of its own. On the A-E115FB's, the debug probe on J2 and the serial
+   port on J1 were not tried with the new firmware. From here on a new version needs no hand on
+   the board, but the boot loader's USB device has to be passed through to this machine.
 
 **And one was wedged by accident, 2026-12-27,** by the first of those faults. To show step 6's fault, three answers
 were left unread on the Colorlight i9+'s probe. The installed loader took them for the
@@ -460,7 +467,9 @@ serial port worked; the first took characters and sent none. `usb_serial_map --r
 when it does. That something notices by itself is not needed.
 
 **Done when** the stress test runs for a night on each kind of probe, and one that is
-stopped on purpose comes back by itself.
+stopped on purpose comes back by itself. The second is met by all six. The night was run on a
+Pico with `pico-dirtyJtag`; not on a Pico 2 W, nor with `pico-usb-blaster`, for the test needs a
+probe with nothing on its JTAG pins, and none is left.
 
 <a id="item-237"></a>
 

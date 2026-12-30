@@ -32,7 +32,7 @@ openocd -f interface/cmsis-dap.cfg -c "adapter serial <the debug probe's>" \
 
 **Name the debug probe by its serial number.** Without it openocd takes the first device that
 speaks CMSIS-DAP, and a USB-Blaster made from a Pico does too: on 2026-12-29 it took the
-A-E115FB's cable, whose debug pins go to another board's probe, in use. To be sure which Pico
+A-E115FB's cable. To be sure which Pico
 is on the other end, restart it first (`-c "init; reset run; exit"`) and see which one comes
 back on USB with a new address.
 
@@ -47,8 +47,8 @@ it, or start it again by a debug probe, as above.
 
 The firmware since then drops what it cannot use and has a watchdog. On a spare Pico it took an
 hour of misuse, 6,961 rounds, and answered within 2.4 seconds each time; made to hang, it came
-back by itself (2026-12-29, [item 226](current-status.md#item-226)). The probes in use still
-have the older one. The newer one says how it is, also while it works:
+back by itself (2026-12-29, [item 226](current-status.md#item-226)). All the probes
+here have it since 2026-12-30. It says how it is, also while it works:
 
 ```bash
 python3 probe.py                       # in pico-dirtyJtag: every probe
