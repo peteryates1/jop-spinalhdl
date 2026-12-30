@@ -74,7 +74,11 @@ if not runs("sim"):
 if runs("sim", where=os.path.join(work, "src")):
     fail("a second one makes it again, with nothing new")
 print("  a new project: made once, and simulated")
-if shutil.which("verilator"):
+try:  # as jop itself asks
+    verilator = subprocess.run(["verilator", "--version"], capture_output=True).returncode == 0
+except FileNotFoundError:
+    verilator = False
+if verilator:
     if runs("model"):
         fail("jop model makes the platform again")
     print("  on the simulated design")

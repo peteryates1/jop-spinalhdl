@@ -65,11 +65,7 @@ case class JopCluster(
   // an object held only above word 255 (SmpGcTest STACKROOT LOST, item 197).
   require(baseConfig.ramWidth <= 16,
     s"ramWidth ${baseConfig.ramWidth}: the cross-core GC root index is 16 bits")
-  require(cpuCnt <= 16,
-    s"cpuCnt = $cpuCnt exceeds 16: the cross-core GC root port's target field " +
-    "is 4 bits (Sys.rootSel(11 downto 8)), so cores above 15 alias onto lower " +
-    "ones and the collector would read the wrong core's stack. Widen rootSel " +
-    "and the root mux in JopCluster to go further.")
+  JopSystem.requireCores(cpuCnt)
 
   // Validate per-core configs if provided
   perCoreConfigs.foreach { configs =>

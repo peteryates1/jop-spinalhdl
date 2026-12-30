@@ -81,6 +81,7 @@ case class JopSystem(
   plls: Seq[PllDefinition] = Nil
 ) {
   require(cpuCnt >= 1, s"System '$name': cpuCnt must be at least 1")
+  JopSystem.requireCores(cpuCnt)
   private def twice(xs: Seq[Any]) = xs.diff(xs.distinct).distinct
   require(twice(plls.flatMap(_.outputs.map(_.role))).isEmpty,
     s"System '$name': its PLLs give ${twice(plls.flatMap(_.outputs.map(_.role))).mkString(", ")} more than once")
@@ -1156,4 +1157,14 @@ object JopConfig {
     * and lost that protection without saying so. Filter, do not rebuild. */
   private[config] def uartOnly(sys: JopSystem): Map[String, DeviceInstance] =
     sys.devices.filter(_._2.deviceType == DeviceType.Uart)   // by TYPE (item 106)
+}
+
+object JopSystem {
+  /** For JopCluster, whose root port this is, and for a system, which can be
+    * asked for where no hardware is made of it (a platform, for one). */
+  def requireCores(cpuCnt: Int): Unit = require(cpuCnt <= 16,
+    s"cpuCnt = $cpuCnt exceeds 16: the cross-core GC root port's target field " +
+    "is 4 bits (Sys.rootSel(11 downto 8)), so cores above 15 alias onto lower " +
+    "ones and the collector would read the wrong core's stack. Widen rootSel " +
+    "and the root mux in JopCluster to go further.")
 }

@@ -92,6 +92,7 @@ object JopModel {
     val fast = uart._2.copy(params = uart._2.params + ("baudRate" -> (s.clkFreq.toBigDecimal / CyclesPerBit).toInt))
     built.copy(cpuCnt = s.cpuCnt, clkFreq = s.clkFreq, devices = Map(uart._1 -> fast), supersetJumpTable = s.copy(bootMode = boot).baseJumpTable,
       debug = Some(DebugConfig(console = false, microcode = true)),
+      memoryStyle = Some(MemoryStyle.Generic),  // Altera's own ROM and RAM are nothing Verilator has
       memConfig = built.memConfig.copy(mainMemSize = memBytes(config), burstLen = 0, stackBurstLen = None, registerCmdReady = false, hasBackendFill = false))
   }
 
