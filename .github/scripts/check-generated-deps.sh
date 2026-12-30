@@ -758,3 +758,22 @@ for b in qmtech-ep4cgx150-sdram qmtech-xc7a100t-wukong; do
 done
 [ "$comp_fail" -eq 0 ] || { echo "  a changed component would leave the last build's output in place"; exit 1; }
 echo "  a component plugged in is an input of Const.java, jopsim.jar, the RTL and the unit descriptor"
+
+# --- a preset with switches reaches the Wukong's flows ---------------------
+# `make ddr3-build DDR3_CFG="wukongDdr3 xadc"` spelled its directory out as
+# build/$(DDR3_CFG), space and all, and stopped at once (2026-12-30); the SDRAM
+# flow beside it had asked BuildLayoutMain since long before. Both must name
+# the one directory the generator writes.
+# PROVED RED 2026-12-30 on the DDR3 flow as it was, and with its app's preset
+# left unquoted.
+for f in "ddr3-generate DDR3_CFG wukongDdr3" "jop-sdram-generate SDRAM_CFG wukongSdram"; do
+  read -r target var preset <<<"$f"
+  steps=$(make -n -C fpga/qmtech-xc7a100t-wukong "$target" "$var=$preset xadc" 2>&1)
+  if ! command grep -qF "XdcGeneratorMain $preset xadc --write build/$preset-xadc/" <<<"$steps" ||
+     ! command grep -qF "JOP_PRESET=\"$preset xadc\"" <<<"$steps"; then
+    echo "  FAIL make $target $var=\"$preset xadc\" does not build in build/$preset-xadc:"
+    tail -2 <<<"$steps" | cut -c1-200 | sed 's/^/    /'
+    exit 1
+  fi
+done
+echo "  the Wukong's DDR3 and SDRAM flows take a preset with switches"

@@ -72,6 +72,22 @@ at 2 Mbaud, and still echoes with the J10 candidate pairs driven to a
 constant, which is what proves the Pico is jumpered to J11 (H4/F4/A4/A5) and
 not J10 (D5/G5/G7/G8)'''
 
+[xc7k325t-pico-0]
+vidpid = "1209:c0ca"
+serial = "E6616408435B4E24"
+interface = "01"
+description = '''
+QMTECH XC7K325T development board's Pico, FIRST CDC = Pico uart0, GP12/GP13 ->
+J11.3/.4. No preset uses it'''
+
+[xc7k325t-pico-1]
+vidpid = "1209:c0ca"
+serial = "E6616408435B4E24"
+interface = "03"
+description = '''
+QMTECH XC7K325T development board's Pico, SECOND CDC = Pico uart1, GP4/GP5 ->
+J11.1/.2: JOP's console (PICO_UART1)'''
+
 [i5]
 vidpid = "0d28:0204"
 serial = "07000001002700424e00000256304750a5a5a5a597969908"

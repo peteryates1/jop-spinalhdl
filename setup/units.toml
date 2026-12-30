@@ -108,15 +108,13 @@ console = "wukong"
 consoles = { PICO_UART0 = "wukong-pico-0", J11_UART = "wukong-pico-0", PICO_UART1 = "wukong-pico-1" }
 loader-cable = "dirtyJtag"
 
-# The QMTECH XC7K325T development board, which TOOK THE WUKONG'S PLACE on
-# 2026-12-29 for a while (user): the Wukong's Pico 2 W is its JTAG probe, and
-# the Pico's second UART its console, on J11 pins 1 and 2. While it is here the
-# Wukong cannot be reached, and its probe's ID check refuses it. The FPGA has no
-# network connection, so no MAC. The chip has a SMALL HEAT SINK.
+# The QMTECH XC7K325T development board, on a Pico of its own since 2026-12-30
+# (on the Wukong's the day before): JTAG, and the Pico's second UART as the
+# console, on J11 pins 1 and 2. The FPGA has no network connection, so no MAC.
 [jop-xc7k325t-1]
 assemblies = ["qmtech-xc7k325t"]
 probe = "xc7k325t"
-console = "wukong-pico-1"
+console = "xc7k325t-pico-1"
 loader-cable = "dirtyJtag"
 
 # The A-E115FB. Probe: the pico-usb-debug-jtag carrier's JTAG0 since

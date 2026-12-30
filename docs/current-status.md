@@ -439,7 +439,12 @@ in its place. On
 6. openFPGALoader reads away what a killed loader left unread, before it asks for the
    version (local patch, built, not installed).
 7. The new firmware onto each probe. The first time needs a hand on the button, or an SWD
-   probe.
+   probe. **The first is at work since 2026-12-30:** the spare Pico, now the XC7K325T board's
+   (`BOARD_PICO_AS_PICO2_W`, the Pico 2 W's pins). On its first day: DoAll three times, DeepAll,
+   twelve cores with `SmpGcTest` and DoAll, 40 loads of 40 at the first try, and 4 MB out and back
+   on both serial channels at once; its own counts of faults all stayed 0. **To do:** the
+   Wukong's Pico 2 W, the XC7A100T's, and both Colorlight stamps; `pico-usb-blaster`'s on the
+   A-E115FB.
 
 **And one was wedged by accident, 2026-12-27,** by the first of those faults. To show step 6's fault, three answers
 were left unread on the Colorlight i9+'s probe. The installed loader took them for the
@@ -461,8 +466,8 @@ stopped on purpose comes back by itself.
 
 ### Item 237 — The QMTECH XC7K325T development board
 
-**Opened 2026-12-29** (owner). It stands in the Wukong's place for a while, on the Wukong's
-Pico: JTAG, and the console on PMOD header J11. [Its document](boards/qmtech-xc7k325t-board.md)
+**Opened 2026-12-29** (owner). It has a Pico of its own since 2026-12-30 (on the
+Wukong's the day before): JTAG, and the console on PMOD header J11. [Its document](boards/qmtech-xc7k325t-board.md)
 has the pins, the console and what is particular to it.
 
 **Done 2026-12-29:** board, assembly, unit and probe; the preset `xc7k325tDdr3`, one core at
@@ -1693,7 +1698,7 @@ separated "board broken" from "our design broken".
 | Colorlight i5 (ECP5, 8 MB SDR) on the SECOND fpga-db-colorlight-i5 base board | that unit's RP2040-STAMP, pico-dirtyJtag (`colorlight-db-i5`, since 2026-10-27) | `make -C fpga/colorlight-db-i5 [CFG=colorlightDbI5Eth] program` (`--assert-device`, then openFPGALoader through the stamp); console `colorlight-db-i5-0` at 1 Mbaud. DoAll 68/68 on `colorlightDbI5Sdram` and `colorlightDbI5Eth` |
 | CYC5000 (Cyclone V, 8 MB SDR) | on-board Arrow USB Blaster TEI0050 (`cyc5000`) | `openFPGALoader -b cyc5000` on an **.rbf** — see below |
 | Alchitry Au V2 (XC7A35T, DDR3) | on-board FT2232H (`alchitry`) | `make -C fpga/alchitry-au program` (openFPGALoader since 2026-11-03) |
-| QMTECH XC7K325T development board (DDR3), in the Wukong's place since 2026-12-29 | the Wukong's Pico 2 W (`xc7k325t`) | `make -C fpga/qmtech-xc7k325t program`; console `wukong-pico-1` at 2 Mbaud |
+| QMTECH XC7K325T development board (DDR3) | a Pico, pico-dirtyJtag (`xc7k325t`, since 2026-12-30) | `make -C fpga/qmtech-xc7k325t program`; console `xc7k325t-pico-1` at 2 Mbaud |
 
 **The Alchitry Au is the smallest part in the set and the only one where fit is
 the binding constraint** — XC7A35T, 20,800 LUTs. Brought up end-to-end

@@ -135,14 +135,15 @@ the way `terasic` does. Unplugging it and using it elsewhere silently
 retargets this alias'''
 
 [xc7k325t]
-serial = "0B383D0435D957EC"
+serial = "E6616408435B4E24"
 kind = "pico"
 idcode = "03651093"
 device = "XC7K325T — Kintex-7 (QMTECH XC7K325T development board)"
 description = '''
-QMTECH XC7K325T development board, on the Wukong's Pico 2 W since 2026-12-29
-(user, temporarily): `wukong` and this alias name the same cable, and only the
-IDCODE says which board is on it. Read 03651093 through it that day'''
+QMTECH XC7K325T development board, on a plain Pico of its own since 2026-12-30:
+dirtyJtag's BOARD_PICO_AS_PICO2_W, the Wukong's Pico 2 W's pins on an RP2040.
+Its SWD goes to the lab's Debug Probe. Read 03651093 through it that day. On
+2026-12-29 the board was on the Wukong's Pico'''
 
 [colorlight-db]
 serial = "4636323337051B1B"

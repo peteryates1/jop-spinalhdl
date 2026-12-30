@@ -52,6 +52,7 @@ memory.
 | `CacheToMigAdapterAddressTest` | red: "line 0 of the chip is 0x0 and 0x8000000" | green |
 | `MemSoak`, XC7A100T | exception | 61,276,160 words (234 MB), three passes, 0 wrong |
 | `MemSoak`, XC7K325T | exception | the same, 0 wrong |
+| `MemSoak`, Wukong (2026-12-30) | not run | the same, 0 wrong |
 | `MemSoak`, A-E115FB (DDR2, an adapter of its own) | not run | 250,019,840 words, 954 MB of its 1 GB, three passes, 0 wrong |
 
 Also after the change: all 37 tests of `jop.ddr3`, `jop.ddr2` and the stack pages with
@@ -60,5 +61,5 @@ Also after the change: all 37 tests of `jop.ddr3`, `jop.ddr2` and the stack page
 `JopDdr3SerialBootSim`. `JopSmallGcMigSim`, which CI does not run, had been waiting for the text
 of a program that was since renamed; it runs `GcStressTest` now.
 
-**Not checked on the board:** the Wukong is off the bench and the Alchitry Au was not rebuilt.
-Both have the same chip and the same adapter. **A bitstream older than this still has the fault.**
+**The Alchitry Au** has written and read back its whole memory once, 0 wrong, and not yet three
+times: it runs too hot ([item 239](../current-status.md#item-239)). **A bitstream older than this still has the fault.**

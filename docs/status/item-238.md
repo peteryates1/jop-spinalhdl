@@ -58,4 +58,4 @@ constraints have it.
 | XC7A100T, DB V5 | +0.362 ns | 56 °C | the same |
 | Alchitry Au | +0.272 ns | **86 to 89 °C** | DoAll 75 of 75. `XadcTest` reads the sensor and reports it hot, as it should: [item 239](../current-status.md#item-239) |
 | Colorlight i9+, `colorlightDbI9PlusSdram xadc`: no DDR3, so the sensor is there for the device alone | +3.836 ns | 49 °C | `XadcTest`; DoAll 75 of 75; DeepAll 5 of 5 |
-| Wukong | +0.355 ns | not on the bench | built only |
+| Wukong, `wukongDdr3 xadc` | +0.245 ns | 43 °C at the start, 60 °C after an hour of tests, at most 62 °C | the same as the XC7A100T (2026-12-30) |

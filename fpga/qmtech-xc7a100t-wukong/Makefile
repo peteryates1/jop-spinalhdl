@@ -204,11 +204,25 @@ bram-monitor:
 # JVMHelp.noim(). Fixed by registering frem and drem as ImpConstraint.JavaOnly.
 # See status items 69 and 109.
 DDR3_CFG      ?= wukongDdr3
-DDR3_CFG_DIR   = $(REPO_ROOT)/build/$(DDR3_CFG)
+# With switches (DDR3_CFG="wukongDdr3 xadc") the directory comes from
+# BuildLayoutMain and the app from a rule that can quote the preset, as in the
+# SDRAM flow below. Until 2026-12-30 any switch stopped here: "No rule to make
+# target 'xadc/java/...'".
+ifeq ($(words $(DDR3_CFG)),1)
+DDR3_CFG_NAME := $(DDR3_CFG)
+else
+DDR3_CFG_NAME := $(shell $(REPO_ROOT)/fpga/scripts/build_layout_dir $(DDR3_CFG))
+endif
+DDR3_CFG_DIR   = $(REPO_ROOT)/build/$(DDR3_CFG_NAME)
 
-ddr3-generate: $(UCODE_SCALA) $(call APP_JOP,$(DDR3_CFG))
+.PHONY: ddr3-app
+ddr3-app:
+	@[ -n "$(DDR3_CFG_NAME)" ] || { echo "no build directory for DDR3_CFG=\"$(DDR3_CFG)\""; exit 1; }
+	cd $(REPO_ROOT)/java && $(MAKE) all JOP_PRESET="$(DDR3_CFG)" BUILDTREE=1
+
+ddr3-generate: $(UCODE_SCALA) ddr3-app
 	cd $(REPO_ROOT) && sbt "runMain jop.system.JopTopVerilog $(DDR3_CFG) buildtree"
-	cd $(REPO_ROOT) && sbt "runMain jop.generate.XdcGeneratorMain $(DDR3_CFG) --write build/$(DDR3_CFG)/vivado/wukong_ddr3_base.xdc"
+	cd $(REPO_ROOT) && sbt "runMain jop.generate.XdcGeneratorMain $(DDR3_CFG) --write build/$(DDR3_CFG_NAME)/vivado/wukong_ddr3_base.xdc"
 
 # MIG only: the clock that feeds it is the design's PLL, built with the design.
 ddr3-create-ip:
@@ -234,19 +248,19 @@ ddr3-program:
 	$(MAKE) program-bit BIT_FILE=$(DDR3_CFG_DIR)/vivado/build/JopDdr3WukongTop.bit
 
 ddr3-monitor:
-	$(MAKE) monitor CFG=$(DDR3_CFG)
+	$(MAKE) monitor CFG="$(DDR3_CFG)"
 
 ddr3-download:
-	$(MAKE) download CFG=$(DDR3_CFG)
+	$(MAKE) download CFG="$(DDR3_CFG)"
 
 # Reset the core over UART. On DDR3 this is a CORE-ONLY reset -- the MIG keeps
 # its calibration, so it costs microseconds, not the seconds a retrain would.
 ddr3-reset:
-	$(MAKE) reset CFG=$(DDR3_CFG)
+	$(MAKE) reset CFG="$(DDR3_CFG)"
 
 # Swap the running application without reprogramming the FPGA.
 ddr3-redownload:
-	$(MAKE) redownload CFG=$(DDR3_CFG)
+	$(MAKE) redownload CFG="$(DDR3_CFG)"
 
 # === JOP DDR3 SMP targets ===
 

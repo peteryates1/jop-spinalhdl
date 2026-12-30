@@ -29,6 +29,7 @@ Hence: one directory per jig, all under here, each self-contained.
 | `a-e115fb-uart-loopback` | A-E115FB (EP4CE115) | UART wiring: RX looped back to TX |
 | `wukong-uart-loopback` | QMTECH Wukong (XC7A100T) | the same, three assigns of Verilog |
 | `qmtech-xc7k325t-uart-probe` | QMTECH XC7K325T development board | which pins of PMOD header J11 the console's cable is on, and which way round; drives no pin that something else holds high |
+| `qmtech-xc7k325t-uart-loopback` | QMTECH XC7K325T development board | both serial channels of the Pico on J11 at once, each byte checked (`loop_check.py`, which works with any such loopback) |
 | `colorlight-db-i9plus` | fpga-db-colorlight-i5 base board + i9+ (XC7A50T) | LEDs, buttons, both RP2040-STAMP CDC UARTs (one jig console, one wired loopback), and a 4-pass test of the 128K×8 SRAM |
 | `colorlight-db-i9plus-eth` | the same base board + i9+ | RJ1, its magnetics and the module's B50612D PHYs: an MDIO probe (stage 1), then RGMII receive and transmit at 100 Mb/s (stage 2, `EthRgmiiTest.v`) |
 | `colorlight-i9plus-bank-voltage` | the fpga-db-colorlight-i5 base board + i9+ | the module's I/O bank voltages (VCCO of banks 14, 15, 16, 34, 35), read with a multimeter: 108 pins alternate between their bank's VCCO and 0 V |

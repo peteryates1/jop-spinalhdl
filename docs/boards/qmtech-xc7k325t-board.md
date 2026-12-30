@@ -30,24 +30,28 @@ JOP no network.
 
 ## The serial console on J11
 
-The board has no serial port for the FPGA. In this lab a Pico 2 W running dirtyJtag, the Wukong's,
-is wired to PMOD header J11 as it was to the Wukong's J11:
+The board has no serial port for the FPGA. In this lab a Pico running dirtyJtag is wired to
+PMOD header J11, and to the JTAG header (`BOARD_PICO_AS_PICO2_W`: GP0 TCK, GP1 TDO, GP2 TDI,
+GP3 TMS). It is the board's own since 2026-12-30; the day before, the Wukong's Pico 2 W stood
+here, on the same pins:
 
 | J11 pin | FPGA | Direction | Pico | Alias |
 |---|---|---|---|---|
-| 1 | C16 | into the FPGA | GP4, UART1 TX | `wukong-pico-1` |
-| 2 | A17 | out of the FPGA | GP5, UART1 RX | `wukong-pico-1` |
-| 3 | A18 | into the FPGA | GP12, UART0 TX | `wukong-pico-0` |
-| 4 | A20 | out of the FPGA | GP13, UART0 RX | `wukong-pico-0` |
+| 1 | C16 | into the FPGA | GP4, UART1 TX | `xc7k325t-pico-1` |
+| 2 | A17 | out of the FPGA | GP5, UART1 RX | `xc7k325t-pico-1` |
+| 3 | A18 | into the FPGA | GP12, UART0 TX | `xc7k325t-pico-0` |
+| 4 | A20 | out of the FPGA | GP13, UART0 RX | `xc7k325t-pico-0` |
 
 JOP uses pins 1 and 2 (`PICO_UART1`). `fpga/bringup/qmtech-xc7k325t-uart-probe` found the wiring
 by listening on all eight pins, so it cannot drive against the Pico however the cable is plugged
-in. Pins 1, 2 and 3 are proven with characters; pin 4 only shows that something holds it high.
+in. All four pins are proven with characters (2026-12-30): with
+`fpga/bringup/qmtech-xc7k325t-uart-loopback`, 4 MB went out and came back on each channel, both at
+once at 2 Mbaud, no byte wrong.
 
 Pins 5 and 11 are ground, 6 and 12 are 3.3 V.
 
 At 2 Mbaud the link lost nothing: 3,120,000 characters, none dropped or changed (`UartStream`,
-2026-12-29).
+2026-12-29, on the Wukong's Pico).
 
 ## Heat
 
