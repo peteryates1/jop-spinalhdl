@@ -614,6 +614,27 @@ its power is switched.
 - **What it would be:** a wizard that does what `jop eclipse` does; a page that shows a
   project's platform and changes it; the microcode editor and its simulator, held against
   today's `jvm.asm`. It calls the `jop` command and keeps no facts of its own.
+- **What it is to do** (owner, 2026-12-30): everything from Eclipse, no `make` by hand. A JOP
+  project picks a preset, or an FPGA board and a set-up of its own; from there its simulator is
+  made, and code is run, debugged and tested on it. The simulated machine has stand-ins for the
+  devices, Ethernet and VGA among them, and its serial port is a Linux pseudo-terminal, so that a
+  terminal in Eclipse, or PuTTY beside it, connects to it as to a board.
+  **Run and Debug make what is needed,** as the build of the project's JOP nature: the program's
+  image when its Java has changed, the simulator when the project's settings have.
+- **How** (proposed): the plugin only calls the `jop` command, so all of it works without Eclipse
+  too. A project has one file with its preset or board and its changed settings; presets are
+  such files already. The page for a set-up of one's own is made from `ConfigToml`'s
+  description of every setting. A design of one's own needs this repository and sbt; with a
+  platform's folder alone the design is given, and the folder can carry its `jop-model`.
+  | Device of the model | Stands in for it |
+  |---|---|
+  | UART, and the debugger's line | a pseudo-terminal each; `jop run --port` then works on it as on a board |
+  | SD card | an image file |
+  | GPIO, LEDs, buttons, XADC | values shown and set |
+  | Ethernet | the computer's network, by a TAP device or a socket |
+  | VGA | a window; at two million cycles a second about one picture a second |
+- **Order** (proposed): the UART; the project file and its commands; the wizard, the page and the
+  launches; then the devices, one by one.
 - **By size** (read 2026-12-30): of 16,000 lines without the tests some 3,000 stay: the microcode
   editor, its syntax, and the microcode simulator with its debugger. All that builds, deploys,
   synthesizes, generates drivers, knows boards or speaks the debug protocol goes.
