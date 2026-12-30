@@ -5,7 +5,7 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 """`jop debug` against desktop Java (status item 224, step 5.5).
 
-    check-debug.py <platform folder> [--rtl <port> [stackcache=<words>] | --port <serial port> [--debug-port <serial port>]]
+    check-debug.py <platform folder> [--rtl <port> [stackcache=<words>] | --model <jop-model> | --port <serial port> [--debug-port <serial port>]]
 
 java/platform/test/demo/Debuggee.java is run twice, by the JDK and by JOP in the
 simulator, each waiting for a debugger; and jdb, which every JDK has, holds the same
@@ -36,7 +36,8 @@ Then what a desktop has no counterpart for:
 And AsAnIde.java asks both what an IDE asks and jdb cannot, for the same answers.
 
 With --rtl the hardware's description is simulated in JopSim's place: jop.system.JopDebugSim
-waits on this port. With --port the program runs on the board whose console that is, which
+waits on this port. With --model it is the preset's own hardware as a program (make -C java
+model). With --port the program runs on the board whose console that is, which
 has to hold the platform's design; the part with two cores needs a design that has two.
 """
 import atexit
@@ -254,6 +255,7 @@ RTL = sys.argv[sys.argv.index("--rtl") + 1:] if "--rtl" in sys.argv else None
 BOARD = sys.argv[sys.argv.index("--port") + 1] if "--port" in sys.argv else None
 # The debugger's own line, on a design made with debug=<part> (status item 242).
 OWN = ["--debug-port", sys.argv[sys.argv.index("--debug-port") + 1]] if "--debug-port" in sys.argv else []
+MODEL = os.path.abspath(sys.argv[sys.argv.index("--model") + 1]) if "--model" in sys.argv else None
 # It simulates some 100,000 cycles a second, and a program begins after 2 million.
 PATIENCE = 200 if RTL else 30
 
@@ -264,7 +266,8 @@ class Program:
     def __init__(self, command, cores=1):
         if BOARD and "debug" in command[:2]:
             command = command + ["--port", BOARD] + OWN
-        env = dict(os.environ, JOP_SIMULATOR=f"{HERE}/rtl-simulator.py", JOP_RTL_PORT=RTL[0], JOP_RTL_DESIGN=" ".join([f"cores={cores}"] + RTL[1:])) if RTL else None
+        env = dict(os.environ, JOP_SIMULATOR=f"{HERE}/rtl-simulator.py", JOP_RTL_PORT=RTL[0], JOP_RTL_DESIGN=" ".join([f"cores={cores}"] + RTL[1:])) if RTL else \
+            dict(os.environ, JOP_SIMULATOR=MODEL) if MODEL else None
         self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         # If the check fails in the middle, it goes too, and the simulator it started.
         atexit.register(self.process.terminate)
@@ -484,13 +487,13 @@ cont""", "Debuggee")))
         shutil.copytree(platform, two)
         flags = open(f"{two}/tools/simulator.flags").read()
         open(f"{two}/tools/simulator.flags", "w").write(re.sub(r"cpucnt=\d+", "cpucnt=2", flags))
-        if BOARD and there_are != 2:
-            print(f"  not with two cores: this board's design has {there_are}")
+        if (BOARD or MODEL) and there_are != 2:
+            print(f"  not with two cores: this {'board' if BOARD else 'model'}'s design has {there_are}")
         else:
             cores(os.path.join(two, "jop"))
         # One that ends in the instant it is let go, before the second core has been.
         for _ in range(3):
-            target = Program([jop if BOARD else os.path.join(two, "jop"), "debug", f"{SOURCES}/demo/Waiting.java", "--listen", "0"], cores=2)
+            target = Program([jop if BOARD or MODEL else os.path.join(two, "jop"), "debug", f"{SOURCES}/demo/Waiting.java", "--listen", "0"], cores=2)
             commands = session("""stop in demo.Waiting.round
 run
 clear demo.Waiting.round

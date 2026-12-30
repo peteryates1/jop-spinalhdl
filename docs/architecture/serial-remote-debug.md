@@ -88,6 +88,21 @@ jop debug Hello.java --port <the console> --debug-port <the debugger's>
 Both have the console's speed. A part the board does not have, and the console's own, are
 refused, with the parts there are.
 
+### The hardware as a program
+
+`make -C java model JOP_PRESET=<preset>` makes `build/<config>/model/jop-model`: the preset's own
+processor, made C++ by Verilator, with some two million cycles a second. It runs an image, and
+`jop debug` uses it in the simulator's place:
+
+```
+build/xc7k325tDdr3/model/jop-model Hello.jop
+JOP_SIMULATOR=$PWD/build/xc7k325tDdr3/model/jop-model jop debug Hello.java
+```
+
+It has the microcode's part too (`DebugConfig(microcode = true)`): steps of a microinstruction and
+breakpoints on its addresses. Its main memory is block RAM, up to 16 MB, so its cycles are not a
+board's; there is no L2, and of the devices only the system's own and what the console prints.
+
 ## The debug protocol, version 1.1
 
 A frame is `A5`, the type, a length of two bytes, the core (`FF` for all, where it says
@@ -114,7 +129,7 @@ such breakpoint, `FF` anything else. Two come by themselves:
 - `C0`, a core has halted: why (0 by hand, 1 breakpoint, 2 step, 3 reset) and which slot.
 - `C1`, from a board whose debugger shares the console's line: what the program prints.
 
-A design made with `DebugConfig(microcode = true)`, which only the simulations have, also
+A design made with `DebugConfig(microcode = true)`, which only the simulations and `jop-model` have, also
 knows `03`, one microinstruction; breakpoints of type 0, on a microinstruction, and 1, on a
 position in the method cache; and all of `10`'s registers, whose other numbers are 0
 otherwise.

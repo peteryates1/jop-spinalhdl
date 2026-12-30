@@ -636,9 +636,13 @@ its power is switched.
      | **The same Verilator model in a C++ program, looking every cycle** | **1,985,000** |
      | A board | 100,000,000 |
 
-     So: that C++ program, made from a preset as the bitstream is, with the debug protocol on a
-     socket. It needs no sbt to run. Two threads make it slower. JopSim does all of DoAll, 3 million
-     bytecodes, in 1.3 s; it stays the quick one, and `check-debug-steps.py` holds it to the RTL.
+     **Made 2026-12-30:** `make -C java model JOP_PRESET=<preset>` writes
+     `build/<config>/model/jop-model`, in 20 s: the preset's cores, caches, compute units and
+     microcode on block RAM. DoAll on it is 75 of 75, 48 million cycles in 21 s. `jop debug` takes it
+     for its simulator (`JOP_SIMULATOR`), and all of `check-debug.py --model` passes with one core
+     (`xc7k325tDdr3`) and two (`wukongSdrSmp cores=2 mhz=75`). JopSim does DoAll in 1.3 s; it stays
+     the quick one, and `check-debug-steps.py` holds it to the RTL. **To do:** the plugin steps
+     microinstructions on it; CI; its devices are the system's and the console's output only.
   3. What goes, goes; what is left must build and pass by itself.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
      shows the platform and changes it.

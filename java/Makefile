@@ -328,3 +328,4 @@ clean:
 # The folder an application developer needs, with a JDK and nothing else.
 include lib/jars.mk
 include platform.mk
+include model.mk
