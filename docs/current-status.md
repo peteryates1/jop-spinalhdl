@@ -619,9 +619,14 @@ its power is switched.
   editor, its syntax, and the microcode simulator with its debugger. All that builds, deploys,
   synthesizes, generates drivers, knows boards or speaks the debug protocol goes.
 - **Steps:**
-  1. Build what is there and run its tests, as the state to start from.
+  1. ~~Build what is there and run its tests.~~ Done 2026-12-30, Maven 3.9.9 in a copy. A clone does
+     not build: it needs a `jopsim.jar` that is not in the repository, and an `icons` folder that
+     was empty and so was never kept. With today's jar and without the folder: 344 tests, 324
+     pass, 15 are skipped, and 5 fail, all of its target for the old JopSim, which goes.
   2. The microcode part against today's `jvm.asm`: the parser, then the simulator against
-     JOP's own results, instruction by instruction. A test in each repository that notices when
+     JOP's own results, instruction by instruction. **Read 2026-12-30:** the parser stops at line 238,
+     a constant with a comment behind it. It does not know `dspmul`, `lddsp`, `lddsph`, `ldop`,
+     `stastr`, `sthw`, `stop` and `stpsr`, and knows four that are gone. A test in each repository that notices when
      the two part.
   3. What goes, goes; what is left must build and pass by itself.
   4. The wizard: a new JOP project from a platform's folder, by `jop eclipse`. Then the page that
