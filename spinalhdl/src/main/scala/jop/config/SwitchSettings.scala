@@ -6,14 +6,15 @@
 package jop.config
 
 import hw.{MemoryType, MigProfile}
-import jop.generate.ConstGenerator
+import jop.generate.{ConstGenerator, PinResolver}
 import jop.system.memory.MemoryControllerFactory
 
 /**
  * The switches as settings to look at and choose from (status item 231): what each is at in
  * a design, what it would be without the switch, and what it can be. `jop settings` prints
  * them and the Eclipse plugin has a page of them, both from settings.tsv, which
- * PlatformMain writes with each platform.
+ * PlatformMain writes with each platform. A device is a line too, for each that some preset
+ * for the same board has (DevicesOverride).
  *
  * WHAT A DESIGN CAN HAVE IS TRIED, not described: a value is offered if the design
  * resolves with it and then has it, and a switch with none is refused in the words of the
@@ -25,7 +26,8 @@ object SwitchSettings {
   val Off = "no"
 
   /**
-   * One of them, by its switch's name; `bc:float` is that key's part of `bc=`.
+   * One of them, by its switch's name; `bc:float` is that key's part of `bc=`, and
+   * `with:eth` that of `with=`.
    *
    * @param read    what a design has: the switch's value, On for a bare switch, or Off
    * @param offered values to try; what cannot be is left out
@@ -107,28 +109,66 @@ object SwitchSettings {
     case _                     => Off
   }
 
+  // ---- the devices of its board ----
+
+  private val kinds: Map[DeviceType, (String, String)] = Map(
+    DeviceType.Ethernet -> ("Ethernet", "The network"),
+    DeviceType.SdNative -> ("SD card", "By its own four-bit protocol"),
+    DeviceType.SdSpi    -> ("SD card, by SPI", "One bit at a time"),
+    DeviceType.VgaText  -> ("Screen, for text", "80 by 30 characters on the VGA socket"),
+    DeviceType.VgaDma   -> ("Screen, for pictures", "640 by 480 pixels on the VGA socket, out of the main memory"),
+    DeviceType.Gpio     -> ("Pins", "Each an input or an output"),
+    DeviceType.CfgFlash -> ("Configuration flash", "The memory the FPGA loads its design from"))
+
+  /** What its preset says of it, but its type. */
+  private def about(d: DeviceInstance): String =
+    (d.devicePart.toSeq ++ (if (d.deviceType == DeviceType.Ethernet) Seq(s"${if (DeviceType.Ethernet.macWidth(d.params) == 8) 1000 else 100} Mb/s") else Nil) ++ d.params.toSeq.sortBy(_._1).map { case (k, v) => if (v == true) k else s"$k $v" }).mkString(", ")
+
+  /** One for each device some preset for the board has, and for those of this design's own. */
+  private def devices(c: JopConfig, there: Seq[DevicesOverride.From]): Seq[Setting] =
+    if (c.systems.size != 1) Nil
+    else {
+      def has(c: JopConfig, name: String) = c.systems.head.devices.get(name)
+      def switched(t: DeviceType) = t == DeviceType.Uart || t == DeviceType.Xadc
+      val mine = c.systems.head.devices.filterNot(d => switched(d._2.deviceType))
+      val others = there.filterNot(f => switched(f.device.deviceType))
+      (mine.keys.toSeq ++ others.map(_.name)).distinct.sorted.map { name =>
+        val as = others.filter(_.name == name)
+        val kind = mine.getOrElse(name, as.head.device).deviceType
+        val (label, help) = kinds.getOrElse(kind, (DeviceRegistry.builtin.nameOf(kind), "A component's"))
+        Setting(s"with:$name", if (as.map(_.device).exists(_.deviceType == DeviceType.Gpio)) s"$label: ${as.head.device.devicePart.getOrElse(name)}" else label,
+          s"$help. The design it is taken from, for this board, says how it is connected: " +
+            as.groupBy(_.device).toSeq.sortBy(_._2.head.preset).map { case (d, fs) => s"${fs.map(_.preset).mkString(" and ")}: ${about(d)}" }.mkString("; "),
+          c => has(c, name).fold(Off)(d => as.find(f => f.device == d && f.plls == DevicesOverride.clocks(c.plls, d.deviceType.clocks)).fold("own")(_.preset)),
+          c => (if (mine.contains(name)) Seq(Off) else Nil) ++ as.map(_.preset))
+      }
+    }
+
   /** Every setting of preset or design `name` with `switches`. */
   def apply(name: String, switches: Seq[String]): Seq[Row] = {
-    // bc= is several settings' in one switch.
-    def pairs(args: Seq[String]) = args.filter(_.toLowerCase.startsWith("bc=")).flatMap(_.substring(3).split(",")).filter(_.nonEmpty)
+    // bc= and with= are several settings' in one switch.
+    def is(k: String)(arg: String) = arg.toLowerCase.startsWith(k + "=")
+    def pairs(k: String, args: Seq[String]) = args.filter(is(k)).flatMap(_.substring(k.length + 1).split(",")).filter(_.nonEmpty)
     def group(pair: String) = BytecodeConfig.groups(pair.takeWhile(_ != ':'))
+    def only(k: String, args: Seq[String], ps: Seq[String]) = args.filterNot(is(k)) ++ (if (ps.isEmpty) Nil else Seq(s"$k=${ps.mkString(",")}"))
     def without(s: Setting): Seq[String] = s.key.split(":") match {
-      case Array("bc", g) => withBc(pairs(switches).filterNot(_.startsWith(s"$g:")))
-      case Array("bc")    => withBc(pairs(switches).filter(group))
+      case Array(k, part) => only(k, switches, pairs(k, switches).filterNot(_.startsWith(s"$part:")))
+      case Array("bc")    => only("bc", switches, pairs("bc", switches).filter(group))
       case _              => switches.filterNot(a => a.takeWhile(_ != '=').equalsIgnoreCase(s.key))
     }
-    def withBc(ps: Seq[String]) = switches.filterNot(_.toLowerCase.startsWith("bc=")) ++ (if (ps.isEmpty) Nil else Seq("bc=" + ps.mkString(",")))
     def made(args: Seq[String]): Either[String, JopConfig] =
       try {
-        val merged = args.filterNot(_.toLowerCase.startsWith("bc=")) ++ Some(pairs(args)).filter(_.nonEmpty).map(p => "bc=" + p.mkString(","))
+        val merged = Seq("bc", "with").foldLeft(args)((as, k) => only(k, as, pairs(k, as)))
         val c = Presets.resolve(name, (name +: merged).toArray)
         // As far as it goes without making hardware of it.
         c.resolvedSystems.foreach(s => s.coreConfigs.foreach(cc => c.builtCoreConfig(s, cc).resolved))
         ConstGenerator.methodMaxWords(c)
+        if (c.systems.size == 1) PinResolver.bindings(c)
         Right(c)
       } catch { case e: IllegalArgumentException => Left(e.getMessage.stripPrefix("requirement failed: ")) }
     val now = made(switches).fold(why => throw new IllegalArgumentException(why), identity)
-    all.map { s =>
+    val there = DevicesOverride.offered(now)
+    (all ++ devices(now, there)).map { s =>
       val base = made(without(s))
       val is = s.read(now)
       // Without it the others may not do: a stack cache's size, and `stack` with it.
@@ -149,7 +189,10 @@ object SwitchSettings {
         if (others.nonEmpty && others.forall(_ == Right(false))) "it would change nothing in this design"
         else if (can.nonEmpty) ""
         else tried.collectFirst { case (_, Left(no)) => no.replaceFirst(s"^${s.key.takeWhile(_ != ':')}(=[^ :]*)?: ", "") }.getOrElse("there is nothing to choose")
-      Row(s, usual, is, if (why.isEmpty) offered.filter(can.contains) else Nil, why)
+      // Of the presets that have a device alike, one that fits.
+      val alike = there.groupBy(f => s"with:${f.name}" -> f.device).values.flatMap(fs => fs.filter(f => s.key == s"with:${f.name}" && can.contains(f.preset)).map(_.preset)
+        .sortBy(p => (p != is, offered.indexOf(p))).drop(1)).toSet
+      Row(s, usual, is, if (why.isEmpty) offered.filter(v => can.contains(v) && !alike(v)) else Nil, why)
     }
   }
 
@@ -157,7 +200,7 @@ object SwitchSettings {
   def tsv(rows: Seq[Row]): String = {
     val head = Seq("# The switches of this design. Written by jop.config.SwitchSettings; do not edit.",
       "# switch, label, without the switch, now, other values too, choices, help, why it cannot be set.",
-      s"# $On sets the bare switch; bc:<kind> is part of bc=<kind>:<how>,...")
+      s"# $On sets the bare switch; bc:<kind> is part of bc=<kind>:<how>,..., and with:<device> of with=.")
     (head ++ rows.map(r => Seq(r.setting.key, r.setting.label, r.usual, r.now, if (r.setting.free) On else Off, r.choices.mkString(" "), r.setting.help, r.why)
       .map(_.replaceAll("\\s+", " ")).mkString("\t"))).mkString("", "\n", "\n")
   }

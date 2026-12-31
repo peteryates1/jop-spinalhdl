@@ -63,7 +63,8 @@ program begins when the terminal has opened the port. What you type is its input
 **Right-click the project > Properties > JOP** shows what the project is for.
 
 - **Settings** has what is most often changed: cores, clock, caches, stack, which arithmetic is done
-  in hardware, the debugger. Choose a line, and below it is what it means and what it can be in this
+  in hardware, the debugger, and the devices of the board: network, SD card, screen, pins. A device
+  is taken as another design for the board has it, clocks and all. Choose a line, and below it is what it means and what it can be in this
   design; one that is grey says why it cannot be set. A changed one is bold, and **Default** beside
   it puts the design's own value back.
 - **Program** has the program to run and the board's serial ports.

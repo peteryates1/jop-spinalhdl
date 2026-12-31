@@ -15,8 +15,9 @@ class SwitchSettingsTest extends AnyFunSuite {
   private def row(rows: Seq[Row], key: String) = rows.find(_.setting.key == key).get
 
   test("every switch is in it") {
-    assert(PresetSwitches.order.diff(all.map(_.key)).isEmpty)
-    assert(all.map(_.key.takeWhile(_ != ':')).distinct.diff(PresetSwitches.order).isEmpty)
+    // The devices' are a board's.
+    val some = SwitchSettings("ep4cgx150Serial", Nil).map(_.setting.key.takeWhile(_ != ':')).distinct
+    assert(PresetSwitches.order.diff(some).isEmpty && some.diff(PresetSwitches.order).isEmpty)
   }
 
   test("a value that is offered can be had, and is then what the table says, on every preset") {
@@ -28,7 +29,7 @@ class SwitchSettingsTest extends AnyFunSuite {
   }
 
   test("the value there is, given by the switch, changes nothing") {
-    for ((name, rows) <- tables; r <- rows if r.why.isEmpty && r.now != Off && r.now != "mixed") {
+    for ((name, rows) <- tables; r <- rows if r.why.isEmpty && r.now != Off && r.now != "mixed" && r.now != "own") {
       val c = Presets(name, r.setting.switch(r.now))
       for (x <- rows) assert(x.setting.read(c) == x.now, s"$name ${r.setting.switch(r.now)}: ${x.setting.key}")
     }
@@ -45,10 +46,25 @@ class SwitchSettingsTest extends AnyFunSuite {
     assert(row(ddr3, "debug").choices.contains("PICO_UART0") && !row(ddr3, "debug").choices.contains("PICO_UART1"))
   }
 
+  test("a device can be had as each other design for the board has it, or not at all") {
+    def eth(name: String, switches: String*) = row(SwitchSettings(name, switches), "with:eth")
+    val plain = eth("ep4cgx150DbV5Mii")
+    assert(plain.now == "ep4cgx150DbV5Mii" && plain.choices == Seq(Off, "ep4cgx150DbV5Eth", "ep4cgx150DbV5Mii"))
+    assert(eth("ep4cgx150DbV5Mii", "with=eth:no").now == Off)
+    // The Wukong's SDRAM and DDR3 designs name their PLLs differently: each has one that fits it.
+    assert(eth("wukongSdram").choices == Seq("wukongSdrFull") && eth("wukongDdr3").choices == Seq("wukongFull"))
+    // Two devices on one part of the board.
+    val vga = row(SwitchSettings("ep4cgx150DbFull", Nil), "with:vgaDma")
+    assert(vga.choices.isEmpty && vga.why.contains("VGA is vgaText's"), vga.why)
+    assert(row(SwitchSettings("ep4cgx150DbFull", Seq("with=vgaText:no")), "with:vgaDma").choices == Seq("ep4cgx150DbVgaDma"))
+    // The console and the sensor have switches of their own.
+    for ((name, rows) <- tables; r <- rows) assert(r.setting.key != "with:uart" && r.setting.key != "with:xadc", name)
+  }
+
   test("the way back is what the design has without that switch and with the others") {
-    val rows = SwitchSettings("wukongSdrSmp", Seq("cores=4", "mhz=70", "bc=float:hw,fmul:java"))
+    val rows = SwitchSettings("wukongSdrSmp", Seq("cores=4", "mhz=70", "bc=float:hw,fmul:java", "with=eth:wukongSdrFull"))
     val plain = SwitchSettings("wukongSdrSmp", Seq("cores=4"))
-    for (k <- Seq("mhz", "bc:float", "bc")) assert(row(rows, k).usual == row(plain, k).now && row(rows, k).now != row(rows, k).usual, k)
+    for (k <- Seq("mhz", "bc:float", "bc", "with:eth")) assert(row(rows, k).usual == row(plain, k).now && row(rows, k).now != row(rows, k).usual, k)
     assert(row(rows, "bc").now.contains("fmul:java") && row(rows, "cores").now == "4")
   }
 

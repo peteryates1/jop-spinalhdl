@@ -199,6 +199,7 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 | `mshrs=<n>` | L2 misses in flight, a power of two (`l2MshrCount`). Refused by a design with no DRAM L2 |
 | `mem=<bytes>` | The size of main memory (`mainMemSize`) |
 | `cmpsync` | One lock for all objects in place of one for each (`useCmpSync`) |
+| `with=<device>:<preset>,…` | A device as another preset for the same board has it, with its clocks; `with=<device>:no` takes one out. For instance `ep4cgx150Serial with=eth:ep4cgx150DbFull` |
 | `perf` | The counters of memory stalls (`hasPerfCounters`) |
 | `uart=<part>` | The console on another connector; `uart=<system>:<part>` in a dual design |
 | `mcache=<jpcWidth>/<blockBits>` | The method cache's shape, for instance `mcache=14/5` |

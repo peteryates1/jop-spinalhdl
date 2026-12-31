@@ -607,8 +607,9 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)), the wizard, the page
   and the launches. a design of the project's
   own, begun from a preset (`jop design`), and [the guide](getting-started-eclipse.md). To do:
-  1. the design file's own settings on the page, devices first; the switches are there since 2026-12-31
-  (`jop settings`, `SwitchSettings`: a value is offered if the design resolves with it and has it); 2. microcode, for two uses:
+  1. the deeper settings of the design file on the page; the switches and the devices are there since
+  2026-12-31 (`jop settings`, `SwitchSettings`: a value is offered if the design resolves with it and
+  has it; `with=<device>:<preset>`, `DevicesOverride`); 2. microcode, for two uses:
   **the boot code**, from reset and with the download over the console, and **what a bytecode does**,
   from a Java program at a breakpoint down into its microcode and back; 3. the FPGA's design built and
   loaded from Eclipse; 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.

@@ -72,7 +72,10 @@ object Presets {
         everywhere.filter(_.names.nonEmpty).map(p => s"(${p.dir}): ${p.names.mkString(", ")}").mkString("; "))
       case many => throw new IllegalArgumentException(s"preset $name is in ${many.map(_.dir).mkString(" and ")}")
     }, args.toSeq)
-    val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(base) else base
+    val withDevices = args.find(_.toLowerCase.startsWith("with="))
+      .map(a => DevicesOverride(base, a.substring(5), everywhere))
+      .getOrElse(base)
+    val withPerf = if (args.exists(_.equalsIgnoreCase("perf"))) PerfCountersOverride(withDevices) else withDevices
     val withUart = args.find(_.toLowerCase.startsWith("uart="))
       .map(a => UartPartOverride(withPerf, a.substring(5)))
       .getOrElse(withPerf)

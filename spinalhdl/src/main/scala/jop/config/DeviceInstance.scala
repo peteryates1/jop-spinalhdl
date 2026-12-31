@@ -6,7 +6,7 @@
 package jop.config
 
 import spinal.core._
-import hw.{FpgaFamily, Manufacturer}
+import hw.{FpgaFamily, Manufacturer, PllRole}
 import hw.binding.PortRequest
 import jop.io._
 
@@ -56,6 +56,9 @@ trait DeviceType {
     * pins, and for the UART, whose ports JopTop wires itself (its hang
     * detector and clock crossing). */
   def topWiring: Option[DeviceTopWiring] = None
+
+  /** The clocks it has the design's PLL make, where its mode needs them. */
+  def clocks: Set[PllRole] = Set.empty
 
   /** Why an FPGA of `family` cannot have one, if it cannot. */
   def refusalOn(family: FpgaFamily): Option[String] = None
@@ -214,6 +217,7 @@ object DeviceType {
 
     override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.ethernet(p)
     override def topWiring: Option[DeviceTopWiring] = Some(EthernetTopWiring)
+    override def clocks: Set[PllRole] = Set(PllRole.Eth, PllRole.IdelayRef)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       Eth(
         txCd = ctx.ethTxCd.get,
@@ -276,6 +280,7 @@ object DeviceType {
       Number("fifoDepth", PowerOfTwo(2, 1 << 30), Some(512), "the pixel FIFO across the clock domains, in 32-bit words"))
     override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.vga
     override def topWiring: Option[DeviceTopWiring] = Some(VgaTopWiring)
+    override def clocks: Set[PllRole] = Set(PllRole.Vga)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       VgaBmbDma(
         bmbParam = cfg.memConfig.bmbParameter,
@@ -289,6 +294,7 @@ object DeviceType {
     val interruptCount = 1
     override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = JopPorts.vga
     override def topWiring: Option[DeviceTopWiring] = Some(VgaTopWiring)
+    override def clocks: Set[PllRole] = Set(PllRole.Vga)
     def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
       jop.io.VgaText(vgaCd = ctx.vgaCd.get)
   }

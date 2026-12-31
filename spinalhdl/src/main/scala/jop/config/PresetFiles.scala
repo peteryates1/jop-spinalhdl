@@ -35,6 +35,9 @@ case class PresetFiles(dir: Path) {
   /** The presets here, by name. */
   def names: Seq[String] = files.map(nameOf).distinct.sorted
 
+  /** The presets for `assembly`, which their folder names. */
+  def of(assembly: String): Seq[String] = list(dir.resolve(assembly)).filter(_.toString.endsWith(".toml")).map(nameOf)
+
   /** Preset `name`'s file, if it is one here; a name in two folders is
     * refused, naming both. */
   def find(name: String): Option[Path] = files.filter(nameOf(_) == name) match {
@@ -54,6 +57,9 @@ case class PresetFiles(dir: Path) {
 
 object PresetFiles {
   val default: PresetFiles = PresetFiles(Paths.get("presets"))
+
+  /** Those of the components too. */
+  def everywhere: Seq[PresetFiles] = default +: Components.default.presets
 
   def nameOf(p: Path): String = p.getFileName.toString.stripSuffix(".toml")
 
