@@ -79,7 +79,10 @@ nothing depends on ranks below a measurement that could mislead someone.
 23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-26. **[#243](#item-243)** — Microcode cannot be debugged as Java can: the boot code from reset, and what a bytecode does, from a Java program down into its microcode and back
+26. **[#244](#item-244)** — A program for JOP cannot have unit tests: JUnit needs reflection, which JOP does not have
+27. **[#245](#item-245)** — A project is offered drivers for devices its design does not have, and none that says "LED"
+28. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
+29. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 
 ## 2. All items — summary
 
@@ -144,7 +147,10 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
-- **[243](#item-243)** — Debugging microcode: the boot code, and what a bytecode does
+- **[244](#item-244)** — Unit tests of a program for JOP, with JUnit, from Eclipse
+- **[245](#item-245)** — A project is offered drivers for devices its design does not have
+- **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
+- **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 
 ### Closed
 
@@ -347,6 +353,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-240"></a>**[240](status/item-240.md)** — ~~A program load sticks when the computer is busy for a moment~~ — CLOSED 2026-12-29: `download.py` and `jop run` caught up after a pause faster than the line, and a Pico 2 W's serial bridge dropped 4,096 bytes; 14 of 60 loads stuck on the XC7K325T, now none. Guard: `test_download.py`, `check-platform-run.py`
 - <a id="item-239"></a>**[239](status/item-239.md)** — ~~The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for~~ — CLOSED 2026-12-30: with a 20 x 20 x 10 mm heat sink 64 °C, at most 75 °C after an hour and 40 minutes of tests, all of which pass
 - <a id="item-242"></a>**[242](status/item-242.md)** — ~~The debugger shares the console's serial port, also where a board has two~~ — CLOSED 2026-12-30: `debug=<part>` gives it the second one, `--debug-port` in `jop debug` and `jop eclipse`; all of `check-debug.py` passes so on four boards
+- <a id="item-243"></a>**[243](status/item-243.md)** — ~~Debugging microcode: the boot code, and what a bytecode does~~ — CLOSED 2026-12-31: on the simulated design, whose clock stands still between two microinstructions; from reset on, the boot loader's too, and from a Java breakpoint into the microcode of the bytecode and back; `jop microcode`, and Eclipse. Guard: `check-microcode-map.py`, `check-microcode-steps.py`, `check-java-microcode.py`, `check-project.py`
 
 ### Records
 
@@ -476,34 +483,75 @@ Pico with `pico-dirtyJtag`; not on a Pico 2 W, nor with `pico-usb-blaster`, for 
 probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W comes free with
 [item 241](#item-241) (owner).
 
-<a id="item-243"></a>
+<a id="item-244"></a>
 
-### Item 243 — Debugging microcode: the boot code, and what a bytecode does
+### Item 244 — Unit tests of a program for JOP, with JUnit, from Eclipse
 
-**Opened 2026-12-31** (owner, 2026-12-30), from [item 231](#item-231). Two uses:
-- **The boot code:** from reset, before there is any Java, with the download over the console.
-- **What a bytecode does:** from a Java program at a breakpoint down into its microcode, and back.
+**Opened 2026-12-31** (owner: "develop, test and run junits against our code too"). JUnit itself cannot run on JOP:
+it finds and calls the tests by reflection, which JOP does not have
+([Java on JOP](java-on-jop.md#the-library)).
 
-On the design simulated (`jop-model`), which has the debugger's microcode part: `DebugConfig(microcode =
-true)`, steps of a microinstruction, breakpoints on its addresses, all registers
-([the protocol](architecture/serial-remote-debug.md#the-debug-protocol-version-11)). No board's design has it.
+- **Meant:** a test is written as for JUnit, with its names (`@Test`, `@Before`, `assertEquals`), in the
+  project beside the program, and the editor knows them.
+  1. `jop test`: finds the tests in the compiled classes, on the computer; writes the program that calls them;
+     runs it in the simulator, on the simulated design or on the board; says which failed, and where.
+  2. **Run As > JOP Unit Test** in Eclipse, its results in Eclipse's JUnit view.
+- **To be seen first:** which of JUnit's versions. A test that hangs, or ends JOP, must not hide those after it.
+- **Done when** a test that fails and one that passes are told apart in all three places, from Eclipse.
 
-- **Steps,** each of use by itself:
-  1. ~~Where every address is written~~: 2026-12-31, `jvm.map` beside each ROM, from the
-     assembler; `check-microcode-map.py` decodes the ROM and finds each instruction on its line.
-  2. ~~The simulated design stops at any microinstruction, the first one after reset on~~:
-     2026-12-31, `jop-model --steps <port>`. **Its clock stands still;** the debugger's hardware stops
-     only at the next `wait`. What is shown is what the microinstruction finds. `check-microcode-steps.py`
-     holds it to a machine of its own that follows the ROM: 15 million of `DoAll`'s microinstructions,
-     and all 8.4 million of `DeepAll` with a stack cache, A, B, SP, VP, AR, the stack and the bytecode's position.
-  3. ~~`jop microcode`~~: 2026-12-31, a debugger for the terminal
-     ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)). With `--board` it is
-     the boot loader's, and `jop run` sends it a program. `check-project.py` holds a session of each.
-  4. ~~The same in Eclipse~~: 2026-12-31, by `jop microcode --listen`; `JopProjectTest` stops at reset, sets
-     a breakpoint in the editor and sees `iadd` add. The plugin's own small simulator is still there,
-     for a file alone.
-  5. From a Java breakpoint into the microcode of the bytecode and back, in one session.
-- **Done when** each use is a test, from Eclipse, on the simulated design.
+<a id="item-245"></a>
+
+### Item 245 — A project is offered drivers for devices its design does not have
+
+**Opened 2026-12-31** (owner). `jop-runtime.jar` has every driver, `EthMac` too for a design with
+no network, and `jop-net.jar` and `jop-fat32.jar` are always there. A program that uses one compiles, and
+finds nothing on the board.
+
+- **Meant:** the library of a platform has the drivers of its design's devices and no others, so that the
+  editor marks the rest as an error while it is typed.
+- **LEDs:** the owner looked for a `LedSwitch` to see a program run on a board. Each core drives one LED
+  by `SysDevice.wd`, which nobody finds by that name. It needs a driver that says what it is, and for
+  the boards' other LEDs and buttons a device to choose (`Gpio` can be one).
+- **Done when** `EthMac` is unknown to a project without a network, and a program lights an LED by its name.
+
+<a id="item-246"></a>
+
+### Item 246 — Which serial port is the board's console, and which its debugger's, is asked, not found
+
+**Opened 2026-12-31** (owner, who wants what `usb_serial_map` and `jtag_probe_map` do in Eclipse: filled in if
+possible, and else a list to choose from; "generic for any user - not just our set up"). So nothing of
+`setup/` is used: that is one lab's.
+
+- **There is** the list, on the project's page: what is connected, kept by its adapter's name.
+- **Meant:** `jop ports`, and a button on the page, find them, from the surest on:
+  1. *The board says so.* JOP's boot loader sends its ready sign on the console until a program comes, and
+     the debugger answers "are you there" (`F0`, `F1`). A board that runs a program is silent on its console
+     until it is reset.
+  2. *The adapter is part of the board* (Alchitry Au, MAX1000): its USB name, in the board's file.
+  3. *It worked before* with this board: remembered on the user's own computer.
+- **Only when asked, or for a port that is not set:** to open a port can reset what else is connected, and bytes
+  sent there may mean something to it. So listen first, and leave alone a port that another program has open.
+- **Several boards** that answer: a list of those, to choose from. A port that is written down wins.
+- **Done when** a new project runs and is debugged on a board without a port being named, on a computer
+  with no `setup/`.
+
+<a id="item-247"></a>
+
+### Item 247 — The FPGA's design is built and loaded by hand, with one lab's setup
+
+**Opened 2026-12-31** (owner: the same as for the ports "needs to happen for the build and deploy to fpga"; before,
+2026-12-30, as a step of [item 231](#item-231)). `make -C fpga/<board> bitstream` and `program` need to know the folder,
+the switches, and `setup/`: where the tools are (`host.toml`), and which programmer is at which board (`units.toml`).
+
+- **Meant:** `jop bitstream` and `jop load` in a project, and the same in Eclipse, for any user:
+  1. *The tools* (Vivado, Quartus, yosys and nextpnr, openFPGALoader) are found on the path or where they
+     install themselves, or are named once in Eclipse's preferences. One that is missing is named, with where to get it.
+  2. *The programmer* is found by asking each for its chip: the design has the FPGA's identity
+     (`fpga-idcode` in `platform.toml`). Several that fit are a list to choose from.
+  3. *A design that misses its timing* is not loaded without a word.
+  4. *Run on the board* knows if the board holds another design, and offers to load the project's.
+- **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
+- **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
 
 <a id="item-241"></a>
 
@@ -640,10 +688,10 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   own, begun from a preset (`jop design`), and [the guide](getting-started-eclipse.md). To do:
   1. the deeper settings of the design file on the page; the switches and the devices are there since
   2026-12-31 (`jop settings`, `SwitchSettings`: a value is offered if the design resolves with it and
-  has it; `with=<device>:<preset>`, `DevicesOverride`); 2. microcode, for two uses:
-  **the boot code**, from reset and with the download over the console, and **what a bytecode does**,
-  from a Java program at a breakpoint down into its microcode and back ([item 243](#item-243)); 3. the FPGA's design built and
-  loaded from Eclipse; 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.
+  has it; `with=<device>:<preset>`, `DevicesOverride`); ~~2. microcode~~ ([item 243](#item-243)); then, since
+  2026-12-31, unit tests ([item 244](#item-244)) only the drivers a design has ([item 245](#item-245)), and the board's ports found ([item 246](#item-246));
+  3. the FPGA's design built and
+  loaded from Eclipse ([item 247](#item-247)); 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.
 - **Steps:**
   1. ~~Build what is there and run its tests.~~ Done 2026-12-30, Maven 3.9.9 in a copy. A clone does
      not build: it needs a `jopsim.jar` that is not in the repository, and an `icons` folder that

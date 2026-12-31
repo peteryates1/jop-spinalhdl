@@ -70,7 +70,21 @@ is any Java. **Debug As > JOP Microcode, from Reset** stops the simulated design
   microcode's own variables. What has just changed is marked.
 - **The boot loader** is another program than the one a simulation starts with. In **Run > Debug
   Configurations**, tick *The boot loader* and name a serial port to make, `/tmp/jop` for instance. In a
-  terminal, `jop run --port /tmp/jop` sends it the project's program, and waits while you look.
+  terminal, `jop run --port /tmp/jop` sends it the project's program, and waits while you look. Sending resets the board, so it stops
+  at the start once more.
+
+**From your Java program into it, and back.** Debug the program *on the Simulated Design* and stop at a
+Java breakpoint.
+
+1. **Run > Step into Microcode** goes to the first microinstruction of the next bytecode. The button is in
+   the Debug view too.
+2. Go on with F6, F7 and F8 as above. F7 goes from bytecode to bytecode of your line. Java's thread shows
+   as running meanwhile, and its variables have to wait.
+3. **Run > Back to Java** finishes the bytecode, and Java stands at the one after it.
+
+A breakpoint in the microcode also stops a program that Java's debugger runs: at `imul:`, for
+instance, to see your program's next multiplication. After F8, which lets the program run freely, *Back to
+Java* can land a few bytecodes later.
 
 The sources are the repository's: change one and save, and the next build has it.
 
@@ -83,7 +97,8 @@ The sources are the repository's: change one and save, and the next build has it
   is taken as another design for the board has it, clocks and all. Choose a line, and below it is what it means and what it can be in this
   design; one that is grey says why it cannot be set. A changed one is bold, and **Default** beside
   it puts the design's own value back.
-- **Program** has the program to run and the board's serial ports.
+- **Program** has the program to run and the board's serial ports, to choose from those connected. One that
+  is chosen is kept by its adapter's name, so that it is found again when Linux gives it another number.
 - **Design** has the presets, to choose another. **Make It a Design of Its Own** there copies the design's file into the project as `design.toml`, and
   opens it: clocks, cores, caches, compute units and devices are yours to change. Save it, and
   the design is made again. A mistake is a problem at its line.

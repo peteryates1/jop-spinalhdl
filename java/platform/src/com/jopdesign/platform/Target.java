@@ -12,6 +12,7 @@ import java.io.OutputStream;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * A JOP that is being debugged, over its debug protocol (status item 224, step 5.5):
@@ -25,7 +26,7 @@ final class Target {
 	private static final int HALT = 0x01, RESUME = 0x02, STEP_BYTECODE = 0x04, QUERY_STATUS = 0x06, RUN_TO_FRAME = 0x07;
 	private static final int READ_REGISTERS = 0x10, READ_STACK = 0x11, READ_MEMORY = 0x12, WRITE_MEMORY = 0x14, WRITE_STACK = 0x16;
 	private static final int SET_BREAKPOINT = 0x20, CLEAR_BREAKPOINT = 0x21, QUERY_INFO = 0xf1, LEAVE = 0xf2;
-	private static final int NAK = 0x81, HALTED = 0xc0, CONSOLE = 0xc1;
+	private static final int ACK = 0x80, NAK = 0x81, HALTED = 0xc0, CONSOLE = 0xc1;
 	/** The most data an answer has. */
 	private static final int MOST = 64;
 	/** Of a core's status. */
@@ -58,10 +59,19 @@ final class Target {
 	private final BlockingQueue<Frame> answers = new ArrayBlockingQueue<>(4);
 	private final boolean[] halted = new boolean[256];
 	private boolean gone;
+	/** Commands sent by `quietly` whose answers are still to come. */
+	private int owed;
+	/** Somebody looks at the microcode, and the design's clock stands still meanwhile. */
+	private final BooleanSupplier stands;
 	final int cores;
 
 	Target(InputStream in, OutputStream out, Listener listener) throws IOException {
+		this(in, out, listener, () -> false);
+	}
+
+	Target(InputStream in, OutputStream out, Listener listener, BooleanSupplier stands) throws IOException {
 		this.out = out;
+		this.stands = stands;
 		DataInputStream data = new DataInputStream(in);
 		Thread reader = new Thread(() -> {
 			try {
@@ -72,6 +82,13 @@ final class Target {
 						continue;
 					}
 					if (f.type != HALTED) {
+						synchronized (halted) {
+							if (owed > 0 && (f.type == ACK || f.type == NAK)) {
+								--owed;
+								halted.notifyAll();
+								continue;
+							}
+						}
 						answers.add(f);
 						continue;
 					}
@@ -153,7 +170,60 @@ final class Target {
 		return ask(type, core, data);
 	}
 
+	/** Without waiting for the answer: a clock that is to stand still can do so before it comes. */
+	private void quietly(int type, int core) throws IOException {
+		settled();
+		synchronized (halted) {
+			++owed;
+			if (type != HALT) halted[core] = false;
+		}
+		send(type, core, new byte[0]);
+	}
+
+	/** One bytecode, or on and on; and stopping at the next. */
+	void stepQuietly(int core) throws IOException {
+		quietly(STEP_BYTECODE, core);
+	}
+
+	void resumeQuietly(int core) throws IOException {
+		quietly(RESUME, core);
+	}
+
+	void haltQuietly(int core) throws IOException {
+		quietly(HALT, core);
+	}
+
+	/** Until nothing is owed: the next command comes after the answer to the last. */
+	private void settled() throws IOException {
+		synchronized (halted) {
+			long end = System.nanoTime() + SECONDS * 1_000_000_000L;
+			try {
+				while (owed > 0 && !gone) {
+					if (stands.getAsBoolean()) end = System.nanoTime() + SECONDS * 1_000_000_000L;
+					if (System.nanoTime() > end) throw new Refusal("JOP does not answer");
+					halted.wait(100);
+				}
+			} catch (InterruptedException e) {
+				throw new Refusal("interrupted");
+			}
+		}
+	}
+
 	private Frame ask(int type, int core, byte[] data) throws IOException {
+		settled();
+		send(type, core, data);
+		try {
+			Frame answer;
+			do answer = answers.poll(SECONDS, TimeUnit.SECONDS); while (answer == null && stands.getAsBoolean());
+			if (answer == null) throw new Refusal("JOP does not answer");
+			if (answer.type == NAK) throw new Refusal(answer.data.length == 0 ? "JOP has gone" : "JOP refuses message " + type + ": " + reason(answer.data[0]));
+			return answer;
+		} catch (InterruptedException e) {
+			throw new Refusal("interrupted");
+		}
+	}
+
+	private void send(int type, int core, byte[] data) throws IOException {
 		byte[] frame = new byte[data.length + 6];
 		frame[0] = (byte) SYNC;
 		frame[1] = (byte) type;
@@ -166,14 +236,6 @@ final class Target {
 		frame[frame.length - 1] = (byte) crc;
 		out.write(frame);
 		out.flush();
-		try {
-			Frame answer = answers.poll(SECONDS, TimeUnit.SECONDS);
-			if (answer == null) throw new Refusal("JOP does not answer");
-			if (answer.type == NAK) throw new Refusal(answer.data.length == 0 ? "JOP has gone" : "JOP refuses message " + type + ": " + reason(answer.data[0]));
-			return answer;
-		} catch (InterruptedException e) {
-			throw new Refusal("interrupted");
-		}
 	}
 
 	private static String reason(int code) {
@@ -226,9 +288,10 @@ final class Target {
 				long end = System.nanoTime() + SECONDS * 1_000_000_000L;
 				for (int i = 0; i < cores; ++i) {
 					while (!halted[i]) {
+						if (stands.getAsBoolean()) end = System.nanoTime() + SECONDS * 1_000_000_000L;
 						long left = (end - System.nanoTime()) / 1_000_000;
 						if (gone || left <= 0) throw new Refusal(gone ? "JOP has gone" : "core " + i + " does not halt");
-						halted.wait(left);
+						halted.wait(Math.min(left, 100));
 					}
 				}
 			}

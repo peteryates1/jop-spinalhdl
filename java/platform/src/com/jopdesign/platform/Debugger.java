@@ -14,7 +14,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 /**
@@ -84,6 +88,7 @@ final class Debugger implements Target.Listener {
 		int number, held;
 		boolean announced;												// the debugger knows of it
 		Target.State state;												// null while it runs
+		volatile boolean inMicrocode;									// it is the Stepper's
 		List<Frame> frames;
 		Step step;
 	}
@@ -110,11 +115,91 @@ final class Debugger implements Target.Listener {
 		thrower = symbols.method("com.jopdesign.sys.JVM", "f_athrow").address();
 	}
 
+	// ---- beside it, whoever steps the microcode ----
+
+	/**
+	 * It has a core while the debugger takes that for running (status item 243). The core is
+	 * let go by it, one bytecode at a time or freely, and its halts are told to it. What is
+	 * here is called on this debugger's own thread, but `stands`.
+	 */
+	interface Stepper {
+		/** The debugger has let the core go, that is the stepper's: now it is. */
+		void released(int core);
+
+		void halted(int core, int why);
+
+		/** The debugger wants its cores back. */
+		void giveBack();
+
+		/** The design's clock stands still. */
+		boolean stands();
+	}
+
+	private Stepper stepper;
+
+	void beside(Stepper s) {
+		stepper = s;
+	}
+
+	boolean stands() {
+		return stepper != null && stepper.stands();
+	}
+
+	/** Gives a core that is halted to the stepper, for when it is let go; false for one that runs. */
+	boolean enter(int core) throws InterruptedException {
+		CompletableFuture<Boolean> can = new CompletableFuture<>();
+		tasks.add(() -> {
+			boolean held = core < cores.length && cores[core].held > 0;
+			if (held) {
+				look(cores[core]);
+				held = cores[core].state != null;
+				cores[core].inMicrocode = held;
+			}
+			can.complete(held);
+		});
+		try {
+			return can.get(20, TimeUnit.SECONDS);
+		} catch (ExecutionException | TimeoutException e) {
+			return false;
+		}
+	}
+
+	/** One that runs is the stepper's from now on: a breakpoint in the microcode has stopped it. */
+	void visit(int core) {
+		cores[core].inMicrocode = true;
+	}
+
+	/** The visit is over: whatever Java was about goes on. */
+	void unvisit(int core) {
+		cores[core].inMicrocode = false;
+	}
+
+	/** Lets the stepper's core do one bytecode, or go on freely. */
+	void let(int core, boolean free) {
+		tasks.add(() -> {
+			if (free) jop.resumeQuietly(core); else jop.stepQuietly(core);
+		});
+	}
+
+	/** Has it halt at the end of its bytecode, or a few later. */
+	void halt(int core) {
+		tasks.add(() -> jop.haltQuietly(core));
+	}
+
+	/** It is the debugger's again. `why` is not less than 0 for a halt that is the debugger's own business. */
+	void leave(int core, int why) {
+		tasks.add(() -> {
+			cores[core].inMicrocode = false;
+			if (why >= 0) stopped(cores[core], why);
+		});
+	}
+
 	// ---- from start to end ----
 
 	@Override
 	public void halted(int core, int why) {
-		if (why == Target.AT_BREAKPOINT || why == Target.STEPPED) tasks.add(() -> stopped(cores[core], why));
+		if (cores != null && cores[core].inMicrocode) tasks.add(() -> stepper.halted(core, why));
+		else if (why == Target.AT_BREAKPOINT || why == Target.STEPPED) tasks.add(() -> stopped(cores[core], why));
 	}
 
 	@Override
@@ -196,11 +281,16 @@ final class Debugger implements Target.Listener {
 	// ---- halting and going on ----
 
 	private void holdAll() throws IOException {
+		wantBack();
 		jop.haltAll();
 		for (Core c : cores) {
 			++c.held;
 			look(c);
 		}
+	}
+
+	private void wantBack() {
+		for (Core c : cores) if (c.inMicrocode && c.held == 0) stepper.giveBack();
 	}
 
 	private void look(Core c) throws IOException {
@@ -216,6 +306,12 @@ final class Debugger implements Target.Listener {
 
 	/** Lets a core run, a step it is in the middle of included. */
 	private void go(Core c) throws IOException {
+		if (c.inMicrocode) {
+			c.state = null;
+			c.frames = null;
+			stepper.released(c.number);
+			return;
+		}
 		if (c.step != null && c.state != null) {
 			advance(c);
 			return;
@@ -907,6 +1003,7 @@ final class Debugger implements Target.Listener {
 			break;
 		case 2:		// Suspend. The others go on, if they did.
 			if (c.held == 0) {
+				wantBack();
 				jop.haltAll();
 				for (Core o : cores) if (o != c && o.held == 0) jop.resume(o.number);
 			}

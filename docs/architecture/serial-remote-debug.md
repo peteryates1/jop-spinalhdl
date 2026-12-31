@@ -115,6 +115,29 @@ the program's `System.out` and `System.in`.
 between any two microinstructions, from reset on: steps, breakpoints, a trace, the registers, the
 stack. The commands are at the head of `Steps` in `jop-model.cpp`.
 
+#### Java and the microcode in one session
+
+`jop debug --model --microcode <port>` has two at one program: the Java debugger, and on that port who
+looks at the microcode ([item 243](../current-status.md#item-243)). They take turns, by a line of text each
+way; the commands are at the head of `Microcode` and `MicrocodeBeside`:
+
+| | |
+|---|---|
+| `in <core>` | From a halt of Java's. When Java's debugger lets the thread go, the clock stops at the first microinstruction of its next bytecode |
+| `out` | The bytecode is finished, and Java stands at the next |
+| `java asks`, `java itself` | It is Java's again: its debugger is to ask for the halt, or hears of it, since it is at a breakpoint of its own |
+
+- **The core runs, for Java's debugger,** all the time that it is in the microcode. While the clock
+  stands still nothing in the design could answer it.
+- **From one bytecode to the next** the debugger's hardware halts the core, as in a step of Java's, and it is let
+  go again without a word to either. So `out` lands exactly at the bytecode after the last one seen. The microcode of
+  that halt, `sys_gcstop`, is not shown.
+- **After `c`,** on to a breakpoint, the core runs freely. From there `out` can be a few bytecodes later.
+- **A breakpoint in the microcode that Java's program runs into** is a visit: `c`, and whatever Java was
+  about goes on, a step too.
+
+`check-java-microcode.py` holds it to `javap`: the bytecodes of a line one by one, and `jdb` at the one after.
+
 It has the microcode's part too (`DebugConfig(microcode = true)`): steps of a microinstruction and
 breakpoints on its addresses. Its main memory is block RAM, up to 16 MB, so its cycles are not a
 board's, and a second of its time is about a minute; there is no L2, and of the devices only the

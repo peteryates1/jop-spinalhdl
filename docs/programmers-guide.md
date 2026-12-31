@@ -760,6 +760,10 @@ stack's top two words. What is shown is what the microinstruction finds.
 as you look. This is the simulated design only; no board's design can stop like this. In Eclipse, [the
 plugin](getting-started-eclipse.md#jops-own-microcode) does the same.
 
+**From a Java breakpoint into the microcode and back** is Eclipse's, or another program's:
+`jop debug --model --microcode <port>` serves the Java debugger as ever, and on that port the microcode
+([how the two take turns](architecture/serial-remote-debug.md#java-and-the-microcode-in-one-session)).
+
 ---
 
 ## Writing Java for JOP without this repository

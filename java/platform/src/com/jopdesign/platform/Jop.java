@@ -46,7 +46,7 @@ public final class Jop {
 		"       jop model --board --console <name> [--debug-line <name>]",
 		"       jop microcode <image.jop | Main.java> [--console <name>] [--listen <port>]",
 		"       jop microcode --board --console <name> [--listen <port>]",
-		"       jop debug <image.jop | Main.java> [--model | --port <serial port> [--debug-port <serial port>]]",
+		"       jop debug <image.jop | Main.java> [--model [--microcode <port>] | --port <serial port> [--debug-port <serial port>]]",
 		"                 [--console <name>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
@@ -71,7 +71,9 @@ public final class Jop {
 		"  debug  runs a program in the simulator, with --model in the simulated design, or on the board whose console is on this",
 		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
 		"         computer's port 8000 or the one named; it waits for one first. A design whose",
-		"         debugger has a serial line of its own takes that one's port as --debug-port",
+		"         debugger has a serial line of its own takes that one's port as --debug-port.",
+		"         With --microcode, who connects there can step from a Java breakpoint into JOP's",
+		"         microcode and back, as the Eclipse plugin does",
 		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
@@ -143,10 +145,13 @@ public final class Jop {
 			String board = option(args, "--port").orElse(null);
 			String own = option(args, "--debug-port").orElse(null);
 			if (board == null && own != null) throw new Refused("--debug-port is for a board, whose console --port names");
+			String microcode = option(args, "--microcode").orElse(null);
+			if (microcode != null && !onModel) throw new Refused("--microcode goes with --model");
+			int micro = microcode == null ? 0 : number("--microcode", microcode);
 			if (onModel && board != null) throw new Refused("--model or --port, not both: it runs on the one or the other");
 			List<String> other = onModel ? console == null ? List.of(modelProgram()) : List.of(modelProgram(), "--console", console) : null;
 			debug = true;
-			return withImage(args, image -> board == null ? debug(image, port, other) : debugOnBoard(image, board, own, port));
+			return withImage(args, image -> board == null ? debug(image, port, other, micro) : debugOnBoard(image, board, own, port));
 		}
 		case "load":
 			return load(args);
@@ -426,9 +431,11 @@ public final class Jop {
 
 	/** The simulator halted at the program's start, with the debugger's end between it
 	 *  and whoever attaches. */
-	private int debug(Path image, int port, List<String> model) throws Exception {
+	private int debug(Path image, int port, List<String> model, int microcode) throws Exception {
 		Debugger debugger = new Debugger(new Symbols(image));
-		try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+		try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+				ServerSocket steps = microcode == 0 ? null : new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+				ServerSocket looks = microcode == 0 ? null : new ServerSocket(microcode, 1, InetAddress.getLoopbackAddress())) {
 			List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true", "-Djopsim.debug=" + door.getLocalPort()));
 			command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 			command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString()));
@@ -437,13 +444,20 @@ public final class Jop {
 			if (model != null || other != null) {
 				command = new ArrayList<>(model != null ? model : List.of(other));
 				command.addAll(1, List.of(image.toAbsolutePath().toString(), Integer.toString(door.getLocalPort())));
+				if (steps != null) command.addAll(List.of("--steps", Integer.toString(steps.getLocalPort())));
 			}
 			Process simulator = new ProcessBuilder(command).inheritIO().start();
 			Runtime.getRuntime().addShutdownHook(new Thread(simulator::destroy));
 			door.setSoTimeout(model == null && other == null ? 20_000 : 300_000);
 			try (Socket jop = door.accept(); ServerSocket server = Debugger.listen(port)) {
 				jop.setTcpNoDelay(true);
-				debugger.serve(new Target(jop.getInputStream(), jop.getOutputStream(), debugger), server);
+				if (steps != null) {
+					Socket s = steps.accept();
+					s.setTcpNoDelay(true);
+					Path folder = home.resolve("model");
+					new MicrocodeBeside(folder.resolve("simulation/jvm.map"), folder.resolve("microcode"), debugger, looks).begin(s);
+				}
+				debugger.serve(new Target(jop.getInputStream(), jop.getOutputStream(), debugger, debugger::stands), server);
 			} catch (SocketTimeoutException e) {
 				throw new Refused("the simulator does not start");
 			} finally {

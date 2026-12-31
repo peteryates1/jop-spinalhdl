@@ -377,6 +377,7 @@ int main(int argc, char **argv) {
 			steps.next = what == "next";
 			steps.paused = false;
 		} else if (what == "halt") {
+			steps.say("ok");
 			if (!steps.paused) steps.pause("halt", cycles);
 			return;
 		} else if ((what == "break" || what == "clear") && x < steps.breaks.size()) steps.breaks[x] = what == "break";
@@ -427,7 +428,7 @@ int main(int argc, char **argv) {
 	auto began = std::chrono::steady_clock::now();
 	while (!over && !stopped && !(most && cycles >= most)) {
 		if (steps.on()) {
-			if (steps.paused || cycles % 256 == 0) {
+			if (steps.paused || cycles % 256 == 0 || quiet > 400) {
 				if (steps.paused) { fflush(stdout); show(); }
 				listen(steps.paused);
 			}
@@ -438,10 +439,10 @@ int main(int argc, char **argv) {
 			show();
 			bool still = port && quiet > 400 && asks.empty();
 			if (still) fflush(stdout);
-			pollfd p[2] = { { debugger, POLLIN, 0 }, { terminal.here, POLLIN, 0 } };
+			pollfd p[3] = { { debugger, POLLIN, 0 }, { terminal.here, POLLIN, 0 }, { steps.line, POLLIN, 0 } };
 			// Without a terminal at the other end the port is always "ready", and has nothing.
 			if (still && terminal.here >= 0 && poll(p + 1, 1, 0) > 0 && !(p[1].revents & POLLIN)) p[1].fd = -1;
-			if (poll(p, 2, still ? -1 : 0) > 0) {
+			if (poll(p, 3, still ? -1 : 0) > 0) {
 				uint8_t in[4096];
 				if (p[0].revents) {
 					ssize_t n = read(debugger, in, sizeof in);

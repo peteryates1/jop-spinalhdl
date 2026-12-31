@@ -7,6 +7,7 @@ package com.jopdesign.platform;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -38,8 +40,9 @@ import java.util.stream.Collectors;
  *   at address label file line      for b, or: no reason
  *   word where value, var name value, trace (as stop)     several, and then ok
  *   end                             the program's
+ * Beside a Java debugger there is more: MicrocodeBeside.
  */
-final class Microcode {
+class Microcode {
 
 	private static final String HELP = String.join("\n",
 		"  s [n]        one microinstruction, or n",
@@ -61,29 +64,36 @@ final class Microcode {
 	private final Path sources;
 	private final Map<Integer, At> lines = new TreeMap<>();
 	private final TreeMap<Integer, List<String>> labels = new TreeMap<>();
-	private final Map<String, Integer> names = new HashMap<>();
+	final Map<String, Integer> names = new HashMap<>();
 	private final List<String> variables = new ArrayList<>();
 	private final Map<String, List<String>> texts = new HashMap<>();
 	private final Map<Integer, String> breaks = new TreeMap<>();
 
 	/** Whoever is told: a person, or a program with `fields`. */
-	private final PrintStream out;
+	PrintStream out;
 	private final BufferedReader in;
 	private final boolean fields;
 
 	/** What comes: a line of the design's, or with a `>` before it one that was typed; "" is the end of either. */
-	private final BlockingQueue<String> typed = new LinkedBlockingQueue<>();
-	private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
+	final BlockingQueue<String> typed = new LinkedBlockingQueue<>();
+	/** The design's stops, and its answers. */
+	final BlockingQueue<String> said = new LinkedBlockingQueue<>();
+	private final BlockingQueue<String> answers = new LinkedBlockingQueue<>();
 	private OutputStream to;
-	private int core;
-	private volatile boolean running;
+	int core;
+	volatile boolean running;
 	/** The last stop: pc a b sp vp ar jpc operand cycles. */
-	private long[] now;
+	long[] now;
 
 	Microcode(Path map, Path sources, Socket program) throws IOException {
-		fields = program != null;
-		out = fields ? new PrintStream(program.getOutputStream(), true, StandardCharsets.UTF_8) : System.out;
-		in = new BufferedReader(new InputStreamReader(fields ? program.getInputStream() : System.in, StandardCharsets.UTF_8));
+		this(map, sources, program != null, program == null ? System.in : program.getInputStream(),
+			program == null ? System.out : new PrintStream(program.getOutputStream(), true, StandardCharsets.UTF_8));
+	}
+
+	Microcode(Path map, Path sources, boolean fields, InputStream in, PrintStream out) throws IOException {
+		this.fields = fields;
+		this.out = out;
+		this.in = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
 		this.sources = sources;
 		for (String l : Files.readAllLines(map)) {
 			String[] f = l.split("\t");
@@ -101,10 +111,30 @@ final class Microcode {
 
 	/** Until the program ends, or whoever types has had enough. */
 	int serve(Socket design) throws IOException, InterruptedException {
-		to = design.getOutputStream();
-		reads(new BufferedReader(new InputStreamReader(design.getInputStream(), StandardCharsets.US_ASCII)), said);
+		connect(design);
 		reads(in, typed);
 		stop(said.take(), "begin");
+		return asked();
+	}
+
+	void connect(Socket design) throws IOException {
+		to = design.getOutputStream();
+		BufferedReader from = new BufferedReader(new InputStreamReader(design.getInputStream(), StandardCharsets.US_ASCII));
+		Thread t = new Thread(() -> {
+			try {
+				for (String l; (l = from.readLine()) != null;) (l.startsWith("ok") || l.startsWith("no") || l.startsWith("w") ? answers : said).add(l);
+			} catch (IOException e) {
+				// Its end.
+			}
+			said.add(OVER);
+			answers.add("no: it has ended");
+		}, "design");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	/** While it stands still: what whoever types wants, until there is nothing more to look at. */
+	int asked() throws IOException, InterruptedException {
 		for (;;) {
 			if (!fields && System.console() != null) out.print("> ");  // somebody types
 			out.flush();
@@ -120,9 +150,9 @@ final class Microcode {
 	}
 
 	@SuppressWarnings("StringOperationCanBeSimplified")
-	private static final String OVER = new String("");
+	static final String OVER = new String("");
 
-	private static void reads(BufferedReader from, BlockingQueue<String> to) {
+	static void reads(BufferedReader from, BlockingQueue<String> to) {
 		Thread t = new Thread(() -> {
 			try {
 				for (String l; (l = from.readLine()) != null;) to.add(l);
@@ -135,30 +165,30 @@ final class Microcode {
 		t.start();
 	}
 
-	private void tell(String what) throws IOException {
+	void tell(String what) throws IOException {
 		to.write((what + "\n").getBytes(StandardCharsets.US_ASCII));
 		to.flush();
 	}
 
-	private String ask(String what) throws IOException, InterruptedException {
+	String ask(String what) throws IOException, InterruptedException {
 		tell(what);
-		return said.take();
+		return answers.take();
 	}
 
 	/** A line for a person, or the fields of it for a program. */
-	private void row(String line, Object... f) {
+	void row(String line, Object... f) {
 		out.println(fields ? Arrays.stream(f).map(Object::toString).collect(Collectors.joining("\t")) : line);
 	}
 
-	private void no(String why) {
+	void no(String why) {
 		row(why, "no", why);
 	}
 
-	private void done() {
+	void done() {
 		if (fields) out.println("ok");
 	}
 
-	private boolean command(String[] c) throws IOException, InterruptedException {
+	boolean command(String[] c) throws IOException, InterruptedException {
 		String with = c.length > 1 ? c[1] : null;
 		switch (c[0]) {
 		case "", "halt" -> { }  // it has stopped
@@ -190,7 +220,8 @@ final class Microcode {
 			if (!ask("core " + Integer.toHexString(n)).equals("ok")) no("there is no core " + n);
 			else {
 				core = n;
-				stop(ask("state"), "step");
+				tell("state");
+				stop(said.take(), "step");
 			}
 		}
 		default -> no("there is no command " + c[0] + "; h lists them");
@@ -212,10 +243,10 @@ final class Microcode {
 			no("there is no breakpoint at " + with);
 			return;
 		}
+		if (set) breaks.put(a, with.toLowerCase());
 		String what = (set ? "break " : "clear ") + Integer.toHexString(a);
 		if (running) tell(what); else ask(what);
 		if (set) {
-			breaks.put(a, with);
 			row("  " + place(a), at(a));
 		} else done();
 	}
@@ -225,7 +256,7 @@ final class Microcode {
 		return new Object[] { "at", a, name(a), at.file, at.line };
 	}
 
-	private void runs(String how) throws IOException, InterruptedException {
+	void runs(String how) throws IOException, InterruptedException {
 		running = true;
 		try {
 			untilStopped(how);
@@ -234,33 +265,42 @@ final class Microcode {
 		}
 	}
 
-	private void untilStopped(String how) throws IOException, InterruptedException {
-		String l = ask(how);
-		for (;; l = null) {
-			if (l == null) l = said.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+	/** What is typed while it runs. For a person Enter, and nothing else: what is typed ahead is
+	 *  for when it has stopped. */
+	void meanwhile(String t) throws IOException, InterruptedException {
+		if (fields && (t.startsWith("b ") || t.startsWith("d "))) command(typed.take().split(" "));
+		else if (t == OVER ? fields : t.isEmpty() || t.equals("halt")) {
+			if (t != OVER) typed.take();
+			ask("halt");
+		}
+	}
+
+	/** Whether what the design says is nobody's business but ours, and it runs on. */
+	boolean passes(String l) throws IOException, InterruptedException {
+		return false;
+	}
+
+	void untilStopped(String how) throws IOException, InterruptedException {
+		if (how != null) ask(how);
+		for (;;) {
+			String l = said.poll(20, TimeUnit.MILLISECONDS);
 			if (l == null) {
-				// Enter, and nothing else: what is typed ahead is for when it has stopped.
 				String t = typed.peek();
-				if (t == null) continue;
-				if (fields && (t.startsWith("b ") || t.startsWith("d "))) command(typed.take().split(" "));
-				else if (t == OVER ? fields : t.isEmpty() || t.equals("halt")) {
-					if (t != OVER) typed.take();
-					tell("halt");
-				}
+				if (t != null) meanwhile(t);
 			} else if (l.startsWith("t ")) {
 				trace(numbers(l));
-			} else if (!l.equals("ok")) {
+			} else if (!passes(l)) {
 				stop(l, l.startsWith("s begin") ? "reset" : l.startsWith("s ") ? l.split(" ", 3)[1] : "");
 				return;
 			}
 		}
 	}
 
-	private static long[] numbers(String l) {
+	static long[] numbers(String l) {
 		return Arrays.stream(l.split(" ")).skip(3).mapToLong(x -> Long.parseLong(x, 16)).toArray();
 	}
 
-	private void stop(String l, String why) {
+	void stop(String l, String why) {
 		if (l == OVER || l.equals("end")) {
 			row("the program has ended", "end");
 			now = null;
@@ -281,13 +321,17 @@ final class Microcode {
 			+ Arrays.stream(s).skip(3).mapToObj(Long::toString).collect(Collectors.joining("\t"));
 	}
 
-	private void trace(long[] s) {
+	void trace(long[] s) {
 		out.println(fields ? "trace\t-\t" + state(s) : shown(s));
 	}
 
 	// ---- showing ----
 
+	/** Its label, and how far behind it. Bytecodes that are alike share theirs, and then it is the
+	 *  last of them, or the one a breakpoint here was asked for by. */
 	private String name(int pc) {
+		String asked = breaks.get(pc);
+		if (asked != null && labels.getOrDefault(pc, List.of()).contains(asked)) return asked;
 		var l = labels.floorEntry(pc);
 		return l == null ? "?" : l.getValue().get(l.getValue().size() - 1) + (l.getKey() == pc ? "" : "+" + (pc - l.getKey()));
 	}
