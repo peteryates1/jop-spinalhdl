@@ -32,8 +32,8 @@ import java.util.stream.Collectors;
  *
  * IT DOES NOT SAY WHICH DESIGN IT HAS, and with its program over it is silent. So first comes
  * the port that was used the last time for this kind of board, kept in the user's own
- * settings; then the one where a JOP waits; then the only one there is. Else whoever asks
- * has to say.
+ * settings; then the one where a JOP waits; then the only one there is, or the only one with
+ * the USB chip that this kind of board has. Else whoever asks has to say.
  *
  * The debugger's line says nothing by itself. It is on the same adapter as the console,
  * or it has to be named.
@@ -73,14 +73,19 @@ final class Ports {
 		}
 	}
 
+	/** The USB chips that boards have for their console, by the names of those in boards/. A Pico is not here:
+	 *  what it is called is a matter of its program. */
+	private static final Map<String, String> CHIPS = Map.of("CH340", "1a86:7523", "CH340N", "1a86:7523", "CP2102N", "10c4:ea60", "FT2232H", "0403:6010");
+
 	private final int baud;
-	private final String board;
+	private final String board, chip;
 	private final List<Port> all = new ArrayList<>();
 
-	/** Listens to all that are free. */
-	Ports(int baud, String board) throws InterruptedException {
+	/** Listens to all that are free. `part` is what the design's console is connected to. */
+	Ports(int baud, String board, String part) throws InterruptedException {
 		this.baud = baud;
 		this.board = board;
+		this.chip = CHIPS.get(part);
 		all.addAll(connected());
 		List<Thread> ears = new ArrayList<>();
 		for (Port p : all) {
@@ -91,6 +96,20 @@ final class Ports {
 			ears.add(t);
 		}
 		for (Thread t : ears) t.join();
+	}
+
+	/** Its USB chip, vendor and product; "" if the system does not say. */
+	private static String chip(Port p) {
+		String other = System.getenv("JOP_DEV");
+		try {
+			Path at = (other == null ? Paths.get("/sys/class/tty") : Paths.get(other, "sys")).resolve(p.device.getFileName().toString()).resolve("device").toRealPath();
+			for (; at != null; at = at.getParent()) {
+				if (Files.isRegularFile(at.resolve("idVendor"))) return Files.readString(at.resolve("idVendor")).trim() + ":" + Files.readString(at.resolve("idProduct")).trim();
+			}
+		} catch (IOException e) {
+			// macOS, or it has just been unplugged.
+		}
+		return "";
 	}
 
 	private static List<Port> connected() {
@@ -174,7 +193,10 @@ final class Ports {
 		if (ready.size() == 1) return found("the board", ready.get(0));
 		if (!ready.isEmpty()) throw new Board.Trouble("on several ports a JOP waits for a program. Say once which it is, with --port, and it is remembered:" + list(ready));
 		if (free.size() == 1) return found("the board", free.get(0));
-		throw new Board.Trouble("no JOP waits for a program on any port. Load the design into the board's FPGA, or reset it; or say once which one it is, with --port, and it is remembered:" + list(all));
+		List<Port> fit = chip == null ? List.of() : free.stream().filter(p -> chip.equals(chip(p))).collect(Collectors.toList());
+		if (fit.size() == 1) return found("the board", fit.get(0));
+		throw new Board.Trouble("no board says that it waits for a program; one whose program has ended is silent. Say once which port is the board's, with --port or in the project's settings, and it is remembered. If it still does not answer, its FPGA does not have this design"
+			+ (fit.isEmpty() ? ":" + list(all) : ". These have the USB chip of this kind of board:" + list(fit)));
 	}
 
 	/** The one beside the console. */

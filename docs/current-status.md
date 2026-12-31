@@ -494,12 +494,18 @@ probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W com
 it finds and calls the tests by reflection, which JOP does not have
 ([Java on JOP](java-on-jop.md#the-library)).
 
-- **Meant:** a test is written as for JUnit, with its names (`@Test`, `@Before`, `assertEquals`), in the
-  project beside the program, and the editor knows them.
-  1. `jop test`: finds the tests in the compiled classes, on the computer; writes the program that calls them;
-     runs it in the simulator, on the simulated design or on the board; says which failed, and where.
-  2. **Run As > JOP Unit Test** in Eclipse, its results in Eclipse's JUnit view.
-- **To be seen first:** which of JUnit's versions. A test that hangs, or ends JOP, must not hide those after it.
+- **JUnit 5** (owner, 2026-12-31). A test is written as for JUnit, in the project's folder `test`, and the editor knows its names.
+  1. ~~`jop test`~~: 2026-12-31 ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)). `Tests.java` finds
+     the tests on the computer, in the compiled classes, and writes the program that calls them; JOP's own
+     `org.junit.jupiter.api` (`java/junit`) is with every platform. A failure has its line: `JVM.f_athrow` notes who threw, if a
+     test run asks (`Trace`), and the linker's table for the debugger names the place. One that hangs, or ends JOP, is given up
+     and the others run without it.
+     **Held to the real JUnit:** 56 results of `fixtures/junit`, each with its message and line, are the same in the simulator, in
+     hardware simulation and on the Wukong as JUnit 5.14 says they are (`check-tests.py`; CI has it asked again).
+  2. **Run As > JOP Unit Tests** in Eclipse, its results in Eclipse's JUnit view. The report that view reads is there:
+     `jop test --xml`.
+- **Not there:** tests with parameters, extensions, `assertTimeout`, `assertLinesMatch`.
+- **Seen on the way:** the linker refused every annotation with an `int` in it (`T` for `I` in `AnnotationElementValue`).
 - **Done when** a test that fails and one that passes are told apart in all three places, from Eclipse.
 
 <a id="item-246"></a>
@@ -539,7 +545,11 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   2. *The programmer* is found by asking each for its chip: the design has the FPGA's identity
      (`fpga-idcode` in `platform.toml`). Several that fit are a list to choose from.
   3. *A design that misses its timing* is not loaded without a word.
-  4. *Run on the board* knows if the board holds another design, and offers to load the project's.
+  4. *Run on the board* knows if the board holds another design, and offers to load the project's, and to build it
+     if nobody has: "we need to be able to use any of the presets in that list" (owner, 2026-12-31, who chose
+     `wukongFullSmp`, had no bitstream of it, and was told of ports).
+  5. *The list* says which presets are for a board and which for simulation or comparison, and which have been seen
+     to work there.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
 

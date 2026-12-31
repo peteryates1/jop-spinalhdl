@@ -153,8 +153,44 @@ print("  its debugger too")
 if "debugger is on" not in (said := open(os.path.join(work, "debug.txt")).read()) or "ttyACM4" not in said:
     fail(f"it does not say where the debugger is:\n{said}")
 
+# ---- silent, and never used before: by the USB chip that this kind of board has ----
+fits = os.path.join(work, "platform")
+shutil.copytree(platform, fits, symlinks=True)
+with open(os.path.join(fits, "platform.toml")) as f:
+    toml = f.read()
+if toml.count('part = "PICO_UART1"') != 1:
+    fail("the platform's console is not on PICO_UART1")
+with open(os.path.join(fits, "platform.toml"), "w") as f:
+    f.write(toml.replace('part = "PICO_UART1"', 'part = "CP2102N"'))
+
+
+def chip(name, vendor, product):
+    at = os.path.join(dev, "sys", name, "device")
+    os.makedirs(at, exist_ok=True)
+    for f, v in (("idVendor", vendor), ("idProduct", product)):
+        with open(os.path.join(at, f), "w") as o:
+            o.write(v + "\n")
+
+
+chip("ttyACM5", "10c4", "ea60")
+chip("ttyACM4", "10c4", "ea61")
+chip("ttyACM0", "0403", "6010")
+real, platform = platform, fits
+shutil.rmtree(env["XDG_CONFIG_HOME"], ignore_errors=True)
+said = jop("run", "Found.java")
+if SAYS not in said or "ttyACM5" not in said:
+    fail(f"a silent board is not found by its USB chip:\n{said}")
+shutil.rmtree(env["XDG_CONFIG_HOME"], ignore_errors=True)
+chip("ttyACM0", "10c4", "ea60")
+said = jop("run", "Found.java", ok=False)
+if "ttyACM5" not in said or "ttyACM0" not in said or "ttyUSB0" in said:
+    fail(f"of two with that chip it does not ask which, or lists others too:\n{said}")
+shutil.rmtree(os.path.join(dev, "sys"))
+platform = real
+print("  a silent one by its USB chip")
+
 # ---- two boards of a kind, that wait ----
-shutil.rmtree(env["XDG_CONFIG_HOME"])
+shutil.rmtree(env["XDG_CONFIG_HOME"], ignore_errors=True)
 one.kill()
 one.wait()
 for f in ("ttyACM5", "ttyACM4", "serial/by-id/usb-A_Pico_4-if03", "serial/by-id/usb-A_Pico_4-if01"):

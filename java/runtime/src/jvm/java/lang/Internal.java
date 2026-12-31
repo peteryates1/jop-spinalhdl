@@ -27,6 +27,8 @@ public final class Internal {
 	 * here, without end, until the stack ran out (LockTableFull, 2026-12-27).
 	 */
 	public static void renew(Throwable t) {
+		// The one object for all of its kind: it is another exception now.
+		com.jopdesign.sys.Trace.last = 0;
 		t.caused = false;
 		t.others = 0;
 	}

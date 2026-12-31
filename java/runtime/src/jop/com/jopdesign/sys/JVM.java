@@ -777,6 +777,21 @@ public class JVM {
 		int i, j;
 		// get frame pointer
 		int fp = Native.getSP()-4;
+		// For a run of tests, who it comes from (Trace, status item 244).
+		if (Trace.frames != null && Trace.last != Native.toInt(t)) {
+			Trace.last = Native.toInt(t);
+			int n = 0;
+			int f = fp;
+			while (f > JVMHelp.stackBottomFp && n < Trace.frames.length) {
+				j = Native.rdIntMem(f+4);
+				Trace.frames[n++] = (Native.rdMem(j) >>> 10 << 2) + Native.rdIntMem(f+1) - 1;
+				i = Native.rdMem(j+1);
+				i = Native.rdIntMem(f+2) + (i & 0x1f) + ((i >>> 5) & 0x1f);
+				if (i >= f) break;		// as below: a stack descends
+				f = i;
+			}
+			Trace.depth = n;
+		}
 		while (fp > JVMHelp.stackBottomFp) {
 			// save frame information
 			int pc = Native.rdIntMem(fp+1)-1; // correct one-off

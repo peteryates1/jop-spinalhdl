@@ -48,6 +48,7 @@ final class Project {
 		"       jop make                          makes its platform, if there is something new",
 		"       jop settings                      the switches it can have, and what each is at",
 		"       jop build|sim|model|microcode|debug ...   with the program jop.toml names, or another",
+		"       jop test ...                      the tests in its folder test; --model or --board elsewhere",
 		"       jop run ...                       on the board at the port jop.toml names",
 		"       jop debug --board                 the same, for a debugger",
 		"       jop <any other command>           as the platform's own jop has it: jop platform help",
@@ -58,6 +59,7 @@ final class Project {
 		"  switches = [\"cores=2\"]             # what is changed in it",
 		"  main = \"src/Hello.java\"            # the program",
 		"  src = [\"../library/src\"]           # folders with more of its classes",
+		"  test = \"test\"                      # the folder with its JUnit 5 tests; this one if nothing is said",
 		"  port = \"/dev/ttyACM0\"              # the board's console; without, jop finds it, or asks",
 		"  debug-port = \"/dev/ttyACM1\"        # its debugger's line, if it has one of its own");
 
@@ -70,7 +72,7 @@ final class Project {
 		}
 	}
 
-	private static final List<String> KEYS = List.of("preset", "design", "switches", "main", "src", "port", "debug-port");
+	private static final List<String> KEYS = List.of("preset", "design", "switches", "main", "src", "test", "port", "debug-port");
 	private static final List<String> LISTS = List.of("switches", "src");
 
 	private final Path repository;
@@ -229,10 +231,17 @@ final class Project {
 	private List<String> completed(List<String> args) {
 		List<String> all = new ArrayList<>(args);
 		String command = all.get(0);
-		boolean onBoard = command.equals("run") || command.equals("debug") && all.contains("--board");
+		boolean onBoard = command.equals("run") || List.of("debug", "test").contains(command) && all.contains("--board");
 		if (onBoard && !all.contains("--port") && one("port") != null) {
 			all.addAll(List.of("--port", one("port")));
 			if (command.equals("debug") && one("debug-port") != null && !all.contains("--debug-port")) all.addAll(List.of("--debug-port", one("debug-port")));
+		}
+		if (command.equals("test") && !all.contains("--tests")) {
+			Path tests = folder.resolve(one("test") == null ? "test" : one("test"));
+			if (!Files.isDirectory(tests)) throw new Refused("the project's tests are in " + tests + ", or where test = \"...\" says, and there is no such folder");
+			all.addAll(List.of("--tests", tests.toString()));
+			if (one("main") != null) all.addAll(List.of("--program", folder.resolve(one("main")).toString()));
+			for (String s : says.getOrDefault("src", List.of())) all.addAll(List.of("--src", folder.resolve(s).normalize().toString()));
 		}
 		boolean program = List.of("build", "sim", "model", "microcode", "debug", "run", "eclipse").contains(command) && (!all.contains("--board") || command.equals("debug"));
 		if (program && all.stream().noneMatch(a -> a.endsWith(".java") || a.endsWith(".jop"))) {
@@ -287,7 +296,7 @@ final class Project {
 
 	/** All that a platform is made of. */
 	private static final List<String> PARTS = List.of("spinalhdl/src/main", "hardware/src/main", "boards", "presets", "components", "asm/src",
-		"java/runtime", "java/fat32", "java/net", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "fpga/scripts/platform_library.py", "fpga/scripts/platform_design.py", "build.sbt");
+		"java/runtime", "java/fat32", "java/net", "java/junit", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "fpga/scripts/platform_library.py", "fpga/scripts/platform_design.py", "build.sbt");
 
 	private long newest() throws IOException {
 		long newest = 0;

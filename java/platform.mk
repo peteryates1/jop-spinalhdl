@@ -49,24 +49,24 @@ PLATFORM_SRC = find $(1) -name '*.java' $(CONST_EXCLUDE)
 .PHONY: platform-in
 platform-in:
 	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
-	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net linker sim jop)
+	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net junit linker sim jop)
 	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
 	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
 	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
 # The runtime with this design's constants and drivers, then each library.
 	$(call PLATFORM_SRC,$(RUNTIME_SRCS) $(PLATFORM_WORK)/gen) > $(PLATFORM_WORK)/runtime.txt
 	$(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -d $(PLATFORM_WORK)/classes/runtime @$(PLATFORM_WORK)/runtime.txt
-	for l in fat32 net; do $(call PLATFORM_SRC,$$l/src) > $(PLATFORM_WORK)/$$l.txt && \
+	for l in fat32 net junit; do $(call PLATFORM_SRC,$$l/src) > $(PLATFORM_WORK)/$$l.txt && \
 	  $(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -classpath $(PLATFORM_WORK)/classes/runtime:$(PLATFORM_WORK)/classes/fat32 \
 	    -d $(PLATFORM_WORK)/classes/$$l @$(PLATFORM_WORK)/$$l.txt || exit 1; done
 # Their sources, for an editor to show. gen/ last: its Const.java is the design's.
-	for d in $(RUNTIME_SRCS) fat32/src net/src $(PLATFORM_WORK)/gen; do cp -r $$d/. $(PLATFORM_WORK)/src/ || exit 1; done
+	for d in $(RUNTIME_SRCS) fat32/src net/src junit/src $(PLATFORM_WORK)/gen; do cp -r $$d/. $(PLATFORM_WORK)/src/ || exit 1; done
 # Without the drivers of devices that this design has not (jop.generate.PlatformLibrary,
 # status item 245): put aside, with the sources. A library with nothing left is none.
 	python3 $(PROJECT_ROOT)/fpga/scripts/platform_library.py $(PLATFORM_WORK)/absent.tsv $(PLATFORM_WORK)/left-out \
 	  $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net) $(PLATFORM_WORK)/src
 	cp $(PLATFORM_WORK)/absent.tsv $(PLATFORM_DIR)/
-	for l in runtime fat32 net; do [ -z "$$(find $(PLATFORM_WORK)/classes/$$l -name '*.class' | head -1)" ] || \
+	for l in runtime fat32 net junit; do [ -z "$$(find $(PLATFORM_WORK)/classes/$$l -name '*.class' | head -1)" ] || \
 	  jar cf $(PLATFORM_DIR)/lib/jop-$$l.jar -C $(PLATFORM_WORK)/classes/$$l . || exit 1; done
 	jar cfM $(PLATFORM_DIR)/src.zip -C $(PLATFORM_WORK)/src .
 # The linker; the simulator, with this design's models; the command.

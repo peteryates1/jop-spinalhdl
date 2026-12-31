@@ -8,6 +8,7 @@ package com.jopdesign.platform;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -22,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -51,6 +54,8 @@ public final class Jop {
 		"                 [--console <name>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
 		"       jop run <image.jop | Main.java> [--port <serial port>] [--timeout <seconds>]",
+		"       jop test [<test class>]... --tests <folder>... [--src <dir>]... [--model | --board | --port <serial port>]",
+		"                [--timeout <seconds>] [--xml <file>] [--fields]",
 		"       jop ports",
 		"       jop eclipse <Main.java> [--port <serial port>] [--debug-port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
 		"       jop info",
@@ -81,6 +86,9 @@ public final class Jop {
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
 		"         time is up; given a source file, builds it first. Without --port it finds the",
 		"         board: where one was the last time, or where a JOP waits for a program",
+		"  test   runs the JUnit 5 tests in these folders on JOP, and says which failed, and where. One",
+		"         that does not come back within the time, 60 s or on the simulated design 600, is given",
+		"         up, and the rest are run without it. --xml writes a report, --fields says it for a program",
 		"  ports  which serial ports there are, and where a JOP waits; nothing is sent to any",
 		"  eclipse  writes an Eclipse project around Main.java, with launches that build, simulate",
 		"         and debug it, and with --port run it and debug it on the board. Import it with",
@@ -165,6 +173,8 @@ public final class Jop {
 			int seconds = number("--timeout", option(args, "--timeout").orElse("0"));
 			return withImage(args, image -> onBoard(image, port, seconds));
 		}
+		case "test":
+			return test(args);
 		case "ports":
 			none(args);
 			ports().print();
@@ -201,6 +211,113 @@ public final class Jop {
 		if (project == null) throw new Refused("there is an Eclipse project around " + main + " already, and jop did not write it");
 		System.out.println(project + "  is an Eclipse project: File > Import > Existing Projects into Workspace");
 		return 0;
+	}
+
+	/** JUnit's tests, on JOP: Tests finds them, writes the program that calls them, and reads what became of them. */
+	private int test(List<String> args) throws Exception {
+		boolean onModel = args.remove("--model"), fields = args.remove("--fields");
+		String port = option(args, "--port").orElse(null);
+		boolean onBoard = args.remove("--board") || port != null;
+		if (onModel && onBoard) throw new Refused("--model or --board, not both: they run on the one or the other");
+		int limit = number("--timeout", option(args, "--timeout").orElse(onModel ? "600" : "60"));
+		Path xml = option(args, "--xml").map(Paths::get).orElse(null);
+		String project = option(args, "--project").orElse(null);
+		List<Path> sources = new ArrayList<>(options(args, "--src")), folders = new ArrayList<>(options(args, "--tests"));
+		Optional<String> program = option(args, "--program");
+		if (program.isPresent()) sources.add(0, root(existing(program.get())));
+		List<String> only = new ArrayList<>();
+		for (String a : args) {
+			if (a.startsWith("-")) throw new Refused("what is '" + a + "'?\n" + USAGE);
+			if (!a.endsWith(".java")) {
+				only.add(a);
+				continue;
+			}
+			Path file = existing(a);
+			if (folders.isEmpty()) folders.add(root(file));
+			String pkg = packageOf(file), simple = file.getFileName().toString().replace(".java", "");
+			only.add(pkg.isEmpty() ? simple : pkg + "." + simple);
+		}
+		if (folders.isEmpty()) throw new Refused("where are the tests? --tests <folder>");
+		List<Path> files = new ArrayList<>();
+		for (Path f : folders) {
+			if (!Files.isDirectory(f)) throw new Refused("--tests " + f + " is not a folder");
+			try (Stream<Path> all = Files.walk(f)) {
+				all.filter(x -> x.toString().endsWith(".java")).sorted().forEach(files::add);
+			}
+		}
+		if (files.isEmpty()) throw new Refused("there is no .java file in " + folders.stream().map(Path::toString).collect(Collectors.joining(", ")));
+		sources.addAll(folders);
+		// With its lines, and no method copied into another: a failure is to be found.
+		debug = true;
+		long began = System.nanoTime();
+		Path work = Files.createTempDirectory("jop-test");
+		// One for all rounds: it is let go of only when this program ends.
+		Board board = null;
+		try {
+			Path classes = Files.createDirectory(work.resolve("classes"));
+			compile(files, sources, List.of(), classes, "what is in " + folders.stream().map(Path::toString).collect(Collectors.joining(", ")));
+			Tests tests = new Tests(classes, jars(home.resolve("lib")), only);
+			if (!tests.any()) throw new Refused("there is no test" + (only.isEmpty() ? "" : " of " + String.join(", ", only)) + " in " + folders.stream().map(Path::toString).collect(Collectors.joining(", ")));
+			OutputStream said = fields ? System.err : System.out;
+			for (int round = 1; !tests.todo().isEmpty(); ++round) {
+				Path here = Files.createDirectory(work.resolve("round" + round)), out = Files.createDirectory(here.resolve("classes"));
+				List<Path> calls = new ArrayList<>();
+				for (Map.Entry<String, String> f : tests.program().entrySet()) {
+					Path to = here.resolve("src").resolve(f.getKey());
+					Files.createDirectories(to.getParent());
+					calls.add(Files.writeString(to, f.getValue()));
+				}
+				compile(calls, List.of(), List.of(classes), out, "the program that calls the tests");
+				try (Stream<Path> all = Files.walk(classes)) {
+					for (Path c : (Iterable<Path>) all.filter(Files::isRegularFile)::iterator) {
+						Path to = out.resolve(classes.relativize(c).toString());
+						Files.createDirectories(to.getParent());
+						Files.copy(c, to);
+					}
+				}
+				Path image = here.resolve("tests.jop");
+				link(here, out, Tests.MAIN, Tests.MAIN, image);
+				tests.begins(new Symbols(image));
+				if (onBoard) {
+					int[] words = Board.image(image);
+					if (port == null) port = ports().console();
+					if (board == null) board = new Board(port, Integer.parseInt(fact("console-baud")));
+					board.reset();
+					board.load(words);
+					Ports.keep(fact("board"), port, null);
+					tests.waits();
+					board.listen(b -> tests.heard(b, said), () -> tests.done(limit));
+				} else {
+					List<String> command = onModel ? new ArrayList<>(List.of(modelProgram(), image.toString())) : simulator(image, "0");
+					Process p = new ProcessBuilder(command).redirectErrorStream(true).redirectInput(ProcessBuilder.Redirect.from(new java.io.File(System.getProperty("os.name").startsWith("Windows") ? "NUL" : "/dev/null"))).start();
+					Thread reads = new Thread(() -> {
+						byte[] b = new byte[4096];
+						try (InputStream in = p.getInputStream()) {
+							for (int n; (n = in.read(b)) > 0;) for (int i = 0; i < n; ++i) tests.heard(b[i] & 0xff, said);
+						} catch (IOException e) {
+							// It is stopped.
+						}
+					}, "reads");
+					reads.start();
+					while (!tests.done(limit) && p.isAlive()) p.waitFor(50, TimeUnit.MILLISECONDS);
+					if (!p.waitFor(tests.over() ? 2000 : 0, TimeUnit.MILLISECONDS)) p.destroyForcibly();
+					reads.join();
+				}
+				said.flush();
+				String stuck = tests.after(limit);
+				if (stuck != null) throw new Refused(stuck);
+			}
+			List<Tests.Test> results = tests.results();
+			if (xml != null) Files.writeString(xml, Tests.xml(results, project));
+			if (fields) for (Tests.Test t : results) System.out.println(Tests.fields(t));
+			else System.out.println(Tests.shown(results, onBoard ? "on the board" : onModel ? "in hardware simulation" : "in the simulator", (System.nanoTime() - began) / 1e9));
+			return results.stream().anyMatch(Tests.Test::bad) ? 1 : 0;
+		} catch (Tests.Wrong e) {
+			throw new Refused(e.getMessage());
+		} finally {
+			if (board != null) board.close();
+			delete(work);
+		}
 	}
 
 	private interface Use {
@@ -320,9 +437,24 @@ public final class Jop {
 		return "";
 	}
 
-	private void build(Path main, Path out) throws Exception {
+	/** Compiled against the platform's library, with what they use from the folders of sources; with `beside`, compiled before. */
+	private void compile(List<Path> files, List<Path> sources, List<Path> beside, Path classes, String what) throws IOException {
 		JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
 		if (javac == null) throw new Refused("this Java has no compiler: a JDK is needed, not a JRE");
+		List<Path> libraries = new ArrayList<>(beside);
+		libraries.addAll(jars(home.resolve("lib")));
+		// No platform classes: the runtime is the whole Java library a program sees.
+		// -g for the names of the local variables, which javac leaves out by itself.
+		List<String> args = new ArrayList<>(List.of(debug ? "-g" : "-g:source,lines", "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
+			"-Xlint:-options", "-classpath", path(libraries), "-sourcepath", path(sources), "-d", classes.toString()));
+		for (Path f : files) args.add(f.toString());
+		ByteArrayOutputStream said = new ByteArrayOutputStream();
+		int rc = javac.run(null, null, said, args.toArray(String[]::new));
+		System.err.write(said.toByteArray());
+		if (rc != 0) throw new Refused(what + " does not compile" + absent(said.toString(StandardCharsets.UTF_8)));
+	}
+
+	private void build(Path main, Path out) throws Exception {
 		String pkg = packageOf(main);
 		String simple = main.getFileName().toString().replace(".java", "");
 		String name = pkg.isEmpty() ? simple : pkg + "." + simple;
@@ -331,37 +463,35 @@ public final class Jop {
 		Path work = Files.createTempDirectory("jop-build");
 		try {
 			Path classes = Files.createDirectory(work.resolve("classes"));
-			List<Path> libraries = jars(home.resolve("lib"));
 			List<Path> sources = new ArrayList<>(List.of(root));
 			sources.addAll(src);
-			// No platform classes: the runtime is the whole Java library a program sees.
-			// -g for the names of the local variables, which javac leaves out by itself.
-			ByteArrayOutputStream said = new ByteArrayOutputStream();
-			int rc = javac.run(null, null, said, debug ? "-g" : "-g:source,lines", "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
-				"-Xlint:-options", "-classpath", path(libraries), "-sourcepath", path(sources), "-d", classes.toString(), main.toString());
-			System.err.write(said.toByteArray());
-			if (rc != 0) throw new Refused(main + " does not compile" + absent(said.toString(StandardCharsets.UTF_8)));
-			for (Path library : libraries) unpack(library, classes);
-
-			List<String> flags = Files.readAllLines(tools.resolve("linker.flags"), StandardCharsets.UTF_8).stream()
-				.map(f -> f.replace("@tools@", tools.toString())).collect(Collectors.toList());
-			// A method copied into its caller has no frame of its own to look at.
-			if (debug) flags.removeIf(f -> f.startsWith("-Djop.inline"));
-			else if (!noInline.isEmpty()) flags.add("-Djop.inline.exclude=" + noInline.stream().map(Path::toString).collect(Collectors.joining(",")));
-			List<Path> linker = jars(tools.resolve("linker"));
-			Path image = work.resolve(simple + ".jop");
-			java(work, "the linker", flags, linker, "com.jopdesign.build.PreLinker",
-				"-c", classes.toString(), "-o", work.resolve("pp").toString(), name.replace('.', '/'));
-			List<String> second = new ArrayList<>(flags);
-			second.add("-Dmgci=false");
-			java(work, "the linker", second, linker, "com.jopdesign.build.JOPizer",
-				"-cp", work.resolve("pp/classes").toString(), "-o", image.toString(), name);
-			if (!Files.isRegularFile(image)) throw new Refused("the linker made no image");
-			Files.copy(image, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			if (debug) Files.copy(beside(image), beside(out), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			compile(List.of(main), sources, List.of(), classes, main.toString());
+			link(work, classes, name, simple, out);
 		} finally {
 			delete(work);
 		}
+	}
+
+	/** One image, of these classes and the platform's library. */
+	private void link(Path work, Path classes, String name, String simple, Path out) throws Exception {
+		for (Path library : jars(home.resolve("lib"))) unpack(library, classes);
+
+		List<String> flags = Files.readAllLines(tools.resolve("linker.flags"), StandardCharsets.UTF_8).stream()
+			.map(f -> f.replace("@tools@", tools.toString())).collect(Collectors.toList());
+		// A method copied into its caller has no frame of its own to look at.
+		if (debug) flags.removeIf(f -> f.startsWith("-Djop.inline"));
+		else if (!noInline.isEmpty()) flags.add("-Djop.inline.exclude=" + noInline.stream().map(Path::toString).collect(Collectors.joining(",")));
+		List<Path> linker = jars(tools.resolve("linker"));
+		Path image = work.resolve(simple + ".jop");
+		java(work, "the linker", flags, linker, "com.jopdesign.build.PreLinker",
+			"-c", classes.toString(), "-o", work.resolve("pp").toString(), name.replace('.', '/'));
+		List<String> second = new ArrayList<>(flags);
+		second.add("-Dmgci=false");
+		java(work, "the linker", second, linker, "com.jopdesign.build.JOPizer",
+			"-cp", work.resolve("pp/classes").toString(), "-o", image.toString(), name);
+		if (!Files.isRegularFile(image)) throw new Refused("the linker made no image");
+		Files.copy(image, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		if (debug) Files.copy(beside(image), beside(out), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 	}
 
 	/** Runs a tool, whose output is shown only if it fails. */
@@ -383,10 +513,14 @@ public final class Jop {
 
 	/** The simulator with this platform's clock, cores and memory. */
 	private int simulate(Path image, String max) throws Exception {
+		return new ProcessBuilder(simulator(image, max)).inheritIO().start().waitFor();
+	}
+
+	private List<String> simulator(Path image, String max) throws IOException {
 		List<String> command = new ArrayList<>(List.of(java(), "-Djopsim.quiet=true"));
 		command.addAll(Files.readAllLines(tools.resolve("simulator.flags"), StandardCharsets.UTF_8));
 		command.addAll(List.of("-cp", tools.resolve("jopsim.jar").toString(), "com.jopdesign.tools.JopSim", image.toString(), max));
-		return new ProcessBuilder(command).inheritIO().start().waitFor();
+		return command;
 	}
 
 	private String modelProgram() {
@@ -610,7 +744,9 @@ public final class Jop {
 	}
 
 	private Ports ports() throws IOException, InterruptedException {
-		return new Ports(Integer.parseInt(fact("console-baud")), fact("board"));
+		// The console's part is the first system's UART's.
+		Matcher m = Pattern.compile("(?m)^type = \"uart\"\\npart = \"(.*)\"$").matcher(Files.readString(home.resolve("platform.toml")));
+		return new Ports(Integer.parseInt(fact("console-baud")), fact("board"), m.find() ? m.group(1) : "");
 	}
 
 	private int onBoard(Path file, String named, int seconds) throws Exception {

@@ -78,7 +78,7 @@ public class AnnotationElementValue {
             case 'C':
             case 'D':
             case 'F':
-            case 'T':
+            case 'I':
             case 'J':
             case 'S':
             case 'Z':
@@ -161,7 +161,7 @@ public class AnnotationElementValue {
     }
 
     public boolean isConstValue() {
-        return tag == 'B' || tag == 'C' || tag == 'D' || tag == 'F' || tag == 'T' ||
+        return tag == 'B' || tag == 'C' || tag == 'D' || tag == 'F' || tag == 'I' ||
                tag == 'J' || tag == 'S' || tag == 'Z' || tag == 's';
     }
 
@@ -187,7 +187,7 @@ public class AnnotationElementValue {
             case 'C':
             case 'D':
             case 'F':
-            case 'T':
+            case 'I':
             case 'J':
             case 'S':
             case 'Z':
@@ -218,7 +218,7 @@ public class AnnotationElementValue {
             case 'C':
             case 'D':
             case 'F':
-            case 'T':
+            case 'I':
             case 'J':
             case 'S':
             case 'Z':

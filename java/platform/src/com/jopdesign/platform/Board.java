@@ -359,6 +359,18 @@ final class Board implements AutoCloseable {
 		}
 	}
 
+	interface Heard {
+		void of(int b) throws IOException;
+	}
+
+	/** Gives on what the program prints, until that is enough. */
+	void listen(Heard to, java.util.function.BooleanSupplier enough) throws Trouble, InterruptedException, IOException {
+		while (!enough.getAsBoolean()) {
+			int b = next(100);
+			if (b >= 0) to.of(b);
+		}
+	}
+
 	/**
 	 * Copies what the program prints to the standard output, until it says that it
 	 * has ended or this many seconds are over; 0 waits for ever. True if it ended.

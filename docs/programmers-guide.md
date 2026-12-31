@@ -705,6 +705,7 @@ jop init xc7k325tDdr3       # writes jop.toml; jop presets lists what there is
 jop sim                     # in JopSim
 jop model                   # on the design itself, simulated; needs Verilator
 jop debug --model           # the same, for jdb or an IDE to attach to on port 8000
+jop test                    # its tests, in the simulator; --model or --board elsewhere
 jop run                     # on the board
 jop debug --board           # on the board, with a debugger
 ```
@@ -714,9 +715,30 @@ preset = "xc7k325tDdr3"
 switches = ["debug=PICO_UART0"]     # what is changed in it
 main = "src/Hello.java"
 src = ["../library/src"]            # folders with more of its classes
+test = "test"                       # its tests; this folder if nothing is said
 port = "/dev/ttyACM0"               # the board's console; without this line jop finds it
 debug-port = "/dev/ttyACM1"         # its debugger's line, if it has one of its own
 ```
+
+**Tests** are JUnit 5's, in the project's folder `test` (or where `test = "..."` in `jop.toml` says):
+
+```java
+class CartTest {
+	@Test
+	void adds() {
+		Cart cart = new Cart();
+		cart.add(5);
+		assertEquals(5, cart.total());
+	}
+}
+```
+
+`jop test` runs them all in the simulator, `jop test CartTest` those of one class; with `--model` in hardware simulation, with
+`--board` on the board. A test that fails is told with JUnit's own message and its line; one that does not come back is given up
+after a while, and the others run on. There are `@Test`, `@RepeatedTest`, `@BeforeEach`, `@AfterEach`, `@BeforeAll`, `@AfterAll`,
+`@Nested`, `@Disabled`, `@DisplayName`, `Assertions` but for `assertTimeout` and `assertLinesMatch`, and `Assumptions`. There
+are no tests with parameters, no extensions, and no reflection: JOP has none, and `jop` finds the tests before they run. How it is held to
+JUnit: `.github/scripts/check-tests.py`.
 
 **The board's serial port** need not be named. `jop run` takes the one that this kind of board was on the
 last time, or the one where a JOP waits for a program; a debugger's own line is looked for beside the

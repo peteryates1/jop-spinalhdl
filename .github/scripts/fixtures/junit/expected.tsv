@@ -1,0 +1,56 @@
+result	error	AroundTest$AfterFailsTest	good	good()	java.lang.IllegalStateException: not tidy	AroundTest.java:71
+result	error	AroundTest$BeforeFailsTest	never	never()	java.lang.IllegalStateException: not ready	AroundTest.java:51
+result	error	AroundTest$NoneOfThemTest		AroundTest$NoneOfThemTest	java.lang.IllegalStateException: not at all	AroundTest.java:87
+result	error	MessagesTest	nullPointer	nullPointer()	java.lang.NullPointerException	MessagesTest.java:62
+result	error	MessagesTest	outOfBounds	outOfBounds()	java.lang.ArrayIndexOutOfBoundsException	MessagesTest.java:63
+result	error	MessagesTest	tooDeep	tooDeep()	java.lang.StackOverflowError	MessagesTest.java:67
+result	error	shop.CartTest	averageOfNothing	averageOfNothing()	java.lang.ArithmeticException: / by zero	Cart.java:25
+result	error	shop.CartTest	checkedAreAllowed	checkedAreAllowed()	java.io.IOException: none of that	CartTest.java:86
+result	error	shop.CartTest	theSameOneAgain	theSameOneAgain()	java.lang.IllegalArgumentException: a price below 0: -3	Cart.java:14
+result	error	shop.CartTest	whatIsThrown	whatIsThrown()	java.lang.IllegalArgumentException: a price below 0: -2	Cart.java:14
+result	failed	AroundTest$AfterFailsTest	bad	bad()	org.opentest4j.AssertionFailedError: this one counts	AroundTest.java:80
+result	failed	MessagesTest	aNull	aNull()	org.opentest4j.AssertionFailedError: expected: <abc> but was: <null>	MessagesTest.java:21
+result	failed	MessagesTest	all	all()	org.opentest4j.MultipleFailuresError: both (2 failures)\n\torg.opentest4j.AssertionFailedError: expected: <1> but was: <2>\n\torg.opentest4j.AssertionFailedError: and that	MessagesTest.java:42
+result	failed	MessagesTest	arrayLengths	arrayLengths()	org.opentest4j.AssertionFailedError: bytes ==> array lengths differ, expected: <2> but was: <3>	MessagesTest.java:33
+result	failed	MessagesTest	arrayOfArrays	arrayOfArrays()	org.opentest4j.AssertionFailedError: array contents differ at index [1][1], expected: <2> but was: <3>	MessagesTest.java:34
+result	failed	MessagesTest	arrays	arrays()	org.opentest4j.AssertionFailedError: array contents differ at index [1], expected: <2> but was: <5>	MessagesTest.java:32
+result	failed	MessagesTest	chars	chars()	org.opentest4j.AssertionFailedError: expected: <a> but was: <b>	MessagesTest.java:20
+result	failed	MessagesTest	doubles	doubles()	org.opentest4j.AssertionFailedError: expected: <0.1> but was: <0.3>	MessagesTest.java:18
+result	failed	MessagesTest	floats	floats()	org.opentest4j.AssertionFailedError: expected: <1.0> but was: <2.0>	MessagesTest.java:19
+result	failed	MessagesTest	instance	instance()	org.opentest4j.AssertionFailedError: Unexpected type, expected: <java.lang.String> but was: <java.lang.Integer>	MessagesTest.java:41
+result	failed	MessagesTest	ints	ints()	org.opentest4j.AssertionFailedError: expected: <3> but was: <4>	MessagesTest.java:14
+result	failed	MessagesTest	isFalse	isFalse()	org.opentest4j.AssertionFailedError: expected: <false> but was: <true>	MessagesTest.java:24
+result	failed	MessagesTest	isNotNull	isNotNull()	org.opentest4j.AssertionFailedError: it ==> expected: not <null>	MessagesTest.java:26
+result	failed	MessagesTest	isNull	isNull()	org.opentest4j.AssertionFailedError: expected: <null> but was: <x>	MessagesTest.java:25
+result	failed	MessagesTest	isTrue	isTrue()	org.opentest4j.AssertionFailedError: expected: <true> but was: <false>	MessagesTest.java:22
+result	failed	MessagesTest	isTrueWithText	isTrueWithText()	org.opentest4j.AssertionFailedError: that ==> expected: <true> but was: <false>	MessagesTest.java:23
+result	failed	MessagesTest	listLengths	listLengths()	org.opentest4j.AssertionFailedError: iterable lengths differ, expected: <2> but was: <1>	MessagesTest.java:37
+result	failed	MessagesTest	lists	lists()	org.opentest4j.AssertionFailedError: iterable contents differ at index [1], expected: <2> but was: <3>	MessagesTest.java:36
+result	failed	MessagesTest	noArray	noArray()	org.opentest4j.AssertionFailedError: actual array was <null>	MessagesTest.java:35
+result	failed	MessagesTest	noText	noText()	org.opentest4j.AssertionFailedError	MessagesTest.java:30
+result	failed	MessagesTest	notEquals	notEquals()	org.opentest4j.AssertionFailedError: expected: not equal but was: <5>	MessagesTest.java:29
+result	failed	MessagesTest	notSame	notSame()	org.opentest4j.AssertionFailedError: expected: not same but was: <a>	MessagesTest.java:28
+result	failed	MessagesTest	own	own()	java.lang.AssertionError: without JUnit	MessagesTest.java:43
+result	failed	MessagesTest	same	same()	org.opentest4j.AssertionFailedError: expected: <a> but was: <b>	MessagesTest.java:27
+result	failed	MessagesTest	strings	strings()	org.opentest4j.AssertionFailedError: expected: <abc> but was: <abd>	MessagesTest.java:17
+result	failed	MessagesTest	text	text()	org.opentest4j.AssertionFailedError: so it is	MessagesTest.java:31
+result	failed	MessagesTest	throwsAnother	throwsAnother()	org.opentest4j.AssertionFailedError: wanted ==> Unexpected exception type thrown, expected: <java.lang.IllegalStateException> but was: <java.lang.RuntimeException>	MessagesTest.java:39
+result	failed	MessagesTest	throwsAtAll	throwsAtAll()	org.opentest4j.AssertionFailedError: Unexpected exception thrown: java.lang.RuntimeException: not that	MessagesTest.java:40
+result	failed	MessagesTest	throwsNothing	throwsNothing()	org.opentest4j.AssertionFailedError: Expected java.lang.IllegalStateException to be thrown, but nothing was thrown.	MessagesTest.java:38
+result	failed	MessagesTest	withLateText	withLateText()	org.opentest4j.AssertionFailedError: three3 ==> expected: <3> but was: <4>	MessagesTest.java:16
+result	failed	MessagesTest	withText	withText()	org.opentest4j.AssertionFailedError: three ==> expected: <3> but was: <4>	MessagesTest.java:15
+result	failed	shop.CartTest	wrongTotal	the total is wrong	org.opentest4j.AssertionFailedError: with 5 and 1 ==> expected: <7> but was: <6>	CartTest.java:63
+result	failed	shop.CartTest$WithTwo	andFail	andFail()	org.opentest4j.AssertionFailedError: expected: <11> but was: <10>	CartTest.java:133
+result	passed	AroundTest$InheritsTest	inherited	inherited()		
+result	passed	AroundTest$InheritsTest	replaced	replaced()		
+result	passed	MessagesTest	whatIsRight	whatIsRight()		
+result	passed	shop.CartTest	adds	adds()		
+result	passed	shop.CartTest	again	repetition 1 of 3		
+result	passed	shop.CartTest	again	repetition 2 of 3		
+result	passed	shop.CartTest	again	repetition 3 of 3		
+result	passed	shop.CartTest	eachHasItsOwn	eachHasItsOwn()		
+result	passed	shop.CartTest	refusesLessThanNothing	refusesLessThanNothing()		
+result	passed	shop.CartTest$WithTwo	bothAreIn	bothAreIn()		
+result	skipped	AroundTest$DisabledTest		AroundTest$DisabledTest	the whole of it	
+result	skipped	shop.CartTest	notToday	notToday()	not today	
+result	skipped	shop.CartTest	onlyIf	onlyIf()	Assumption failed: a small one	

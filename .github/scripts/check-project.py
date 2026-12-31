@@ -82,6 +82,15 @@ if not open(os.path.join(work, ".jop/make.log")).read().startswith(f"make: Enter
     fail("the microcode is not made first, and a fresh clone has none")
 if runs("sim", where=os.path.join(work, "src")):
     fail("a second one makes it again, with nothing new")
+# Its tests, which need no more than to be there.
+refused("there is no such folder", "test")
+os.makedirs(os.path.join(work, "test"))
+with open(os.path.join(work, "test/SumTest.java"), "w") as f:
+    f.write("import static org.junit.jupiter.api.Assertions.*;\n\nimport org.junit.jupiter.api.Test;\n\nclass SumTest {\n"
+            "\t@Test void right() { assertEquals(3, 1 + 2); }\n\t@Test void wrong() { assertEquals(4, 1 + 2); }\n}\n")
+said = jop("test")
+if "2 tests in the simulator: 1 passed, 1 failed, 0 skipped" not in said or "expected: <4> but was: <3>\n             at SumTest.wrong(SumTest.java:7)" not in said:
+    fail(f"jop test says\n{said}")
 # A device that the design has not is no class of the library.
 os.makedirs(os.path.join(work, "other"))
 with open(os.path.join(work, "other/Net.java"), "w") as f:
