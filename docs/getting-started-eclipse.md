@@ -119,8 +119,8 @@ openFPGALoader -b colorlight-i5 build/colorlightI5Sdram-debug/nextpnr/JopSdramI5
 | | |
 |---|---|
 | Settings: *Debugger on the board* | `yes`, as the design in the FPGA has |
-| Program: *Board's console* | the board's serial port, `/dev/ttyACM0` for instance |
-| Program: *Debugger's own line* | empty, unless the design has one ([boards that do](architecture/serial-remote-debug.md#a-line-of-its-own)) |
+| Program: *Board's console* | empty, and it is found; or choose it, if several boards are connected |
+| Program: *Debugger's own line* | the same; only [some designs](architecture/serial-remote-debug.md#a-line-of-its-own) have one |
 
 **Run As** and **Debug As > JOP Program on the Board** do the rest. The design stays in the FPGA
 until the power goes; run your program as often as you like.

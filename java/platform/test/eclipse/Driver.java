@@ -152,11 +152,12 @@ public class Driver implements IStartup {
 			JavaCore.setOptions(options);
 			break;
 		case "source":			// what the editor shows of a class of the library
-			// Empty, and not null, when Eclipse closes the text between finding it and
-			// reading it, as it does while it still indexes the project: ask again.
-			// (Once in nine runs on GitHub, 2026-12-29.)
+			// Empty when Eclipse closes the text between finding it and reading it, as it
+			// does while it still indexes the project, and null when it has not found it
+			// yet: ask again. (Once in nine runs on GitHub, 2026-12-29; null, 2026-12-31.)
+			// Without a source it stays null, and is none after ten seconds.
 			String text = JavaCore.create(project).findType(with).getSource();
-			for (int i = 0; i < 100 && text != null && text.isEmpty(); i++) {
+			for (int i = 0; i < 100 && (text == null || text.isEmpty()); i++) {
 				Thread.sleep(100);
 				text = JavaCore.create(project).findType(with).getSource();
 			}

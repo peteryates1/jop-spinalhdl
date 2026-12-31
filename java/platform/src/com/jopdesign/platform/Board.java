@@ -115,7 +115,7 @@ final class Board implements AutoCloseable {
 
 	/** Another process with the port open: the two would each get half of what the
 	 *  board says, which looks like a dead board. Linux says who, for this user's. */
-	private static String holder(String port) {
+	static String holder(String port) {
 		Path proc = Paths.get("/proc");
 		try {
 			Path real = Paths.get(port).toRealPath();

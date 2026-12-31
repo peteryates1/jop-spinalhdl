@@ -83,6 +83,8 @@ nothing depends on ranks below a measurement that could mislead someone.
 27. **[#245](#item-245)** — A project is offered drivers for devices its design does not have, and none that says "LED"
 28. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 29. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
+30. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
+31. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ## 2. All items — summary
 
@@ -151,6 +153,8 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[245](#item-245)** — A project is offered drivers for devices its design does not have
 - **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
+- **[248](#item-248)** — Nothing says that a project's copy of the repository is behind
+- **[249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ### Closed
 
@@ -527,16 +531,18 @@ finds nothing on the board.
 possible, and else a list to choose from; "generic for any user - not just our set up"). So nothing of
 `setup/` is used: that is one lab's.
 
-- **There is** the list, on the project's page: what is connected, kept by its adapter's name.
-- **Meant:** `jop ports`, and a button on the page, find them, from the surest on:
-  1. *The board says so.* JOP's boot loader sends its ready sign on the console until a program comes, and
-     the debugger answers "are you there" (`F0`, `F1`). A board that runs a program is silent on its console
-     until it is reset.
-  2. *The adapter is part of the board* (Alchitry Au, MAX1000): its USB name, in the board's file.
-  3. *It worked before* with this board: remembered on the user's own computer.
-- **Only when asked, or for a port that is not set:** to open a port can reset what else is connected, and bytes
-  sent there may mean something to it. So listen first, and leave alone a port that another program has open.
-- **Several boards** that answer: a list of those, to choose from. A port that is written down wins.
+- **Made 2026-12-31:** `Ports.java`, in `jop run`, `jop debug --board` and `jop ports`.
+  1. *The last one used* for this kind of board, by its adapter's name, in the user's own settings
+     (`~/.config/jop`). First, because the ready sign does not say which design a board has.
+  2. *The board says so.* JOP's boot loader sends its ready sign until a program comes. A board whose program is
+     over is silent.
+  3. *The debugger's line* says nothing. It is the other port of the console's adapter, or it is named once.
+- **Nothing is sent** to find them, and a port that another program has open is left alone:
+  `check-ports.py`, with three other devices, holds it to that. On the Wukong, among 19 ports, the console was
+  found, and its debugger, on another adapter, after it was named once.
+- **In Eclipse** the page has the list, and an empty field means that it is found.
+- **Not made:** boards whose adapter is part of them (Alchitry Au, MAX1000), by its USB name. Which design
+  a board has: [item 249](#item-249).
 - **Done when** a new project runs and is debugged on a board without a port being named, on a computer
   with no `setup/`.
 
@@ -557,6 +563,39 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   4. *Run on the board* knows if the board holds another design, and offers to load the project's.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
+
+<a id="item-248"></a>
+
+### Item 248 — Nothing says that a project's copy of the repository is behind
+
+**Opened 2026-12-31** (owner: "integrate or reuse the git plugin to indicate the jop repo needs a pull"). The wizard clones
+`jop-spinalhdl` into a project; what comes later is not there, and nobody says so.
+
+- **Eclipse's Git plugin alone is not enough:** it counts commits behind only after a fetch, and does not know a folder
+  that Eclipse is told not to look through.
+- **Meant:** the plugin fetches in the background when Eclipse starts, at most once a day, which a preference turns off;
+  a project that is behind says by how many commits, with a button to update it. `git pull --ff-only`: a copy
+  with changes in the way is left as it is, and that is said. The next build makes what is new.
+- **With the Git plugin installed** the copy is in its *Git Repositories* view (`RepositoryUtil.addConfiguredRepository`),
+  as an option of ours and not a requirement.
+- **Done when** a copy that is behind is seen to be, and is updated, in a test with a repository of its own.
+
+<a id="item-249"></a>
+
+### Item 249 — A program does not say which design it is for, nor see that it is on another
+
+**Opened 2026-12-31** (owner: the name of the board or preset in `Const.java`, "displayed in the console on start up").
+
+- **Meant:**
+  1. `Const` has the preset's name with its switches, and the board's; the start prints them with the cores and the
+     clock, before anything can go wrong.
+  2. That is what the PROGRAM was made for. So the design has a number of its own that can be read, from its
+     resolved configuration, and the start compares the two: a program on another design says so, instead of
+     failing in some odd way. `jop ports` could then say which design waits at a port
+     ([item 246](#item-246)): the ready sign alone does not.
+- **To be seen:** what the texts cost in the smallest images, a character being four bytes; which scripts
+  read the start's lines; and what the number is made of, so that a change that does not matter is not one.
+- **Done when** a program loaded into the wrong design says which two do not fit.
 
 <a id="item-241"></a>
 

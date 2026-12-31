@@ -46,10 +46,11 @@ public final class Jop {
 		"       jop model --board --console <name> [--debug-line <name>]",
 		"       jop microcode <image.jop | Main.java> [--console <name>] [--listen <port>]",
 		"       jop microcode --board --console <name> [--listen <port>]",
-		"       jop debug <image.jop | Main.java> [--model [--microcode <port>] | --port <serial port> [--debug-port <serial port>]]",
+		"       jop debug <image.jop | Main.java> [--model [--microcode <port>] | --board | --port <serial port> [--debug-port <serial port>]]",
 		"                 [--console <name>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
-		"       jop run <image.jop | Main.java> --port <serial port> [--timeout <seconds>]",
+		"       jop run <image.jop | Main.java> [--port <serial port>] [--timeout <seconds>]",
+		"       jop ports",
 		"       jop eclipse <Main.java> [--port <serial port>] [--debug-port <serial port>] [--load \"<openFPGALoader options>\"] [--listen <port>]",
 		"       jop info",
 		"",
@@ -68,8 +69,8 @@ public final class Jop {
 		"         lists the commands. With --board it is the boot loader's, which waits for",
 		"         jop run --port. With --listen it takes the commands of a program that connects",
 		"         there, an IDE's",
-		"  debug  runs a program in the simulator, with --model in the simulated design, or on the board whose console is on this",
-		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
+		"  debug  runs a program in the simulator, with --model in the simulated design, or with",
+		"         --board or --port on the board, and lets a Java debugger attach to it, jdb or an IDE, on this",
 		"         computer's port 8000 or the one named; it waits for one first. A design whose",
 		"         debugger has a serial line of its own takes that one's port as --debug-port.",
 		"         With --microcode, who connects there can step from a Java breakpoint into JOP's",
@@ -77,7 +78,9 @@ public final class Jop {
 		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
 		"         say which cable, as -c cmsisdap",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
-		"         time is up; given a source file, builds it first",
+		"         time is up; given a source file, builds it first. Without --port it finds the",
+		"         board: where one was the last time, or where a JOP waits for a program",
+		"  ports  which serial ports there are, and where a JOP waits; nothing is sent to any",
 		"  eclipse  writes an Eclipse project around Main.java, with launches that build, simulate",
 		"         and debug it, and with --port run it and debug it on the board. Import it with",
 		"         File > Import > Existing Projects into Workspace",
@@ -144,22 +147,27 @@ public final class Jop {
 			int port = number("--listen", option(args, "--listen").orElse("8000"));
 			String board = option(args, "--port").orElse(null);
 			String own = option(args, "--debug-port").orElse(null);
-			if (board == null && own != null) throw new Refused("--debug-port is for a board, whose console --port names");
+			boolean onBoard = args.remove("--board") || board != null;
+			if (!onBoard && own != null) throw new Refused("--debug-port is for a board, whose console --port names");
 			String microcode = option(args, "--microcode").orElse(null);
 			if (microcode != null && !onModel) throw new Refused("--microcode goes with --model");
 			int micro = microcode == null ? 0 : number("--microcode", microcode);
-			if (onModel && board != null) throw new Refused("--model or --port, not both: it runs on the one or the other");
+			if (onModel && onBoard) throw new Refused("--model or --port, not both: it runs on the one or the other");
 			List<String> other = onModel ? console == null ? List.of(modelProgram()) : List.of(modelProgram(), "--console", console) : null;
 			debug = true;
-			return withImage(args, image -> board == null ? debug(image, port, other, micro) : debugOnBoard(image, board, own, port));
+			return withImage(args, image -> !onBoard ? debug(image, port, other, micro) : debugOnBoard(image, board, own, port));
 		}
 		case "load":
 			return load(args);
 		case "run": {
-			String port = option(args, "--port").orElseThrow(() -> new Refused("which port is the board's console on? --port <port>" + Board.present()));
+			String port = option(args, "--port").orElse(null);
 			int seconds = number("--timeout", option(args, "--timeout").orElse("0"));
 			return withImage(args, image -> onBoard(image, port, seconds));
 		}
+		case "ports":
+			none(args);
+			ports().print();
+			return 0;
 		case "eclipse":
 			return eclipse(args);
 		case "info":
@@ -472,12 +480,18 @@ public final class Jop {
 	 * a program over that line as well: so the cores are asked to halt, which they do at
 	 * their first bytecode; then the line is the boot loader's until it has the program.
 	 */
-	private int debugOnBoard(Path file, String port, String own, int listen) throws Exception {
+	private int debugOnBoard(Path file, String named, String line2, int listen) throws Exception {
 		if (!Pattern.compile("(?m)^debug-breakpoints = ").matcher(Files.readString(home.resolve("platform.toml"))).find()) {
 			throw new Refused("this platform's design has no part for a debugger. Whoever makes it adds debug to the preset, "
 				+ "as in JOP_PRESET=\"" + fact("preset") + " debug\"; without, jop debug works in the simulator, with no --port");
 		}
-		ownLine(own);
+		String port = named, own = line2;
+		if (named != null && !has("debug-line") || line2 != null) ownLine(line2);
+		if (port == null || own == null && has("debug-line")) {
+			Ports there = ports();
+			if (port == null) port = there.console();
+			if (own == null && has("debug-line")) own = there.debugger(port);
+		}
 		Debugger debugger = new Debugger(new Symbols(file));
 		int[] image = Board.image(file);
 		int baud = Integer.parseInt(fact("console-baud"));
@@ -500,6 +514,7 @@ public final class Jop {
 				throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + port + " its console?");
 			}
 			board.load(image);
+			Ports.keep(fact("board"), port, null);
 			try (Board.Line line = board.debugger()) {
 				Target target = new Target(line, line.out, debugger);
 				target.awaitStart();
@@ -541,6 +556,7 @@ public final class Jop {
 					throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + own + " its debugger's line?");
 				}
 				console.load(image);
+				Ports.keep(fact("board"), port, own);
 				target.awaitStart();
 				Thread prints = new Thread(() -> {
 					try {
@@ -569,13 +585,23 @@ public final class Jop {
 		return m.group(1);
 	}
 
-	private int onBoard(Path file, String port, int seconds) throws Exception {
+	private boolean has(String key) throws IOException {
+		return Pattern.compile("(?m)^" + key + " = ").matcher(Files.readString(home.resolve("platform.toml"))).find();
+	}
+
+	private Ports ports() throws IOException, InterruptedException {
+		return new Ports(Integer.parseInt(fact("console-baud")), fact("board"));
+	}
+
+	private int onBoard(Path file, String named, int seconds) throws Exception {
 		int[] image = Board.image(file);
+		String port = named == null ? ports().console() : named;
 		int baud = Integer.parseInt(fact("console-baud"));
 		try (Board board = new Board(port, baud)) {
 			board.reset();
 			long began = System.nanoTime();
 			board.load(image);
+			Ports.keep(fact("board"), port, null);
 			System.err.printf("jop: %d KB in %.1f s%n", image.length / 256, (System.nanoTime() - began) / 1e9);
 			if (board.console(seconds)) return 0;
 			System.err.println("jop: stopped listening after " + seconds + " s");

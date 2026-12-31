@@ -58,7 +58,7 @@ final class Project {
 		"  switches = [\"cores=2\"]             # what is changed in it",
 		"  main = \"src/Hello.java\"            # the program",
 		"  src = [\"../library/src\"]           # folders with more of its classes",
-		"  port = \"/dev/ttyACM0\"              # the board's console",
+		"  port = \"/dev/ttyACM0\"              # the board's console; without, jop finds it, or asks",
 		"  debug-port = \"/dev/ttyACM1\"        # its debugger's line, if it has one of its own");
 
 	/** A mistake of the user's, told in one line. */
@@ -226,13 +226,12 @@ final class Project {
 	private List<String> completed(List<String> args) {
 		List<String> all = new ArrayList<>(args);
 		String command = all.get(0);
-		boolean onBoard = command.equals("run") || command.equals("debug") && all.remove("--board");
-		if (onBoard && !all.contains("--port")) {
-			if (one("port") == null) throw new Refused("which port is the board's console on? port = \"...\" in " + folder.resolve(FILE) + ", or --port");
+		boolean onBoard = command.equals("run") || command.equals("debug") && all.contains("--board");
+		if (onBoard && !all.contains("--port") && one("port") != null) {
 			all.addAll(List.of("--port", one("port")));
 			if (command.equals("debug") && one("debug-port") != null && !all.contains("--debug-port")) all.addAll(List.of("--debug-port", one("debug-port")));
 		}
-		boolean program = List.of("build", "sim", "model", "microcode", "debug", "run", "eclipse").contains(command) && !all.contains("--board");
+		boolean program = List.of("build", "sim", "model", "microcode", "debug", "run", "eclipse").contains(command) && (!all.contains("--board") || command.equals("debug"));
 		if (program && all.stream().noneMatch(a -> a.endsWith(".java") || a.endsWith(".jop"))) {
 			if (one("main") == null) throw new Refused("which program? main = \"...\" in " + folder.resolve(FILE) + ", or name it");
 			all.add(1, folder.resolve(one("main")).toString());

@@ -233,7 +233,9 @@ refused("unknown argument nosuch=1", "sim")
 says(base, 'switches = ["cores=99"]')
 refused("cpuCnt = 99 exceeds 16", "sim")
 says(base)
-refused("which port is the board's console on?", "run")
+os.environ["JOP_DEV"] = work  # no port, and not those of this computer
+refused("no serial port was found", "run")
+del os.environ["JOP_DEV"]
 says('preset = "xc7k325tDdr3"')
 refused("which program?", "sim")
 says(base)

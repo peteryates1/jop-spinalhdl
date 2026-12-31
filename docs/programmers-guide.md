@@ -712,9 +712,15 @@ preset = "xc7k325tDdr3"
 switches = ["debug=PICO_UART0"]     # what is changed in it
 main = "src/Hello.java"
 src = ["../library/src"]            # folders with more of its classes
-port = "/dev/ttyACM0"               # the board's console
+port = "/dev/ttyACM0"               # the board's console; without this line jop finds it
 debug-port = "/dev/ttyACM1"         # its debugger's line, if it has one of its own
 ```
+
+**The board's serial port** need not be named. `jop run` takes the one that this kind of board was on the
+last time, or the one where a JOP waits for a program; a debugger's own line is looked for beside the
+console, on the same adapter. If that does not settle it, `jop` lists what there is, and the one that you name with
+`--port` or `--debug-port` is remembered. To find it `jop` only listens: nothing is sent to your other
+devices. `jop ports` shows them all.
 
 The first command makes the design's [platform](#writing-java-for-jop-without-this-repository)
 in `.jop`, in about a minute; it is made again when `jop.toml` asks for another design or the
@@ -778,11 +784,11 @@ tar xzf platform.tar.gz && cd jop-ep4cgx150Serial
 ./jop sim Hello.jop         # in JopSim, with the design's clock, cores and devices
 ./jop model Hello.java      # on the design itself, simulated, if the platform was made with MODEL=yes
 ./jop debug Hello.java      # in the simulator, for jdb or an IDE to attach to on port 8000;
-                            # with --port /dev/ttyACM0 on the board, if its design has debug,
+                            # with --board on the board, if its design has debug,
                             # and --debug-port if the debugger has a line of its own
 ./jop eclipse Hello.java    # an Eclipse project around it, which does all this from there
 ./jop load -c cmsisdap      # the design into the FPGA; needs openFPGALoader
-./jop run Hello.jop --port /dev/ttyACM0
+./jop run Hello.jop
 ./jop info                  # what the platform is
 ```
 

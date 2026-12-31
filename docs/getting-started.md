@@ -82,12 +82,12 @@ for Eclipse there is [a shorter way](#in-eclipse).
 What does not: having JOP run a method for you, as `print` does with an object's
 `toString`; `dump` shows its fields.
 
-On a board it is the same, with the port its console is on, if its design has the part for
+On a board it is the same, with `--board`, if its design has the part for
 it. On the i5 below that is `SWITCHES=debug` in step 7 and
 `JOP_PRESET="colorlightI5Sdram debug"` in step 8; elsewhere `debug` after the preset's name.
 
 ```
-$ ./jop debug Hello.java --port /dev/ttyACM0
+$ ./jop debug Hello.java --board
 ```
 
 ### In Eclipse
@@ -152,12 +152,13 @@ Plug the board in, then:
 
 ```
 ./jop load -b colorlight-i5
-./jop run Hello.java --port /dev/ttyACM0
+./jop run Hello.java
 ```
 
 `jop load` puts JOP into the FPGA, until the power goes. `jop run` sends your program and
-shows what it prints; run it again as often as you like, without loading again. If the
-port has another name, `./jop run Hello.java` lists the ones there are.
+shows what it prints; run it again as often as you like, without loading again. It finds the
+serial port by itself: a board that waits for a program says so. If several do, it lists
+them, and you name yours once, as in `--port /dev/ttyACM0`; `./jop ports` shows them all.
 
 ## If it does not work
 
