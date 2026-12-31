@@ -266,12 +266,16 @@ class Microcode {
 	}
 
 	/** What is typed while it runs. For a person Enter, and nothing else: what is typed ahead is
-	 *  for when it has stopped. */
+	 *  for when it has stopped. A program is told that it runs: its question must not hold up the
+	 *  breakpoint behind it. */
 	void meanwhile(String t) throws IOException, InterruptedException {
 		if (fields && (t.startsWith("b ") || t.startsWith("d "))) command(typed.take().split(" "));
 		else if (t == OVER ? fields : t.isEmpty() || t.equals("halt")) {
 			if (t != OVER) typed.take();
 			ask("halt");
+		} else if (fields) {
+			typed.take();
+			no("it runs");
 		}
 	}
 

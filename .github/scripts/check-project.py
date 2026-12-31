@@ -193,6 +193,11 @@ if verilator:
     words, names = asks("x 10", ["ok"])[:-1], {v[1]: v[2] for v in asks("v", ["ok"])[:-1]}
     if [w[0] for w in words] != ["word"] * 10 or words[0][1:] != ["A", y[6]] or words[1][1:] != ["B", y[7]] or "mp" not in names:
         fail(f"the stack is {words}, and the variables {names}")
+    # A question that comes while it runs, as from an IDE's view, holds up nothing that is behind it.
+    asks("d iadd", ["ok"])
+    said = asks("c\nx 4\nb iadd", ["stop", "end"])
+    if [f[0] for f in said] != ["no", "at", "stop"] or said[0][1] != "it runs" or said[2][1:3] != ["break", "iadd"]:
+        fail(f"to a question and a breakpoint while it runs, jop microcode --listen says {said}")
     asks("d iadd", ["ok"])
     if asks("c", ["end", "stop"])[-1] != ["end"] or SAYS not in d.communicate(timeout=20)[0]:
         fail("the program does not run to its end under jop microcode --listen")
