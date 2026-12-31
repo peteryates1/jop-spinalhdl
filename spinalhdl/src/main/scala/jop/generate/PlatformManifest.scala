@@ -98,7 +98,7 @@ object PlatformManifest {
 /**
  * `runMain jop.generate.PlatformMain <preset> [switches] --to <dir> --commit <id>
  * [--instance <unit>] [--design <rtl dir>]`: the sources a platform's Java is compiled
- * from, and its platform.toml. java/platform.mk makes the folder from them.
+ * from, its platform.toml, and the switches it could have (settings.tsv). java/platform.mk makes the folder from them.
  *
  * `--design` is the Verilog the platform's bitstream was built from. It must be what
  * the design generates now, since the Java is generated now: with a bitstream from
@@ -136,6 +136,7 @@ object PlatformMain extends App {
   ConstGenerator.writeSources(config, preset, ConstGenerator.generate(config, identity.getOrElse(NetIdentity.shared)), dir)
   for ((name, text) <- Seq(
          "platform.toml" -> PlatformManifest(preset, rest.drop(1).toSeq, config, option("--commit").getOrElse("unknown")),
+         "settings.tsv" -> SwitchSettings.tsv(SwitchSettings(preset, rest.drop(1).toSeq)),
          "simulator.flags" -> PlatformManifest.simulatorFlags(config).map(_ + "\n").mkString)) {
     val out = new java.io.PrintWriter(s"$dir/$name")
     out.print(text)

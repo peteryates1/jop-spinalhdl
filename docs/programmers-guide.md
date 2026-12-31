@@ -721,6 +721,10 @@ in `.jop`, in about a minute; it is made again when `jop.toml` asks for another 
 repository has changed, and not otherwise. `jop make` does only that. The board has to hold the
 design: that is built and loaded as before.
 
+**What can be changed in it:** `jop settings` lists the switches, what each is at, what it can be in
+this design, or why it cannot be set. Take a switch out of `jop.toml` again, and the design's own
+value is back.
+
 **A design of its own:** `jop design` copies the preset's file into the project as `design.toml`,
 and `jop.toml` then says `design = "design.toml"` in place of `preset`. What can be in it is what
 can be in a [preset](architecture/system-configuration.md): the board stays as it is named there,

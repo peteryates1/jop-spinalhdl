@@ -88,6 +88,8 @@ class PresetSwitchesTest extends AnyFunSuite {
     assert(refused("wukongDualIndependent", "mig=Ddr3_999").contains("Ddr3_999"))
     assert(refused("wukongSmp", "cores=0").contains("cores"))
     assert(refused("wukongSmp", "cores=two").contains("cores"))
+    // A design of two systems too, which `designName` could not name.
+    assert(refused("wukongDualSmp", "xadc").contains("has 2 systems"))
     // By the configuration, not only where hardware is made of it: a platform needs none.
     assert(refused("wukongSmp", "cores=17").contains("cpuCnt = 17 exceeds 16"))
     assert(refused("wukongSmp", "cores=2", "cores=4").contains("cores"))

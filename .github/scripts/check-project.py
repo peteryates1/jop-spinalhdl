@@ -5,8 +5,8 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-12-30, each alone in Project.java: another design in jop.toml not noticed,
 # a newer repository not noticed, the platform made every time, the switches left out, and the
-# program looked for in the folder the command is given in. The design file's part was red before
-# there was one.
+# program looked for in the folder the command is given in. The design file's part and the
+# settings' were red before there were any.
 """A project's jop.toml and the repository's `jop` (status item 231).
 
     check-project.py [--port <console> [--debug-port <its debugger's>]]
@@ -141,6 +141,11 @@ if not runs("sim"):
     fail("jop.toml asks for another design, and it is not made")
 if not re.search(r"^cores = 2$", platform(), re.M) or "clock-hz = 75000000" not in platform():
     fail(f"the platform is not the one jop.toml asks for:\n{platform()}")
+# The switches it could have, what they are at, and what they would be at.
+settings = jop("settings")
+for line in (r"cores +2 +\(else 4\) .* 8 ", r"mhz +75 +\(else 100\)", r"stackcache +\d+ .* 4096", r"mig +no +cannot be set: .*has no MIG"):
+    if not re.search("^" + line, settings, re.M):
+        fail(f"jop settings has no line {line}:\n{settings}")
 # As if the repository had changed since.
 made = os.path.join(work, ".jop/made.properties")
 text = open(made).read()

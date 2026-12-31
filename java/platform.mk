@@ -79,7 +79,7 @@ platform-in:
 	jar cf $(PLATFORM_DIR)/tools/jop.jar -C $(PLATFORM_WORK)/classes/jop .
 	cp $(PLATFORM_WORK)/gen/jop-linker.properties $(PLATFORM_WORK)/simulator.flags $(PLATFORM_DIR)/tools/
 	printf '%s\n' $(PLATFORM_FLAGS) > $(PLATFORM_DIR)/tools/linker.flags
-	cp platform/jop platform/jop.bat $(PLATFORM_WORK)/platform.toml $(PROJECT_ROOT)/LICENSE $(PLATFORM_DIR)/
+	cp platform/jop platform/jop.bat $(PLATFORM_WORK)/platform.toml $(PLATFORM_WORK)/settings.tsv $(PROJECT_ROOT)/LICENSE $(PLATFORM_DIR)/
 	if [ -f $(PLATFORM_WORK)/gen/jop.svd ]; then cp $(PLATFORM_WORK)/gen/jop.svd $(PLATFORM_DIR)/; fi
 # The FPGA design, if it has been built.
 	$(if $(PLATFORM_BITS),python3 $(PLATFORM_DESIGN) add $(PROJECT_ROOT)/$(JOP_CFG_DIR) $(PLATFORM_DIR),@echo "=== without an FPGA design$(if $(filter no,$(DESIGN)),$(comma) as DESIGN=no asks,: it has not been built)")

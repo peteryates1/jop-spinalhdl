@@ -62,10 +62,12 @@ program begins when the terminal has opened the port. What you type is its input
 
 **Right-click the project > Properties > JOP** shows what the project is for.
 
-- **Changed in it** is for small changes: `cores=2`, for instance, with a design that takes it
-  (`wukongSdrSmp` does). The
-  [list of switches](architecture/system-configuration.md) has them all.
-- **Make It a Design of Its Own** copies the design's file into the project as `design.toml`, and
+- **Settings** has what is most often changed: cores, clock, caches, stack, which arithmetic is done
+  in hardware, the debugger. Choose a line, and below it is what it means and what it can be in this
+  design; one that is grey says why it cannot be set. A changed one is bold, and **Default** beside
+  it puts the design's own value back.
+- **Program** has the program to run and the board's serial ports.
+- **Design** has the presets, to choose another. **Make It a Design of Its Own** there copies the design's file into the project as `design.toml`, and
   opens it: clocks, cores, caches, compute units and devices are yours to change. Save it, and
   the design is made again. A mistake is a problem at its line.
 
@@ -84,9 +86,9 @@ openFPGALoader -b colorlight-i5 build/colorlightI5Sdram-debug/nextpnr/JopSdramI5
 
 | | |
 |---|---|
-| Changed in it | `debug`, as the design in the FPGA has |
-| Board's console | the board's serial port, `/dev/ttyACM0` for instance |
-| Debugger's own line | empty, unless the design has one ([boards that do](architecture/serial-remote-debug.md#a-line-of-its-own)) |
+| Settings: *Debugger on the board* | `yes`, as the design in the FPGA has |
+| Program: *Board's console* | the board's serial port, `/dev/ttyACM0` for instance |
+| Program: *Debugger's own line* | empty, unless the design has one ([boards that do](architecture/serial-remote-debug.md#a-line-of-its-own)) |
 
 **Run As** and **Debug As > JOP Program on the Board** do the rest. The design stays in the FPGA
 until the power goes; run your program as often as you like.

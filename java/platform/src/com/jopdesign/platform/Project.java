@@ -46,6 +46,7 @@ final class Project {
 		"",
 		"and in a folder with a jop.toml, or below one:",
 		"       jop make                          makes its platform, if there is something new",
+		"       jop settings                      the switches it can have, and what each is at",
 		"       jop build|sim|model|debug ...     with the program jop.toml names, or another",
 		"       jop run ...                       on the board at the port jop.toml names",
 		"       jop debug --board                 the same, for a debugger",
@@ -119,6 +120,10 @@ final class Project {
 			System.out.println(platform);
 			return 0;
 		}
+		if (command.equals("settings")) {
+			settings(Files.readAllLines(platform.resolve("settings.tsv")));
+			return 0;
+		}
 		List<String> line = new ArrayList<>(List.of(platform.resolve("jop").toString()));
 		line.addAll(command.equals("platform") ? args.subList(1, args.size()) : project.completed(args));
 		return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
@@ -151,6 +156,18 @@ final class Project {
 		Files.writeString(file, text);
 		System.out.println(file + (mains.size() == 1 ? "" : "  names no program yet: add main = \"<file>.java\""));
 		return 0;
+	}
+
+	/** What jop.config.SwitchSettings has written, for reading. */
+	private static void settings(List<String> lines) {
+		System.out.println("For jop.toml: switches = [\"cores=2\", ...]; one that is only yes or no is its name alone.");
+		for (String line : lines) {
+			if (line.startsWith("#")) continue;
+			String[] f = line.split("\t", -1);
+			String at = String.format("%-10s %-12s", f[0], f[3]) + (f[2].equals(f[3]) ? "" : " (else " + f[2] + ")");
+			String can = !f[7].isEmpty() ? "cannot be set: " + f[7] : f[5] + (f[4].equals("yes") ? (f[5].isEmpty() ? "" : ", ") + "or another" : "");
+			System.out.println("\n" + at + "  " + can + "\n    " + f[1] + ". " + f[6] + ".");
+		}
 	}
 
 	private static final Pattern MAIN = Pattern.compile("\\bstatic\\s+(final\\s+)?void\\s+main\\s*\\(");

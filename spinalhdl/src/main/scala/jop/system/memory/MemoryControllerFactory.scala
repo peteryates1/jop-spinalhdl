@@ -168,7 +168,7 @@ object MemoryControllerFactory {
 
   /** Sets of a DRAM L2 of 4-way lines `dataWidth` bits wide: as many as asked
     * for, else those that make 32 KB. */
-  private def l2Sets(asked: Option[Int], dataWidth: Int): Int =
+  private[jop] def l2Sets(asked: Option[Int], dataWidth: Int): Int =
     asked.getOrElse(32 * 1024 / (4 * dataWidth / 8))
 
   /**

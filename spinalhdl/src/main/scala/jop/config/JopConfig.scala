@@ -848,7 +848,7 @@ case class JopConfig(
   // --- BoardDesign ---------------------------------------------------------
   // Every one of these was already computed at the point of use inside a
   // generator; naming them here is what lets a non-JOP design supply them too.
-  def designName: String = system.name
+  def designName: String = systems.map(_.name).mkString(" and ")
   def devices: Map[String, DeviceInstance] = system.effectiveDevices
   def memType: Option[MemoryType] = resolveMemory(system).map(_.memType)
   def usesSdr: Boolean =
