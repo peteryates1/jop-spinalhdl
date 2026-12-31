@@ -161,6 +161,15 @@ def at_line(j):
     j.do("run", r"Breakpoint hit: .*line=10 ")
 
 
+def frames_at(j):
+    j.do("suspend", r"All threads suspended")
+    main = j.do("threads", r"\)(0x)?(\w+) +main ")
+    j.do(f"thread {main[1] or ''}{main[2]}", r"main\[1\]")
+    at = len(j.said)
+    j.do("wherei", r"Into\.main .*\n")
+    return j.said[at:]
+
+
 def java_at(j):
     """Where Java is, by jdb: the method and the bytecode's position."""
     j.do("suspend", r"All threads suspended")
@@ -234,8 +243,11 @@ if here[1] != "break" or here[2] != "iastore" or int(here[6]) != (43 ^ 9) or int
     fail(f"the program does not stop at iastore with its value and index: {here}")
 m.do("d iastore", "ok")
 m.do("out", "java")
-if java_at(j)[0] != "Into.main":
-    fail("back in Java from the breakpoint it is not in main")
+# The core ran freely, so it is a few bytecodes on: in the next line, or in what that calls.
+frames = frames_at(j)
+if not re.search(r"Into\.main \(Into\.java:1[12]\)", frames):
+    fail(f"back in Java from the breakpoint it is not at the line after it, but at\n{frames}")
+print("    back in Java at " + re.search(r"\[1\] (.*)", frames)[1])
 ends(p, j)
 print("  a breakpoint in the microcode, from a program that Java runs")
 

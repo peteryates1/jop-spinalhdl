@@ -147,7 +147,7 @@ final class MicrocodeBeside extends Microcode implements Debugger.Stepper {
 	}
 
 	/** Java is to have it after this bytecode. */
-	private void back() {
+	private void back() throws InterruptedException {
 		then = Then.JAVA;
 		// Its own halt is not on the way if it runs freely, or Java has let it go.
 		if (free || visit) java.halt(core);

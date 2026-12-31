@@ -181,9 +181,21 @@ final class Debugger implements Target.Listener {
 		});
 	}
 
-	/** Has it halt at the end of its bytecode, or a few later. */
-	void halt(int core) {
-		tasks.add(() -> jop.haltQuietly(core));
+	/** Has it halt at the end of its bytecode, or a few later. While the design's clock stands
+	 *  still it returns when that is on its way, so that how far the core still gets is not
+	 *  a matter of how busy this computer is; but this debugger can be waiting for an answer
+	 *  that comes only once the clock runs, and then it is not waited for. */
+	void halt(int core) throws InterruptedException {
+		CompletableFuture<Boolean> sent = new CompletableFuture<>();
+		tasks.add(() -> {
+			jop.haltQuietly(core);
+			sent.complete(true);
+		});
+		try {
+			if (stands()) sent.get(500, TimeUnit.MILLISECONDS);
+		} catch (ExecutionException | TimeoutException e) {
+			// It comes later.
+		}
 	}
 
 	/** It is the debugger's again. `why` is not less than 0 for a halt that is the debugger's own business. */
