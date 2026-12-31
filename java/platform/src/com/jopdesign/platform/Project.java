@@ -116,6 +116,9 @@ final class Project {
 		Project project = new Project(repository, folder);
 		if (command.equals("design")) return project.design(args.size() > 1 ? args.get(1) : "design.toml");
 		Path platform = project.platform();
+		if ((command.equals("model") || command.equals("microcode") || args.contains("--model")) && !simulates(platform)) {
+			throw new Refused("hardware simulation needs Verilator, which is not installed; install it, and this runs. jop sim needs none");
+		}
 		if (command.equals("make")) {
 			System.out.println(platform);
 			return 0;
@@ -284,7 +287,7 @@ final class Project {
 
 	/** All that a platform is made of. */
 	private static final List<String> PARTS = List.of("spinalhdl/src/main", "hardware/src/main", "boards", "presets", "components", "asm/src",
-		"java/runtime", "java/fat32", "java/net", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "build.sbt");
+		"java/runtime", "java/fat32", "java/net", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "fpga/scripts/platform_library.py", "fpga/scripts/platform_design.py", "build.sbt");
 
 	private long newest() throws IOException {
 		long newest = 0;
@@ -321,13 +324,15 @@ final class Project {
 		long newest = Math.max(newest(), given == null ? 0 : changed(given));
 		Path platform = own.resolve(made.getProperty("platform", "none"));
 		if (design.equals(made.getProperty("design")) && Files.isRegularFile(platform.resolve("jop"))
-			&& Long.parseLong(made.getProperty("newest", "0")) >= newest) return platform;
+			&& Long.parseLong(made.getProperty("newest", "0")) >= newest
+			// Verilator can have been installed since.
+			&& (simulates(platform) || !on("verilator"))) return platform;
 
 		System.err.println("jop: making the platform of " + (given == null ? design : one("design")) + (Files.exists(record) ? ", which has changed" : "") + "; about a minute");
 		Files.createDirectories(own);
 		Files.writeString(own.resolve(".gitignore"), "*\n");
 		boolean model = on("verilator");
-		if (!model) System.err.println("jop: without the simulated design, for verilator is not installed");
+		if (!model) System.err.println("jop: without hardware simulation, for Verilator is not installed");
 		Path log = own.resolve("make.log");
 		ProcessBuilder make = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"));
 		if (given != null) make.environment().put("JOP_DESIGN", given.toString()); else make.environment().remove("JOP_DESIGN");
@@ -353,6 +358,10 @@ final class Project {
 		made.setProperty("newest", Long.toString(newest));
 		try (var out = Files.newBufferedWriter(record)) { made.store(out, "what is made here, by jop"); }
 		return at;
+	}
+
+	private static boolean simulates(Path platform) {
+		return Files.isRegularFile(platform.resolve("model/jop-model"));
 	}
 
 	private static boolean on(String program) throws IOException, InterruptedException {

@@ -392,7 +392,7 @@ public final class Jop {
 	private String modelProgram() {
 		Path program = home.resolve("model/jop-model");
 		if (!Files.isRegularFile(program)) {
-			throw new Refused("this platform has no simulated design. Whoever makes it adds MODEL=yes to make platform; jop sim needs none");
+			throw new Refused("this platform was made without hardware simulation. Whoever makes it adds MODEL=yes to make platform; jop sim needs none");
 		}
 		return program.toString();
 	}
@@ -442,7 +442,7 @@ public final class Jop {
 					s.setTcpNoDelay(true);
 					return shown.serve(s);
 				} catch (SocketTimeoutException e) {
-					throw new Refused("the simulated design does not start");
+					throw new Refused("the hardware simulation does not start");
 				} finally {
 					if (!design.waitFor(1, TimeUnit.SECONDS)) design.destroy();
 				}

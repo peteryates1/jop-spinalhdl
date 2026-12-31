@@ -50,18 +50,18 @@ program. What does not is having JOP run a method for you, as Eclipse's Display 
 | Run As, Debug As > JOP Program | It is | It needs |
 |---|---|---|
 | in the Simulator | quick, and what you want most of the time | nothing more |
-| on the Simulated Design | the hardware itself, exact, some fifteen times slower | Verilator |
+| in Hardware Simulation | the design itself, exact, some fifteen times slower | [Verilator](https://verilator.org) |
 | on the Board | the real thing | the board, holding this design |
 
-**A terminal of its own.** On the simulated design the program's console can be a serial port.
-In **Run > Run Configurations** choose the one *(design)*, and set *Serial port to make* to
+**A terminal of its own.** In hardware simulation the program's console can be a serial port.
+In **Run > Run Configurations** choose the one *(hardware simulation)*, and set *Serial port to make* to
 `/tmp/jop`. Run it, and open `/tmp/jop` in PuTTY (*Serial*, any speed) or another terminal. The
 program begins when the terminal has opened the port. What you type is its input.
 
 ## JOP's own microcode
 
 JOP runs each Java bytecode by a few microinstructions of its own, and starts with some before there
-is any Java. **Debug As > JOP Microcode, from Reset** stops the simulated design at the very first.
+is any Java. **Debug As > JOP Microcode, from Reset** stops it, in hardware simulation, at the very first.
 
 - **F6** does one microinstruction, **F7** goes on to the next bytecode, **F8** to a breakpoint.
 - **The sources** are in the project's folder `microcode`; `jvm.asm` is the main one. Double-click beside a
@@ -73,7 +73,7 @@ is any Java. **Debug As > JOP Microcode, from Reset** stops the simulated design
   terminal, `jop run --port /tmp/jop` sends it the project's program, and waits while you look. Sending resets the board, so it stops
   at the start once more.
 
-**From your Java program into it, and back.** Debug the program *on the Simulated Design* and stop at a
+**From your Java program into it, and back.** Debug the program *in Hardware Simulation* and stop at a
 Java breakpoint.
 
 1. **Run > Step into Microcode** goes to the first microinstruction of the next bytecode. The button is in

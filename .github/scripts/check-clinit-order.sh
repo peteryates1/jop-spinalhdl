@@ -107,14 +107,13 @@ cmp -s "$scratch/default.jop" "$scratch/rev.jop" &&
 
 # 3. dependencies stated by the sources. "A B" = A's <clinit> must run before B's.
 #   jvm/obj/Clinit2.java: Clinit2_X writes Clinit2.abc and reads Clinit2_Y.y and
-#   Clinit2_Z.z; Clinit2 calls Clinit2_invstat.getS(). SysDevice.getInstance(),
-#   which RtThreadImpl's and Scheduler's <clinit> call, allocates (GC).
+#   Clinit2_Z.z; Clinit2 calls Clinit2_invstat.getS(). None of the runtime's
+#   own is here: IOFactory was, until status item 245, and what is left only allocates,
+#   which depends on GC.init() at the start and on no <clinit>.
 edges="jvm.obj.Clinit2 jvm.obj.Clinit2_X
 jvm.obj.Clinit2_Y jvm.obj.Clinit2_X
 jvm.obj.Clinit2_Z jvm.obj.Clinit2_X
-jvm.obj.Clinit2_invstat jvm.obj.Clinit2
-com.jopdesign.sys.GC com.jopdesign.sys.RtThreadImpl
-com.jopdesign.sys.GC com.jopdesign.sys.Scheduler"
+jvm.obj.Clinit2_invstat jvm.obj.Clinit2"
 for img in default rev; do
   while read -r a b; do before "$scratch/$img.jop" "$a" "$b"; done <<<"$edges"
 done

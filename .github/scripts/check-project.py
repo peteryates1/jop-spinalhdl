@@ -226,7 +226,7 @@ if verilator:
         fail(f"jop microcode ends with {d.returncode}")
     print("  its microcode: the boot code, with a download, and what a bytecode does")
 else:
-    print("  without the simulated design: Verilator is not installed")
+    print("  without hardware simulation: Verilator is not installed")
 
 base = open(TOML).read().strip()
 for line, why in (('colour = "red"', "there is no 'colour'"), ('switches = "cores=2"', "switches is a list"), ('main = "x"', "main is there twice"),
@@ -249,6 +249,26 @@ says(base)
 if runs("sim"):
     fail("a design that was refused has replaced the one that is there")
 print("  mistakes are refused, each in one line")
+
+if verilator:
+    # Made on a computer without Verilator, which is installed afterwards.
+    none = os.path.join(work, "none")
+    os.makedirs(none)
+    with open(os.path.join(none, "verilator"), "w") as f:
+        f.write("#!/bin/sh\nexit 1\n")
+    os.chmod(os.path.join(none, "verilator"), 0o755)
+    path = os.environ["PATH"]
+    os.environ["PATH"] = none + ":" + path
+    says('preset = "xc7k325tDdr3"', 'main = "src/Hello.java"', 'switches = ["debug"]')
+    if not runs("sim"):
+        fail("another design is not made")
+    refused("hardware simulation needs Verilator, which is not installed", "model")
+    os.environ["PATH"] = path
+    if not runs("model"):
+        fail("once Verilator is there, the platform is not made again with it")
+    if runs("model"):
+        fail("it is made again and again")
+    print("  without Verilator, and once it is installed")
 
 # Another design: its clock is what the program can see of it.
 platform = lambda: jop("platform", "info")
