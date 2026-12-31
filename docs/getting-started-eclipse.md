@@ -125,6 +125,12 @@ openFPGALoader -b colorlight-i5 build/colorlightI5Sdram-debug/nextpnr/JopSdramI5
 **Run As** and **Debug As > JOP Program on the Board** do the rest. The design stays in the FPGA
 until the power goes; run your program as often as you like.
 
+**To see it on the board itself,** switch a light: `com.jopdesign.hw.Led.set(true)`. One that blinks all the time is the
+design's own.
+
+**The library has the drivers of your design's devices** and no others. If the editor does not know `EthMac`, the
+design has no network: **Properties > JOP > Settings** may offer one.
+
 ## If it does not work
 
 | It says | It means |

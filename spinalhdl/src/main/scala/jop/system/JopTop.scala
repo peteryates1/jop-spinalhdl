@@ -56,6 +56,16 @@ case class JopTop(
   // are the base board's (SystemAssembly.ledBoard).
   private val ledCount = config.assembly.ledCount
   private val activeHigh = config.assembly.ledActiveHigh
+  private val lights = BoardLights(config)
+  /** With their numbers, the heartbeat first: the order in the Verilog, by which a bitstream is known
+    * to be of the design as it is now (PlatformManifest.difference). */
+  private def lightByLight = lights.zipWithIndex.sortBy(_._1 != BoardLights.Heartbeat)
+  /** What the pin of a light is given. */
+  private def shown(l: BoardLights.Light, heartbeat: => Bool, ofCore: BoardLights.OfCore => Bool): Bool = l match {
+    case BoardLights.Dark => if (activeHigh) False else True
+    case BoardLights.Heartbeat => if (activeHigh) heartbeat else ~heartbeat
+    case c: BoardLights.OfCore => if (activeHigh) ofCore(c) else ~ofCore(c)
+  }
 
   // Single-system fields (null/false when isMultiSystem)
   private val sys: JopSystem = if (!isMultiSystem) config.system else null
@@ -683,31 +693,8 @@ case class JopTop(
 
       io.ser_txd := mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
 
-      if (sys.cpuCnt == 1) {
-        if (ledCount > 1) {
-          io.led(1) := (if (activeHigh) alteraMainHeartbeat.hb else ~alteraMainHeartbeat.hb)
-          io.led(0) := (if (activeHigh) mainArea.cluster.io.wd(0)(0) else ~mainArea.cluster.io.wd(0)(0))
-          for (i <- 2 until ledCount) {
-            io.led(i) := (if (activeHigh) False else True)
-          }
-        } else {
-          // Single-LED board (Colorlight i5 module: one LED, D2 on U16). The
-          // heartbeat takes the pin rather than the watchdog. It is the more
-          // informative of the two here because it is driven by the clock tree
-          // alone, so a blinking LED proves the bitstream loaded, the PLL
-          // locked and reset released — independently of whether the JVM
-          // booted. The watchdog only reports that the JVM is running, and the
-          // UART already reports that in far more detail.
-          io.led(0) := (if (activeHigh) alteraMainHeartbeat.hb else ~alteraMainHeartbeat.hb)
-        }
-      } else {
-        for (i <- 0 until sys.cpuCnt.min(ledCount)) {
-          io.led(i) := (if (activeHigh) mainArea.cluster.io.wd(i)(0) else ~mainArea.cluster.io.wd(i)(0))
-        }
-        for (i <- sys.cpuCnt until ledCount) {
-          io.led(i) := (if (activeHigh) False else True)
-        }
-      }
+      for ((l, i) <- lightByLight)
+        io.led(i) := shown(l, alteraMainHeartbeat.hb, c => mainArea.cluster.io.wd(c.core)(0))
 
     } else if (isDdr3 || !manufacturer.explicitClockPort) {
       val boardClkFreqHz = config.inputClock.freq.toLong
@@ -747,27 +734,18 @@ case class JopTop(
 
         io.ser_txd := hangDet.io.muxedTxd
 
+        val ends = Seq(ledCount - 1, 0).distinct
         when(!hangDet.io.hangDetected) {
-          io.led(ledCount - 1) := (if (activeHigh) heartbeat else ~heartbeat)
-          io.led(0) := (if (activeHigh) wdSync(0) else ~wdSync(0))
+          for (i <- ends) io.led(i) := shown(lights(i), heartbeat, c => wdSync(c.core))
         } otherwise {
           io.led(ledCount - 1) := heartbeat
           io.led(0) := ~heartbeat
         }
-        for (i <- 1 until ledCount - 1) {
-          if (i < sys.cpuCnt)
-            io.led(i) := (if (activeHigh) wdSync(i) else ~wdSync(i))
-          else
-            io.led(i) := (if (activeHigh) False else True)
-        }
+        for (i <- 1 until ledCount - 1) io.led(i) := shown(lights(i), heartbeat, c => wdSync(c.core))
       } else {
         io.ser_txd := jopTxdSync
 
-        io.led(ledCount - 1) := (if (activeHigh) heartbeat else ~heartbeat)
-        io.led(0) := (if (activeHigh) wdSync(0) else ~wdSync(0))
-        for (i <- 1 until ledCount - 1) {
-          io.led(i) := (if (activeHigh) False else True)
-        }
+        for ((l, i) <- lightByLight) io.led(i) := shown(l, heartbeat, c => wdSync(c.core))
       }
     }
 
@@ -985,19 +963,18 @@ case class JopTop(
     io.ser_txd_1 := hangDet1.io.muxedTxd
 
     // LEDs: LED[0] = DDR3 WD/hang, LED[1] = SDR WD/hang
+    def of(c: BoardLights.OfCore) = if (c.system == 0) wd0Sync else wd1Sync
     when(!hangDet0.io.hangDetected) {
-      io.led(0) := (if (activeHigh) wd0Sync else ~wd0Sync)
+      io.led(0) := shown(lights(0), heartbeat, of)
     } otherwise {
       io.led(0) := ~heartbeat
     }
     when(!hangDet1.io.hangDetected) {
-      io.led(ledCount - 1) := (if (activeHigh) wd1Sync else ~wd1Sync)
+      io.led(ledCount - 1) := shown(lights(ledCount - 1), heartbeat, of)
     } otherwise {
       io.led(ledCount - 1) := ~heartbeat
     }
-    for (i <- 1 until ledCount - 1) {
-      io.led(i) := (if (activeHigh) False else True)
-    }
+    for (i <- 1 until ledCount - 1) io.led(i) := shown(lights(i), heartbeat, of)
 
   } // end multi-system path
 }

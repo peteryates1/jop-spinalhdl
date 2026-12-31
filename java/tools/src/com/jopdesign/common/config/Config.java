@@ -89,7 +89,7 @@ public class Config {
             new EnumOption<Model>("arch", "The processor model to use", Model.JOP);
 
     public static final StringOption HW_OBJECTS =
-            new StringOption("hw-objects", "comma-separated list of hardware (super-) classes and packages", "com.jopdesign.io.HardwareObject");
+            new StringOption("hw-objects", "comma-separated list of hardware (super-) classes and packages", "com.jopdesign.hw.HardwareObject");
 
     public static final StringOption LIBRARY_CLASSES =
             new StringOption("libraries", "comma-separated list of library classes and packages", "");

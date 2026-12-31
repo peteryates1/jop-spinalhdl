@@ -107,15 +107,14 @@ cmp -s "$scratch/default.jop" "$scratch/rev.jop" &&
 
 # 3. dependencies stated by the sources. "A B" = A's <clinit> must run before B's.
 #   jvm/obj/Clinit2.java: Clinit2_X writes Clinit2.abc and reads Clinit2_Y.y and
-#   Clinit2_Z.z; Clinit2 calls Clinit2_invstat.getS(). IOFactory's <clinit>
-#   allocates (GC); RtThreadImpl and Scheduler read IOFactory.
+#   Clinit2_Z.z; Clinit2 calls Clinit2_invstat.getS(). SysDevice.getInstance(),
+#   which RtThreadImpl's and Scheduler's <clinit> call, allocates (GC).
 edges="jvm.obj.Clinit2 jvm.obj.Clinit2_X
 jvm.obj.Clinit2_Y jvm.obj.Clinit2_X
 jvm.obj.Clinit2_Z jvm.obj.Clinit2_X
 jvm.obj.Clinit2_invstat jvm.obj.Clinit2
-com.jopdesign.sys.GC com.jopdesign.io.IOFactory
-com.jopdesign.io.IOFactory com.jopdesign.sys.RtThreadImpl
-com.jopdesign.io.IOFactory com.jopdesign.sys.Scheduler"
+com.jopdesign.sys.GC com.jopdesign.sys.RtThreadImpl
+com.jopdesign.sys.GC com.jopdesign.sys.Scheduler"
 for img in default rev; do
   while read -r a b; do before "$scratch/$img.jop" "$a" "$b"; done <<<"$edges"
 done

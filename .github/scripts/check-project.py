@@ -82,6 +82,11 @@ if not open(os.path.join(work, ".jop/make.log")).read().startswith(f"make: Enter
     fail("the microcode is not made first, and a fresh clone has none")
 if runs("sim", where=os.path.join(work, "src")):
     fail("a second one makes it again, with nothing new")
+# A device that the design has not is no class of the library.
+os.makedirs(os.path.join(work, "other"))
+with open(os.path.join(work, "other/Net.java"), "w") as f:
+    f.write("public class Net { public static void main(String[] a) { System.out.println(com.jopdesign.hw.EthMac.getInstance()); } }\n")
+refused("this design has no Ethernet, which com.jopdesign.hw.EthMac is for", "sim", os.path.join(work, "other/Net.java"))
 print("  a new project: made once, and simulated")
 try:  # as jop itself asks
     verilator = subprocess.run(["verilator", "--version"], capture_output=True).returncode == 0

@@ -88,13 +88,15 @@ int start = sys.cntInt;
 int cycles = sys.cntInt - start;
 ```
 
-### Watchdog
-
-Toggle bit 0 periodically to prove liveness (bit 0 drives an LED):
+### A light on the board
 
 ```java
-sys.wd = sys.wd ^ 1;
+Led.set(true);              // com.jopdesign.hw.Led
 ```
+
+Each core switches one light of its own, core 0 the board's first; `Led.has()` says if there is one for this
+core. One that blinks by itself once a second is the design's: it is loaded, whatever the program does.
+A design with no light for programs, such as that of a bare Colorlight i5, has no `Led`.
 
 ---
 

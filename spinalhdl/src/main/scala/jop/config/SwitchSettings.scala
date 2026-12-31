@@ -120,6 +120,9 @@ object SwitchSettings {
     DeviceType.Gpio     -> ("Pins", "Each an input or an output"),
     DeviceType.CfgFlash -> ("Configuration flash", "The memory the FPGA loads its design from"))
 
+  /** What a device is called where somebody reads it. */
+  def label(t: DeviceType): String = kinds.get(t).map(_._1).getOrElse(if (t == DeviceType.Xadc) "The chip's sensors" else t.key)
+
   /** What its preset says of it, but its type. */
   private def about(d: DeviceInstance): String =
     (d.devicePart.toSeq ++ (if (d.deviceType == DeviceType.Ethernet) Seq(s"${if (DeviceType.Ethernet.macWidth(d.params) == 8) 1000 else 100} Mb/s") else Nil) ++ d.params.toSeq.sortBy(_._1).map { case (k, v) => if (v == true) k else s"$k $v" }).mkString(", ")

@@ -762,6 +762,8 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |
          |	/** The design this is made for: its name, board, cores and clock. The start prints it. */
          |	public static final String MADE_FOR = "${madeFor(config, design)}";
+         |	/** How many cores have a light on the board, from core 0 on: com.jopdesign.hw.Led */
+         |	public static final int LEDS = ${jop.config.BoardLights.ofPrograms(config)};
          |	/** Board has Ethernet PHY */
          |	public static final boolean HAS_ETHERNET = $hasEth;
          |	/** MDIO address of the PHY EthDriver uses; -1 = the first that answers */

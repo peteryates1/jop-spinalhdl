@@ -80,11 +80,10 @@ nothing depends on ranks below a measurement that could mislead someone.
 24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
 26. **[#244](#item-244)** — A program for JOP cannot have unit tests: JUnit needs reflection, which JOP does not have
-27. **[#245](#item-245)** — A project is offered drivers for devices its design does not have, and none that says "LED"
-28. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
-29. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
-30. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
-31. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+27. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
+28. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
+29. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
+30. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ## 2. All items — summary
 
@@ -150,7 +149,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
 - **[244](#item-244)** — Unit tests of a program for JOP, with JUnit, from Eclipse
-- **[245](#item-245)** — A project is offered drivers for devices its design does not have
 - **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 - **[248](#item-248)** — Nothing says that a project's copy of the repository is behind
@@ -358,6 +356,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-239"></a>**[239](status/item-239.md)** — ~~The Alchitry Au's FPGA runs at 86 to 89 °C, past the 85 °C its grade is made for~~ — CLOSED 2026-12-30: with a 20 x 20 x 10 mm heat sink 64 °C, at most 75 °C after an hour and 40 minutes of tests, all of which pass
 - <a id="item-242"></a>**[242](status/item-242.md)** — ~~The debugger shares the console's serial port, also where a board has two~~ — CLOSED 2026-12-30: `debug=<part>` gives it the second one, `--debug-port` in `jop debug` and `jop eclipse`; all of `check-debug.py` passes so on four boards
 - <a id="item-243"></a>**[243](status/item-243.md)** — ~~Debugging microcode: the boot code, and what a bytecode does~~ — CLOSED 2026-12-31: on the simulated design, whose clock stands still between two microinstructions; from reset on, the boot loader's too, and from a Java breakpoint into the microcode of the bytecode and back; `jop microcode`, and Eclipse. Guard: `check-microcode-map.py`, `check-microcode-steps.py`, `check-java-microcode.py`, `check-project.py`
+- <a id="item-245"></a>**[245](status/item-245.md)** — ~~A project is offered drivers for devices its design does not have~~ — CLOSED 2026-12-31: a platform's library has the drivers of its design's devices and no others, and `jop` says which device is missing; `com.jopdesign.hw.Led` switches a light; the second `SysDevice`, `SerialPort` and `HardwareObject`, in `com.jopdesign.io`, are gone. Guard: `PlatformLibraryTest`, `check-project.py`
 
 ### Records
 
@@ -502,26 +501,6 @@ it finds and calls the tests by reflection, which JOP does not have
   2. **Run As > JOP Unit Test** in Eclipse, its results in Eclipse's JUnit view.
 - **To be seen first:** which of JUnit's versions. A test that hangs, or ends JOP, must not hide those after it.
 - **Done when** a test that fails and one that passes are told apart in all three places, from Eclipse.
-
-<a id="item-245"></a>
-
-### Item 245 — A project is offered drivers for devices its design does not have
-
-**Opened 2026-12-31** (owner). `jop-runtime.jar` has every driver, `EthMac` too for a design with
-no network, and `jop-net.jar` and `jop-fat32.jar` are always there. A program that uses one compiles, and
-finds nothing on the board.
-
-- **Meant:** the library of a platform has the drivers of its design's devices and no others, so that the
-  editor marks the rest as an error while it is typed.
-- **LEDs:** the owner looked for a `LedSwitch` to see a program run on a board. Each core drives one LED
-  by `SysDevice.wd`, which nobody finds by that name. It needs a driver that says what it is, and for
-  the boards' other LEDs and buttons a device to choose (`Gpio` can be one).
-- **Two of each** (owner, 2026-12-31): `SysDevice`, `SerialPort` and `HardwareObject` are in `com.jopdesign.io` and in
-  `com.jopdesign.hw`, with the same registers. Programs use `hw`; `io` is the original JOP's, and only the
-  runtime still has it, by `IOFactory` (`Runtime`, `JVMHelp`, `RtThreadImpl`, `Scheduler`). Those in `io` go, and
-  `IOFactory` with them; the console's streams stay. With care: `IOFactory` is made early in the start
-  (`check-clinit-order.sh`), and the linker's `InlineHelper` names it.
-- **Done when** `EthMac` is unknown to a project without a network, and a program lights an LED by its name.
 
 <a id="item-246"></a>
 

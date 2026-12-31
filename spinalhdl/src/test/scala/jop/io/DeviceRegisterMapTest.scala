@@ -95,10 +95,6 @@ class DeviceRegisterMapTest extends AnyFunSuite {
       assert(calls.forall(_.contains("Native.rdIntMem(Const.RAM_CP)")),
         s"$f: make() not given the driver's own constant pool: $calls")
     }
-    // jop.io.IOFactory builds three (idx 0-2) in its own statics.
-    val iof = code(src("java/runtime/src/jop/com/jopdesign/io/IOFactory.java"))
-    val iofInts = """\bstatic\s+int\s+([\w\s,]+);""".r.findAllMatchIn(iof).take(3).flatMap(_.group(1).split(",")).size
-    assert(iofInts == 3 * jop.memory.HandleLayout.SIZE, s"IOFactory reserves $iofInts handle words for its three handles")
     // JVMHelp writes every word of a handle, at idx * HANDLE_SIZE.
     val help = code(src("java/runtime/src/jop/com/jopdesign/sys/JVMHelp.java"))
     assert(help.contains("idx*Const.HANDLE_SIZE") && help.contains("p+Const.HANDLE_TYPE"),

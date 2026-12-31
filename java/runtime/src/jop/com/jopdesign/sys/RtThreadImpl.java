@@ -24,8 +24,7 @@
 
 package com.jopdesign.sys;
 
-import com.jopdesign.io.IOFactory;
-import com.jopdesign.io.SysDevice;
+import com.jopdesign.hw.SysDevice;
 
 import joprt.RtThread;
 
@@ -139,7 +138,7 @@ public class RtThreadImpl {
 	static boolean initDone;
 	static volatile boolean mission;
 
-	static SysDevice sys = IOFactory.getFactory().getSysDevice();
+	static SysDevice sys = SysDevice.getInstance();
 	
 
 	//	no synchronization necessary:

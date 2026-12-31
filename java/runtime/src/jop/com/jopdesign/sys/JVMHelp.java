@@ -20,8 +20,7 @@
 
 package com.jopdesign.sys;
 
-import com.jopdesign.io.IOFactory;
-import com.jopdesign.io.SysDevice;
+import com.jopdesign.hw.SysDevice;
 
 
 //
@@ -38,7 +37,6 @@ public class JVMHelp {
 	// Cannot be used here as <clinit> of the factory depends on this
 	// class for the helper method. Would result in a cyclic dependency
 	// of <clinit>.
-//	static SysDevice sys = IOFactory.getFactory().getSysDevice();
 	static SysDevice sys;
 	
 	static StackOverflowError SOError;
@@ -254,7 +252,7 @@ wr(' ');
 			}								
 		}	
 		
-		sys = IOFactory.getFactory().getSysDevice();
+		sys = SysDevice.getInstance();
 
 		SOError = new StackOverflowError();
 		NPExc = new NullPointerException();

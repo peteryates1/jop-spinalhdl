@@ -601,7 +601,7 @@ public class InlineHelper {
         // port: never move code that reads or writes the state of the method
         // running it (status item 179). Native.rdIntMem(Const.RAM_CP) is the
         // constant pool of the class whose code is executing: hardware-object
-        // factories (SysDevice.getInstance, IOFactory) find their own statics
+        // factories (SysDevice.getInstance) find their own statics
         // through it, and inlined into HelloWorld.main the general inliner had
         // SysDevice build its handle in HelloWorld's statics (an uncaught
         // exception at boot). The stack RAM, SP and VP are the frame's.

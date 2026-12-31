@@ -59,9 +59,15 @@ platform-in:
 	for l in fat32 net; do $(call PLATFORM_SRC,$$l/src) > $(PLATFORM_WORK)/$$l.txt && \
 	  $(TARGET_JAVAC) $(TARGET_JAVAC_FLAGS) -classpath $(PLATFORM_WORK)/classes/runtime:$(PLATFORM_WORK)/classes/fat32 \
 	    -d $(PLATFORM_WORK)/classes/$$l @$(PLATFORM_WORK)/$$l.txt || exit 1; done
-	for l in runtime fat32 net; do jar cf $(PLATFORM_DIR)/lib/jop-$$l.jar -C $(PLATFORM_WORK)/classes/$$l . || exit 1; done
 # Their sources, for an editor to show. gen/ last: its Const.java is the design's.
 	for d in $(RUNTIME_SRCS) fat32/src net/src $(PLATFORM_WORK)/gen; do cp -r $$d/. $(PLATFORM_WORK)/src/ || exit 1; done
+# Without the drivers of devices that this design has not (jop.generate.PlatformLibrary,
+# status item 245): put aside, with the sources. A library with nothing left is none.
+	python3 $(PROJECT_ROOT)/fpga/scripts/platform_library.py $(PLATFORM_WORK)/absent.tsv $(PLATFORM_WORK)/left-out \
+	  $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net) $(PLATFORM_WORK)/src
+	cp $(PLATFORM_WORK)/absent.tsv $(PLATFORM_DIR)/
+	for l in runtime fat32 net; do [ -z "$$(find $(PLATFORM_WORK)/classes/$$l -name '*.class' | head -1)" ] || \
+	  jar cf $(PLATFORM_DIR)/lib/jop-$$l.jar -C $(PLATFORM_WORK)/classes/$$l . || exit 1; done
 	jar cfM $(PLATFORM_DIR)/src.zip -C $(PLATFORM_WORK)/src .
 # The linker; the simulator, with this design's models; the command.
 # The linker is compiled here too: the one builds share holds the Const.class of

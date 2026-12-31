@@ -38,7 +38,7 @@ exception statement from your version. */
 
 package java.lang;
 
-import com.jopdesign.io.IOFactory;
+import com.jopdesign.hw.SysDevice;
 
 
 
@@ -146,6 +146,6 @@ public class Runtime
   }
 
   public int availableProcessors() {
-	  return IOFactory.getFactory().getSysDevice().nrCpu;
+	  return SysDevice.getInstance().nrCpu;
   }
 } // class Runtime

@@ -5,6 +5,7 @@
 
 package com.jopdesign.platform;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -302,6 +303,23 @@ public final class Jop {
 		return root;
 	}
 
+	/** Why, if it is for a device that this design does not have: its driver is not in the library then. */
+	private String absent(String errors) throws IOException {
+		Path table = home.resolve("absent.tsv");
+		if (!Files.isRegularFile(table)) return "";
+		for (String line : Files.readAllLines(table, StandardCharsets.UTF_8)) {
+			String[] f = line.split("\t");
+			boolean all = f[0].endsWith(".");
+			String name = all ? f[0].substring(0, f[0].length() - 1) : f[0].substring(f[0].lastIndexOf('.') + 1);
+			// javac names what it cannot find: "package java.net does not exist", "symbol:   class EthMac".
+			if (Pattern.compile("(package |class |variable |import )" + Pattern.quote(name) + "\\b").matcher(errors).find()
+					|| errors.contains(f[0] + (all ? "" : ";"))) {
+				return ": this design has no " + f[1] + ", which " + (all ? name : f[0]) + " is for. jop settings says what it can have";
+			}
+		}
+		return "";
+	}
+
 	private void build(Path main, Path out) throws Exception {
 		JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
 		if (javac == null) throw new Refused("this Java has no compiler: a JDK is needed, not a JRE");
@@ -318,9 +336,11 @@ public final class Jop {
 			sources.addAll(src);
 			// No platform classes: the runtime is the whole Java library a program sees.
 			// -g for the names of the local variables, which javac leaves out by itself.
-			int rc = javac.run(null, null, null, debug ? "-g" : "-g:source,lines", "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
+			ByteArrayOutputStream said = new ByteArrayOutputStream();
+			int rc = javac.run(null, null, said, debug ? "-g" : "-g:source,lines", "-source", "8", "-target", "8", "-bootclasspath", "", "-encoding", "UTF-8",
 				"-Xlint:-options", "-classpath", path(libraries), "-sourcepath", path(sources), "-d", classes.toString(), main.toString());
-			if (rc != 0) throw new Refused(main + " does not compile");
+			System.err.write(said.toByteArray());
+			if (rc != 0) throw new Refused(main + " does not compile" + absent(said.toString(StandardCharsets.UTF_8)));
 			for (Path library : libraries) unpack(library, classes);
 
 			List<String> flags = Files.readAllLines(tools.resolve("linker.flags"), StandardCharsets.UTF_8).stream()

@@ -4,8 +4,7 @@
 
 package com.jopdesign.sys;
 
-import com.jopdesign.io.IOFactory;
-import com.jopdesign.io.SysDevice;
+import com.jopdesign.hw.SysDevice;
 
 /**
  * Represent the scheduler and thread queue for one CPU.
@@ -30,7 +29,7 @@ class Scheduler implements Runnable {
 	
 	int tmp;					// counter to build the thread list
 	
-	static SysDevice sys = IOFactory.getFactory().getSysDevice();
+	static SysDevice sys = SysDevice.getInstance();
 	static Scheduler[] sched = new Scheduler[sys.nrCpu];
 	static {
 		// create scheduler objects for all cores

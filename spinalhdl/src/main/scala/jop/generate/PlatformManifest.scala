@@ -136,6 +136,7 @@ object PlatformMain extends App {
   ConstGenerator.writeSources(config, preset, ConstGenerator.generate(config, identity.getOrElse(NetIdentity.shared), rest.toSeq), dir)
   for ((name, text) <- Seq(
          "platform.toml" -> PlatformManifest(preset, rest.drop(1).toSeq, config, option("--commit").getOrElse("unknown")),
+         "absent.tsv" -> PlatformLibrary.tsv(config),
          "settings.tsv" -> SwitchSettings.tsv(SwitchSettings(preset, rest.drop(1).toSeq)),
          "simulator.flags" -> PlatformManifest.simulatorFlags(config).map(_ + "\n").mkString)) {
     val out = new java.io.PrintWriter(s"$dir/$name")

@@ -35,7 +35,9 @@ public final class SysDevice extends HardwareObject {
 	// this class's FIRST static ints (item 212; DeviceRegisterMapTest).
 	private static int handle, handle1, handle2, handle3, handle4, handle5, handle6, handle7;
 	
-	private static SysDevice instance = null;
+	// Not "= null": that would be a static initialiser, and one that ran after the runtime's
+	// classes have asked for the instance would forget it (status item 245).
+	private static SysDevice instance;
 	
 	public static SysDevice getInstance() {
 		if(instance==null)
