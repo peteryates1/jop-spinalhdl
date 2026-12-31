@@ -9,6 +9,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.stream.Collectors;
 
 /**
  * jop microcode: a debugger for the microcode of the simulated design, in a terminal (status
@@ -29,6 +31,13 @@ import java.util.concurrent.LinkedBlockingQueue;
  *
  * It speaks jop-model's --steps, which knows addresses; the names and lines are from jvm.map,
  * which the assembler writes, and the sources beside it.
+ *
+ * FOR A PROGRAM, an IDE's, --listen has the same commands over a socket, `halt` for Enter, and
+ * for each answer a line of fields between tabs:
+ *   stop why label file line address A B SP VP AR jpc operand cycle     why: begin step break halt
+ *   at address label file line      for b, or: no reason
+ *   word where value, var name value, trace (as stop)     several, and then ok
+ *   end                             the program's
  */
 final class Microcode {
 
@@ -57,15 +66,24 @@ final class Microcode {
 	private final Map<String, List<String>> texts = new HashMap<>();
 	private final Map<Integer, String> breaks = new TreeMap<>();
 
+	/** Whoever is told: a person, or a program with `fields`. */
+	private final PrintStream out;
+	private final BufferedReader in;
+	private final boolean fields;
+
 	/** What comes: a line of the design's, or with a `>` before it one that was typed; "" is the end of either. */
 	private final BlockingQueue<String> typed = new LinkedBlockingQueue<>();
 	private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
 	private OutputStream to;
 	private int core;
+	private volatile boolean running;
 	/** The last stop: pc a b sp vp ar jpc operand cycles. */
 	private long[] now;
 
-	Microcode(Path map, Path sources) throws IOException {
+	Microcode(Path map, Path sources, Socket program) throws IOException {
+		fields = program != null;
+		out = fields ? new PrintStream(program.getOutputStream(), true, StandardCharsets.UTF_8) : System.out;
+		in = new BufferedReader(new InputStreamReader(fields ? program.getInputStream() : System.in, StandardCharsets.UTF_8));
 		this.sources = sources;
 		for (String l : Files.readAllLines(map)) {
 			String[] f = l.split("\t");
@@ -85,17 +103,17 @@ final class Microcode {
 	int serve(Socket design) throws IOException, InterruptedException {
 		to = design.getOutputStream();
 		reads(new BufferedReader(new InputStreamReader(design.getInputStream(), StandardCharsets.US_ASCII)), said);
-		reads(new BufferedReader(new InputStreamReader(System.in)), typed);
-		stop(said.take(), "");
+		reads(in, typed);
+		stop(said.take(), "begin");
 		for (;;) {
-			if (System.console() != null) System.out.print("> ");  // somebody types
-			System.out.flush();
+			if (!fields && System.console() != null) out.print("> ");  // somebody types
+			out.flush();
 			String l = typed.take();
 			if (l == OVER) return 0;
 			try {
 				if (!command(l.strip().split("\\s+"))) return 0;
 			} catch (NumberFormatException e) {
-				System.out.println("that is no number" + e.getMessage().replaceFirst("For input string", ""));
+				no("that is no number" + e.getMessage().replaceFirst("For input string", ""));
 			}
 			if (now == null) return 0;
 		}
@@ -117,83 +135,122 @@ final class Microcode {
 		t.start();
 	}
 
-	private String ask(String what) throws IOException, InterruptedException {
+	private void tell(String what) throws IOException {
 		to.write((what + "\n").getBytes(StandardCharsets.US_ASCII));
 		to.flush();
+	}
+
+	private String ask(String what) throws IOException, InterruptedException {
+		tell(what);
 		return said.take();
+	}
+
+	/** A line for a person, or the fields of it for a program. */
+	private void row(String line, Object... f) {
+		out.println(fields ? Arrays.stream(f).map(Object::toString).collect(Collectors.joining("\t")) : line);
+	}
+
+	private void no(String why) {
+		row(why, "no", why);
+	}
+
+	private void done() {
+		if (fields) out.println("ok");
 	}
 
 	private boolean command(String[] c) throws IOException, InterruptedException {
 		String with = c.length > 1 ? c[1] : null;
 		switch (c[0]) {
-		case "" -> { }
+		case "", "halt" -> { }  // it has stopped
 		case "q" -> {
 			return false;
 		}
-		case "h", "help", "?" -> System.out.println(HELP);
+		case "h", "help", "?" -> out.println(HELP);
 		case "s" -> runs("step " + Integer.toHexString(with == null ? 1 : Integer.parseInt(with)));
 		case "n" -> runs("next");
 		case "c" -> runs("go");
 		case "t" -> runs("trace " + Integer.toHexString(with == null ? 20 : Integer.parseInt(with)));
-		case "b" -> {
-			if (with == null) breaks.forEach((a, w) -> System.out.println("  " + w + "  " + place(a)));
-			else {
-				Integer a = where(with);
-				if (a != null) {
-					ask("break " + Integer.toHexString(a));
-					breaks.put(a, with);
-					System.out.println("  " + place(a));
-				}
-			}
-		}
-		case "d" -> {
-			Integer a = with == null ? null : where(with);
-			if (a != null && breaks.remove(a) != null) ask("clear " + Integer.toHexString(a));
-			else if (a != null) System.out.println("there is no breakpoint at " + with);
-		}
+		case "b", "d" -> breakpoint(c[0].equals("b"), with);
 		case "r" -> registers(true);
 		case "x", "stack" -> stack(with == null ? 8 : Integer.parseInt(with));
 		case "v" -> {
-			String[] w = ask("stack 0 " + Integer.toHexString(Math.max(1, variables.size()))).split(" ");
 			boolean any = false;
+			String[] w = ask("stack 0 " + Integer.toHexString(Math.max(1, variables.size()))).split(" ");
 			for (int i = 0; i < variables.size(); ++i) {
 				if (with != null && !variables.get(i).equals(with)) continue;
-				System.out.printf("  %-14s %s%n", variables.get(i), both(Long.parseLong(w[i + 1], 16)));
+				long value = Long.parseLong(w[i + 1], 16);
+				row(String.format("  %-14s %s", variables.get(i), both(value)), "var", variables.get(i), (int) value);
 				any = true;
 			}
-			if (!any) System.out.println("there is no variable " + with);
+			if (any) done(); else no("there is no variable " + with);
 		}
 		case "l" -> list(with == null ? 11 : Integer.parseInt(with));
 		case "core" -> {
 			int n = Integer.parseInt(with == null ? "0" : with);
-			if (!ask("core " + Integer.toHexString(n)).equals("ok")) System.out.println("there is no core " + n);
+			if (!ask("core " + Integer.toHexString(n)).equals("ok")) no("there is no core " + n);
 			else {
 				core = n;
-				stop(ask("state"), "");
+				stop(ask("state"), "step");
 			}
 		}
-		default -> System.out.println("there is no command " + c[0] + "; h lists them");
+		default -> no("there is no command " + c[0] + "; h lists them");
 		}
 		return true;
 	}
 
 	// ---- running ----
 
+	private void breakpoint(boolean set, String with) throws IOException, InterruptedException {
+		if (with == null) {
+			breaks.forEach((a, w) -> row("  " + w + "  " + place(a), at(a)));
+			done();
+			return;
+		}
+		Integer a = where(with);
+		if (a == null) return;
+		if (!set && breaks.remove(a) == null) {
+			no("there is no breakpoint at " + with);
+			return;
+		}
+		String what = (set ? "break " : "clear ") + Integer.toHexString(a);
+		if (running) tell(what); else ask(what);
+		if (set) {
+			breaks.put(a, with);
+			row("  " + place(a), at(a));
+		} else done();
+	}
+
+	private Object[] at(int a) {
+		At at = lines.get(a);
+		return new Object[] { "at", a, name(a), at.file, at.line };
+	}
+
 	private void runs(String how) throws IOException, InterruptedException {
+		running = true;
+		try {
+			untilStopped(how);
+		} finally {
+			running = false;
+		}
+	}
+
+	private void untilStopped(String how) throws IOException, InterruptedException {
 		String l = ask(how);
 		for (;; l = null) {
 			if (l == null) l = said.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS);
 			if (l == null) {
 				// Enter, and nothing else: what is typed ahead is for when it has stopped.
-				if ("".equals(typed.peek()) && typed.peek() != OVER) {
-					typed.take();
-					to.write("halt\n".getBytes(StandardCharsets.US_ASCII));
-					to.flush();
+				String t = typed.peek();
+				if (t == null) continue;
+				if (fields && (t.startsWith("b ") || t.startsWith("d "))) command(typed.take().split(" "));
+				else if (t == OVER ? fields : t.isEmpty() || t.equals("halt")) {
+					if (t != OVER) typed.take();
+					tell("halt");
 				}
 			} else if (l.startsWith("t ")) {
-				System.out.println(shown(numbers(l)));
+				trace(numbers(l));
 			} else if (!l.equals("ok")) {
-				stop(l, l.startsWith("s begin") ? "reset: " : l.startsWith("s break") ? "breakpoint: " : "");
+				stop(l, l.startsWith("s begin") ? "reset" : l.startsWith("s ") ? l.split(" ", 3)[1] : "");
 				return;
 			}
 		}
@@ -205,22 +262,39 @@ final class Microcode {
 
 	private void stop(String l, String why) {
 		if (l == OVER || l.equals("end")) {
-			System.out.println("the program has ended");
+			row("the program has ended", "end");
 			now = null;
 			return;
 		}
 		now = numbers(l);
-		System.out.println(why + shown(now));
-		registers(false);
+		if (fields) out.println("stop\t" + why + "\t" + state(now));
+		else {
+			out.println((why.equals("break") ? "breakpoint: " : why.equals("reset") ? "reset: " : "") + shown(now));
+			registers(false);
+		}
+	}
+
+	private String state(long[] s) {
+		int pc = (int) s[0];
+		At at = lines.getOrDefault(pc, new At("", 0));
+		return name(pc) + "\t" + at.file + "\t" + at.line + "\t" + pc + "\t" + (int) s[1] + "\t" + (int) s[2] + "\t"
+			+ Arrays.stream(s).skip(3).mapToObj(Long::toString).collect(Collectors.joining("\t"));
+	}
+
+	private void trace(long[] s) {
+		out.println(fields ? "trace\t-\t" + state(s) : shown(s));
 	}
 
 	// ---- showing ----
 
-	private String place(int pc) {
+	private String name(int pc) {
 		var l = labels.floorEntry(pc);
-		String name = l == null ? "?" : l.getValue().get(l.getValue().size() - 1) + (l.getKey() == pc ? "" : "+" + (pc - l.getKey()));
+		return l == null ? "?" : l.getValue().get(l.getValue().size() - 1) + (l.getKey() == pc ? "" : "+" + (pc - l.getKey()));
+	}
+
+	private String place(int pc) {
 		At at = lines.get(pc);
-		return String.format("%-22s %-18s", name, at == null ? "" : at.file + ":" + at.line);
+		return String.format("%-22s %-18s", name(pc), at == null ? "" : at.file + ":" + at.line);
 	}
 
 	private String shown(long[] s) {
@@ -247,26 +321,32 @@ final class Microcode {
 	}
 
 	private void registers(boolean all) {
-		System.out.println("    A " + both(now[1]) + "  B " + both(now[2]) + "  SP " + now[3] + "  VP " + now[4]);
-		if (all) System.out.println("    AR " + now[5] + "  jpc " + now[6] + "  operand " + both(now[7]) + "  microaddress " + now[0] + "  core " + core + "  cycle " + now[8]);
+		out.println("    A " + both(now[1]) + "  B " + both(now[2]) + "  SP " + now[3] + "  VP " + now[4]);
+		if (all) out.println("    AR " + now[5] + "  jpc " + now[6] + "  operand " + both(now[7]) + "  microaddress " + now[0] + "  core " + core + "  cycle " + now[8]);
 	}
 
 	private void stack(int n) throws IOException, InterruptedException {
 		int sp = (int) now[3], from = Math.max(0, sp - n + 3);
-		System.out.println("  A      " + both(now[1]) + "\n  B      " + both(now[2]));
-		if (n <= 2) return;
+		row("  A      " + both(now[1]), "word", "A", (int) now[1]);
+		row("  B      " + both(now[2]), "word", "B", (int) now[2]);
+		if (n <= 2 || sp < from) {
+			done();
+			return;
+		}
 		String[] w = ask("stack " + Integer.toHexString(from) + " " + Integer.toHexString(Math.min(1024, sp - from + 1))).split(" ");
 		for (int i = w.length - 1; i > 0; --i) {
 			int at = from + i - 1, local = at - (int) now[4];
-			System.out.printf("  %-6d %s%s%n", at, both(Long.parseLong(w[i], 16)), local >= 0 && local < 32 ? "  VP+" + local : "");
+			long value = Long.parseLong(w[i], 16);
+			row(String.format("  %-6d %s%s", at, both(value), local >= 0 && local < 32 ? "  VP+" + local : ""), "word", at, (int) value);
 		}
+		done();
 	}
 
 	private void list(int n) {
 		At at = lines.get((int) now[0]);
 		if (at == null) return;
 		for (int i = Math.max(1, at.line - n / 2); i < at.line - n / 2 + n && i <= text(at.file).size(); ++i) {
-			System.out.printf("%s%5d  %s%n", i == at.line ? "->" : "  ", i, text(at.file, i));
+			out.printf("%s%5d  %s%n", i == at.line ? "->" : "  ", i, text(at.file, i));
 		}
 	}
 
@@ -286,7 +366,7 @@ final class Microcode {
 				.min(java.util.Comparator.comparingInt(e -> e.getValue().line));
 			if (best.isPresent()) return best.get().getKey();
 		}
-		System.out.println("there is no " + s + " in the microcode");
+		no("there is no " + s + " in the microcode");
 		return null;
 	}
 }

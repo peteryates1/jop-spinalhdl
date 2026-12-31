@@ -58,6 +58,22 @@ In **Run > Run Configurations** choose the one *(design)*, and set *Serial port 
 `/tmp/jop`. Run it, and open `/tmp/jop` in PuTTY (*Serial*, any speed) or another terminal. The
 program begins when the terminal has opened the port. What you type is its input.
 
+## JOP's own microcode
+
+JOP runs each Java bytecode by a few microinstructions of its own, and starts with some before there
+is any Java. **Debug As > JOP Microcode, from Reset** stops the simulated design at the very first.
+
+- **F6** does one microinstruction, **F7** goes on to the next bytecode, **F8** to a breakpoint.
+- **The sources** are in the project's folder `microcode`; `jvm.asm` is the main one. Double-click beside a
+  line for a breakpoint: `iadd:`, for instance, to see an addition. The outline has all labels.
+- **The Variables view** has the stack's top two words, A and B, the other registers, the stack, and the
+  microcode's own variables. What has just changed is marked.
+- **The boot loader** is another program than the one a simulation starts with. In **Run > Debug
+  Configurations**, tick *The boot loader* and name a serial port to make, `/tmp/jop` for instance. In a
+  terminal, `jop run --port /tmp/jop` sends it the project's program, and waits while you look.
+
+The sources are the repository's: change one and save, and the next build has it.
+
 ## Your own design
 
 **Right-click the project > Properties > JOP** shows what the project is for.

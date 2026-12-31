@@ -757,7 +757,8 @@ stack's top two words. What is shown is what the microinstruction finds.
 
 **The boot loader's** is another one: `jop microcode --board --console /tmp/jop`, and
 `jop run --port /tmp/jop` in a second terminal sends it a program, as to a board, and waits for as long
-as you look. This is the simulated design only; no board's design can stop like this.
+as you look. This is the simulated design only; no board's design can stop like this. In Eclipse, [the
+plugin](getting-started-eclipse.md#jops-own-microcode) does the same.
 
 ---
 

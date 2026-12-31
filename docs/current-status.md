@@ -499,7 +499,9 @@ true)`, steps of a microinstruction, breakpoints on its addresses, all registers
   3. ~~`jop microcode`~~: 2026-12-31, a debugger for the terminal
      ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)). With `--board` it is
      the boot loader's, and `jop run` sends it a program. `check-project.py` holds a session of each.
-  4. The same in Eclipse, which drives that command, in place of the plugin's own simulator.
+  4. ~~The same in Eclipse~~: 2026-12-31, by `jop microcode --listen`; `JopProjectTest` stops at reset, sets
+     a breakpoint in the editor and sees `iadd` add. The plugin's own small simulator is still there,
+     for a file alone.
   5. From a Java breakpoint into the microcode of the bytecode and back, in one session.
 - **Done when** each use is a test, from Eclipse, on the simulated design.
 

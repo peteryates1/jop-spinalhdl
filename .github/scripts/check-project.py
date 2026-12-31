@@ -21,6 +21,7 @@ import errno
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -138,6 +139,47 @@ if verilator:
     # A label's own name, the next bytecode, the program's end, and what there is not.
     said = microcode("b nosuch", "b invokestatic", "c", "n", "d invokestatic", "zz", "x 4", "c")
     shows(said, r"^there is no nosuch", r"^breakpoint: invokestatic ", r"^\w+ +jvm\w*\.\w+:\d+ ", r"^there is no command zz", r"^ +A ", SAYS, r"^the program has ended")
+    # The same for a program, an IDE's: a line of fields, between tabs, for each answer.
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        number = free.getsockname()[1]
+    d = subprocess.Popen([JOP, "microcode", "--listen", str(number)], cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    end = time.time() + 60
+    while True:
+        try:
+            line = socket.create_connection(("127.0.0.1", number)).makefile("rw", newline="\n")
+            break
+        except ConnectionRefusedError:
+            if time.time() > end or d.poll() is not None:
+                fail("jop microcode --listen does not listen")
+            time.sleep(0.1)
+
+    def asks(command, last):
+        if command:
+            line.write(command + "\n")
+            line.flush()
+        got = []
+        while not got or got[-1][0] not in last:
+            got.append(line.readline().rstrip("\n").split("\t"))
+            if got[-1] == [""]:
+                fail(f"jop microcode --listen ends after '{command}': {got}")
+        return got
+
+    began = asks("", ["stop"])[-1]
+    there = asks(f"b jvm.asm:{where('iadd')}", ["at", "no"])[-1]
+    if began[1:5] != ["begin", "jvm_start", "jvm.asm", str(where("jvm_start") + 3)] or there[2:] != ["iadd", "jvm.asm", str(where("iadd"))]:
+        fail(f"jop microcode --listen begins with {began}, and has iadd at {there}")
+    if asks("b nosuch.asm:3", ["at", "no"])[-1][0] != "no" or asks("zz", ["ok", "no"])[-1][0] != "no":
+        fail("jop microcode --listen takes a line and a command that there are not")
+    x = asks("c", ["stop"])[-1]
+    y = asks("s", ["stop"])[-1]
+    if x[1] != "break" or x[2] != "iadd" or y[1] != "step" or (int(x[6]) + int(x[7]) - int(y[6])) % 2**32:
+        fail(f"iadd: {x} and then {y}")
+    words, names = asks("x 10", ["ok"])[:-1], {v[1]: v[2] for v in asks("v", ["ok"])[:-1]}
+    if [w[0] for w in words] != ["word"] * 10 or words[0][1:] != ["A", y[6]] or words[1][1:] != ["B", y[7]] or "mp" not in names:
+        fail(f"the stack is {words}, and the variables {names}")
+    asks("d iadd", ["ok"])
+    if asks("c", ["end", "stop"])[-1] != ["end"] or SAYS not in d.communicate(timeout=20)[0]:
+        fail("the program does not run to its end under jop microcode --listen")
     # The boot loader's, which stands still for longer than a stalled USB adapter is given,
     # while jop run sends it the program.
     port = os.path.join(work, "board")
