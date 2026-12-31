@@ -28,8 +28,7 @@ class MadeForTest extends AnyFunSuite {
   }
 
   test("each system of a design with two") {
-    val two = AllConfigs.presets.collectFirst { case (name, c) if c.systems.size > 1 => name }.get
-    assert(says(two).count(_ == ',') >= 3 && says(two).contains(" and "), says(two))
+    assert(says("wukongDualSmp") == "wukongDualSmp on wukong-xc7a100t-dual, 2 systems: ddr3 with 2 cores, 100 MHz; sdr with 2 cores, 100 MHz")
   }
 
   test("every preset's is one short line that Java and a terminal take") {

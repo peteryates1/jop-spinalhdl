@@ -207,7 +207,10 @@ object ConstGenerator {
       val mhz = (s.clkFreq.toBigDecimal / 1000000).setScale(3, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString
       s"${s.cpuCnt} core${if (s.cpuCnt == 1) "" else "s"}, $mhz MHz"
     }
-    val text = s"$name on ${config.assembly.name}, ${systems.mkString(" and ")}"
+    // Of two systems on one FPGA each by its name: a program cannot know here which one it will be on.
+    val all = if (systems.size == 1) systems.head
+      else s"${systems.size} systems: ${config.resolvedSystems.zip(systems).map { case (s, what) => s"${s.name} with $what" }.mkString("; ")}"
+    val text = s"$name on ${config.assembly.name}, $all"
     require(text.forall(c => c >= ' ' && c <= '~' && c != '"' && c != '\\'), s"not a text for Const.java: $text")
     text
   }
