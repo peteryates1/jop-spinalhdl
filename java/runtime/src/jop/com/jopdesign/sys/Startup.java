@@ -88,7 +88,8 @@ public class Startup {
 		if (Native.rdMem(Const.IO_CPU_ID) == 0) {
 			started = false;
 
-			JVMHelp.wr("\nSmall boot\n");
+			// The design that this program was made for; not the one it is on (status item 249).
+			JVMHelp.wr("\nJOP " + Const.MADE_FOR + "\n");
 			spm_size = 0;
 
 			// Memory size: use hardware-configured value if available,

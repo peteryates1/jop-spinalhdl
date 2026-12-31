@@ -587,8 +587,9 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
 **Opened 2026-12-31** (owner: the name of the board or preset in `Const.java`, "displayed in the console on start up").
 
 - **Meant:**
-  1. `Const` has the preset's name with its switches, and the board's; the start prints them with the cores and the
-     clock, before anything can go wrong.
+  1. ~~`Const` has the preset's name with its switches, and the board's; the start prints them with the cores and the
+     clock, before anything can go wrong.~~ 2026-12-31: `Const.MADE_FOR`, as in `JOP xc7k325tSmp on
+     qmtech-xc7k325t, 2 cores, 100 MHz`; it was `Small boot`. `MadeForTest`, on every preset.
   2. That is what the PROGRAM was made for. So the design has a number of its own that can be read, from its
      resolved configuration, and the start compares the two: a program on another design says so, instead of
      failing in some odd way. `jop ports` could then say which design waits at a port

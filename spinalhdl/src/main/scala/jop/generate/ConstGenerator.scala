@@ -198,10 +198,25 @@ object ConstGenerator {
   private def hexOffset(offset: Int): String =
     if (offset == 0) "0" else f"0x$offset%02x"
 
+  /** What a program is made for, in a line that it prints at its start (status item 249): the preset with its
+    * switches, in the order of its directory's name, the board, and each system's cores and clock. */
+  private def madeFor(config: JopConfig, design: Seq[String]): String = {
+    val name = design.headOption.map(p => p +: design.tail.filterNot(_ == p).sortBy(jop.config.PresetSwitches.rank))
+      .getOrElse(Seq(config.designName)).mkString(" ")
+    val systems = config.resolvedSystems.map { s =>
+      val mhz = (s.clkFreq.toBigDecimal / 1000000).setScale(3, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString
+      s"${s.cpuCnt} core${if (s.cpuCnt == 1) "" else "s"}, $mhz MHz"
+    }
+    val text = s"$name on ${config.assembly.name}, ${systems.mkString(" and ")}"
+    require(text.forall(c => c >= ' ' && c <= '~' && c != '"' && c != '\\'), s"not a text for Const.java: $text")
+    text
+  }
+
   /** Generate complete Const.java source */
-  /** `identity` is the unit's MAC and hostname, from its board instance if one
+  /** `design` is the preset's name and its switches, which `config` has not.
+    * `identity` is the unit's MAC and hostname, from its board instance if one
     * covers it; `NetIdentity.shared` otherwise (status item 174). */
-  def generate(config: JopConfig, identity: NetIdentity = NetIdentity.shared): String = {
+  def generate(config: JopConfig, identity: NetIdentity = NetIdentity.shared, design: Seq[String] = Nil): String = {
     // Union of all cores' configs across all systems
     val allCores = config.systems.flatMap(_.coreConfigs)
 
@@ -745,6 +760,8 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	// Hardware availability (derived from device config)
          |	// ====================================================================
          |
+         |	/** The design this is made for: its name, board, cores and clock. The start prints it. */
+         |	public static final String MADE_FOR = "${madeFor(config, design)}";
          |	/** Board has Ethernet PHY */
          |	public static final boolean HAS_ETHERNET = $hasEth;
          |	/** MDIO address of the PHY EthDriver uses; -1 = the first that answers */
@@ -833,7 +850,7 @@ object ConstGeneratorMain extends App {
   // hostname. java/Makefile lists setup/units.toml and jop/setup/ among
   // Const.java's inputs.
   val unit = jop.setup.Instances.select(instanceName, config.assembly, preset)
-  val source = ConstGenerator.generate(config, unit.flatMap(_.netIdentity).getOrElse(NetIdentity.shared))
+  val source = ConstGenerator.generate(config, unit.flatMap(_.netIdentity).getOrElse(NetIdentity.shared), cfgArgs.toSeq)
 
   if (writeToFile) {
     // Const.java is PER CONFIGURATION -- ep4cgx150Serial and wukongSmp differ in

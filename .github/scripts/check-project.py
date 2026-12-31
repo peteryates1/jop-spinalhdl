@@ -76,6 +76,8 @@ refused("is there already", "init", "xc7k325tDdr3")
 
 if not runs("sim"):
     fail("the first jop sim makes no platform")
+if "\nJOP xc7k325tDdr3 on qmtech-xc7k325t, 1 core, 100 MHz\n" not in (said := jop("sim")):
+    fail(f"a program does not say what it is made for:\n{said}")
 if not open(os.path.join(work, ".jop/make.log")).read().startswith(f"make: Entering directory '{ROOT}/asm'"):
     fail("the microcode is not made first, and a fresh clone has none")
 if runs("sim", where=os.path.join(work, "src")):
