@@ -170,6 +170,8 @@ if not runs("sim") or runs("sim"):
 open(own, "w").write(text.replace('name = "main"', 'name = "main"\ncpuCnt = 2'))
 if not runs("sim") or not re.search(r"^cores = 2$", platform(), re.M):
     fail(f"the design file asks for two cores, and the platform has not\n{platform()}")
+# Its name is this folder's alone, so what the repository has built of it goes at the end.
+built = re.search(r"^platform=jop-(design_[0-9a-f]{8})$", open(os.path.join(work, ".jop/made.properties")).read(), re.M).group(1)
 open(own, "w").write(text.replace("hasCardTable = true", "hasCardTabel = true"))
 refused(f"{own}: systems[0].coreConfig.memConfig", "sim")
 open(own, "w").write(text.replace("[[systems.plls]]", "[[systems.plls"))
@@ -186,4 +188,5 @@ if "--port" in sys.argv:
     runs("run")
     print("  on the board")
 shutil.rmtree(work)
+shutil.rmtree(os.path.join(ROOT, "build", built))
 print("PASS")
