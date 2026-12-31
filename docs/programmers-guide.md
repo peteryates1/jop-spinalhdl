@@ -706,7 +706,8 @@ jop sim                     # in JopSim
 jop model                   # on the design itself, simulated; needs Verilator
 jop debug --model           # the same, for jdb or an IDE to attach to on port 8000
 jop test                    # its tests, in the simulator; --model or --board elsewhere
-jop run                     # on the board
+jop bitstream               # builds its design for the FPGA: ten to thirty minutes, once
+jop run                     # on the board; loads the design, if the board has another one
 jop debug --board           # on the board, with a debugger
 ```
 
@@ -739,6 +740,12 @@ after a while, and the others run on. There are `@Test`, `@RepeatedTest`, `@Befo
 `@Nested`, `@Disabled`, `@DisplayName`, `Assertions` but for `assertTimeout` and `assertLinesMatch`, and `Assumptions`. There
 are no tests with parameters, no extensions, and no reflection: JOP has none, and `jop` finds the tests before they run. How it is held to
 JUnit: `.github/scripts/check-tests.py`.
+
+**The FPGA's design:** `jop bitstream` builds it, with whatever tools its maker has: one recipe for each, `fpga/design`, takes any preset with
+any switches. It is built again only if it is another design. `jop load` puts it into the board, through the programmer that has
+an FPGA of this kind; of several, the one that you name once with `--programmer` is remembered. `jop run` and `jop debug --board` ask the
+chip which design it has, by a fingerprint in the bitstream, and load this one if it is another; with `--as-it-is` they do not.
+One that misses its timing is not loaded, except by `jop load --anyway`. `jop fpga` says how things are.
 
 **The board's serial port** need not be named. `jop run` takes the one that this kind of board was on the
 last time, or the one where a JOP waits for a program; a debugger's own line is looked for beside the

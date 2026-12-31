@@ -204,6 +204,10 @@ jobs:
       - name: Generate Verilog
         run: sbt -J-Xmx4g "runMain jop.system.JopCoreVerilog"
 
+      # Without the FPGA tools: what the one recipe would do for a design of each board.
+      - name: Every kind of design has all that its FPGA's tools are given
+        run: .github/scripts/check-design-flow.sh
+
   # ----------------------------------------------------------------
   # Formal verification (yosys + SymbiYosys + Z3)
   # 14 suites, 77+ properties
@@ -1249,6 +1253,11 @@ jobs:
           command grep -qx PASS tests.txt
           .github/scripts/check-tests.py build/alone/jop-xc7k325tDdr3 --model | tee tests.txt
           command grep -qx PASS tests.txt
+
+      - name: A board is loaded through the programmer that has it
+        run: |
+          .github/scripts/check-load.py build/alone/jop-xc7k325tDdr3-debugPICO_UART0 | tee load.txt
+          command grep -qx PASS load.txt
 
       # The design as a program, traced from its first microinstruction to the end of the
       # deep-stack tests, beside a machine that does what the ROM says (item 243).

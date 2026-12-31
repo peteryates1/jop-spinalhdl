@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# sbt, one at a time in this repository: two that start together fail over a socket and over
+# target/. A design is built for half an hour while somebody goes on working, and what they
+# do may need sbt too (status item 247). It is held only as long as sbt runs.
+cd "$(dirname "$0")/../.." || exit 1
+command -v flock > /dev/null 2>&1 || exec sbt "$@"  # macOS has none
+mkdir -p build
+exec flock build/.sbt.lock sbt "$@"

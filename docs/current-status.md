@@ -550,17 +550,19 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
      `wukongFullSmp`, had no bitstream of it, and was told of ports).
   5. *The list* says which presets are for a board and which for simulation or comparison, and which have been seen
      to work there.
-- **How** (2026-12-31, read out of the 13 boards' Makefiles, nothing written yet):
-  - The Vivado recipes of the Wukong (one core, several, SDR, two systems), the XC7A100T, the XC7K325T, the i9+ and the Au
-    are one recipe written out again and again. They differ in what a design knows: its top module, the FPGA's part, its generated
-    constraints, whether it has the DDR3 controller's IP, its PLL. So a generated description of each design
-    (`build/<config>/design.mk`) and `fpga/design/Makefile` with one recipe for Vivado, one for Quartus, one for yosys and nextpnr:
-    `make -C fpga/design CFG="<preset> <switch>..."`. The boards' own Makefiles stay until each has been seen to
-    build the same through it.
-  - What is not generated today has to be found a place: the Wukong's constraints for two systems, a waived rule check
-    (`LUTLP-1`), the XC7K325T's `board.xdc`, the controllers' IP (made once for each board, the DDR2 one by a
-    Quartus that needs a screen), the SDRAM controller that comes out of Quartus 18.1.
-  - **Held to it by a test:** every preset of the list has a description with nothing missing, or says why it is for no board.
+- **Made 2026-12-31:**
+  - **One recipe for each maker's tools,** `fpga/design/Makefile`: `make -C fpga/design CFG="<preset> <switch>..."`. What it has to know of a
+    design is written from the design (`DesignFlow`, `build/<config>/design.mk`). For `xc7k325tDdr3` it gave, bit for bit, the bitstream
+    of the board's own Makefile. Built by it, all in time: `wukongDdr3`, `colorlightDbI5Sdram`, `ep4cgx150Serial`.
+    `DesignFlowTest` holds every preset to having all of it, `check-design-flow.sh` the steps for each kind of design.
+  - **The design's fingerprint** (`fpga/scripts/fingerprint.py`) decides whether anything is to be built, and is in the bitstream as
+    the chip's user code: JTAG reads it back while the design runs, on all three makers' FPGAs.
+  - **`jop bitstream`, `jop load`, `jop fpga`;** and `jop run` loads the design if the board has another one. The programmer is found by asking each
+    for its chip (`Programmer.java`), the console by the board's coming up. `check-load.py`.
+  - **In Eclipse,** *Run on the Board* offers to build what is not built; the project's menu has *Build* and *Load*.
+  - On the bench, from projects of a preset and a program, `jop run` alone: XC7K325T, Colorlight i5, EP4CGX150.
+- **To do:** 5., the list; the A-E115FB, the CYC5000 and the MAX1000 by this recipe, on the boards; the designs with two systems, each of which has a console of
+  its own; the DDR2 controller, which Quartus makes with a screen; that a bitstream older than the repository is said to be so.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
 

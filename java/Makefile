@@ -95,7 +95,7 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/hardware/src/main/scala/hw/BoardFiles.scala \
                $(wildcard $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/setup/*.scala) \
                $(wildcard $(or $(JOP_SETUP),$(PROJECT_ROOT)/setup)/units.toml)
-	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.ConstGeneratorMain $(CONST_ARGS)"
+	cd $(PROJECT_ROOT) && fpga/scripts/one_sbt -error "runMain jop.generate.ConstGeneratorMain $(CONST_ARGS)"
 
 tools: $(CONST_JAVA)
 	$(MAKE) -C tools

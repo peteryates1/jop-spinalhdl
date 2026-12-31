@@ -245,6 +245,25 @@ final class Ports {
 		return p;
 	}
 
+	/** This one as a person knows it. */
+	String shown(String name) {
+		return all.stream().filter(p -> p.name.toString().equals(name)).map(Port::toString).findFirst().orElse(name);
+	}
+
+	static String kept(String what) {
+		return settings().getProperty(what, "");
+	}
+
+	static void keep(String what, String value) {
+		Properties p = settings();
+		if (!value.equals(p.setProperty(what, value))) store(p);
+	}
+
+	/** Where a JOP waits now. */
+	List<String> waiting() {
+		return all.stream().filter(p -> p.ready).map(p -> p.name.toString()).collect(Collectors.toList());
+	}
+
 	/** It has worked: the next time it is the first to be thought of. Not one that a program made, as jop model does. */
 	static void keep(String board, String console, String debugger) {
 		Properties p = settings();
@@ -255,7 +274,10 @@ final class Ports {
 				if (name.equals(is[0]) || c.device.toString().equals(is[0])) changed |= !name.equals(p.setProperty(board + is[1], name));
 			}
 		}
-		if (!changed) return;
+		if (changed) store(p);
+	}
+
+	private static void store(Properties p) {
 		try {
 			Files.createDirectories(file().getParent());
 			try (Writer w = Files.newBufferedWriter(file())) {

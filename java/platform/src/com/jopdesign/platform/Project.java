@@ -49,7 +49,11 @@ final class Project {
 		"       jop settings                      the switches it can have, and what each is at",
 		"       jop build|sim|model|microcode|debug ...   with the program jop.toml names, or another",
 		"       jop test ...                      the tests in its folder test; --model or --board elsewhere",
-		"       jop run ...                       on the board at the port jop.toml names",
+		"       jop bitstream                     builds its design for the FPGA, with the maker's tools",
+		"       jop load [--programmer <number>]  loads that into the board's FPGA, until the power goes",
+		"       jop fpga                          whether it is built, and whether the board has it",
+		"       jop run ...                       on the board; loads its design if the board has another one,",
+		"                                         which --as-it-is does not",
 		"       jop debug --board                 the same, for a debugger",
 		"       jop <any other command>           as the platform's own jop has it: jop platform help",
 		"",
@@ -117,6 +121,7 @@ final class Project {
 		if (folder == null) throw new Refused("no " + FILE + " here or above: jop init <preset> writes one, and jop presets lists them");
 		Project project = new Project(repository, folder);
 		if (command.equals("design")) return project.design(args.size() > 1 ? args.get(1) : "design.toml");
+		if (command.equals("bitstream")) return project.bitstream();
 		Path platform = project.platform();
 		if ((command.equals("model") || command.equals("microcode") || args.contains("--model")) && !simulates(platform)) {
 			throw new Refused("hardware simulation needs Verilator, which is not installed; install it, and this runs. jop sim needs none");
@@ -129,8 +134,30 @@ final class Project {
 			settings(Files.readAllLines(platform.resolve("settings.tsv")));
 			return 0;
 		}
+		if (command.equals("load") && !args.contains("--design") && args.stream().skip(1).noneMatch(a -> a.startsWith("-") && !List.of("--programmer", "--anyway").contains(a))) {
+			args.addAll(project.toLoad(platform, args.remove("--anyway")));
+		}
 		List<String> line = new ArrayList<>(List.of(platform.resolve("jop").toString()));
-		line.addAll(command.equals("platform") ? args.subList(1, args.size()) : project.completed(args));
+		if (command.equals("fpga")) {
+			Properties built = project.built(platform);
+			line.addAll(args);
+			if (built != null) line.addAll(List.of("--fingerprint", built.getProperty("fingerprint"), "--timing", built.getProperty("timing")));
+			return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
+		}
+		List<String> completed = command.equals("platform") ? args.subList(1, args.size()) : project.completed(args);
+		// On a board: with this design in it. --as-it-is runs on whatever it has.
+		boolean board = command.equals("run") || List.of("debug", "test").contains(command) && completed.contains("--board") || completed.contains("--port");
+		boolean asItIs = completed.remove("--as-it-is");
+		if (board && !asItIs && !project.onPseudoTerminal(completed)) {
+			Properties built = project.built(platform);
+			List<String> check = new ArrayList<>(List.of(platform.resolve("jop").toString(), "load", "--if-needed"));
+			if (built != null && "met".equals(built.getProperty("timing"))) {
+				check.addAll(List.of("--design", built.getProperty("file"), "--fingerprint", built.getProperty("fingerprint")));
+				int rc = new ProcessBuilder(check).directory(here.toFile()).inheritIO().start().waitFor();
+				if (rc != 0) return rc;
+			}
+		}
+		line.addAll(completed);
 		return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
 	}
 
@@ -292,6 +319,61 @@ final class Project {
 		return copy;
 	}
 
+	// ---- its FPGA design ----
+
+	/** make's words for this project's design, by the one recipe that there is for every design. */
+	private ProcessBuilder recipe(String... goals) throws IOException {
+		Path given = one("design") == null ? null : given(folder.resolve(".jop"));
+		if (given == null) known(repository, one("preset"));
+		List<String> line = new ArrayList<>(List.of("make", "--no-print-directory", "-C", repository.resolve("fpga/design").toString()));
+		line.addAll(List.of(goals));
+		line.add("CFG=" + called(given));
+		ProcessBuilder make = new ProcessBuilder(line);
+		if (given != null) make.environment().put("JOP_DESIGN", given.toString()); else make.environment().remove("JOP_DESIGN");
+		return make;
+	}
+
+	/** Its preset, or its own file's name, and its switches. */
+	private String called(Path given) {
+		return ((given == null ? one("preset") : given.getFileName().toString().replace(".toml", "")) + " " + String.join(" ", says.getOrDefault("switches", List.of()))).trim();
+	}
+
+	/** Built by the FPGA maker's tools: half an hour, where the rest takes a minute. */
+	private int bitstream() throws Exception {
+		System.err.println("jop: building the FPGA design of " + called(one("design") == null ? null : given(folder.resolve(".jop"))) + "; ten to thirty minutes, if there is something new");
+		return recipe("bitstream").inheritIO().start().waitFor() == 0 ? 0 : 1;
+	}
+
+	/** A simulated board, which has its design for good. */
+	private boolean onPseudoTerminal(List<String> args) throws IOException {
+		int i = args.indexOf("--port");
+		if (i < 0 || i + 1 == args.size()) return false;
+		Path p = Path.of(args.get(i + 1));
+		return Files.exists(p) && p.toRealPath().startsWith("/dev/pts");
+	}
+
+	/** What fpga/design has built of this design, bitstream.properties, or null: its file, fingerprint and timing. */
+	private Properties built(Path platform) throws IOException {
+		// The platform's folder has the design's name, as build/ has.
+		Path is = repository.resolve("build").resolve(platform.getFileName().toString().replaceFirst("^jop-", "")).resolve("bitstream.properties");
+		if (!Files.isRegularFile(is)) return null;
+		Properties p = new Properties();
+		try (var in = Files.newBufferedReader(is)) { p.load(in); }
+		return Files.isRegularFile(Path.of(p.getProperty("file", "none"))) ? p : null;
+	}
+
+	/** For jop load, and for a run on a board that has another design. */
+	private List<String> toLoad(Path platform, boolean anyway) throws IOException {
+		Properties p = built(platform);
+		if (p == null) throw new Refused("this design has not been built for the FPGA yet: jop bitstream does it, in ten to thirty minutes");
+		if (!"met".equals(p.getProperty("timing"))) {
+			String why = "this design misses its timing (" + p.getProperty("slack", "") + "): it may compute wrongly, or not start";
+			if (!anyway) throw new Refused(why + ". jop load --anyway loads it all the same");
+			System.err.println("jop: " + why);
+		}
+		return List.of("--design", p.getProperty("file"), "--fingerprint", p.getProperty("fingerprint"));
+	}
+
 	// ---- its platform ----
 
 	/** All that a platform is made of. */
@@ -324,8 +406,7 @@ final class Project {
 		Path own = folder.resolve(".jop");
 		Path given = one("design") == null ? null : given(own);
 		if (given == null) known(repository, one("preset"));
-		String design = ((given == null ? one("preset") : given.getFileName().toString().replace(".toml", "")) + " "
-			+ String.join(" ", says.getOrDefault("switches", List.of()))).trim();
+		String design = called(given);
 		Path record = own.resolve("made.properties");
 		Properties made = new Properties();
 		if (Files.exists(record)) try (var in = Files.newBufferedReader(record)) { made.load(in); }

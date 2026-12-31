@@ -142,7 +142,22 @@ echo "  all Quartus flows regenerate their constraints"
 # ---------------------------------------------------------------------------
 declared_unguarded="alchitry-au alchitry-au-ddr3-test cluster-carrier-mesh colorlight-db-i5 colorlight-db-i9plus colorlight-i5 qmtech-xc7a100t-dbfpga-v5 qmtech-xc7a100t-wukong qmtech-xc7k325t"
 
-all_boards=$(ls fpga/*/Makefile 2>/dev/null | sed 's|fpga/||;s|/Makefile||' | sort)
+# fpga/design is no board but the one recipe for all of them (status item 247). Its constraints are
+# written by jop.generate.DesignFlowMain with design.mk; the fingerprint is taken of them after that,
+# and every kind of build begins at the fingerprint. Read out of the file: make's rule database would
+# start sbt here, for design.mk is a makefile that it renews.
+design=fpga/design/Makefile
+for edge in '$(DESIGN_MK): $(SCALA_SRC)' '$(GEN_STAMP): $(SCALA_SRC)' '$(FINGERPRINT): $(GEN_STAMP) $(DESIGN_MK)' \
+            '$(BIT): $(FINGERPRINT)' '$(BUILD)/$(TOP).json: $(FINGERPRINT)' '$(BUILD)/$(REV).qsf: $(FINGERPRINT)'; do
+  grep -qF -- "$edge" "$design" || { echo "  FAIL $design has lost the rule  $edge"; fail=1; }
+done
+for flow in vivado nextpnr quartus; do
+  sed -n "/,\$(FLOW)\?,\?$flow)\|($(printf '%s' '$(FLOW)'),$flow)/,/^else\|^endif/p" "$design" | grep -q '^CONSTRAINTS *=' ||
+    { echo "  FAIL $design takes no constraints into the fingerprint of a $flow build"; fail=1; }
+done
+[ "$fail" = 0 ] && echo "  fpga/design builds from the fingerprint of what it has just written"
+
+all_boards=$(ls fpga/*/Makefile 2>/dev/null | grep -v '^fpga/design/' | sed 's|fpga/||;s|/Makefile||' | sort)
 unguarded=$(comm -23 <(printf '%s\n' "$all_boards") <(printf '%s\n' "$boards" | sort))
 undeclared=$(comm -23 <(printf '%s\n' "$unguarded") <(printf '%s\n' $declared_unguarded | sort))
 
@@ -656,7 +671,8 @@ flow = re.compile(r'^(include \.\./(quartus|vivado)\.mk|SCALA_SRC\s*:?=)', re.M)
 rules = 0
 for b in sorted(os.listdir('fpga')):
     mk = os.path.join('fpga', b, 'Makefile')
-    if not os.path.isfile(mk):
+    # fpga/design is no board, and has its own check above.
+    if b == 'design' or not os.path.isfile(mk):
         continue
     bdir = os.path.join(root, 'fpga', b)
     run = subprocess.run(['make', '-C', bdir, '-p', '-n', '--eval', '.jop-no-goal: ;', '.jop-no-goal'],

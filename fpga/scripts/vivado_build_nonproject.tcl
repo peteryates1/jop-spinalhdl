@@ -23,6 +23,7 @@
 #   JOP_POST_SYNTH_TCL  file sourced after synth, before opt   (optional)
 #   JOP_DRC_WAIVE  DRC checks to disable before write_bitstream (optional)
 #   JOP_SUMMARY    path to write the fit summary to            (optional)
+#   JOP_USER_CODE  eight hexadecimal digits that JTAG reads back    (optional)
 #   JOP_BIT        bitstream file name, default $JOP_TOP.bit   (optional)
 #
 # WHAT IS A PARAMETER AND WHAT IS NOT. The directives are genuinely per-design
@@ -72,6 +73,7 @@ set bin_glob  [jop_env JOP_BIN_GLOB]
 set post_tcl  [jop_env JOP_POST_SYNTH_TCL]
 set drc_waive [jop_env JOP_DRC_WAIVE]
 set summary   [jop_env JOP_SUMMARY]
+set user_code [jop_env JOP_USER_CODE]
 set bit_name  [jop_env JOP_BIT "$top.bit"]
 
 file mkdir $build_dir
@@ -178,6 +180,7 @@ report_power -file [file join $build_dir power.rpt]
 # controller): transparent-latch loops that are functionally correct but flagged.
 foreach chk $drc_waive { set_property IS_ENABLED FALSE [get_drc_checks $chk] }
 
+if {$user_code ne ""} { set_property BITSTREAM.CONFIG.USERID 0x$user_code [current_design] }
 write_bitstream -force [file join $build_dir $bit_name]
 puts "INFO: Bitstream at [file join $build_dir $bit_name]"
 

@@ -50,7 +50,7 @@ PLATFORM_SRC = find $(1) -name '*.java' $(CONST_EXCLUDE)
 platform-in:
 	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
 	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net junit linker sim jop)
-	cd $(PROJECT_ROOT) && sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
+	cd $(PROJECT_ROOT) && fpga/scripts/one_sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
 	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
 	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
 # The runtime with this design's constants and drivers, then each library.

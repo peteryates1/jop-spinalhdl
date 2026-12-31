@@ -211,6 +211,8 @@ declared = set()
 used = set()
 nall = 0
 for b in sorted(os.listdir('fpga')):
+    if b == 'design':  # the one recipe for all boards; check-generated-deps.sh holds its edges
+        continue
     if not os.path.isfile(f'fpga/{b}/Makefile'):
         continue
     db = database(b)

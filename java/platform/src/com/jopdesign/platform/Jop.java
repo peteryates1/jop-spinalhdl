@@ -52,7 +52,8 @@ public final class Jop {
 		"       jop microcode --board --console <name> [--listen <port>]",
 		"       jop debug <image.jop | Main.java> [--model [--microcode <port>] | --board | --port <serial port> [--debug-port <serial port>]]",
 		"                 [--console <name>] [--listen <port>]",
-		"       jop load [<openFPGALoader options>]",
+		"       jop load [--design <bitstream>] [--programmer <number>] | [<openFPGALoader options>]",
+		"       jop fpga [--fingerprint <digits>]",
 		"       jop run <image.jop | Main.java> [--port <serial port>] [--timeout <seconds>]",
 		"       jop test [<test class>]... --tests <folder>... [--src <dir>]... [--model | --board | --port <serial port>]",
 		"                [--timeout <seconds>] [--xml <file>] [--fields]",
@@ -81,8 +82,10 @@ public final class Jop {
 		"         debugger has a serial line of its own takes that one's port as --debug-port.",
 		"         With --microcode, who connects there can step from a Java breakpoint into JOP's",
 		"         microcode and back, as the Eclipse plugin does",
-		"  load   puts this platform's design into the FPGA with openFPGALoader; the options",
+		"  load   puts this platform's design into the FPGA with openFPGALoader, through the programmer",
+		"         that has the design's chip, and finds the board's console by its coming up; options",
 		"         say which cable, as -c cmsisdap",
+		"  fpga   whether the board has the design with this fingerprint, by asking the chip",
 		"  run    sends an image to the board and shows what it prints, until it ends or the",
 		"         time is up; given a source file, builds it first. Without --port it finds the",
 		"         board: where one was the last time, or where a JOP waits for a program",
@@ -120,7 +123,7 @@ public final class Jop {
 		}
 		try {
 			System.exit(new Jop(Paths.get(home)).run(new ArrayList<>(List.of(args))));
-		} catch (Refused | Board.Trouble e) {
+		} catch (Refused | Board.Trouble | Programmer.Trouble e) {
 			System.out.flush();
 			System.err.println("jop: " + e.getMessage());
 			System.exit(1);
@@ -168,6 +171,8 @@ public final class Jop {
 		}
 		case "load":
 			return load(args);
+		case "fpga":
+			return fpga(args);
 		case "run": {
 			String port = option(args, "--port").orElse(null);
 			int seconds = number("--timeout", option(args, "--timeout").orElse("0"));
@@ -765,6 +770,58 @@ public final class Jop {
 		}
 	}
 
+	/** What Eclipse asks before a run on the board: `built`, and `board`, whether it has that; each with yes, no, or unknown and why. */
+	private int fpga(List<String> args) throws Exception {
+		String fingerprint = option(args, "--fingerprint").orElse(null), timing = option(args, "--timing").orElse("");
+		none(args);
+		System.out.println("built\t" + (fingerprint == null ? "no" : timing.equals("met") ? "yes" : "missed"));
+		String has;
+		try {
+			Programmer p = Programmer.of(Long.parseLong(fact("fpga-idcode"), 16), fact("board"), null);
+			has = fingerprint == null ? "unknown\tthis design is not built" : p.holds(fingerprint, fact("fpga")) ? "yes" : "no";
+		} catch (Programmer.Trouble e) {
+			has = "unknown\t" + e.getMessage().replace("\n", "\\n");
+		}
+		System.out.println("board\t" + has);
+		return 0;
+	}
+
+	/**
+	 * Through the programmer that has the design's chip. A board that has been loaded comes up and
+	 * waits for a program: the port on which one does that did not before is its console, and
+	 * is remembered.
+	 */
+	private int loadFound(Path design, String named, String fingerprint, boolean ifNeeded) throws Exception {
+		String board = fact("board");
+		Programmer p;
+		try {
+			p = Programmer.of(Long.parseLong(fact("fpga-idcode"), 16), board, named);
+			if (ifNeeded && fingerprint != null && p.holds(fingerprint, fact("fpga"))) return 0;
+		} catch (Programmer.Trouble e) {
+			if (!ifNeeded) throw e;
+			// Nobody has said that it is to be loaded: whether the board has the design is not known, and no more.
+			System.err.println("jop: whether the board has this design is not known: " + e.getMessage().lines().findFirst().orElse(""));
+			return 0;
+		}
+		if (ifNeeded) System.err.println("jop: the board has another design, or one from before they could be told apart");
+		List<String> before = ports().waiting();
+		System.err.println("jop: loading " + design.getFileName() + " through " + p);
+		p.load(design, board);
+		// A DDR3 memory takes some seconds to be ready.
+		for (long end = System.nanoTime() + 15_000_000_000L; System.nanoTime() < end;) {
+			Ports there = ports();
+			List<String> now = new ArrayList<>(there.waiting());
+			now.removeAll(before);
+			if (now.size() == 1) {
+				Ports.keep(board, now.get(0), null);
+				System.err.println("jop: the board waits for a program on " + there.shown(now.get(0)));
+				return 0;
+			}
+		}
+		System.err.println("jop: loaded. The board is not heard on any port" + (before.isEmpty() ? "" : " on which none was before") + "; jop run says more");
+		return 0;
+	}
+
 	private int load(List<String> options) throws Exception {
 		Path fpga = home.resolve("fpga");
 		Path design = null;
@@ -773,7 +830,13 @@ public final class Jop {
 				for (Path p : d) design = p;
 			}
 		}
+		design = option(options, "--design").map(Paths::get).orElse(design);
+		String fingerprint = option(options, "--fingerprint").orElse(null);
+		boolean ifNeeded = options.remove("--if-needed");
 		if (design == null) throw new Refused("this platform was made without its FPGA design: only build and sim work");
+		if (!Files.isRegularFile(design)) throw new Refused("there is no " + design);
+		String programmer = option(options, "--programmer").orElse(null);
+		if (options.isEmpty()) return loadFound(design, programmer, fingerprint, ifNeeded);
 		rightFpga(options);
 		List<String> command = loader(options, design.toString());
 		int rc = new ProcessBuilder(command).inheritIO().start().waitFor();

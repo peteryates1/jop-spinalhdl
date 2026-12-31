@@ -105,25 +105,31 @@ The sources are the repository's: change one and save, and the next build has it
 
 ## On a board
 
-Eclipse does not build or load the FPGA's design yet, so that is one command each in
-the folder of `jop-spinalhdl` the project uses. For the Colorlight i5 on its extension board, with free tools
-([what to install](getting-started.md#on-a-colorlight-i5)):
+Connect the board, and **Run As > JOP Program on the Board**. What is missing is done or asked for:
 
-```
-make -C fpga/colorlight-i5 bitstream SWITCHES=debug
-openFPGALoader -b colorlight-i5 build/colorlightI5Sdram-debug/nextpnr/JopSdramI5Top.bit
-```
+1. **The design is not built yet:** Eclipse offers to build it. That is the work of the FPGA maker's tools, in ten to thirty
+   minutes, once for each design and its settings. You can go on working; the Progress view shows it, the console
+   what the tools say.
+2. **The board has another design,** or none: yours is loaded. It stays until the power goes.
+3. **The serial port** is found, by the board coming up.
 
-`debug` adds the part that lets Eclipse debug on the board. Then, in **Properties > JOP**:
+**The project's menu > JOP FPGA Design** has *Build* and *Load into the Board*, to do either by itself.
 
-| | |
+You need the tools for your FPGA. They are found where they install themselves; `VIVADO_BIN` or
+`QUARTUS_BIN` in the environment names others:
+
+| Board's FPGA | Tools |
 |---|---|
-| Settings: *Debugger on the board* | `yes`, as the design in the FPGA has |
-| Program: *Board's console* | empty, and it is found; or choose it, if several boards are connected |
-| Program: *Debugger's own line* | the same; only [some designs](architecture/serial-remote-debug.md#a-line-of-its-own) have one |
+| AMD (Xilinx) | [Vivado](https://www.xilinx.com/support/download.html), free for these |
+| Altera (Intel) | [Quartus Prime Lite](https://www.altera.com/downloads), free; a design with SDRAM needs the files of an 18.1 beside it |
+| Lattice ECP5 | yosys, nextpnr, Project Trellis: [packages of your system](getting-started.md#on-a-colorlight-i5) |
+| any | [openFPGALoader](https://github.com/trabucayre/openFPGALoader), which loads it |
 
-**Run As** and **Debug As > JOP Program on the Board** do the rest. The design stays in the FPGA
-until the power goes; run your program as often as you like.
+**Two boards with the same FPGA** are connected: `jop load` in a terminal lists their programmers, and the one that you name once, as in
+`jop load --programmer <number>`, is remembered.
+
+**To debug on the board,** set *Debugger on the board* to `yes` in **Properties > JOP > Settings**: that is another design, to be built
+once. Then **Debug As > JOP Program on the Board**.
 
 **To see it on the board itself,** switch a light: `com.jopdesign.hw.Led.set(true)`. One that blinks all the time is the
 design's own.

@@ -91,7 +91,7 @@ ifeq ($(origin JOP_CFG_DIR), undefined)
     $(error could not make a directory for the BuildLayoutMain query in $(abspath $(PROJECT_ROOT))/build)
   endif
   JOP_CFG_DIR := $(shell cd $(PROJECT_ROOT) && \
-                   sbt "runMain jop.generate.BuildLayoutMain $(JOP_PRESET) --out $(JOP_LAYOUT_QUERY)/dir" \
+                   fpga/scripts/one_sbt "runMain jop.generate.BuildLayoutMain $(JOP_PRESET) --out $(JOP_LAYOUT_QUERY)/dir" \
                      > $(JOP_LAYOUT_QUERY)/log 2>&1; \
                    [ -s $(JOP_LAYOUT_QUERY)/dir ] && cat $(JOP_LAYOUT_QUERY)/dir && rm -rf $(JOP_LAYOUT_QUERY))
   ifeq ($(JOP_CFG_DIR),)

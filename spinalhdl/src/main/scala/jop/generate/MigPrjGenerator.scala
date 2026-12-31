@@ -19,6 +19,20 @@ import java.nio.file.{Files, Paths}
  */
 object MigPrjGenerator {
 
+  /** The board's mig.prj with the two numbers of `profile` in it. */
+  def text(template: String, profile: MigProfile): String = {
+    var text = new String(Files.readAllBytes(Paths.get(template)), "UTF-8")
+    def sub(tag: String, value: String): Unit = {
+      val re = s"<$tag>[^<]*<"
+      require(re.r.findAllIn(text).size == 1,
+        s"expected exactly one <$tag> in $template")
+      text = re.r.replaceAllIn(text, s"<$tag>$value<")
+    }
+    sub("TimePeriod", profile.timePeriodPs.toString)
+    sub("InputClkFreq", profile.migInputMhz.toString)
+    text
+  }
+
   /**
    * Write the MIG configuration for `profile` into the board's generated/
    * directory. `mig.prj` is used as the template so the rest of the
@@ -39,15 +53,7 @@ object MigPrjGenerator {
     if (!Files.exists(template))
       return s"MIG:         template not found at $template — not generated"
 
-    var text = new String(Files.readAllBytes(template), "UTF-8")
-    def sub(tag: String, value: String): Unit = {
-      val re = s"<$tag>[^<]*<"
-      require(re.r.findAllIn(text).size == 1,
-        s"expected exactly one <$tag> in mig.prj")
-      text = re.r.replaceAllIn(text, s"<$tag>$value<")
-    }
-    sub("TimePeriod", profile.timePeriodPs.toString)
-    sub("InputClkFreq", profile.migInputMhz.toString)
+    val text = MigPrjGenerator.text(template.toString, profile)
 
     Files.createDirectories(outDir)
     Files.write(outDir.resolve("mig.prj"), text.getBytes("UTF-8"))

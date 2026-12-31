@@ -76,6 +76,10 @@ R=$T/root     # the scratch project root
 S=$T/sync     # barrier files, and each query's output
 mkdir -p "$T/bin" "$R/fpga/scripts"
 cp fpga/scripts/build_layout_dir "$R/fpga/scripts/"
+# one_sbt has sbt calls take turns where there is flock, and then two queries never meet in it. On a
+# system without they do, and that is what is staged here.
+printf '#!/bin/sh\ncd "$(dirname "$0")/../.." && exec sbt "$@"\n' > "$R/fpga/scripts/one_sbt"
+chmod +x "$R/fpga/scripts/one_sbt"
 for t in simulation/JumpTableData serial/SerialJumpTableData flash/FlashJumpTableData; do
   mkdir -p "$R/build/microcode/${t%/*}"
   touch "$R/build/microcode/$t.scala"

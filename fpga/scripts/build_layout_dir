@@ -54,7 +54,7 @@ for t in build/microcode/simulation/JumpTableData.scala \
   fi
 done
 
-sbt "runMain jop.generate.BuildLayoutMain $* --out $q/dir" >> "$q/log" 2>&1 || fail "$@"
+fpga/scripts/one_sbt "runMain jop.generate.BuildLayoutMain $* --out $q/dir" >> "$q/log" 2>&1 || fail "$@"
 name=$(sed -n 's|^build/||p' "$q/dir" 2>/dev/null | tail -n 1)
 [ -n "$name" ] || fail "$@"
 rm -rf "$q"
