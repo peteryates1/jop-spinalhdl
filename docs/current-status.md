@@ -491,8 +491,11 @@ true)`, steps of a microinstruction, breakpoints on its addresses, all registers
 - **Steps,** each of use by itself:
   1. ~~Where every address is written~~: 2026-12-31, `jvm.map` beside each ROM, from the
      assembler; `check-microcode-map.py` decodes the ROM and finds each instruction on its line.
-  2. The simulated design stops at its first microinstruction, if asked. Now it runs to the first
-     bytecode before a debugger has it.
+  2. ~~The simulated design stops at any microinstruction, the first one after reset on~~:
+     2026-12-31, `jop-model --steps <port>`. **Its clock stands still;** the debugger's hardware stops
+     only at the next `wait`. What is shown is what the microinstruction finds. `check-microcode-steps.py`
+     holds it to a machine of its own that follows the ROM: 15 million of `DoAll`'s microinstructions,
+     and all 8.4 million of `DeepAll` with a stack cache, A, B, SP, VP, AR, the stack and the bytecode's position.
   3. `jop microcode`: a debugger for the terminal. Steps, breakpoints at a line, a label or a bytecode,
      the registers, the stack and the scratch area's variables by name.
   4. The same in Eclipse, which drives that command, in place of the plugin's own simulator.

@@ -100,6 +100,75 @@ object JopModel {
     JopModel(core(config, boot), config.resolvedSystems.head.cpuCnt, memBytes(config), boot)
 }
 
+/**
+ * How jop-model.cpp sees into the cores, to stop between two microinstructions (status item
+ * 243): JopLook.h, which names the registers and the memories of each core's stack in the C++
+ * that Verilator makes, and look.vlt, which has it keep them. The design is the same.
+ */
+object JopLook {
+  private def path(c: Component): Seq[String] = (if (c.parent == null) Seq(c.definitionName) else path(c.parent) :+ c.getName())
+  private def kept(module: String, name: String) = s"public_flat_rd -module \"$module\" -var \"$name\""
+
+  /** JopLook.h and look.vlt. */
+  def apply(top: JopModel): (String, String) = {
+    val keep = scala.collection.mutable.LinkedHashSet[String]()
+    def at(c: Component, name: String): String = {
+      keep += kept(c.definitionName, name)
+      "m." + (path(c) :+ name).mkString("__DOT__")
+    }
+    def signal(s: BaseType): String = at(s.component, s.getName())
+    val cores = top.cluster.cores.map(_.pipeline)
+    val views = cores.zipWithIndex.map { case (p, i) =>
+      val s = p.stack
+      val seen = Seq(p.fetch.pc, p.bcfetch.jpc, s.sp, s.vp0, s.ar, s.a, s.b, p.bcfetch.io.opd, p.fetch.io.frozen)
+      s"    case $i: return { ${seen.map(signal).mkString(", ")} };"
+    }
+    val words = cores.zipWithIndex.map { case (p, i) =>
+      val s = p.stack
+      val memories = scala.collection.mutable.ArrayBuffer[Mem[_]]()
+      s.dslBody.walkStatements { case m: Mem[_] => memories += m; case _ => }
+      def name(m: Mem[_]) = at(s, m.getName())
+      def sizes = s"the stack's memories are of ${memories.map(_.wordCount).mkString(", ")} words"
+      val body = p.config.stackConfig.cacheConfig match {
+        case None =>
+          require(memories.map(_.wordCount) == Seq(p.config.stackConfig.words), sizes)
+          s"word = ${name(memories.head)}[at]; return true;"
+        case Some(c) =>
+          // The scratch area and then the banks, as StackStage makes them.
+          require(memories.map(_.wordCount) == c.scratchSize +: Seq.fill(c.numBanks)(c.bankPhysicalSize), sizes)
+          val banks = (0 until c.numBanks).map { b =>
+            val base = signal(s.io.scDebugBankBase.get(b))
+            s"      if ((${signal(s.io.scDebugBankResident.get)} >> $b & 1) && at >= $base && at < $base + ${c.bankSize}u) { word = ${name(memories(b + 1))}[at - $base]; return true; }"
+          }
+          (s"if (at < ${c.scratchSize}u) { word = ${name(memories.head)}[at]; return true; }" +: banks :+
+            s"      place = ${c.spillBaseAddr}u + at - ${c.scratchSize}u; return false;").mkString("\n")
+      }
+      s"    case $i: $body"
+    }
+    val header =
+      s"""// The cores of this design, for jop-model.cpp. Written by jop.generate.JopLook; do not edit.
+         |struct Look { uint32_t pc, jpc, sp, vp, ar, a, b, operand; bool frozen; };
+         |static const int CORES = ${cores.size};
+         |/** The registers as they are. `pc` is of the instruction that is read from the ROM. */
+         |static Look look(const VJopModel___024root &m, int core) {
+         |  switch (core) {
+         |${views.mkString("\n")}
+         |  }
+         |  return {};
+         |}
+         |/** A word of the stack; if it is in the main memory, false and where. */
+         |static bool stackWord(const VJopModel___024root &m, int core, uint32_t at, uint32_t &word, uint32_t &place) {
+         |  switch (core) {
+         |${words.mkString("\n")}
+         |  }
+         |  return true;
+         |}
+         |static const uint32_t STACK_WORDS = ${cores.head.config.stackConfig.words};
+         |""".stripMargin
+    (header, "`verilator_config\n" + keep.mkString("", "\n", "\n"))
+  }
+}
+
 /** `runMain jop.generate.ModelMain <preset> [switches] --to <dir>`: JopModel.v with the files it
   * reads in <dir>/simulation and in <dir>/serial. Two designs, for the addresses of the
   * microcode's handlers are in it. */
@@ -111,7 +180,10 @@ object ModelMain extends App {
   for (boot <- Seq(BootMode.Simulation, BootMode.Serial)) {
     val to = new java.io.File(args(at + 1), boot.dirName)
     to.mkdirs()
-    SpinalConfig(targetDirectory = to.getPath, defaultClockDomainFrequency = FixedFrequency(config.resolvedSystems.head.clkFreq),
+    val made = SpinalConfig(targetDirectory = to.getPath, defaultClockDomainFrequency = FixedFrequency(config.resolvedSystems.head.clkFreq),
       defaultConfigForClockDomains = ClockDomainConfig(resetKind = SYNC)).generateVerilog(JopModel(config, boot))
+    val (header, keep) = JopLook(made.toplevel)
+    for ((name, text) <- Seq("JopLook.h" -> header, "look.vlt" -> keep))
+      java.nio.file.Files.write(new java.io.File(to, name).toPath, text.getBytes("UTF-8"))
   }
 }

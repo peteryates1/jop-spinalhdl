@@ -29,6 +29,7 @@
 #include "VJopModel.h"
 #include "VJopModel___024root.h"
 #include "verilated.h"
+#include "JopLook.h"
 #include <arpa/inet.h>
 #include <chrono>
 #include <csignal>
@@ -143,8 +144,100 @@ struct Port {
 	}
 };
 
+// ---- between two microinstructions (status item 243) ----
+//
+// The clock stands still when somebody wants to look: nothing in the design stops a core, so
+// it is the design as it is, and from its first microinstruction on.
+//
+// WHERE A CORE IS is the microinstruction in the last stage of its pipeline, the one that is
+// about to change A and B, the stack, VP and AR; those are as the ones before it have left
+// them. It has changed SP a stage earlier, and the bytecode's position two, so those are kept
+// from before that. A `wait` can be there for many cycles, and is one all the same; so is
+// anything while the stack cache moves a page, which has its effect in the first of them.
+struct Track {
+	struct At { uint32_t pc = 0, jpc = 0, sp = 0, operand = 0; long number = -1; };
+	At rom, decode, now;  // it is read from the ROM; decoded; executed
+	Look l;
+	long next = 0;
+
+	void begin(Look first) {
+		l = first;
+		decode = now = At();
+		next = 0;
+		rom = At{ l.pc, l.jpc, 0, 0, next++ };
+	}
+	// The clock has ticked. Is another one executed now?
+	bool ticked(Look after) {
+		long was = now.number;
+		now = decode;
+		if (!l.frozen) {
+			decode = rom;
+			decode.sp = after.sp;
+			decode.operand = l.operand;
+			rom = At{ after.pc, after.jpc, 0, 0, next++ };
+		}
+		l = after;
+		return now.number != was;
+	}
+};
+
+// Whoever steps it connects by a line for each command and each answer, numbers in hex:
+//   core <n>        which core the others are about; 0 at first
+//   step <n>        n microinstructions of that core
+//   trace <n>       the same, with a line `t ...` before each
+//   go              until a breakpoint, or `halt`
+//   break <address>, clear <address>
+//   state           `s <why> <core> <pc> <a> <b> <sp> <vp> <ar> <jpc> <operand> <cycles>`
+//   stack <from> <count>, memory <from> <count>    `w <word>...`
+// It tells of every stop by itself, as `state` does: begin, step, break, halt; and `end`.
+struct Steps {
+	int line = -1, core = 0;
+	bool paused = false, going = false;
+	long left = 0;
+	bool tracing = false;
+	std::vector<bool> breaks = std::vector<bool>(4096);
+	std::vector<Track> tracks = std::vector<Track>(CORES);
+	std::string in, out;
+
+	bool on() const { return line >= 0; }
+	void say(const std::string &s) { out += s + "\n"; }
+	void flush() {
+		for (size_t at = 0; at < out.size();) {
+			ssize_t n = write(line, out.data() + at, out.size() - at);
+			if (n <= 0) { stopped = 1; break; }
+			at += n;
+		}
+		out.clear();
+	}
+	std::string state(const char *kind, const char *why, long cycles) const {
+		const Track &t = tracks[core];
+		char s[200];
+		snprintf(s, sizeof s, "%s %s %x %x %x %x %x %x %x %x %x %lx", kind, why, core, t.now.pc, t.l.a, t.l.b, t.now.sp, t.l.vp, t.l.ar, t.now.jpc, t.now.operand, cycles);
+		return s;
+	}
+	void pause(const char *why, long cycles) {
+		paused = true;
+		going = false;
+		left = 0;
+		say(state("s", why, cycles));
+		flush();
+	}
+};
+
+static int connected(const char *port, const char *who) {
+	int s = socket(AF_INET, SOCK_STREAM, 0);
+	sockaddr_in to{};
+	to.sin_family = AF_INET;
+	to.sin_port = htons((uint16_t) atoi(port));
+	to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (connect(s, (sockaddr *) &to, sizeof to)) refuse(std::string("no ") + who + " listens on port " + port);
+	int on = 1;
+	setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
+	return s;
+}
+
 int main(int argc, char **argv) {
-	const char *file = nullptr, *port = nullptr, *console = nullptr, *line = nullptr;
+	const char *file = nullptr, *port = nullptr, *console = nullptr, *line = nullptr, *stepped = nullptr;
 	bool board = false, usage = false;
 	long most = 0;
 	for (int i = 1; i < argc; ++i) {
@@ -152,6 +245,7 @@ int main(int argc, char **argv) {
 		if (option("--cycles")) most = atol(argv[++i]);
 		else if (option("--console")) console = argv[++i];
 		else if (option("--debug-line")) line = argv[++i];
+		else if (option("--steps")) stepped = argv[++i];
 		else if (!strcmp(argv[i], "--board")) board = true;
 		else if (argv[i][0] == '-') usage = true;
 		else if (!file) file = argv[i];
@@ -159,8 +253,8 @@ int main(int argc, char **argv) {
 		else usage = true;
 	}
 	if (usage || board == (file != nullptr) || board && !console || line && !board)
-		refuse("usage: jop-model <image.jop> [<port of jop debug>] [--console <link>] [--cycles <most>]\n"
-			"       jop-model --board --console <link> [--debug-line <link>]");
+		refuse("usage: jop-model <image.jop> [<port of jop debug>] [--console <link>] [--cycles <most>] [--steps <port>]\n"
+			"       jop-model --board --console <link> [--debug-line <link>] [--steps <port>]");
 
 	Verilated::commandArgs(1, argv);
 	std::vector<uint32_t> words;
@@ -192,19 +286,14 @@ int main(int argc, char **argv) {
 
 	int debugger = debug.here;
 	if (port) {
-		debugger = socket(AF_INET, SOCK_STREAM, 0);
-		sockaddr_in to{};
-		to.sin_family = AF_INET;
-		to.sin_port = htons((uint16_t) atoi(port));
-		to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-		if (connect(debugger, (sockaddr *) &to, sizeof to)) refuse(std::string("no jop debug listens on port ") + port);
-		int on = 1;
-		setsockopt(debugger, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
+		debugger = connected(port, "jop debug");
 	}
 	signal(SIGPIPE, SIG_IGN);
 	for (int s : { SIGINT, SIGTERM, SIGHUP }) signal(s, [](int) { stopped = 1; });
 
 	long cycles = 0;
+	Steps steps;
+	if (stepped) steps.line = connected(stepped, "jop microcode");
 	auto tick = [&] {
 		jop.clk = 0;
 		jop.eval();
@@ -216,6 +305,8 @@ int main(int argc, char **argv) {
 		jop.reset = 1;
 		for (int i = 0; i < 20; ++i) tick();
 		jop.reset = 0;
+		jop.eval();
+		for (int c = 0; c < CORES; ++c) steps.tracks[c].begin(look(m, c));
 	};
 	jop.io_rxValid = 0;
 	jop.io_rxd = 1;
@@ -256,6 +347,67 @@ int main(int argc, char **argv) {
 		if (n > 0) printed.erase(0, n); else if (printed.size() > 65536) printed.clear();
 	};
 
+	// ---- who steps it ----
+	auto word = [&](uint32_t at) -> uint32_t {
+		return at >= size ? 0 : m.JopModel__DOT__memory__DOT__ram_symbol0[at] | m.JopModel__DOT__memory__DOT__ram_symbol1[at] << 8
+			| m.JopModel__DOT__memory__DOT__ram_symbol2[at] << 16 | (uint32_t) m.JopModel__DOT__memory__DOT__ram_symbol3[at] << 24;
+	};
+	auto command = [&](const std::string &s) {
+		std::istringstream i(s);
+		std::string what;
+		uint32_t x = 0, n = 0;
+		i >> what >> std::hex >> x >> n;
+		if (what == "core" && x < (uint32_t) CORES) steps.core = x;
+		else if ((what == "step" || what == "trace") && x > 0) {
+			steps.left = x;
+			steps.tracing = what == "trace";
+			steps.paused = false;
+			steps.say("ok");
+			if (steps.tracing) steps.say(steps.state("t", "-", cycles));
+			return;
+		} else if (what == "go") {
+			steps.going = true;
+			steps.paused = false;
+		} else if (what == "halt") {
+			if (!steps.paused) steps.pause("halt", cycles);
+			return;
+		} else if ((what == "break" || what == "clear") && x < steps.breaks.size()) steps.breaks[x] = what == "break";
+		else if (what == "state") {
+			steps.say(steps.state("s", steps.paused ? "-" : "runs", cycles));
+			return;
+		} else if ((what == "stack" || what == "memory") && n > 0 && n <= 1024) {
+			std::string all = "w";
+			for (uint32_t k = x; k < x + n; ++k) {
+				uint32_t w = 0, place = 0;
+				if (what == "memory") w = word(k);
+				else if (k < STACK_WORDS && !stackWord(m, steps.core, k, w, place)) w = word(place);
+				char hex[12];
+				snprintf(hex, sizeof hex, " %x", w);
+				all += hex;
+			}
+			steps.say(all);
+			return;
+		} else {
+			steps.say("no " + s);
+			return;
+		}
+		steps.say("ok");
+	};
+	// Its commands, waiting for one if there is nothing else to do.
+	auto listen = [&](bool wait) {
+		pollfd p = { steps.line, POLLIN, 0 };
+		if (poll(&p, 1, wait ? 100 : 0) <= 0) return;
+		char some[4096];
+		ssize_t n = read(steps.line, some, sizeof some);
+		if (n <= 0) { stopped = 1; return; }
+		steps.in.append(some, n);
+		for (size_t e; (e = steps.in.find('\n')) != std::string::npos;) {
+			command(steps.in.substr(0, e));
+			steps.in.erase(0, e + 1);
+		}
+		steps.flush();
+	};
+
 	bool begun = false;
 	int quiet = 0;
 	// A program can be over before there is a terminal to see it. A debugger has it wait by itself.
@@ -266,6 +418,13 @@ int main(int argc, char **argv) {
 	}
 	auto began = std::chrono::steady_clock::now();
 	while (!over && !stopped && !(most && cycles >= most)) {
+		if (steps.on()) {
+			if (steps.paused || cycles % 256 == 0) {
+				if (steps.paused) { fflush(stdout); show(); }
+				listen(steps.paused);
+			}
+			if (steps.paused) continue;
+		}
 		if (cycles % 256 == 0 || quiet > 400) {
 			if (!answers.empty()) answer();
 			show();
@@ -309,6 +468,17 @@ int main(int argc, char **argv) {
 			--sending;
 		} else jop.io_rxd = 1;
 		tick();
+		if (steps.on()) for (int c = 0; c < CORES; ++c) {
+			if (!steps.tracks[c].ticked(look(m, c)) || c != steps.core) continue;
+			const Track::At &at = steps.tracks[c].now;
+			if (at.number == 0) steps.pause("begin", cycles);
+			else if (steps.breaks[at.pc]) steps.pause("break", cycles);
+			else if (steps.left > 0 && --steps.left == 0) steps.pause("step", cycles);
+			else if (steps.left > 0 && steps.tracing) {
+				steps.say(steps.state("t", "-", cycles));
+				if (steps.out.size() > 60000) steps.flush();
+			}
+		}
 		begun |= jop.io_asked;
 		if (jop.io_txValid) {
 			answers.push_back((char) jop.io_txData);
@@ -338,6 +508,7 @@ int main(int argc, char **argv) {
 	}
 	if (console && terminal.open()) terminal.drain();
 	if (port) close(debugger);
+	if (steps.on() && !stopped) { steps.say("end"); steps.flush(); }
 	double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
 	if (getenv("JOP_MODEL_SPEED")) fprintf(stderr, "jop-model: %ld cycles in %.1f s, %.2f million a second\n", cycles, s, cycles / s / 1e6);
 	jop.final();

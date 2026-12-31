@@ -37,5 +37,5 @@ model:
 .PHONY: model-of-simulation model-of-serial
 model-of-simulation model-of-serial: model-of-%:
 	cd $(MODEL_DIR)/$* && verilator --cc --exe --build -j 0 -Wno-fatal -Wno-lint -Wno-style \
-	  --x-assign 0 --x-initial 0 -O3 -CFLAGS "-O3 -std=c++17" --Mdir obj --top-module JopModel \
-	  -o ../jop-model JopModel.v $(MODEL_MAIN) > verilator.log 2>&1 || { tail -20 verilator.log; exit 1; }
+	  --x-assign 0 --x-initial 0 -O3 -CFLAGS "-O3 -std=c++17 -I$(MODEL_DIR)/$*" --Mdir obj --top-module JopModel \
+	  -o ../jop-model look.vlt JopModel.v $(MODEL_MAIN) > verilator.log 2>&1 || { tail -20 verilator.log; exit 1; }

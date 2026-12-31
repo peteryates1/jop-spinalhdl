@@ -111,6 +111,10 @@ jop debug Hello.java --port /tmp/jop --debug-port /tmp/jop.debug     # a platfor
 `--console` also goes with an image, which begins when a terminal has opened that port; the terminal is
 the program's `System.out` and `System.in`.
 
+**With `--steps <port>`** it connects to whoever listens there, and its clock can stand still
+between any two microinstructions, from reset on: steps, breakpoints, a trace, the registers, the
+stack. The commands are at the head of `Steps` in `jop-model.cpp`.
+
 It has the microcode's part too (`DebugConfig(microcode = true)`): steps of a microinstruction and
 breakpoints on its addresses. Its main memory is block RAM, up to 16 MB, so its cycles are not a
 board's, and a second of its time is about a minute; there is no L2, and of the devices only the
