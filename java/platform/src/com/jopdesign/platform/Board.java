@@ -61,6 +61,13 @@ final class Board implements AutoCloseable {
 	/** What has arrived; -1 once the port is gone. */
 	private final LinkedBlockingQueue<Integer> arrived = new LinkedBlockingQueue<>();
 
+	/** Its clock can stand still for as long as somebody looks at it: no limit means anything. */
+	private final boolean patient;
+
+	private long limit(long ms) {
+		return patient ? TimeUnit.DAYS.toMillis(1) : ms;
+	}
+
 	private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "writer");
 		t.setDaemon(true);
@@ -84,6 +91,7 @@ final class Board implements AutoCloseable {
 		// asking for another did (2026-12-30, a Pico with pico-dirtyJtag; cause not known).
 		speed(baud / 2);
 		speed(baud);
+		patient = stepped(port);
 		Thread reader = new Thread(this::read, "console");
 		reader.setDaemon(true);
 		reader.start();
@@ -131,6 +139,31 @@ final class Board implements AutoCloseable {
 		return null;
 	}
 
+	/** A simulated design whose microcode is being debugged (jop microcode --board) is at the
+	 *  other end: Linux says which process has it, and that one's command line the rest. */
+	private static boolean stepped(String port) {
+		try {
+			String real = Paths.get(port).toRealPath().toString();
+			if (!real.matches("/dev/pts/\\d+")) return false;
+			try (DirectoryStream<Path> processes = Files.newDirectoryStream(Paths.get("/proc"), "[0-9]*")) {
+				for (Path p : processes) {
+					try {
+						String command = Files.readString(p.resolve("cmdline"), StandardCharsets.ISO_8859_1);
+						if (!command.contains("jop-model\0") || !command.contains("\0--steps\0")) continue;
+						try (DirectoryStream<Path> open = Files.newDirectoryStream(p.resolve("fdinfo"))) {
+							for (Path fd : open) if (Files.readString(fd).matches("(?s).*\\btty-index:\\s*" + real.substring(9) + "\\s.*")) return true;
+						}
+					} catch (IOException e) {
+						continue;		// another user's, or gone
+					}
+				}
+			}
+		} catch (IOException e) {
+			// No /proc: a board.
+		}
+		return false;
+	}
+
 	/** Raw, 8N1, no flow control, at this speed, once what was written has left. */
 	private void speed(int rate) throws Trouble, InterruptedException {
 		String flag = System.getProperty("os.name").startsWith("Mac") ? "-f" : "-F";
@@ -174,7 +207,7 @@ final class Board implements AutoCloseable {
 			writer.submit(() -> {
 				out.write(b, off, n);
 				return null;
-			}).get(WRITE_SECONDS, TimeUnit.SECONDS);
+			}).get(limit(WRITE_SECONDS * 1000), TimeUnit.MILLISECONDS);
 		} catch (ExecutionException e) {
 			throw new Trouble("cannot write to " + port + ": " + e.getCause().getMessage());
 		} catch (TimeoutException e) {
@@ -280,7 +313,7 @@ final class Board implements AutoCloseable {
 			send(data);
 			int answer = 0;
 			for (int k = 0; k < 4; ++k) {
-				int b = next(10000);
+				int b = next(limit(10_000));
 				if (b < 0) throw new Trouble("the board did not answer once it had the program");
 				answer = answer << 8 | b;
 			}
@@ -296,7 +329,7 @@ final class Board implements AutoCloseable {
 
 	private void ready() throws Trouble, InterruptedException {
 		arrived.clear();
-		long end = System.nanoTime() + 30_000_000_000L;
+		long end = System.nanoTime() + limit(30_000) * 1_000_000;
 		while (next(100) != READY) {
 			if (System.nanoTime() > end) {
 				throw new Trouble("no JOP answers on " + port + " at " + baud + " baud. "

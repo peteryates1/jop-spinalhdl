@@ -1221,6 +1221,14 @@ jobs:
       - name: A debugger finds a program on the RTL as on desktop Java
         run: .github/scripts/check-debug-rtl.sh
 
+      # Here with Verilator, which the job `platform` has not: a project's simulated design,
+      # and the debugger of its microcode (items 231 and 243).
+      - name: A project on the simulated design, and its microcode
+        run: |
+          .github/scripts/check-project.py | tee project.txt
+          command grep -q 'its microcode: the boot code' project.txt
+          command grep -qx PASS project.txt
+
       # The design as a program, traced from its first microinstruction to the end of the
       # deep-stack tests, beside a machine that does what the ROM says (item 243).
       - name: jop-model shows what every microinstruction does

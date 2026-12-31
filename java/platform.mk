@@ -85,7 +85,8 @@ platform-in:
 	$(if $(PLATFORM_BITS),python3 $(PLATFORM_DESIGN) add $(PROJECT_ROOT)/$(JOP_CFG_DIR) $(PLATFORM_DIR),@echo "=== without an FPGA design$(if $(filter no,$(DESIGN)),$(comma) as DESIGN=no asks,: it has not been built)")
 # The design as a program (model.mk), if MODEL=yes asks for it.
 	$(if $(filter yes,$(MODEL)),$(MAKE) --no-print-directory model && for k in simulation serial; do \
-	  mkdir -p $(PLATFORM_DIR)/model/$$k && cp $(MODEL_DIR)/$$k/jop-model $(MODEL_DIR)/$$k/*.bin $(PLATFORM_DIR)/model/$$k/ || exit 1; done \
+	  mkdir -p $(PLATFORM_DIR)/model/$$k && cp $(MODEL_DIR)/$$k/jop-model $(MODEL_DIR)/$$k/*.bin $(PROJECT_ROOT)/build/microcode/$$k/jvm.map $(PLATFORM_DIR)/model/$$k/ || exit 1; done \
+	  && mkdir -p $(PLATFORM_DIR)/model/microcode && cp $(PROJECT_ROOT)/asm/src/jvm*.asm $(PROJECT_ROOT)/asm/src/*.inc $(PLATFORM_DIR)/model/microcode/ \
 	  && cp $(MODEL_DIR)/jop-model $(PLATFORM_DIR)/model/,@:)
 # Whole or not at all: written beside its place, then moved onto it.
 	tar -C $(PLATFORM_WORK) -czf $(PLATFORM_TAR).new jop-$(PLATFORM_NAME)

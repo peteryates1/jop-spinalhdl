@@ -496,8 +496,9 @@ true)`, steps of a microinstruction, breakpoints on its addresses, all registers
      only at the next `wait`. What is shown is what the microinstruction finds. `check-microcode-steps.py`
      holds it to a machine of its own that follows the ROM: 15 million of `DoAll`'s microinstructions,
      and all 8.4 million of `DeepAll` with a stack cache, A, B, SP, VP, AR, the stack and the bytecode's position.
-  3. `jop microcode`: a debugger for the terminal. Steps, breakpoints at a line, a label or a bytecode,
-     the registers, the stack and the scratch area's variables by name.
+  3. ~~`jop microcode`~~: 2026-12-31, a debugger for the terminal
+     ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)). With `--board` it is
+     the boot loader's, and `jop run` sends it a program. `check-project.py` holds a session of each.
   4. The same in Eclipse, which drives that command, in place of the plugin's own simulator.
   5. From a Java breakpoint into the microcode of the bytecode and back, in one session.
 - **Done when** each use is a test, from Eclipse, on the simulated design.

@@ -734,6 +734,31 @@ and the cores, clocks, caches, compute units and devices are the project's to ch
 other terminal, and begins it when one has opened that; `jop model --board --console /tmp/jop` is a board that waits there for
 `jop run --port /tmp/jop` ([more](architecture/serial-remote-debug.md#the-hardware-as-a-program)).
 
+**JOP's own microcode, step by step:** `jop microcode` stops the simulated design at its first
+microinstruction after reset, before there is any Java.
+
+```
+$ jop microcode
+jvm_start              jvm.asm:246       nop   // this gets never executed
+    A 0 0x0  B 0 0x0  SP 127  VP 0
+> b iadd
+  iadd                   jvm.asm:1585
+> c
+breakpoint: iadd                   jvm.asm:1585      iadd:  add nxt
+    A 1 0x1  B 0 0x0  SP 82  VP 75
+> s
+istore_2               jvm.asm:1534      istore_2: st2 nxt
+    A 1 0x1  B 7276 0x1c6c  SP 81  VP 75
+```
+
+`h` lists the commands. A breakpoint is a bytecode's name, another label, or a line; `n` goes to the
+next bytecode, `x` shows the stack, `v` the microcode's variables, `t 100` a trace. A and B are the
+stack's top two words. What is shown is what the microinstruction finds.
+
+**The boot loader's** is another one: `jop microcode --board --console /tmp/jop`, and
+`jop run --port /tmp/jop` in a second terminal sends it a program, as to a board, and waits for as long
+as you look. This is the simulated design only; no board's design can stop like this.
+
 ---
 
 ## Writing Java for JOP without this repository

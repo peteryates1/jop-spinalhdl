@@ -44,6 +44,8 @@ public final class Jop {
 		"       jop sim <image.jop | Main.java> [--max <instructions>]",
 		"       jop model <image.jop | Main.java> [--console <name>] [--cycles <most>]",
 		"       jop model --board --console <name> [--debug-line <name>]",
+		"       jop microcode <image.jop | Main.java> [--console <name>]",
+		"       jop microcode --board --console <name>",
 		"       jop debug <image.jop | Main.java> [--model | --port <serial port> [--debug-port <serial port>]]",
 		"                 [--console <name>] [--listen <port>]",
 		"       jop load [<openFPGALoader options>]",
@@ -61,6 +63,10 @@ public final class Jop {
 		"         slower. --console makes it a serial port of that name, for a terminal, and",
 		"         the program begins when one has opened it; with --board it waits there for",
 		"         jop run --port, as a board does",
+		"  microcode  the simulated design as well, stopped at the first microinstruction after",
+		"         reset: steps, breakpoints, registers and variables of JOP's own microcode; h",
+		"         lists the commands. With --board it is the boot loader's, which waits for",
+		"         jop run --port",
 		"  debug  runs a program in the simulator, with --model in the simulated design, or on the board whose console is on this",
 		"         port, and lets a Java debugger attach to it, jdb or an IDE, on this",
 		"         computer's port 8000 or the one named; it waits for one first. A design whose",
@@ -125,7 +131,9 @@ public final class Jop {
 			return withImage(args, image -> simulate(image, max));
 		}
 		case "model":
-			return model(args);
+			return model(args, List.of(), this::started);
+		case "microcode":
+			return microcode(args);
 		case "debug": {
 			boolean onModel = args.remove("--model");
 			String console = option(args, "--console").orElse(null);
@@ -356,8 +364,9 @@ public final class Jop {
 	}
 
 	/** On the design itself, simulated: its end is the program's, or for a board whoever stops it. */
-	private int model(List<String> args) throws Exception {
+	private int model(List<String> args, List<String> more, Started how) throws Exception {
 		List<String> command = new ArrayList<>(List.of(modelProgram()));
+		command.addAll(more);
 		for (String o : new String[] { "--console", "--debug-line", "--cycles" }) {
 			option(args, o).ifPresent(v -> command.addAll(List.of(o, v)));
 		}
@@ -365,15 +374,40 @@ public final class Jop {
 			none(args);
 			if (!command.contains("--console")) throw new Refused("--console <name>: where is the board's serial port to be?");
 			command.add("--board");
-			return started(command);
+			return how.run(command);
 		}
 		return withImage(args, image -> {
 			command.add(1, image.toAbsolutePath().toString());
-			return started(command);
+			return how.run(command);
 		});
 	}
 
-	private static int started(List<String> command) throws Exception {
+	private interface Started {
+		int run(List<String> command) throws Exception;
+	}
+
+	/** Its microcode, step by step. */
+	private int microcode(List<String> args) throws Exception {
+		Path model = Paths.get(modelProgram()).getParent();
+		Microcode shown = new Microcode(model.resolve(args.contains("--board") ? "serial/jvm.map" : "simulation/jvm.map"), model.resolve("microcode"));
+		try (ServerSocket door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+			return model(args, List.of("--steps", Integer.toString(door.getLocalPort())), command -> {
+				Process design = new ProcessBuilder(command).inheritIO().redirectInput(ProcessBuilder.Redirect.PIPE).start();
+				Runtime.getRuntime().addShutdownHook(new Thread(design::destroy));
+				door.setSoTimeout(60_000);
+				try (Socket s = door.accept()) {
+					s.setTcpNoDelay(true);
+					return shown.serve(s);
+				} catch (SocketTimeoutException e) {
+					throw new Refused("the simulated design does not start");
+				} finally {
+					if (!design.waitFor(1, TimeUnit.SECONDS)) design.destroy();
+				}
+			});
+		}
+	}
+
+	private int started(List<String> command) throws Exception {
 		Process p = new ProcessBuilder(command).inheritIO().start();
 		// It removes the serial port's name when it is told to stop.
 		Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));

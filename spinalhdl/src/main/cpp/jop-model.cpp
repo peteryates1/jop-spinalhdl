@@ -185,6 +185,7 @@ struct Track {
 //   core <n>        which core the others are about; 0 at first
 //   step <n>        n microinstructions of that core
 //   trace <n>       the same, with a line `t ...` before each
+//   next            to the first microinstruction of the next bytecode
 //   go              until a breakpoint, or `halt`
 //   break <address>, clear <address>
 //   state           `s <why> <core> <pc> <a> <b> <sp> <vp> <ar> <jpc> <operand> <cycles>`
@@ -192,7 +193,8 @@ struct Track {
 // It tells of every stop by itself, as `state` does: begin, step, break, halt; and `end`.
 struct Steps {
 	int line = -1, core = 0;
-	bool paused = false, going = false;
+	bool paused = false, going = false, next = false;
+	std::vector<bool> ends;  // those that end a bytecode: `nxt`
 	long left = 0;
 	bool tracing = false;
 	std::vector<bool> breaks = std::vector<bool>(4096);
@@ -217,7 +219,7 @@ struct Steps {
 	}
 	void pause(const char *why, long cycles) {
 		paused = true;
-		going = false;
+		going = next = false;
 		left = 0;
 		say(state("s", why, cycles));
 		flush();
@@ -293,7 +295,12 @@ int main(int argc, char **argv) {
 
 	long cycles = 0;
 	Steps steps;
-	if (stepped) steps.line = connected(stepped, "jop microcode");
+	if (stepped) {
+		steps.line = connected(stepped, "jop microcode");
+		std::ifstream rom("JopModel.v_toplevel_cluster_cores_0_pipeline_fetch__zz_1.bin");
+		for (std::string bits; rom >> bits;) steps.ends.push_back(bits[0] == '1');
+		if (steps.ends.size() != steps.breaks.size()) refuse("the microcode's ROM is not of " + std::to_string(steps.breaks.size()) + " words");
+	}
 	auto tick = [&] {
 		jop.clk = 0;
 		jop.eval();
@@ -365,8 +372,9 @@ int main(int argc, char **argv) {
 			steps.say("ok");
 			if (steps.tracing) steps.say(steps.state("t", "-", cycles));
 			return;
-		} else if (what == "go") {
+		} else if (what == "go" || what == "next") {
 			steps.going = true;
+			steps.next = what == "next";
 			steps.paused = false;
 		} else if (what == "halt") {
 			if (!steps.paused) steps.pause("halt", cycles);
@@ -469,10 +477,12 @@ int main(int argc, char **argv) {
 		} else jop.io_rxd = 1;
 		tick();
 		if (steps.on()) for (int c = 0; c < CORES; ++c) {
+			const uint32_t was = steps.tracks[c].now.pc;
 			if (!steps.tracks[c].ticked(look(m, c)) || c != steps.core) continue;
 			const Track::At &at = steps.tracks[c].now;
 			if (at.number == 0) steps.pause("begin", cycles);
 			else if (steps.breaks[at.pc]) steps.pause("break", cycles);
+			else if (steps.next && steps.ends[was]) steps.pause("step", cycles);
 			else if (steps.left > 0 && --steps.left == 0) steps.pause("step", cycles);
 			else if (steps.left > 0 && steps.tracing) {
 				steps.say(steps.state("t", "-", cycles));

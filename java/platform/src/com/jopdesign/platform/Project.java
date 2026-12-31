@@ -47,7 +47,7 @@ final class Project {
 		"and in a folder with a jop.toml, or below one:",
 		"       jop make                          makes its platform, if there is something new",
 		"       jop settings                      the switches it can have, and what each is at",
-		"       jop build|sim|model|debug ...     with the program jop.toml names, or another",
+		"       jop build|sim|model|microcode|debug ...   with the program jop.toml names, or another",
 		"       jop run ...                       on the board at the port jop.toml names",
 		"       jop debug --board                 the same, for a debugger",
 		"       jop <any other command>           as the platform's own jop has it: jop platform help",
@@ -232,7 +232,7 @@ final class Project {
 			all.addAll(List.of("--port", one("port")));
 			if (command.equals("debug") && one("debug-port") != null && !all.contains("--debug-port")) all.addAll(List.of("--debug-port", one("debug-port")));
 		}
-		boolean program = List.of("build", "sim", "model", "debug", "run", "eclipse").contains(command) && !all.contains("--board");
+		boolean program = List.of("build", "sim", "model", "microcode", "debug", "run", "eclipse").contains(command) && !all.contains("--board");
 		if (program && all.stream().noneMatch(a -> a.endsWith(".java") || a.endsWith(".jop"))) {
 			if (one("main") == null) throw new Refused("which program? main = \"...\" in " + folder.resolve(FILE) + ", or name it");
 			all.add(1, folder.resolve(one("main")).toString());

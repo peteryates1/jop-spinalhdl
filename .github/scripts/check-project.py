@@ -5,8 +5,8 @@
 # DISCIPLINE: docs/testing-discipline.md — "assert on content, never an exit status".
 # PROVED RED 2026-12-30, each alone in Project.java: another design in jop.toml not noticed,
 # a newer repository not noticed, the platform made every time, the switches left out, and the
-# program looked for in the folder the command is given in. The design file's part and the
-# settings' were red before there were any.
+# program looked for in the folder the command is given in. The design file's part, the
+# settings' and the microcode's were red before there were any.
 """A project's jop.toml and the repository's `jop` (status item 231).
 
     check-project.py [--port <console> [--debug-port <its debugger's>]]
@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
@@ -109,6 +110,72 @@ if verilator:
     if p.wait(10):
         fail(f"jop model --console ends with {p.returncode}")
     print("  on the simulated design, and with a terminal for its console")
+
+    # Its microcode (item 243). First the boot code, from reset: where it is, in the words of
+    # the source; steps; a breakpoint at a line; and variables by name.
+    def microcode(*commands):
+        r = subprocess.run([JOP, "microcode"], cwd=work, input="\n".join(commands) + "\n", capture_output=True, text=True, errors="replace", timeout=120)
+        return (r.stdout + r.stderr).replace("\r", "")
+
+    def shows(said, *lines):
+        at = 0
+        for l in lines:
+            m = re.compile(l, re.M).search(said, at)
+            if not m:
+                fail(f"jop microcode has no line {l}{' after the ones before' if at else ''}, and says:\n{said}")
+            at = m.end()
+
+    source = open(os.path.join(ROOT, "asm/src/jvm.asm"), encoding="latin1").read().split("\n")
+    where = lambda label: next(i for i, l in enumerate(source, 1) if l.startswith(label + ":"))
+    said = microcode("", "s", "s 3", f"b jvm.asm:{where('iadd')}", "c", "r", "s", "v", "q")
+    shows(said, r"^jvm_start +jvm\.asm:\d+ +nop", r"^jvm_start\+1 +jvm\.asm:", r"^jvm_start\+4 +jvm\.asm:",
+          rf"^breakpoint: iadd +jvm\.asm:{where('iadd')} +iadd: +add nxt", r"^ +A +-?\d+ +0x", r"^ +mp +\d")
+    # Then what a bytecode does: the sum it adds, seen before and after.
+    stops = [(m[1], int(m[2]), int(m[3])) for m in re.finditer(r"^(?:breakpoint: )?(\S+) +\w+\.\w+:\d+ .*\n +A (-?\d+) .*? B (-?\d+) ", said, re.M)]
+    i = [x[0] for x in stops].index("iadd")
+    if (stops[i][1] + stops[i][2] - stops[i + 1][1]) % 2**32:
+        fail(f"iadd adds {stops[i][1:]}, and has {stops[i + 1][1]}:\n{said}")
+    # A label's own name, the next bytecode, the program's end, and what there is not.
+    said = microcode("b nosuch", "b invokestatic", "c", "n", "d invokestatic", "zz", "x 4", "c")
+    shows(said, r"^there is no nosuch", r"^breakpoint: invokestatic ", r"^\w+ +jvm\w*\.\w+:\d+ ", r"^there is no command zz", r"^ +A ", SAYS, r"^the program has ended")
+    # The boot loader's, which stands still for longer than a stalled USB adapter is given,
+    # while jop run sends it the program.
+    port = os.path.join(work, "board")
+    d = subprocess.Popen([JOP, "microcode", "--board", "--console", port], cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    heard = []
+    threading.Thread(target=lambda: heard.extend(iter(d.stdout.readline, "")), daemon=True).start()
+
+    def types(line, until="", times=1):
+        if line:
+            d.stdin.write(line + "\n")
+            d.stdin.flush()
+        end = time.time() + 60
+        while sum(until in l for l in heard) < times:
+            if time.time() > end:
+                fail(f"jop microcode --board, after '{line}': no '{until}' in\n{''.join(heard)}")
+            time.sleep(0.1)
+
+    types("b rdy_got_byte", "  rdy_got_byte")
+    types("c", port)
+    loads = subprocess.Popen([JOP, "run", "--port", port], cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    types("", "reset: jvm_start")
+    types("c", "breakpoint: rdy_got_byte")  # the letter that reset it; and then what jop run says
+    types("c", "breakpoint: rdy_got_byte", times=2)
+    time.sleep(12)
+    types("d rdy_got_byte")
+    types("c")
+    try:
+        said = loads.communicate(timeout=60)[0]
+    except subprocess.TimeoutExpired:
+        loads.kill()
+        said = f"nothing in a minute; the microcode's debugger\n{''.join(heard)}"
+    if SAYS not in said:
+        fail(f"a boot loader that was looked at for 12 s does not load the program; jop run says\n{said}")
+    d.stdin.write("\nq\n")
+    d.stdin.close()
+    if d.wait(20):
+        fail(f"jop microcode ends with {d.returncode}")
+    print("  its microcode: the boot code, with a download, and what a bytecode does")
 else:
     print("  without the simulated design: Verilator is not installed")
 
