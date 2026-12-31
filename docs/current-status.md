@@ -512,6 +512,11 @@ finds nothing on the board.
 - **LEDs:** the owner looked for a `LedSwitch` to see a program run on a board. Each core drives one LED
   by `SysDevice.wd`, which nobody finds by that name. It needs a driver that says what it is, and for
   the boards' other LEDs and buttons a device to choose (`Gpio` can be one).
+- **Two of each** (owner, 2026-12-31): `SysDevice`, `SerialPort` and `HardwareObject` are in `com.jopdesign.io` and in
+  `com.jopdesign.hw`, with the same registers. Programs use `hw`; `io` is the original JOP's, and only the
+  runtime still has it, by `IOFactory` (`Runtime`, `JVMHelp`, `RtThreadImpl`, `Scheduler`). Those in `io` go, and
+  `IOFactory` with them; the console's streams stay. With care: `IOFactory` is made early in the start
+  (`check-clinit-order.sh`), and the linker's `InlineHelper` names it.
 - **Done when** `EthMac` is unknown to a project without a network, and a program lights an LED by its name.
 
 <a id="item-246"></a>
