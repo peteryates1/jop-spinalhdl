@@ -62,6 +62,14 @@ if [ -z "$subjects" ]; then
   exit 1
 fi
 
+# fpga/design, the one recipe for every design, is read as for a Lattice one: a description of
+# such a design, from the future so that make does not renew it, and no sbt.
+as_lattice=$(mktemp -d)
+trap 'rm -rf "$as_lattice"' EXIT
+printf 'FLOW = nextpnr\nTOP = Top\nPART = LFE5U-25F-6BG381C\n' > "$as_lattice/design.mk"
+touch -d '+2 days' "$as_lattice/design.mk" 2>/dev/null || touch -t 209901010000 "$as_lattice/design.mk"
+printf '#!/bin/sh\nexit 1\n' > "$as_lattice/sbt"; chmod +x "$as_lattice/sbt"
+
 # --- 1 and 2: each flow's netlist rule, from make's own database ------------
 for mk in $subjects; do
   case " $declared " in
@@ -71,7 +79,9 @@ for mk in $subjects; do
   # A no-op goal: with the default one, a stale tree dry-runs its `$(MAKE)
   # generate`, which prints a second database (seen 2026-11-02 -- every rule
   # twice, and this guard failed on a correct flow).
-  db=$(make -C "$(dirname "$mk")" -p -n --eval '.jop-database: ;' .jop-database 2>/dev/null)
+  design=()
+  [ "$mk" = fpga/design/Makefile ] && design=(CFG=lattice CFG_NAME=lattice DESIGN_MK="$as_lattice/design.mk")
+  db=$(PATH="$as_lattice:$PATH" make -C "$(dirname "$mk")" -p -n --eval '.jop-database: ;' "${design[@]}" .jop-database 2>/dev/null)
   if [ -z "$db" ]; then
     echo "FAIL (make could not read it)"; fail=1; continue
   fi

@@ -84,6 +84,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 28. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 29. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
 30. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+31. **[#250](#item-250)** — The CYC5000's design misses its timing since some change after 2026-12-10
 
 ## 2. All items — summary
 
@@ -153,6 +154,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 - **[248](#item-248)** — Nothing says that a project's copy of the repository is behind
 - **[249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+- **[250](#item-250)** — The CYC5000's design misses its timing
 
 ### Closed
 
@@ -553,7 +555,9 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
 - **Made 2026-12-31:**
   - **One recipe for each maker's tools,** `fpga/design/Makefile`: `make -C fpga/design CFG="<preset> <switch>..."`. What it has to know of a
     design is written from the design (`DesignFlow`, `build/<config>/design.mk`). For `xc7k325tDdr3` it gave, bit for bit, the bitstream
-    of the board's own Makefile. Built by it, all in time: `wukongDdr3`, `colorlightDbI5Sdram`, `ep4cgx150Serial`.
+    of the board's own Makefile. Built by it, all in time: `wukongDdr3`, also with
+    `debug=PICO_UART0`, `colorlightDbI5Sdram`, `ep4cgx150Serial`, `ae115fbDdr2`. `cyc5000Serial` misses its timing by both recipes, by the same
+    0.570 ns ([item 250](#item-250)).
     `DesignFlowTest` holds every preset to having all of it, `check-design-flow.sh` the steps for each kind of design.
   - **The design's fingerprint** (`fpga/scripts/fingerprint.py`) decides whether anything is to be built, and is in the bitstream as
     the chip's user code: JTAG reads it back while the design runs, on all three makers' FPGAs.
@@ -561,7 +565,7 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
     for its chip (`Programmer.java`), the console by the board's coming up. `check-load.py`.
   - **In Eclipse,** *Run on the Board* offers to build what is not built; the project's menu has *Build* and *Load*.
   - On the bench, from projects of a preset and a program, `jop run` alone: XC7K325T, Colorlight i5, EP4CGX150.
-- **To do:** 5., the list; the A-E115FB, the CYC5000 and the MAX1000 by this recipe, on the boards; the designs with two systems, each of which has a console of
+- **To do:** 5., the list; the A-E115FB on the board by `jop run`; the designs with two systems, each of which has a console of
   its own; the DDR2 controller, which Quartus makes with a screen; that a bitstream older than the repository is said to be so.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
@@ -592,13 +596,24 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   1. ~~`Const` has the preset's name with its switches, and the board's; the start prints them with the cores and the
      clock, before anything can go wrong.~~ 2026-12-31: `Const.MADE_FOR`, as in `JOP xc7k325tSmp on
      qmtech-xc7k325t, 2 cores, 100 MHz`; it was `Small boot`. `MadeForTest`, on every preset.
-  2. That is what the PROGRAM was made for. So the design has a number of its own that can be read, from its
-     resolved configuration, and the start compares the two: a program on another design says so, instead of
-     failing in some odd way. `jop ports` could then say which design waits at a port
-     ([item 246](#item-246)): the ready sign alone does not.
+  2. That is what the PROGRAM was made for. Since [item 247](#item-247) the FPGA's design has a fingerprint, as the chip's user code, and
+     `jop run` in a project compares: a board with another design gets the right one. Left is a program
+     that comes some other way, an image by `download.py`, which cannot ask.
 - **To be seen:** what the texts cost in the smallest images, a character being four bytes; which scripts
   read the start's lines; and what the number is made of, so that a change that does not matter is not one.
 - **Done when** a program loaded into the wrong design says which two do not fit.
+
+<a id="item-250"></a>
+
+### Item 250 — The CYC5000's design misses its timing
+
+**Found 2026-12-31** ([item 247](#item-247)): `cyc5000Serial`, 80 MHz, builds with a setup slack of -0.570 ns, by the board's own recipe
+and by the common one alike. The build of 2026-12-10 that was still there had +0.137 ns, and nobody has built it since.
+
+- **To be found:** which change did it. `cyc5000Smp`, at 2 cores, was not looked at. The README's table says +0.697 ns, of
+  2026-12-10 as well.
+- `jop run` does not load it: a design that misses its timing is refused.
+- **Done when** it is in time, or its clock is one that it keeps.
 
 <a id="item-241"></a>
 
