@@ -79,6 +79,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+26. **[#243](#item-243)** — Microcode cannot be debugged as Java can: the boot code from reset, and what a bytecode does, from a Java program down into its microcode and back
 
 ## 2. All items — summary
 
@@ -143,6 +144,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
+- **[243](#item-243)** — Debugging microcode: the boot code, and what a bytecode does
 
 ### Closed
 
@@ -474,6 +476,29 @@ Pico with `pico-dirtyJtag`; not on a Pico 2 W, nor with `pico-usb-blaster`, for 
 probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W comes free with
 [item 241](#item-241) (owner).
 
+<a id="item-243"></a>
+
+### Item 243 — Debugging microcode: the boot code, and what a bytecode does
+
+**Opened 2026-12-31** (owner, 2026-12-30), from [item 231](#item-231). Two uses:
+- **The boot code:** from reset, before there is any Java, with the download over the console.
+- **What a bytecode does:** from a Java program at a breakpoint down into its microcode, and back.
+
+On the design simulated (`jop-model`), which has the debugger's microcode part: `DebugConfig(microcode =
+true)`, steps of a microinstruction, breakpoints on its addresses, all registers
+([the protocol](architecture/serial-remote-debug.md#the-debug-protocol-version-11)). No board's design has it.
+
+- **Steps,** each of use by itself:
+  1. ~~Where every address is written~~: 2026-12-31, `jvm.map` beside each ROM, from the
+     assembler; `check-microcode-map.py` decodes the ROM and finds each instruction on its line.
+  2. The simulated design stops at its first microinstruction, if asked. Now it runs to the first
+     bytecode before a debugger has it.
+  3. `jop microcode`: a debugger for the terminal. Steps, breakpoints at a line, a label or a bytecode,
+     the registers, the stack and the scratch area's variables by name.
+  4. The same in Eclipse, which drives that command, in place of the plugin's own simulator.
+  5. From a Java breakpoint into the microcode of the bytecode and back, in one session.
+- **Done when** each use is a test, from Eclipse, on the simulated design.
+
 <a id="item-241"></a>
 
 ### Item 241 — One Pico for the Kintex and the Wukong
@@ -611,7 +636,7 @@ core with all its compute units in hardware, four misses in flight, 100 MHz.
   2026-12-31 (`jop settings`, `SwitchSettings`: a value is offered if the design resolves with it and
   has it; `with=<device>:<preset>`, `DevicesOverride`); 2. microcode, for two uses:
   **the boot code**, from reset and with the download over the console, and **what a bytecode does**,
-  from a Java program at a breakpoint down into its microcode and back; 3. the FPGA's design built and
+  from a Java program at a breakpoint down into its microcode and back ([item 243](#item-243)); 3. the FPGA's design built and
   loaded from Eclipse; 4. the devices, one by one; 5. the plugin's tests on GitHub, and in 4.42.
 - **Steps:**
   1. ~~Build what is there and run its tests.~~ Done 2026-12-30, Maven 3.9.9 in a copy. A clone does

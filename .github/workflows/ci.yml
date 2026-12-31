@@ -56,6 +56,9 @@ jobs:
         # jar this job has just built and that job has no JDK set up.
         run: .github/scripts/check-microcode-toolchain.sh
 
+      - name: A debugger finds every microcode address in the source (item 243)
+        run: .github/scripts/check-microcode-map.py
+
       - name: Microcode build is incremental, and board flows depend on its sources
         # Status item 201: a second `asm all` must re-date nothing, one `all`
         # assembles each variant once, and the board flows' microcode tables

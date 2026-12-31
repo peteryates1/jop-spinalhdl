@@ -27,8 +27,10 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.Reader;
 import java.io.Serializable;
 import java.io.StreamTokenizer;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -120,21 +122,23 @@ public class Jopa {
 	private StreamTokenizer getSt() {
 
 		try {
-			FileReader fileIn = new FileReader(srcDir + fname);
-			StreamTokenizer in = new StreamTokenizer(fileIn);
-
-			in.wordChars( '_', '_' );
-			in.wordChars( ':', ':' );
-			in.eolIsSignificant(true);
-			in.slashStarComments(true);
-			in.slashSlashComments(true);
-			in.lowerCaseMode(true);
-			return in;
+			return tokens(new FileReader(srcDir + fname));
 		} catch (IOException e) {
 			System.out.println(e.getMessage());
 			System.exit(-1);
 			return null;
 		}
+	}
+
+	private static StreamTokenizer tokens(Reader r) {
+		StreamTokenizer in = new StreamTokenizer(r);
+		in.wordChars( '_', '_' );
+		in.wordChars( ':', ':' );
+		in.eolIsSignificant(true);
+		in.slashStarComments(true);
+		in.slashSlashComments(true);
+		in.lowerCaseMode(true);
+		return in;
 	}
 
 	public static class Line implements Serializable {
@@ -690,6 +694,7 @@ public class Jopa {
 			}
 			ram_mem.close();
 			outputs.put("mem_ram.dat", ramBuf.toString());
+			if (marked != null) outputs.put(fname.replaceFirst("\\.asm$", "") + ".map", map());
 
 			System.out.println(ji_cnt+" Instructions implemented");
 
@@ -831,6 +836,43 @@ public class Jopa {
 	 * written as they were generated, so an undefined label still left a
 	 * complete-looking ROM and jump table for sbt to compile.
 	 */
+	/** The source with the preprocessor's line markers, -l: what a debugger's map is made from. */
+	private String marked;
+
+	/**
+	 * Where every address is written, for a debugger (status item 243): the instructions of the
+	 * source with line markers are the assembled ones, in the same order. Fields between tabs:
+	 * i address file line; l address label file line (a handler's label is its bytecode); v slot
+	 * variable, and c slot value, in the scratch area.
+	 */
+	private String map() throws IOException {
+		StringBuilder m = new StringBuilder("# Where the microcode is written. By Jopa; do not edit.\n");
+		BufferedReader in = new BufferedReader(new FileReader(marked));
+		java.util.regex.Pattern marker = java.util.regex.Pattern.compile("# (\\d+) \"(.*)\".*");
+		String file = "";
+		int at = 0, pc = 0;
+		for (String s; (s = in.readLine()) != null; ++at) {
+			java.util.regex.Matcher k = marker.matcher(s);
+			if (k.matches()) {
+				at = Integer.parseInt(k.group(1)) - 1;
+				file = new File(k.group(2)).getName();
+				continue;
+			}
+			Line l = getLine(tokens(new StringReader(s + "\n")));
+			String label = l.jinstr != -1 ? JopInstr.name(l.jinstr) : l.label;
+			if (label != null) m.append("l\t" + pc + "\t" + label + "\t" + file + "\t" + at + "\n");
+			if (l.instr != null) m.append("i\t" + pc++ + "\t" + file + "\t" + at + "\n");
+		}
+		in.close();
+		if (pc != romLen) {
+			System.out.println("error: " + marked + " has " + pc + " instructions, and " + fname + " " + romLen);
+			error = true;
+		}
+		for (int i = 0; i < varList.size(); ++i) m.append("v\t" + i + "\t" + varList.get(i) + "\n");
+		for (int i = 0; i < constList.size(); ++i) m.append("c\t" + (CONST_ADDR + i) + "\t" + constList.get(i) + "\n");
+		return m.toString();
+	}
+
 	private Map<String, String> outputs = new LinkedHashMap<String, String>();
 
 	/** Write the outputs, or on an error delete any left by an earlier run. */
@@ -860,6 +902,8 @@ public class Jopa {
 				dstDir = clist[++i];
 			} else if (clist[i].equals("-n")) {
 				objectName = clist[++i];
+			} else if (clist[i].equals("-l")) {
+				marked = clist[++i];
 			} else {
 				fname = clist[i];
 			}
@@ -875,7 +919,7 @@ public class Jopa {
 
 		if (args.length < 1) {
 			System.out.println(
-				"usage: java Jopa [-s srcDir] [-d dstDir] [-n ObjectName] filename");
+				"usage: java Jopa [-s srcDir] [-d dstDir] [-n ObjectName] [-l file with line markers] filename");
 			System.exit(-1);
 		}
 

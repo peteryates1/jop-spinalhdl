@@ -24,16 +24,15 @@ rm -rf "$tmp" && mkdir -p "$tmp"
 fail() {
   echo "assemble.sh: $*" >&2
   rm -rf "$tmp"
-  rm -f "$out"/{$src.asm,rom.mif,ram.mif,mem_rom.dat,mem_ram.dat,$table.scala}
+  rm -f "$out"/{$src.asm,$src.map,rom.mif,ram.mif,mem_rom.dat,mem_ram.dat,$table.scala}
   exit 1
 }
 
 gcc -x c -E -C -P -nostdinc "$@" src/$src.asm > "$tmp/$src.asm" || fail "the preprocessor failed"
-if [ "$table" = JumpTableData ]; then
-  java -jar $jopa -s "$tmp" -d "$tmp" $src.asm || fail "Jopa refused the source"
-else
-  java -jar $jopa -s "$tmp" -d "$tmp" -n "$table" $src.asm || fail "Jopa refused the source"
-fi
+# The same with line markers, for the map a debugger finds the source by (jvm.map).
+gcc -x c -E -nostdinc "$@" src/$src.asm > "$tmp/lines" || fail "the preprocessor failed"
+java -jar $jopa -s "$tmp" -d "$tmp" -n "$table" -l "$tmp/lines" $src.asm || fail "Jopa refused the source"
+rm "$tmp/lines"
 python3 make_ram_mif.py "$tmp/mem_ram.dat" "$tmp/ram.mif" || fail "make_ram_mif.py failed"
 
 for f in "$tmp"/*; do
