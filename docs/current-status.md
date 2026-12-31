@@ -550,6 +550,17 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
      `wukongFullSmp`, had no bitstream of it, and was told of ports).
   5. *The list* says which presets are for a board and which for simulation or comparison, and which have been seen
      to work there.
+- **How** (2026-12-31, read out of the 13 boards' Makefiles, nothing written yet):
+  - The Vivado recipes of the Wukong (one core, several, SDR, two systems), the XC7A100T, the XC7K325T, the i9+ and the Au
+    are one recipe written out again and again. They differ in what a design knows: its top module, the FPGA's part, its generated
+    constraints, whether it has the DDR3 controller's IP, its PLL. So a generated description of each design
+    (`build/<config>/design.mk`) and `fpga/design/Makefile` with one recipe for Vivado, one for Quartus, one for yosys and nextpnr:
+    `make -C fpga/design CFG="<preset> <switch>..."`. The boards' own Makefiles stay until each has been seen to
+    build the same through it.
+  - What is not generated today has to be found a place: the Wukong's constraints for two systems, a waived rule check
+    (`LUTLP-1`), the XC7K325T's `board.xdc`, the controllers' IP (made once for each board, the DDR2 one by a
+    Quartus that needs a screen), the SDRAM controller that comes out of Quartus 18.1.
+  - **Held to it by a test:** every preset of the list has a description with nothing missing, or says why it is for no board.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
 
