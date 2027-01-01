@@ -79,6 +79,8 @@ class Microcode {
 	/** The design's stops, and its answers. */
 	final BlockingQueue<String> said = new LinkedBlockingQueue<>();
 	private final BlockingQueue<String> answers = new LinkedBlockingQueue<>();
+	/** How many of the next answers are to breakpoints set while it ran, which were not waited for. */
+	private int owed;
 	private OutputStream to;
 	int core;
 	volatile boolean running;
@@ -172,6 +174,7 @@ class Microcode {
 
 	String ask(String what) throws IOException, InterruptedException {
 		tell(what);
+		for (; owed > 0; --owed) answers.take();
 		return answers.take();
 	}
 
@@ -245,7 +248,10 @@ class Microcode {
 		}
 		if (set) breaks.put(a, with.toLowerCase());
 		String what = (set ? "break " : "clear ") + Integer.toHexString(a);
-		if (running) tell(what); else ask(what);
+		if (running) {
+			tell(what);
+			++owed;
+		} else ask(what);
 		if (set) {
 			row("  " + place(a), at(a));
 		} else done();

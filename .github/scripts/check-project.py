@@ -7,6 +7,8 @@
 # a newer repository not noticed, the platform made every time, the switches left out, and the
 # program looked for in the folder the command is given in. The design file's part, the
 # settings' and the microcode's were red before there were any.
+# And 2027-01-01 a breakpoint set while the design runs: the variables asked for after it
+# were the answer to the question before, and jop microcode ended.
 """A project's jop.toml and the repository's `jop` (status item 231).
 
     check-project.py [--port <console> [--debug-port <its debugger's>]]
@@ -207,6 +209,10 @@ if verilator:
     said = asks("c\nx 4\nb iadd", ["stop", "end"])
     if [f[0] for f in said] != ["no", "at", "stop"] or said[0][1] != "it runs" or said[2][1:3] != ["break", "iadd"]:
         fail(f"to a question and a breakpoint while it runs, jop microcode --listen says {said}")
+    # And the answers afterwards are to the questions: the design's "ok" to that breakpoint is nobody's.
+    words, names = asks("x 10", ["ok"])[:-1], {v[1]: v[2] for v in asks("v", ["ok"])[:-1]}
+    if len(words) != 10 or words[0][1:] != ["A", said[2][6]] or "mp" not in names or names["mp"] == "0":
+        fail(f"after a breakpoint set while it runs, the stack is {words}, and the variables {names}")
     asks("d iadd", ["ok"])
     if asks("c", ["end", "stop"])[-1] != ["end"] or SAYS not in d.communicate(timeout=20)[0]:
         fail("the program does not run to its end under jop microcode --listen")
