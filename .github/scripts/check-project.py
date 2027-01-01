@@ -68,6 +68,15 @@ shutil.copy(os.path.join(ROOT, "examples/hello/Hello.java"), os.path.join(work, 
 refused("no jop.toml here or above", "sim")
 if "xc7k325tDdr3" not in jop("presets"):
     fail("jop presets does not list the presets")
+# Each one's line on the page, for a reader and for Eclipse: name, design, what ran on its board, what it is.
+about = {f[0].strip(): [x.strip() for x in f[1:]] for l in jop("presets", "--about").split("\n") if l.startswith("  ") for f in [l.split("\t")]}
+names = {l.strip() for l in jop("presets").split("\n") if l.startswith("  ")}
+if set(about) != names or any(len(f) != 3 or not f[0] or not f[1] for f in about.values()):
+    fail(f"jop presets --about has not every preset with all there is to say: {about}")
+if about["xc7k325tSmp"][0] != "ddr3, 100 MHz, 2 cores" or not re.match(r"\w+, 20\d\d-", about["xc7k325tDdr3"][1]) or about["max1000Sdram"][1] != "does not fit":
+    fail(f"jop presets --about says {about['xc7k325tSmp']}, {about['xc7k325tDdr3']}, {about['max1000Sdram']}")
+if any("](" in x or "**" in x or "`" in x for f in about.values() for x in f):
+    fail("jop presets --about has the page's markup in it")
 refused("no preset nosuch", "init", "nosuch")
 jop("init", "xc7k325tDdr3")
 if 'preset = "xc7k325tDdr3"\nmain = "src/Hello.java"\n' not in open(TOML).read():

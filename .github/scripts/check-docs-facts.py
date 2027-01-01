@@ -14,6 +14,8 @@
 #   history page listed as current and one not listed, a current page listed as history,
 #   the mark taken off a page and put on one, a REGRESSED page listed as current, a preset
 #   that is not there in docs/analysis, and a new page.
+#   What ran on a preset's board, 2027-01-01, by 4 breaks: a date left out, a program that is
+#   not there, a word of its own, and the column left out.
 # If you change this guard, re-prove it: a guard that cannot fail is worse than none.
 #
 # REGRESSION TEST: what the documents say of presets, parameters, switches, make
@@ -29,7 +31,8 @@
 #  1. Each parameter table of system-configuration.md against its case class: every
 #     parameter is there, none is invented, and each default is the class's.
 #  2. Its table of bytecodes, of switches, of Sys's registers and of device types.
-#  3. Its table of presets: each file under presets/ once, with its clock and cores.
+#  3. Its table of presets: each file under presets/ once, with its clock and cores, and with
+#     what last ran on its board: `jop presets --about` and Eclipse read it from there.
 #  4. In every page a reader follows: a preset that is named to a command exists and
 #     takes switches, not positions; a make target exists; DoAll's size is right.
 #
@@ -213,13 +216,19 @@ for path in sorted(glob.glob("presets/*/*.toml")):
         " + ".join(s["memory"] for s in d["systems"]),
         " + ".join(mhz(s) for s in d["systems"]),
         " + ".join(str(s.get("cpuCnt", 1)) for s in d["systems"])]
-listed = [r for r in rows(section("The presets")) if len(r) == 5]
+listed = [r for r in rows(section("The presets")) if len(r) == 6]
 have = {r[0]: r[1:4] for r in listed}
 if len(have) != len(listed):
     fault(PAGE, "a preset is listed twice")
 for p in sorted(presets.keys() | have.keys()):
     if have.get(p) != presets.get(p):
         fault(PAGE, f"preset {p}: the page has {have.get(p)}, presets/ {presets.get(p)}")
+for r in listed:
+    ran = re.fullmatch(r"(\w+), (\d{4}-\d\d-\d\d)|no|simulation|does not fit", r[4])
+    if not ran:
+        fault(PAGE, f"preset {r[0]}: on its board ran '{r[4]}': it takes <program>, <date>; or no, simulation, does not fit")
+    elif ran[1] and not glob.glob(f"java/apps/**/{ran[1]}.java", recursive=True):
+        fault(PAGE, f"preset {r[0]}: there is no program {ran[1]}")
 
 # 4. The pages a reader follows.
 tracked = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],

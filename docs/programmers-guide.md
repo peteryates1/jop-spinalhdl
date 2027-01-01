@@ -701,7 +701,7 @@ repository's, `<repository>/jop`; put a link to it on your path.
 
 ```bash
 cd hello                    # with src/Hello.java
-jop init xc7k325tDdr3       # writes jop.toml; jop presets lists what there is
+jop init xc7k325tDdr3       # writes jop.toml; jop presets --about lists what there is, and what ran on a board
 jop sim                     # in JopSim
 jop model                   # on the design itself, simulated; needs Verilator
 jop debug --model           # the same, for jdb or an IDE to attach to on port 8000

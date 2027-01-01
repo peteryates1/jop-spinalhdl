@@ -565,7 +565,10 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
     for its chip (`Programmer.java`), the console by the board's coming up. `check-load.py`.
   - **In Eclipse,** *Run on the Board* offers to build what is not built; the project's menu has *Build* and *Load*.
   - On the bench, from projects of a preset and a program, `jop run` alone: XC7K325T, Colorlight i5, EP4CGX150.
-- **To do:** 5., the list; the A-E115FB on the board by `jop run`; the designs with two systems, each of which has a console of
+- **Made 2027-01-01, 5.:** [the page of presets](architecture/system-configuration.md#the-presets) has the program that last passed on
+  each one's board, in a build that met its timing, and when, from the verdicts of `hw_verify`; 44 of 60 have one. `jop presets --about`
+  prints it, and Eclipse shows it where a preset is chosen. `check-docs-facts.py` holds the page to the presets, `check-project.py` the command to the page.
+- **To do:** the A-E115FB on the board by `jop run`; the designs with two systems, each of which has a console of
   its own; the DDR2 controller, which Quartus makes with a screen; that a bitstream older than the repository is said to be so.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.

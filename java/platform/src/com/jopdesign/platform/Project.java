@@ -40,7 +40,8 @@ final class Project {
 
 	private static final String USAGE = String.join("\n",
 		"usage: jop init <preset> [<switch>...]   writes a jop.toml here for a design of the repository",
-		"       jop presets                       which there are, by board",
+		"       jop presets [--about]             which there are, by board; and what each is, and which program",
+		"                                         last ran on its board, and when",
 		"       jop design [<name>.toml]          gives the project a design of its own, to be changed: a file",
 		"                                         that begins as the preset's",
 		"",
@@ -107,9 +108,10 @@ final class Project {
 			System.out.println(USAGE);
 			return 0;
 		case "presets":
+			Map<String, String> about = args.contains("--about") ? about(repository) : null;
 			for (Map.Entry<String, List<String>> b : presets(repository).entrySet()) {
 				System.out.println(b.getKey());
-				for (String p : b.getValue()) System.out.println("  " + p);
+				for (String p : b.getValue()) System.out.println("  " + (about == null ? p : String.format("%-26s", p) + about.getOrDefault(p, "\t\t")));
 			}
 			return 0;
 		case "init":
@@ -159,6 +161,20 @@ final class Project {
 		}
 		line.addAll(completed);
 		return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
+	}
+
+	private static final Pattern ROW = Pattern.compile("\\| `(\\w+)` \\| ([^|]+) \\| ([^|]+) \\| ([^|]+) \\| ([^|]+) \\| (.*) \\|");
+
+	/** For each preset, after a tab each: memory, clock and cores; what ran on its board; what it is. From the page that check-docs-facts.py holds to the presets. */
+	private static Map<String, String> about(Path repository) throws IOException {
+		Map<String, String> all = new LinkedHashMap<>();
+		for (String line : Files.readAllLines(repository.resolve("docs/architecture/system-configuration.md"))) {
+			Matcher m = ROW.matcher(line);
+			if (!m.matches()) continue;
+			String what = m.group(6).replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replaceAll("[`*]", "");
+			all.put(m.group(1), String.format("\t%-28s\t%-26s\t%s", m.group(2) + ", " + m.group(3) + " MHz, " + m.group(4) + (m.group(4).equals("1") ? " core" : " cores"), m.group(5), what));
+		}
+		return all;
 	}
 
 	/** The presets there are, by the boards they are for. */

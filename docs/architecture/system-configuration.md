@@ -50,127 +50,135 @@ configuration has its own folder in `build/`.
 ## The presets
 
 Every one there is. The clock and the cores are the file's own; `mhz=` and `cores=` change
-them.
+them. *On its board* is the program that last passed there, in a build that met its timing, and
+when: `DoAll` is every test of the JVM, `SmpGcTest` the collector on several cores. `no`: no such
+run is on record since the design last had a fault, and it may well work. `jop presets --about`
+prints this table, and Eclipse shows it.
 
 #### A-E115FB
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `ae115fbDdr2` | ddr2 | 75 | 1 | The A-E115FB with 1 GB of DDR2; the PHY makes the 75 MHz |
-| `ae115fbDdr2Eth` | ddr2 | 75 | 1 | The same with Ethernet at 1 Gb/s (GMII) |
-| `ae115fbDdr2Smp` | ddr2 | 75 | 2 | Several cores |
-| `ae115fbDdr2SmpMshr` | ddr2 | 75 | 2 | Several cores, and several L2 misses in flight |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `ae115fbDdr2` | ddr2 | 75 | 1 | DoAll, 2026-12-30 | The A-E115FB with 1 GB of DDR2; the PHY makes the 75 MHz |
+| `ae115fbDdr2Eth` | ddr2 | 75 | 1 | DoAll, 2026-12-25 | The same with Ethernet at 1 Gb/s (GMII) |
+| `ae115fbDdr2Smp` | ddr2 | 75 | 2 | DoAll, 2026-12-06 | Several cores |
+| `ae115fbDdr2SmpMshr` | ddr2 | 75 | 2 | SmpGcTest, 2026-10-12 | Several cores, and several L2 misses in flight |
 
 #### Alchitry Au V2
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `auSerial` | ddr3 | 100 | 1 | The Alchitry Au V2, with a 4 KB L2 (64 sets) to fit its XC7A35T |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `auSerial` | ddr3 | 100 | 1 | DoAll, 2026-12-30 | The Alchitry Au V2, with a 4 KB L2 (64 sets) to fit its XC7A35T |
 
 #### Colorlight i5 on its ext board
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `colorlightI5Sdram` | sdr | 40 | 1 | The Colorlight i5 on its ext board: **the board to start with** |
-| `colorlightI5Bram` | bram | 40 | 1 | The same with its program in 64 KB of block RAM |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `colorlightI5Sdram` | sdr | 40 | 1 | DoAll, 2026-09-14 | The Colorlight i5 on its ext board: **the board to start with** |
+| `colorlightI5Bram` | bram | 40 | 1 | no | The same with its program in 64 KB of block RAM |
 
 #### Colorlight i5 on the fpga-db-colorlight-i5
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `colorlightDbI5Sdram` | sdr | 40 | 1 | The i5 on the fpga-db-colorlight-i5 base board |
-| `colorlightDbI5Eth` | sdr | 40 | 1 | The same with Ethernet at 100 Mb/s (RGMII) |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `colorlightDbI5Sdram` | sdr | 40 | 1 | DoAll, 2026-12-30 | The i5 on the fpga-db-colorlight-i5 base board |
+| `colorlightDbI5Eth` | sdr | 40 | 1 | DoAll, 2026-12-25 | The same with Ethernet at 100 Mb/s (RGMII) |
 
 #### Colorlight i9+ on the fpga-db-colorlight-i5
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `colorlightDbI9PlusSdram` | sdr | 50 | 1 | The Colorlight i9+ on that base board |
-| `colorlightDbI9PlusEth` | sdr | 50 | 1 | The same with Ethernet at 100 Mb/s (RGMII) |
-| `colorlightDbI9PlusEth1000` | sdr | 50 | 1 | The same with Ethernet at 1 Gb/s (RGMII) |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `colorlightDbI9PlusSdram` | sdr | 50 | 1 | DoAll, 2026-12-30 | The Colorlight i9+ on that base board |
+| `colorlightDbI9PlusEth` | sdr | 50 | 1 | DoAll, 2026-12-25 | The same with Ethernet at 100 Mb/s (RGMII) |
+| `colorlightDbI9PlusEth1000` | sdr | 50 | 1 | NetTest, 2026-12-25 | The same with Ethernet at 1 Gb/s (RGMII) |
 
 #### Trenz CYC5000
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `cyc5000Serial` | sdr | 80 | 1 | The Trenz CYC5000 |
-| `cyc5000Smp` | sdr | 80 | 2 | Two cores: the first with every cache, the others without the object and array caches, to fit |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `cyc5000Serial` | sdr | 80 | 1 | DoAll, 2026-12-10 | The Trenz CYC5000. **It misses its timing by 0.57 ns** as of 2026-12-31 ([item 250](../current-status.md#item-250)) |
+| `cyc5000Smp` | sdr | 80 | 2 | DoAll, 2026-12-10 | Two cores: the first with every cache, the others without the object and array caches, to fit |
 
 #### Arrow MAX1000
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `max1000Sdram` | sdr | 80 | 1 | The Arrow MAX1000. **It does not fit its part** ([item 84](../current-status.md#item-84)) |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `max1000Sdram` | sdr | 80 | 1 | does not fit | The Arrow MAX1000. **It does not fit its part** ([item 84](../current-status.md#item-84)) |
 
 #### QMTECH EP4CGX150 with the DB_FPGA V4 (the primary board)
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `ep4cgx150Serial` | sdr | 80 | 1 | The primary board, one core |
-| `ep4cgx150Smp` | sdr | 80 | 2 | Several cores: 4 at `mhz=60`, 8 at `mhz=50`, 12 at `mhz=36 mcache=14/5` |
-| `ep4cgx150DbFull` | sdr | 80 | 1 | With the DB_FPGA V4: Ethernet at 100 Mb/s (MII), VGA text, SD card |
-| `ep4cgx150DbVgaDma` | sdr | 80 | 1 | With VGA from a frame buffer; misses timing by 1.011 ns ([item 73](../current-status.md#item-73)) |
-| `ep4cgx150Gpio` | sdr | 80 | 1 | With a GPIO on the DB_FPGA V4's seven-segment display |
-| `ep4cgx150TwoGpio` | sdr | 80 | 1 | With a second GPIO on its LEDs |
-| `ep4cgx150HwMath` | sdr | 80 | 1 | `imul` in hardware as well as `idiv` and `irem` |
-| `ep4cgx150HwFloat` | sdr | 80 | 1 | Float in hardware |
-| `ep4cgx150McFallback` | sdr | 80 | 1 | Every bytecode that has a microcode handler uses it: coverage |
-| `ep4cgx150NoCache` | sdr | 80 | 1 | Without the object and array caches: a measurement |
-| `minimum` | sdr | 80 | 1 | No compute units: the smallest |
-| `ep4cgx150Bram` | bram | 50 | 1 | 512 KB of block RAM with the program in the bitstream |
-| `ep4cgx150BramGc` | bram | 60 | 1 | The same with 128 KB, for the collector |
-| `ep4cgx150BramSerial` | bram | 60 | 1 | 128 KB of block RAM, the program over the serial port |
-| `ep4cgx150BramSmp` | bram | 60 | 4 | The same with several cores |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `ep4cgx150Serial` | sdr | 80 | 1 | DoAll, 2026-12-29 | The primary board, one core |
+| `ep4cgx150Smp` | sdr | 80 | 2 | SmpGcTest, 2026-11-12 | Several cores: 4 at `mhz=60`, 8 at `mhz=50`, 12 at `mhz=36 mcache=14/5` |
+| `ep4cgx150DbFull` | sdr | 80 | 1 | DoAll, 2026-12-28 | With the DB_FPGA V4: Ethernet at 100 Mb/s (MII), VGA text, SD card |
+| `ep4cgx150DbVgaDma` | sdr | 80 | 1 | no | With VGA from a frame buffer |
+| `ep4cgx150Gpio` | sdr | 80 | 1 | DoAll, 2026-12-26 | With a GPIO on the DB_FPGA V4's seven-segment display |
+| `ep4cgx150TwoGpio` | sdr | 80 | 1 | DoAll, 2026-12-27 | With a second GPIO on its LEDs |
+| `ep4cgx150HwMath` | sdr | 80 | 1 | no | `imul` in hardware as well as `idiv` and `irem` |
+| `ep4cgx150HwFloat` | sdr | 80 | 1 | no | Float in hardware |
+| `ep4cgx150McFallback` | sdr | 80 | 1 | no | Every bytecode that has a microcode handler uses it: coverage |
+| `ep4cgx150NoCache` | sdr | 80 | 1 | no | Without the object and array caches: a measurement |
+| `minimum` | sdr | 80 | 1 | no | No compute units: the smallest |
+| `ep4cgx150Bram` | bram | 50 | 1 | no | 512 KB of block RAM with the program in the bitstream |
+| `ep4cgx150BramGc` | bram | 60 | 1 | no | The same with 128 KB, for the collector |
+| `ep4cgx150BramSerial` | bram | 60 | 1 | GcTenureDrift, 2026-12-18 | 128 KB of block RAM, the program over the serial port |
+| `ep4cgx150BramSmp` | bram | 60 | 4 | SmpGcTest, 2026-08-13 | The same with several cores |
 
 #### QMTECH EP4CGX150 with the DB_FPGA V5
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `ep4cgx150DbV5Mii` | sdr | 80 | 1 | On the DB_FPGA V5: Ethernet at 100 Mb/s (MII), VGA text, SD card |
-| `ep4cgx150DbV5Eth` | sdr | 80 | 1 | The same at 1 Gb/s (GMII), which loses frames ([item 166](../current-status.md#item-166)) |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `ep4cgx150DbV5Mii` | sdr | 80 | 1 | NetTest, 2026-10-12 | On the DB_FPGA V5: Ethernet at 100 Mb/s (MII), VGA text, SD card |
+| `ep4cgx150DbV5Eth` | sdr | 80 | 1 | no | The same at 1 Gb/s (GMII), which loses frames ([item 166](../current-status.md#item-166)) |
 
 #### QMTECH XC7A100T with the DB_FPGA V5
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `xc7a100tDbSerial` | ddr3 | 100 | 1 | The XC7A100T with the DB_FPGA V5 |
-| `xc7a100tDbMii` | ddr3 | 100 | 1 | The same with Ethernet at 100 Mb/s (MII) |
-| `xc7a100tDbEth` | ddr3 | 100 | 1 | The same at 1 Gb/s (GMII), which loses frames ([item 170](../current-status.md#item-170)) |
-| `xc7a100tDbFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 100 Mb/s, VGA text, SD card |
-| `xc7a100tDbSmp` | ddr3 | 100 | 2 | Several cores |
-| `xc7k325tDdr3` | ddr3 | 100 | 1 | The XC7K325T development board (Kintex-7) |
-| `xc7k325tSmp` | ddr3 | 100 | 2 | The same with several cores, every compute unit in each |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `xc7a100tDbSerial` | ddr3 | 100 | 1 | DoAll, 2026-12-30 | The XC7A100T with the DB_FPGA V5 |
+| `xc7a100tDbMii` | ddr3 | 100 | 1 | DoAll, 2026-11-10 | The same with Ethernet at 100 Mb/s (MII) |
+| `xc7a100tDbEth` | ddr3 | 100 | 1 | DoAll, 2026-12-27 | The same at 1 Gb/s (GMII), which loses frames ([item 170](../current-status.md#item-170)) |
+| `xc7a100tDbFull` | ddr3 | 100 | 1 | DoAll, 2026-12-13 | Every compute unit, Ethernet at 100 Mb/s, VGA text, SD card |
+| `xc7a100tDbSmp` | ddr3 | 100 | 2 | no | Several cores |
+
+#### QMTECH XC7K325T development board
+
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `xc7k325tDdr3` | ddr3 | 100 | 1 | DoAll, 2026-12-30 | The XC7K325T development board (Kintex-7) |
+| `xc7k325tSmp` | ddr3 | 100 | 2 | DoAll, 2026-12-30 | The same with several cores, every compute unit in each |
 
 #### QMTECH Wukong V3
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `wukongDdr3` | ddr3 | 100 | 1 | The Wukong on its DDR3 |
-| `wukongFull` | ddr3 | 100 | 1 | Every compute unit, Ethernet at 1 Gb/s, SD card; the console at 1 Mbaud |
-| `wukongDdr3AllCu` | ddr3 | 100 | 1 | Every compute unit, no Ethernet or SD card |
-| `wukongDdr3DspMul` | ddr3 | 100 | 1 | `imul` in DSP blocks, alone |
-| `wukongDdr3Fcu` | ddr3 | 100 | 1 | Float in hardware, alone |
-| `wukongDdr3Lcu` | ddr3 | 100 | 1 | Long in hardware, alone |
-| `wukongNoDcu` | ddr3 | 100 | 1 | Every compute unit but the one for double |
-| `wukongSmp` | ddr3 | 100 | 2 | Several cores, every compute unit but the one for double, a 32 KB method cache |
-| `wukongDdr3Smp` | ddr3 | 100 | 4 | Several cores as in `wukongDdr3` |
-| `wukongDdr3SmpMshr` | ddr3 | 100 | 4 | The same with several L2 misses in flight |
-| `wukongFullSmp` | ddr3 | 100 | 2 | `wukongFull` with several cores |
-| `wukongSmpMinimal` | ddr3 | 100 | 2 | Several cores without compute units |
-| `wukongAuMatch` | ddr3 | 100 | 1 | `auSerial`'s design on the larger part: a measurement |
-| `wukongSdram` | sdr | 100 | 1 | The Wukong on its SDR SDRAM |
-| `wukongSdrAllCu` | sdr | 100 | 1 | Every compute unit, no Ethernet or SD card |
-| `wukongSdrFull` | sdr | 100 | 1 | Every compute unit, Ethernet, SD card |
-| `wukongSdrSmp` | sdr | 100 | 4 | Several cores |
-| `wukongSdrSmpSim` | sdr | 100 | 2 | The same with a small heap, for simulation |
-| `wukongBram` | bram | 100 | 1 | Block RAM, the program in the bitstream; `JopTopBramSim` builds it |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `wukongDdr3` | ddr3 | 100 | 1 | DoAll, 2026-12-30 | The Wukong on its DDR3 |
+| `wukongFull` | ddr3 | 100 | 1 | DoAll, 2026-12-25 | Every compute unit, Ethernet at 1 Gb/s, SD card; the console at 1 Mbaud |
+| `wukongDdr3AllCu` | ddr3 | 100 | 1 | DoAll, 2026-08-08 | Every compute unit, no Ethernet or SD card |
+| `wukongDdr3DspMul` | ddr3 | 100 | 1 | DoAll, 2026-08-08 | `imul` in DSP blocks, alone |
+| `wukongDdr3Fcu` | ddr3 | 100 | 1 | DoAll, 2026-08-08 | Float in hardware, alone |
+| `wukongDdr3Lcu` | ddr3 | 100 | 1 | DoAll, 2026-08-08 | Long in hardware, alone |
+| `wukongNoDcu` | ddr3 | 100 | 1 | DoAll, 2026-08-08 | Every compute unit but the one for double |
+| `wukongSmp` | ddr3 | 100 | 2 | DoAll, 2026-12-07 | Several cores, every compute unit but the one for double, a 32 KB method cache |
+| `wukongDdr3Smp` | ddr3 | 100 | 4 | DoAll, 2026-12-25 | Several cores as in `wukongDdr3` |
+| `wukongDdr3SmpMshr` | ddr3 | 100 | 4 | SmpGcTest, 2026-12-14 | The same with several L2 misses in flight |
+| `wukongFullSmp` | ddr3 | 100 | 2 | DoAll, 2026-08-08 | `wukongFull` with several cores |
+| `wukongSmpMinimal` | ddr3 | 100 | 2 | SmpCacheTest, 2026-08-08 | Several cores without compute units |
+| `wukongAuMatch` | ddr3 | 100 | 1 | no | `auSerial`'s design on the larger part: a measurement |
+| `wukongSdram` | sdr | 100 | 1 | DoAll, 2026-12-29 | The Wukong on its SDR SDRAM |
+| `wukongSdrAllCu` | sdr | 100 | 1 | DoAll, 2026-12-27 | Every compute unit, no Ethernet or SD card |
+| `wukongSdrFull` | sdr | 100 | 1 | no | Every compute unit, Ethernet, SD card |
+| `wukongSdrSmp` | sdr | 100 | 4 | DoAll, 2026-12-28 | Several cores |
+| `wukongSdrSmpSim` | sdr | 100 | 2 | simulation | The same with a small heap, for simulation |
+| `wukongBram` | bram | 100 | 1 | HelloWorld, 2026-12-14 | Block RAM, the program in the bitstream; `JopTopBramSim` builds it |
 
 #### QMTECH Wukong V3, two systems in one design
 
-| Preset | Memory | MHz | Cores | What it is |
-|---|---|---|---|---|
-| `wukongDualIndependent` | ddr3 + sdr | 100 + 100 | 1 + 1 | Two systems of one core, alike but for their memory: a measurement |
-| `wukongDualSmp` | ddr3 + sdr | 100 + 100 | 2 + 2 | Two systems of several cores |
+| Preset | Memory | MHz | Cores | On its board | What it is |
+|---|---|---|---|---|---|
+| `wukongDualIndependent` | ddr3 + sdr | 100 + 100 | 1 + 1 | DoAll, 2026-08-08 | Two systems of one core, alike but for their memory: a measurement |
+| `wukongDualSmp` | ddr3 + sdr | 100 + 100 | 2 + 2 | no | Two systems of several cores |
 
 
 **Which cores are tested.** `tested.toml` names 18 cores, each by a preset that has it,
