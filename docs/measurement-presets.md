@@ -8,6 +8,9 @@ documentation.
 They were driven by hand, so the invocation lived only in the commit message
 that reported the result. This page is that invocation, written down.
 
+Any of them can be built like every other preset since 2026-12-31, by the one recipe for all designs:
+`make -C fpga/design CFG="<preset> <switch>..."`, or `jop bitstream` in a project.
+
 ## Why they have no Makefile target
 
 A board flow builds the configuration the board is *for*. A measurement vehicle

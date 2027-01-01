@@ -23,23 +23,30 @@ export VIVADO_BIN="$out/bin/vivado" QUARTUS_BIN="$out/bin/quartus_sh" YOSYS="$ou
 
 n=0
 while read -r design want; do
-  make -n -C fpga/design CFG="$design" > "$out/steps" 2>&1 || { tail -5 "$out/steps"; fail "$design: make -n"; }
+  # As if its fingerprint were a new one: for one that is built there is nothing to do.
+  make -n -W "$PWD/build/$design/fingerprint" -C fpga/design CFG="$design" > "$out/steps" 2>&1 || { tail -5 "$out/steps"; fail "$design: make -n"; }
   # Each on one line.
   sed -e ':a' -e '/\\$/N; s/\\\n//; ta' "$out/steps" > "$out/lines"
-  for w in $want; do grep -qF -- "$w" "$out/lines" || fail "$design: no step has $w"; done
+  # file:<path> is one that DesignFlowMain has written, in build/<design>/; anything else is in a step.
+  for w in $want; do
+    case "$w" in
+      file:*) [ -s "build/$design/${w#file:}" ] || fail "$design: there is no build/$design/${w#file:}" ;;
+      *) grep -qF -- "$w" "$out/lines" || fail "$design: no step has $w" ;;
+    esac
+  done
   grep -qE 'JOP_XDC=""|JOP_TOP= |JOP_PART= |--lpf +--|--package CABGA +|--[k] ' "$out/lines" && fail "$design: a step has an empty name"
   n=$((n + 1))
 done <<'DESIGNS'
-xc7k325tSmp vivado/design.xdc constraints/board.xdc JOP_TOP=JopSmpDdr3K325Top qmtech-xc7k325t-Ddr3_400/mig.prj
-wukongFullSmp vivado/design.xdc JOP_TOP=JopSmpDdr3WukongTop JOP_PART=xc7a100tfgg676-2
-wukongDualSmp wukong_dual.xdc wukong_dual_post_synth.tcl JOP_TOP=JopDualWukongTop
+xc7k325tSmp file:vivado/design.xdc vivado/design.xdc constraints/board.xdc JOP_TOP=JopSmpDdr3K325Top qmtech-xc7k325t-Ddr3_400/mig.prj
+wukongSmp vivado/design.xdc JOP_TOP=JopSmpDdr3WukongTop JOP_PART=xc7a100tfgg676-2
+wukongDualIndependent wukong_dual.xdc wukong_dual_post_synth.tcl JOP_TOP=JopDualWukongTop
 wukongSdram JOP_TOP=JopSdramWukongTop vivado/design.xdc
 xc7a100tDbSerial JOP_TOP=JopDdr3Top qmtech-xc7a100t-dbfpga-v5-Ddr3_400/mig.prj
 auSerial JOP_PART=xc7a35tftg256-2 vivado/design.xdc
 colorlightDbI9PlusSdram JOP_PART=xc7a50tfgg484-1 vivado/design.xdc
-colorlightI5Sdram --25k CABGA381 JopSdramI5Top.lpf ip/pll_jop_i5.v
-colorlightDbI5Sdram --25k CABGA381 JopSdramI5Top.lpf
-ep4cgx150Smp setup_proj.tcl design.sof design.rbf
+colorlightI5Sdram --25k CABGA381 file:nextpnr/JopSdramI5Top.lpf file:ip/pll_jop_i5.v
+colorlightDbI5Sdram --25k CABGA381 file:nextpnr/JopSdramI5Top.lpf file:ip/pll_jop_i5.v
+ep4cgx150Smp setup_proj.tcl design.sof design.rbf file:quartus/design.sdc file:quartus/setup_proj.tcl
 ae115fbDdr2 18.1 design.rbf
 cyc5000Serial design.rbf
 max1000Sdram design.rbf
