@@ -52,6 +52,7 @@ final class Ports {
 		/** Who else has it open, or null. */
 		String holder;
 		boolean ready;
+		int signs;
 
 		private Port(Path device, Path name) {
 			this.device = device;
@@ -91,7 +92,10 @@ final class Ports {
 		for (Port p : all) {
 			p.holder = Board.holder(p.device.toString());
 			if (p.holder != null) continue;
-			Thread t = new Thread(() -> p.ready = ready(p.device.toString()), "listens");
+			Thread t = new Thread(() -> {
+				p.signs = signs(p.device.toString());
+				p.ready = p.signs >= 2;
+			}, "listens");
 			t.start();
 			ears.add(t);
 		}
@@ -137,10 +141,10 @@ final class Ports {
 		return new ArrayList<>(found.values());
 	}
 
-	/** Whether the ready sign comes there, twice, and nothing else. */
-	private boolean ready(String port) {
+	/** How often the ready sign comes there; 0 if anything else does. */
+	private int signs(String port) {
 		String before = stty(port, "-g");
-		if (before == null) return false;
+		if (before == null) return 0;
 		int signs = 0;
 		// A read ends after a tenth of a second, and so nobody is left reading who takes from the next.
 		if (stty(port, Integer.toString(baud), "raw", "-echo", "cs8", "-cstopb", "-parenb", "-crtscts", "clocal", "cread", "min", "0", "time", "1") != null) {
@@ -163,7 +167,7 @@ final class Ports {
 			}
 		}
 		stty(port, before);
-		return signs >= 2;
+		return signs;
 	}
 
 	/** What it says, or null if it cannot. */
@@ -257,6 +261,11 @@ final class Ports {
 	static void keep(String what, String value) {
 		Properties p = settings();
 		if (!value.equals(p.setProperty(what, value))) store(p);
+	}
+
+	/** Where one may be waiting: the sign was heard, if only once. */
+	List<String> perhaps() {
+		return all.stream().filter(p -> p.signs > 0).map(p -> p.name.toString()).collect(Collectors.toList());
 	}
 
 	/** Where a JOP waits now. */

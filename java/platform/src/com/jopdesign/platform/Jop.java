@@ -804,7 +804,8 @@ public final class Jop {
 			return 0;
 		}
 		if (ifNeeded) System.err.println("jop: the board has another design, or one from before they could be told apart");
-		List<String> before = ports().waiting();
+		// Somebody else's, which was heard only once, is not to come up later: it was there.
+		List<String> before = ports().perhaps();
 		System.err.println("jop: loading " + design.getFileName() + " through " + p);
 		p.load(design, board);
 		// A DDR3 memory takes some seconds to be ready.

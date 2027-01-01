@@ -6,6 +6,8 @@
 # PROVED RED 2026-12-31, each alone: the chip not looked at, its version taken for a part of it, the
 # programmer not remembered, the console not learned, a load that fails taken for one, and
 # loading although the board has the design.
+# And 2027-01-01 with a board that was there before and was heard only once: it was taken for
+# the one that was loaded, as CI had it on a busy computer.
 """`jop load` finds the programmer that has the design's FPGA, and then the board's console (status item 247).
 
     check-load.py <platform folder>       made with MODEL=yes and debug=<part>
@@ -17,12 +19,16 @@ on a pseudo-terminal, as a board does. So what it is loaded through, and which p
 from then on, are both to be seen.
 """
 import os
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import tty
 
 platform = os.path.abspath(sys.argv[1])
 work = tempfile.mkdtemp(prefix="jop-load")
@@ -159,6 +165,35 @@ if loads() != [f"dirtyJtag 1:35 {design}"] * 2:
 if SAYS not in (said := jop("run", "Up.java")) or "ttyACM7" not in said:
     fail(f"after the other one was loaded, it runs on\n{said}")
 print("  of two, the one that was named once")
+
+# ---- somebody else's board, which is hard to hear ----
+clear()
+rare, port = pty.openpty()
+tty.setraw(port)
+os.symlink(os.ttyname(port), os.path.join(dev, "ttyACM8"))
+os.close(port)          # or it is in use, and nobody listens there
+loaded = len(loads())
+
+
+def seldom():
+    """The sign once for each who listens, and all the time once the other one has been loaded."""
+    there = select.poll()
+    there.register(rare, 0)
+    listened = 0
+    while True:
+        time.sleep(0.05)
+        listened = 0 if there.poll(0) else listened + 1     # hung up: nobody has it open
+        if listened and len(loads()) > loaded or listened == 6:
+            os.write(rare, b"\xaa")
+
+
+threading.Thread(target=seldom, daemon=True).start()
+if "ttyACM8" not in jop("ports"):
+    fail("the port of the board that is hard to hear is not seen")
+if "ttyACM7" not in (said := jop("load", "--design", design)) or "ttyACM8" in said:
+    fail(f"a board that waited before, and was hard to hear, is taken for the one that was loaded:\n{said}")
+os.unlink(os.path.join(dev, "ttyACM8"))
+print("  and not one that was there before, however seldom it was heard")
 
 # ---- it does not load; and nobody has the chip ----
 open(design, "w").write("broken")
