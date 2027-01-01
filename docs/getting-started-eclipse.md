@@ -27,8 +27,8 @@ the end, and let Eclipse start again. The plugin is not signed, so it asks wheth
 1. **File > New > Project > JOP > JOP Project.** Give it a name. It needs a copy of
    `jop-spinalhdl`, the repository JOP is made from: **Clone a Copy for This Project** fetches one into
    the project, or choose one you have, which projects can share. (With a fork of your own, put its address in
-   **Window > Preferences > JOP** once, and it is offered from then on.) Then choose a design: they are listed under the board they are for, and
-   `colorlightI5Sdram` is a good one to begin with. You need no board for the simulator.
+   **Window > Preferences > JOP** once, and it is offered from then on.) Then choose a design: they are listed under the board they are for, each with
+   the program that last passed on that board, and when. `colorlightI5Sdram` is a good one to begin with. You need no board for the simulator.
 2. **Finish.** The project has a program, `Hello.java`, and its design is made: about a minute,
    and longer the very first time, when sbt downloads what it needs. After that nothing is made
    again until something has changed.
@@ -44,6 +44,23 @@ Double-click in the margin beside the `println` for a breakpoint, then **Debug A
 in the Simulator**. Eclipse stops there. The Variables view has `sum`: change it, press
 **Resume**, and the program prints your number. Stepping and conditions work as in any Java
 program. What does not is having JOP run a method for you, as Eclipse's Display view does.
+
+## Test it
+
+Unit tests are JUnit 5's, in the project's folder `test`, and the editor knows their names:
+
+```java
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+class SumTest {
+    @Test void adds() { assertEquals(3, 1 + 2); }
+}
+```
+
+**Right-click the folder, or one test > Run As > JOP Unit Tests.** They run on JOP itself, in any of the three places below, and
+Eclipse's JUnit view has the results. A double click there goes to the test. Tests with parameters and extensions of
+JUnit are not there.
 
 ## The three places it can run
 
@@ -136,6 +153,12 @@ design's own.
 
 **The library has the drivers of your design's devices** and no others. If the editor does not know `EthMac`, the
 design has no network: **Properties > JOP > Settings** may offer one.
+
+## Keep it up to date
+
+A project's own copy of `jop-spinalhdl` is asked once a day what is new. If it is behind, a small window says so, with **Update it**;
+**Update jop-spinalhdl** in the project's menu does the same at any time, and **Properties > JOP > Repository** shows how far behind it is. A copy in which
+you have changed something that is in the way is left as it is. **Window > Preferences > JOP** turns the daily question off.
 
 ## If it does not work
 

@@ -504,8 +504,8 @@ it finds and calls the tests by reflection, which JOP does not have
      and the others run without it.
      **Held to the real JUnit:** 56 results of `fixtures/junit`, each with its message and line, are the same in the simulator, in
      hardware simulation and on the Wukong as JUnit 5.14 says they are (`check-tests.py`; CI has it asked again).
-  2. **Run As > JOP Unit Tests** in Eclipse, its results in Eclipse's JUnit view. The report that view reads is there:
-     `jop test --xml`.
+  2. ~~**Run As > JOP Unit Tests** in Eclipse~~: 2027-01-01, its results in Eclipse's JUnit view, by `jop test --xml`; a new project has the
+     folder. Seen from Eclipse in the simulator; hardware simulation and the board are in the menu, and not yet tried from there.
 - **Not there:** tests with parameters, extensions, `assertTimeout`, `assertLinesMatch`.
 - **Seen on the way:** the linker refused every annotation with an `int` in it (`T` for `I` in `AnnotationElementValue`).
 - **Done when** a test that fails and one that passes are told apart in all three places, from Eclipse.
@@ -587,6 +587,10 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   with changes in the way is left as it is, and that is said. The next build makes what is new.
 - **With the Git plugin installed** the copy is in its *Git Repositories* view (`RepositoryUtil.addConfiguredRepository`),
   as an option of ours and not a requirement.
+- **Made 2027-01-01,** in the plugin (`JopCopy`, `Updates`; `JopCopyTest` and `UpdatesTest`, on repositories made there): a popup
+  with *Update it*, *Update jop-spinalhdl* in the project's menu, a page *Repository* in its properties, and the preference with its *Default*. Only
+  for a project's own copy: the one in the preferences is for its owner to look after.
+- **To do:** the entry in the Git plugin's view, if it is still wanted.
 - **Done when** a copy that is behind is seen to be, and is updated, in a test with a repository of its own.
 
 <a id="item-249"></a>
