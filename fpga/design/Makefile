@@ -164,7 +164,9 @@ $(SDRAM_IP):
 
 $(BUILD)/output_files/$(REV).sof: $(BUILD)/$(REV).qsf
 	@if grep -q 'vendor-ip/altera_sdram_tri_controller' $(BUILD)/setup_proj.tcl; then $(MAKE) --no-print-directory CFG="$(CFG)" $(SDRAM_IP); fi
-	@if grep -q 'fpga/a-e115fb-ddr2/ip/' $(BUILD)/setup_proj.tcl; then $(MAKE) --no-print-directory -C ../a-e115fb-ddr2 ip; fi
+	@if grep -q 'fpga/a-e115fb-ddr2/ip/' $(BUILD)/setup_proj.tcl; then \
+	  quartus=$$($(SCRIPTS)/find_tool.py quartus --exactly $(TOOL_VERSION)) && \
+	  $(MAKE) --no-print-directory -C ../a-e115fb-ddr2 ip QUARTUS_DIR="$$(dirname "$$(dirname "$$quartus")")"; fi
 	$(QUARTUS) for step in map fit asm sta; do "$$quartus/quartus_$$step" $(REV) || exit 1; done
 
 $(BIT): $(BUILD)/output_files/$(REV).sof
