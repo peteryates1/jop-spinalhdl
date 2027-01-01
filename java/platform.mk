@@ -36,7 +36,8 @@ PLATFORM_FLAGS = $(subst $(LINKER_PROPS),@tools@/jop-linker.properties,$(LINKER_
 .PHONY: platform
 platform:
 	@mkdir -p $(dir $(PLATFORM_TAR))
-	@work=$$(mktemp -d) && $(MAKE) --no-print-directory platform-in PLATFORM_WORK="$$work"
+# The folder goes again, whatever becomes of it (check-platform.sh): 3,500 files each time.
+	@work=$$(mktemp -d) && trap 'rm -rf "$$work"' EXIT && trap 'exit 1' HUP INT TERM && $(MAKE) --no-print-directory platform-in PLATFORM_WORK="$$work"
 
 # In PLATFORM_WORK, a new and empty directory: gen/ and gen-sim/ from the design,
 # the classes, and jop-<config>/, which is the platform.

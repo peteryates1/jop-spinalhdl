@@ -32,6 +32,7 @@ sbt=$!
 quit() {
   python3 -c "import socket; socket.create_connection(('127.0.0.1', $port), 5).sendall(b'quit\n')" 2>/dev/null || true
   wait $sbt 2>/dev/null || true
+  rm -rf "$work"
 }
 trap quit EXIT
 for _ in $(seq 600); do

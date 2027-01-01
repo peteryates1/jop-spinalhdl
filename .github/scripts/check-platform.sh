@@ -25,10 +25,15 @@
 # is another image on the platform"), and with PlatformMain taking the board's one
 # unit as an ordinary build does ("names this lab's jop-ep4cgx150-1"). Not every flag
 # shows: slack=8 for 16 changes no byte of these images, here or there.
+# What is left behind: on the recipe of 2026-12-31 ("make platform leaves 1540 files").
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 preset=${1:-ep4cgx150Serial}
 fail() { echo "FAIL: $*"; exit 1; }
+# All that is temporary in one folder, and that is gone in the end.
+TMPDIR=$(mktemp -d) || exit 2
+export TMPDIR
+trap 'rm -rf "$TMPDIR"' EXIT
 # The preset's own build is for the one unit of its board, if setup/ has one.
 make -C java JOP_PRESET="$preset" tools runtime > /dev/null || fail "$preset's own tools do not build"
 gen="build/$preset/java/gen/com/jopdesign/sys/Const.java"
@@ -40,6 +45,11 @@ unpacked() {   # the archive's path; prints where it is
 }
 
 make -C java platform JOP_PRESET="$preset" DESIGN=no > /dev/null || fail "no platform for $preset"
+# 0. And it leaves nothing behind: each left its 3,500 files until 2027-01-01, and /tmp was full.
+left() { [ -z "$(ls -A "$TMPDIR")" ] || fail "$1 leaves $(find "$TMPDIR" -type f | wc -l) files in the folder for temporary ones"; }
+left "make platform"
+make -C java platform JOP_PRESET="$preset" DESIGN=no TARGET_JAVAC=/nonexistent/javac > /dev/null 2>&1 && fail "a platform without a compiler"
+left "make platform, when it fails,"
 plain=$(unpacked "build/$preset/platform.tar.gz") || fail "the platform does not unpack"
 [ -s "$plain/platform.toml" ] || fail "the platform does not say what it is"
 

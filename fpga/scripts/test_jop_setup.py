@@ -16,8 +16,10 @@
 #
 # Run: python3 fpga/scripts/test_jop_setup.py
 # ---------------------------------------------------------------------------
+import atexit
 import io
 import os
+import shutil
 import sys
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
@@ -26,9 +28,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jop_setup  # noqa: E402
 
 
+def folder():
+    """A temporary one, which goes when the tests are over."""
+    d = tempfile.mkdtemp(prefix="jop_setup_test_")
+    atexit.register(shutil.rmtree, d, ignore_errors=True)
+    return d
+
+
 def setup_with(**files):
     """A setup directory holding the given files (name without .toml)."""
-    d = tempfile.mkdtemp(prefix="jop_setup_test_")
+    d = folder()
     for name, text in files.items():
         with open(os.path.join(d, name + ".toml"), "w") as f:
             f.write(text)
@@ -158,7 +167,7 @@ def test_JOP_SETUP_names_the_setup_directory():
 
 
 def test_a_missing_setup_says_where_it_looked_and_how_to_point_elsewhere():
-    d = os.path.join(tempfile.mkdtemp(prefix="jop_setup_test_"), "nowhere")
+    d = os.path.join(folder(), "nowhere")
     refused(lambda: jop_setup.table("probes", d), d, "JOP_SETUP")
 
 
