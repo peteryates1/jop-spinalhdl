@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Peter Yates
 """Where an FPGA maker's tool is, on anybody's computer (status item 247).
 
-    find_tool.py vivado|quartus|yosys|nextpnr-ecp5|ecppack|openFPGALoader [--for <part>]
+    find_tool.py vivado|quartus|yosys|nextpnr-ecp5|ecppack|ecppll|openFPGALoader [--for <part>]
 
 Prints the program. In this order: what the environment says ($VIVADO_BIN, $QUARTUS_BIN, a
 program or its folder), the path, and where the maker's own installer puts it; of several
@@ -29,6 +29,7 @@ TOOLS = {
     "yosys": ("YOSYS", "yosys", ["/opt/oss-cad-suite/bin/yosys", f"{HOME}/oss-cad-suite/bin/yosys"], "yosys, which your system may have as a package, or https://github.com/YosysHQ/oss-cad-suite-build"),
     "nextpnr-ecp5": ("NEXTPNR", "nextpnr-ecp5", ["/opt/oss-cad-suite/bin/nextpnr-ecp5", f"{HOME}/oss-cad-suite/bin/nextpnr-ecp5"], "nextpnr for ECP5, which your system may have as a package, or https://github.com/YosysHQ/oss-cad-suite-build"),
     "ecppack": ("ECPPACK", "ecppack", ["/opt/oss-cad-suite/bin/ecppack", f"{HOME}/oss-cad-suite/bin/ecppack"], "Project Trellis, which your system may have as fpga-trellis, or https://github.com/YosysHQ/oss-cad-suite-build"),
+    "ecppll": ("ECPPLL", "ecppll", ["/opt/oss-cad-suite/bin/ecppll", f"{HOME}/oss-cad-suite/bin/ecppll"], "Project Trellis, which your system may have as fpga-trellis, or https://github.com/YosysHQ/oss-cad-suite-build"),
     "openFPGALoader": ("OPENFPGALOADER", "openFPGALoader", ["/usr/local/bin/openFPGALoader", "/opt/oss-cad-suite/bin/openFPGALoader", f"{HOME}/oss-cad-suite/bin/openFPGALoader"], "openFPGALoader, which your system may have as a package, or https://github.com/trabucayre/openFPGALoader"),
 }
 

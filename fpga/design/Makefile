@@ -43,8 +43,8 @@ JOP_FPGA_DIR := ../
 include ../scala.mk
 UCODE     := $(wildcard $(REPO_ROOT)/build/microcode/serial/mem_*.dat)
 
-# make reads this file again once it has been made.
--include $(DESIGN_MK)
+# make reads this file again once it has been made, and goes no further if it cannot be.
+include $(DESIGN_MK)
 $(DESIGN_MK): $(SCALA_SRC) $(UCODE_SCALA)
 	$(SCRIPTS)/one_sbt "runMain jop.generate.DesignFlowMain $(CFG)"
 	@touch $@

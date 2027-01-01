@@ -100,7 +100,8 @@ object LatticeEcpPll extends PllVendor {
   def generate(spec: PllSpec, moduleName: String, outDir: String): String = {
     Files.createDirectories(Paths.get(outDir))
     val out = Paths.get(outDir, s"$moduleName.v").toString
-    val cmd = command(spec, moduleName, out)
+    // Where it is, if somebody has looked for it (DesignFlowMain); else on the path.
+    val cmd = sys.props.getOrElse("jop.ecppll", "ecppll") +: command(spec, moduleName, out).tail
     val pb  = new ProcessBuilder(cmd: _*).redirectErrorStream(true)
     val p   = pb.start()
     val log = scala.io.Source.fromInputStream(p.getInputStream).mkString

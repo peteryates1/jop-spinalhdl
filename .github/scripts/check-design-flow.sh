@@ -9,7 +9,8 @@
 # steps; the files that DesignFlowMain writes are written for it.
 #
 # PROVED RED 2026-12-31 with the constraints named before make knows them ("XDC := $(GEN_XDC)"):
-# that build failed in earnest after ten minutes, at its last step.
+# that build failed in earnest after ten minutes, at its last step. And 2027-01-01 on a recipe that
+# goes on when a design cannot be described ("goes on without ecppll"), as GitHub's run found it.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d)
@@ -20,8 +21,26 @@ fail() { echo "check-design-flow: FAIL $*"; exit 1; }
 mkdir "$out/bin"
 for t in vivado quartus_sh yosys nextpnr-ecp5 ecppack; do printf '#!/bin/sh\nexit 1\n' > "$out/bin/$t"; chmod +x "$out/bin/$t"; done
 export VIVADO_BIN="$out/bin/vivado" QUARTUS_BIN="$out/bin/quartus_sh" YOSYS="$out/bin/yosys" NEXTPNR="$out/bin/nextpnr-ecp5" ECPPACK="$out/bin/ecppack"
+# This one is asked while the design is described, and writes a PLL into build/. So the real one if
+# there is one; and what a stand-in has written is not to be found by a build: it is described anew.
+if ! fpga/scripts/find_tool.py ecppll > /dev/null 2>&1; then
+  cat > "$out/bin/ecppll" <<'ECPPLL'
+#!/bin/sh
+while [ $# -gt 1 ]; do [ "$1" = --file ] && echo "// a stand-in's" > "$2"; shift; done
+ECPPLL
+  chmod +x "$out/bin/ecppll"
+  export ECPPLL="$out/bin/ecppll"
+  trap 'rm -rf "$out" build/colorlightI5Sdram/design.mk build/colorlightDbI5Sdram/design.mk' EXIT
+fi
 
 n=0
+# A tool that is missing is named, and nothing is done with half a design: until 2027-01-01 a
+# design for the i5 went on without a name, where ecppll was not on the path.
+rm -rf build/colorlightI5Sdram-mhz30
+ECPPLL=/nonexistent make -n -C fpga/design CFG="colorlightI5Sdram mhz=30" > "$out/steps" 2>&1 && fail "goes on without ecppll"
+grep -q 'ECPPLL is /nonexistent' "$out/steps" || { tail -5 "$out/steps"; fail "does not say that ecppll is missing"; }
+grep -q 'Exception in thread' "$out/steps" && fail "says it by a Java exception"
+rm -rf build/colorlightI5Sdram-mhz30
 while read -r design want; do
   # As if its fingerprint were a new one: for one that is built there is nothing to do.
   make -n -W "$PWD/build/$design/fingerprint" -C fpga/design CFG="$design" > "$out/steps" 2>&1 || { tail -5 "$out/steps"; fail "$design: make -n"; }

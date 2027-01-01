@@ -116,7 +116,12 @@ object DesignFlowMain extends App {
     write(s"build/ip/${flow.folder}-${p.name}/mig.prj", MigPrjGenerator.text(s"fpga/${flow.folder}/vivado/ip/mig.prj", p))
   if (flow.tool == "nextpnr") {
     write(s"$dir/nextpnr/${flow.top}.lpf", LpfGenerator.generate(config))
-    // The other makers' PLLs are written with the Verilog (DesignPlls).
+    // The other makers' PLLs are written with the Verilog (DesignPlls). The tool is found as the
+    // recipe finds its own; one that is not there has been named by then.
+    val find = new ProcessBuilder("fpga/scripts/find_tool.py", "ecppll").redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    val ecppll = scala.io.Source.fromInputStream(find.getInputStream).mkString.trim
+    if (find.waitFor() != 0) sys.exit(1)
+    sys.props("jop.ecppll") = ecppll
     for (sys <- config.systems; pll <- sys.plls; vendor <- config.fpgaFamily.pll) {
       new File(s"$dir/ip").mkdirs()
       println(s"Wrote ${vendor.generate(pll.spec(config.assembly), pll.module, s"$dir/ip")}")
