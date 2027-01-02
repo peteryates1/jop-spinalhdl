@@ -124,8 +124,13 @@ led = ["G21", "G20"]
 [[devices]]
 part = "SWITCH"
 [devices.pins]
-key1 = "M6"
 reset = "H7"
+
+# KEY1 (SW3), 0 when pressed.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["M6"]
 
 # J11: 4-pin header. The Pico console rig mates here; see PICO_UART0/1.
 [connectors.J11]

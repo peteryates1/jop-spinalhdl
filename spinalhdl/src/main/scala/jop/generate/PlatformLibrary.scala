@@ -28,7 +28,8 @@ object PlatformLibrary {
   /** Each with the device it is for, as the settings name that. */
   def absent(config: JopConfig): Seq[(String, String)] = {
     val there = config.systems.flatMap(_.effectiveDevices.values).map(_.deviceType).toSet
-    val generated = DeviceRegistry.builtin.types.collect { case t: RegIfDeviceType => For(Seq(t), s"com.jopdesign.hw.${t.device}") }
+    val made = ConstGenerator.drivers(config).map(_.map.device).toSet
+    val generated = DeviceRegistry.builtin.types.collect { case t: RegIfDeviceType if made(t.device) => For(Seq(t), s"com.jopdesign.hw.${t.device}") }
     (for (d <- drivers ++ generated if !d.devices.exists(there); c <- d.classes) yield c -> SwitchSettings.label(d.devices.head)) ++
       (if (BoardLights.ofPrograms(config) == 0) Seq("com.jopdesign.hw.Led" -> "light that a program can switch") else Nil)
   }

@@ -66,3 +66,9 @@ RXD = "PIN_A4"
 part = "LED"
 [devices.pins]
 led = ["PIN_A8", "PIN_A9", "PIN_A11", "PIN_A10", "PIN_B10", "PIN_C9", "PIN_C10", "PIN_D8"]
+
+# USER_BTN, 0 when pressed: MAX1000 User Guide, 3.3.2. The other button makes the FPGA load itself again.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["PIN_E6"]

@@ -68,6 +68,10 @@ A pin is the FPGA's own name for it (`"PIN_A20"`, `"A20"`), or a connector's pin
 
 `Board` in `hardware/src/main/scala/hw/Board.scala` has the reasons behind each.
 
+Two parts have a meaning for every design. `LED` has `led0` up: the design's own lights come first, and the switch
+`leds` gives a program the rest, those of a daughter board too. `BUTTONS` has `button0` up, each 0 when pressed: they
+are the switch `buttons`'s. The reset is `reset` of a `SWITCH`, and not one of them.
+
 ## Adding one
 
 1. Write `<name>.toml`, with an SPDX header, and an assembly that names it.

@@ -52,6 +52,7 @@ object SwitchSettings {
   /** Its core as it is built. */
   private def core(c: JopConfig) = c.builtCoreConfig(sys(c), sys(c).coreConfigs.head)
   private def uart(c: JopConfig) = sys(c).effectiveDevices.values.find(_.deviceType == DeviceType.Uart)
+  private def has(c: JopConfig, t: DeviceType) = sys(c).effectiveDevices.values.exists(_.deviceType == t)
   private def flag(b: JopConfig => Boolean): JopConfig => String = c => if (b(c)) On else Off
   private def parts(c: JopConfig) = c.assembly.allDevices.map(_.part).distinct
   private def powers(from: Int, to: Int) = Iterator.iterate(from)(_ * 2).takeWhile(_ <= to).map(_.toString).toSeq
@@ -99,7 +100,9 @@ object SwitchSettings {
     Setting("debug", "Debugger on the board", "yes: over the console's line. Or a serial line of its own, if the board has one", c => core(c).debug.fold(Off)(_.part.getOrElse(On)),
       c => On +: parts(c)),
     Setting("perf", "Counters of waiting for memory", "For measurements", flag(core(_).memConfig.hasPerfCounters)),
-    Setting("xadc", "Temperature and supplies", "The FPGA's own sensor, as a device; on AMD's 7 series", flag(sys(_).effectiveDevices.values.exists(_.deviceType == DeviceType.Xadc))),
+    Setting("xadc", "Temperature and supplies", "The FPGA's own sensor, as a device; on AMD's 7 series", flag(has(_, DeviceType.Xadc))),
+    Setting("leds", "Lights for programs", "The board's LEDs that the design does not use itself: com.jopdesign.hw.Leds, where 1 is lit", flag(has(_, DeviceType.Leds))),
+    Setting("buttons", "Buttons for programs", "The board's buttons but the reset: com.jopdesign.hw.Buttons, where 1 is pressed", flag(has(_, DeviceType.Buttons))),
     Setting("mem", "Main memory, bytes", "How much of the board's memory JOP uses, a power of two; on DDR2 and DDR3 it is all of it",
       c => core(c).memConfig.mainMemSize.toString, c => Seq(4, 2, 1).map(n => (core(c).memConfig.mainMemSize / n).toString), free = true))
 
@@ -118,6 +121,8 @@ object SwitchSettings {
     DeviceType.VgaText  -> ("Screen, for text", "80 by 30 characters on the VGA socket"),
     DeviceType.VgaDma   -> ("Screen, for pictures", "640 by 480 pixels on the VGA socket, out of the main memory"),
     DeviceType.Gpio     -> ("Pins", "Each an input or an output"),
+    DeviceType.Leds     -> ("Lights for programs", "The board's LEDs"),
+    DeviceType.Buttons  -> ("Buttons for programs", "The board's buttons"),
     DeviceType.CfgFlash -> ("Configuration flash", "The memory the FPGA loads its design from"))
 
   /** What a device is called where somebody reads it. */
@@ -131,8 +136,9 @@ object SwitchSettings {
   private def devices(c: JopConfig, there: Seq[DevicesOverride.From]): Seq[Setting] =
     if (c.systems.size != 1) Nil
     else {
-      def has(c: JopConfig, name: String) = c.systems.head.devices.get(name)
-      def switched(t: DeviceType) = t == DeviceType.Uart || t == DeviceType.Xadc
+      // These have a switch of their own.
+      def switched(t: DeviceType) = Seq(DeviceType.Uart, DeviceType.Xadc, DeviceType.Leds, DeviceType.Buttons).contains(t)
+      def has(c: JopConfig, name: String) = c.systems.head.devices.get(name).filterNot(d => switched(d.deviceType))
       val mine = c.systems.head.devices.filterNot(d => switched(d._2.deviceType))
       val others = there.filterNot(f => switched(f.device.deviceType))
       (mine.keys.toSeq ++ others.map(_.name)).distinct.sorted.map { name =>

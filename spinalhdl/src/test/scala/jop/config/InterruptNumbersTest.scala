@@ -22,7 +22,8 @@ class InterruptNumbersTest extends AnyFunSuite {
   /** Each constant, its device type, and which of the type's interrupts it is. */
   private val constants = Seq(
     ("INT_UART_RX", Uart, 0), ("INT_UART_TX", Uart, 1), ("INT_ETH", Ethernet, 0), ("INT_SD_SPI", SdSpi, 0),
-    ("INT_SD", SdNative, 0), ("INT_VGA_DMA", VgaDma, 0), ("INT_VGA", VgaText, 0), ("INT_GPIO", Gpio, 0))
+    ("INT_SD", SdNative, 0), ("INT_VGA_DMA", VgaDma, 0), ("INT_VGA", VgaText, 0), ("INT_GPIO", Gpio, 0),
+    ("INT_BUTTONS", Buttons, 0))
 
   private def ints(c: JopConfig): Map[String, Int] =
     """public static final int (\w+) = (-?\d+);""".r.findAllMatchIn(ConstGenerator.generate(c))

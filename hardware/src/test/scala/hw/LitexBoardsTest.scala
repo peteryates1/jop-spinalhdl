@@ -345,7 +345,7 @@ object LitexBoardsTest {
     Case(Board.named("qmtech-ep4cgx150"), "qmtech_ep4cgx150",
       // LiteX's J2 is the EP4CGX150's U5, its J3 U4.
       header("U5", "J2") ++ header("U4", "J3") ++ clock("CLK50M", "clk50:0") ++
-        Seq(pin("SWITCH.sw0", "key:0"), pin("SWITCH.reset", "key:1"),
+        Seq(pin("BUTTONS.button0", "key:0"), pin("SWITCH.reset", "key:1"),
           pin("LED.led0", "user_led:0"), pin("LED.led1", "user_led:1"),
           pin("EPCS.NCS", "spiflash:0:cs_n"), pin("EPCS.DCLK", "spiflash:0:clk"),
           pin("EPCS.ASDO", "spiflash:0:mosi"), pin("EPCS.DATA0", "spiflash:0:miso")) ++
@@ -371,7 +371,8 @@ object LitexBoardsTest {
         // Ours numbers the LEDs LED2-LED6, as the V4 document does; LiteX from 0.
         (2 to 6).map(n => pin(s"LED.led$n", s"user_led:${n - 2}")) ++
         (0 to 4).map(i => pin(s"LED_GPIO.IO$i", s"user_led:$i")) ++
-        pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb")),
+        pmod("PMOD_J10", "pmoda") ++ pmod("PMOD_J11", "pmodb"),
+      notInLitex = Map("BUTTONS." -> "LiteX does not describe the V4's SW1 to SW5; they are the schematic's")),
 
     Case(Board.named("qmtech-fpga-db-v5"), "qmtech_rp2040_daughterboard",
       // LiteX names the RP2040's GPIOs, ours its two UARTs, both from the
@@ -395,7 +396,7 @@ object LitexBoardsTest {
         Seq(pin("CH340N.TXD", "serial:0:tx"), pin("CH340N.RXD", "serial:0:rx"),
           pin("LED.led0", "user_led:0"), pin("LED.led1", "user_led:1"),
           // KEY1 is LiteX's cpu_reset_n; ours resets from KEY0, LiteX's user_btn 0.
-          pin("SWITCH.key1", "cpu_reset_n:0"), pin("SWITCH.reset", "user_btn:0")) ++
+          pin("BUTTONS.button0", "cpu_reset_n:0"), pin("SWITCH.reset", "user_btn:0")) ++
         // J11 is a 12-pin PMOD; LiteX lists its eight signals, pins 1-4 first.
         (1 to 4).map(n => Pair(s"J11:$n", s"connector j11:${n - 1}")),
       notInLitex = Map(
@@ -437,13 +438,15 @@ object LitexBoardsTest {
       clock("CLK12M", "clk12:0") ++
         Seq(pin("FT2232H.TXD", "serial:0:tx"), pin("FT2232H.RXD", "serial:0:rx")) ++
         (0 to 7).map(n => pin(s"LED.led$n", s"user_led:$n")) ++
-        sdr("W9864G6JT", addr = 12, dq = 16, dm = 2, csCke = true)),
+        sdr("W9864G6JT", addr = 12, dq = 16, dm = 2, csCke = true),
+      notInLitex = Map("BUTTONS." -> "LiteX does not describe USER_BTN; it is the MAX1000 User Guide's")),
 
     Case(Board.named("a-e115fb"), "sitlinv_a_e115fb",
       clock("CLK25M", "clk25:0") ++ clock("CLK100M", "clk27:0") ++
         Seq(pin("SWITCH.reset", "cpu_reset_n:0")) ++ (0 to 3).map(n => pin(s"LED.led$n", s"user_led_n:$n")),
       notInLitex = Map(
         "CH340." -> "LiteX's serial is a GPIO pair for an adapter, not the on-board CH340",
+        "BUTTONS." -> "LiteX does not describe the core board's KEY2",
         "88E1111." -> "LiteX does not describe the bottom board's Ethernet PHY",
         "SD_CARD." -> "LiteX does not describe the bottom board's SD card",
         "SMA." -> "LiteX does not describe the SMA connectors"))

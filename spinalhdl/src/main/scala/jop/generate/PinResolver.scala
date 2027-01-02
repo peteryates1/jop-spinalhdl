@@ -159,7 +159,7 @@ object PinResolver {
       for {
         part <- devices(name).devicePart.toSeq
         if requests.nonEmpty
-        b <- hw.binding.Request.bind(assembly, part, requests, hw.binding.PinKind.Device)
+        b <- hw.binding.Request.bind(assembly, devices(name).deviceType.resource(assembly, part), requests, hw.binding.PinKind.Device)
       } yield PinAssignment(b.ball, b.port)
     }
 }

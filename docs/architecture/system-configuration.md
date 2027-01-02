@@ -219,6 +219,8 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 | `stackcache=<words>` | A stack cache, and the size of the stack behind it, a power of two from 1,024 |
 | `debug` | What `jop debug` needs on a board; `debug=<n>` for `n` breakpoints instead of 8. **`debug=<part>`** gives the debugger the board's second serial line, for instance `debug=PICO_UART0`; without a part it shares the console's |
 | `xadc` | The FPGA's temperature and supply voltages, as a device: a Xilinx 7-series board with one system |
+| `leds` | The board's LEDs that the design does not use itself, as the device `Leds`; [which](../programmers-guide.md#leds-and-buttons). Refused where there are none |
+| `buttons` | The board's buttons but the reset, as the device `Buttons`. Refused where there are none |
 
 ## Memory Layout
 
@@ -466,6 +468,8 @@ one to copy, and `examples/component/` one from another repository
 | `cfgflash` | BmbCfgFlash | SPI config flash (W25Q128/SST26) |
 | `gpio` | Gpio | 1-32 pins, each an input or an output (`width`) |
 | `xadc` | Xadc | The FPGA's temperature and supply voltages (Xilinx 7-series) |
+| `leds` | Leds | The board's lights that the design leaves (`count`, `ownPins`, which the switch `leds` sets) |
+| `buttons` | Buttons | The board's buttons, looked at once in 10 ms (`count`, `settleMicros`) |
 
 ### I/O Address Map
 

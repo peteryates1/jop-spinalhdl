@@ -39,13 +39,16 @@ beside `Const.java`, in the build's `java/gen/com/jopdesign/hw/`
 | `VgaDma` | VGA DMA framebuffer | `IO_VGA_DMA` | `DeviceType.VgaDma` |
 | `Gpio` | General-purpose pins | `IO_GPIO` | `DeviceType.Gpio` |
 | `Xadc` | The FPGA's temperature and supplies | `IO_XADC` | `DeviceType.Xadc` |
+| `Leds` | The board's lights that the design leaves | `IO_LEDS` | `DeviceType.Leds`, the switch `leds` |
+| `Buttons` | The board's buttons | `IO_BUTTONS` | `DeviceType.Buttons`, the switch `buttons` |
 
 A device is present when the preset lists it among its devices, e.g. a
 `[systems.devices.eth]` table with `type = "ethernet"` in its file,
 `presets/<assembly>/<name>.toml`. The
 generated `Const.java` gives every device an address, and each optional one a
 presence flag by type (`HAS_ETHERNET`, `HAS_SD_SPI`, `HAS_SD_NATIVE`,
-`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`, `HAS_XADC`; `HAS_SD_CARD` and `HAS_VGA`
+`HAS_VGA_DMA`, `HAS_VGA_TEXT`, `HAS_CONFIG_FLASH`, `HAS_GPIO`, `HAS_XADC`,
+`HAS_LEDS`, `HAS_BUTTONS`; `HAS_SD_CARD` and `HAS_VGA`
 are either of a pair). An absent device's address is `IO_ABSENT` (0x80-0x8F), or
 `IO_ABSENT_WIDE` (-256..-129) for one described with RegIf: blocks the allocator
 never hands out, so they decode to nothing and read 0. The
@@ -99,7 +102,7 @@ Led.set(true);              // com.jopdesign.hw.Led
 
 Each core switches one light of its own, core 0 the board's first; `Led.has()` says if there is one for this
 core. One that blinks by itself once a second is the design's: it is loaded, whatever the program does.
-A design with no light for programs, such as that of a bare Colorlight i5, has no `Led`.
+A design with no light for programs, such as that of a bare Colorlight i5, has no `Led`. The board's other lights are [`Leds`](#leds-and-buttons).
 
 ---
 
@@ -665,6 +668,66 @@ V4's five LEDs. One of them carries the type's names: the one the design calls
 Gpio display = Gpio.getInstance();              // the first
 Gpio leds = Gpio.getInstance(Const.IO_LEDS);    // another, by its address
 ```
+
+---
+
+## Leds and Buttons
+
+The board's other lights, and its buttons, are devices that you switch on: in Eclipse, set *Lights for
+programs* and *Buttons for programs* to `yes` in **Properties > JOP > Settings**; or in `jop.toml`:
+
+```toml
+switches = ["leds", "buttons"]
+```
+
+The design has to be built and loaded with them. `jop settings` offers each only where the board has some.
+
+```java
+Leds leds = Leds.getInstance();             // com.jopdesign.hw; null if the design has none
+leds.on = 1 << 2;                           // light 2, and no other
+leds.on = -1;                               // all
+
+Buttons buttons = Buttons.getInstance();
+boolean down = (buttons.pressed & 1) != 0;  // button 0, now
+if ((buttons.clicked & 1) != 0) {           // button 0 has been pressed
+	buttons.clicked = 1;                    // seen: a 1 clears it
+}
+```
+
+| Field of `Leds` | | |
+|---|:---:|---|
+| `on` | +0 | bit i is light i, and **1 is lit** whatever the board; 0 after reset |
+| `count` | +1 | how many there are |
+
+| Field of `Buttons` | | |
+|---|:---:|---|
+| `pressed` | +0 | bit i is button i, and **1 is pressed** whatever the board |
+| `clicked` | +1 | which have been pressed, also while the program was busy; stays until you write a 1 |
+| `intEnable` | +2 | which interrupt when they are pressed, with `Const.INT_BUTTONS`, as in [Gpio](#gpio----general-purpose-pins) |
+| `count` | +3 | how many there are |
+
+A button bounces when it is pressed: for some milliseconds it is on and off. The design sees to that, by looking
+once in 10 ms, so a press is one press.
+
+**The design keeps its own lights:** the one that [`Led`](#a-light-on-the-board) switches, one for each core, and the one
+that blinks. So a board with two lights has none left, and more cores leave fewer. The reset button is not among
+the buttons.
+
+| Board | Lights, with one core | Buttons |
+|---|---|---|
+| EP4CGX150 with the DB_FPGA V4 | 5, LED2 to LED6 of the DB_FPGA | 6: `sw0` of the core board, then SW1 to SW5 of the DB_FPGA |
+| EP4CGX150 with the DB_FPGA V5 | none | 1, `sw0` |
+| XC7A100T with the DB_FPGA V5 | none | none |
+| XC7K325T | 1, LED3 | 1, SW2 |
+| Wukong | none | 1, KEY1 |
+| A-E115FB | 2, D5 and D6 | 1, KEY2 |
+| MAX1000, CYC5000 | 6 | 1, `USER_BTN` |
+| Alchitry Au V2 | 6 | none |
+| Colorlight i5 or i9+ on the Atari 800 base board | 6 | none |
+| Colorlight i5 on its ext board | none | none |
+
+A design with two systems can have neither. The simulator takes such a program too: `on` reads as
+written, and nobody presses a button. `java/apps/Small/src/test/LedsButtons.java` is a program to try.
 
 ---
 

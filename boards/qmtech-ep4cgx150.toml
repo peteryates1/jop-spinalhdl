@@ -42,13 +42,17 @@ part = "LED"
 led = ["PIN_A25", "PIN_A24"]
 
 # sw1 is the reset button. The key name "reset" is what PinResolver and
-# JopTop look for; sw0 stays free for application use. Both are the
-# core board's user push-buttons, active low.
+# JopTop look for. Active low.
 [[devices]]
 part = "SWITCH"
 [devices.pins]
-sw0 = "PIN_AD23"
 reset = "PIN_AD24"
+
+# sw0, the core board's other user push-button, active low too.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["PIN_AD23"]
 
 # EPCS configuration flash, on the DEDICATED configuration pins. Using
 # them as user I/O is what ENABLE_CONFIGURATION_PINS and the four

@@ -18,9 +18,25 @@ object BoardLights {
   /** It blinks by the clock, whatever the cores do: the design is loaded, and out of its reset. */
   case object Heartbeat extends Light
   case object Dark extends Light
+  /** Light i of the device that a program switches them with: com.jopdesign.hw.Leds. */
+  case class OfProgram(light: Int) extends Light
 
-  /** Light by light, as many as the board's `led` pins. */
+  /** Light by light, as many as the board's `led` pins. Those the design leaves dark are
+    * the Leds device's, if it has one. */
   def apply(config: JopConfig): Seq[Light] = {
+    val own = ofDesign(config)
+    val leds = config.systems.flatMap(_.effectiveDevices.values).find(_.deviceType == DeviceType.Leds)
+    leds.fold(own) { d =>
+      val here = d.int("count") - d.int("ownPins")
+      require(here >= 0 && here <= own.count(_ == Dark), s"leds: ${d.int("count")} lights, ${d.int("ownPins")} of them on " +
+        s"pins of their own, and the design leaves ${own.count(_ == Dark)} of its board's")
+      val numbers = Iterator.range(0, here)
+      own.map(l => if (l == Dark && numbers.hasNext) OfProgram(numbers.next()) else l)
+    }
+  }
+
+  /** What the design itself shows. */
+  def ofDesign(config: JopConfig): Seq[Light] = {
     val n = config.assembly.ledCount
     def lights(of: PartialFunction[Int, Light]) = Seq.tabulate(n)(of.applyOrElse(_, (_: Int) => Dark))
     if (config.systems.size > 1) lights { case i if i == n - 1 => OfCore(1, 0); case 0 => OfCore(0, 0) }

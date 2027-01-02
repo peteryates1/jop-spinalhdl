@@ -61,7 +61,8 @@ case class JopTop(
     * to be of the design as it is now (PlatformManifest.difference). */
   private def lightByLight = lights.zipWithIndex.sortBy(_._1 != BoardLights.Heartbeat)
   /** What the pin of a light is given. */
-  private def shown(l: BoardLights.Light, heartbeat: => Bool, ofCore: BoardLights.OfCore => Bool): Bool = l match {
+  private def shown(l: BoardLights.Light, heartbeat: => Bool, ofCore: BoardLights.OfCore => Bool, ofProgram: => Bits = null): Bool = l match {
+    case BoardLights.OfProgram(i) => if (activeHigh) ofProgram(i) else ~ofProgram(i)
     case BoardLights.Dark => if (activeHigh) False else True
     case BoardLights.Heartbeat => if (activeHigh) heartbeat else ~heartbeat
     case c: BoardLights.OfCore => if (activeHigh) ofCore(c) else ~ofCore(c)
@@ -220,7 +221,7 @@ case class JopTop(
     } else {
       sys.effectiveDevices.toSeq
     }
-    val wired = allDevices.filter(_._2.deviceType.topWiring.exists(_.hasPorts))
+    val wired = allDevices.filter(d => d._2.deviceType.topWiring.exists(_.hasPorts(d._2.params)))
     for ((name, ports) <- DeviceTypes.portRequests(wired, config.fpgaFamily.manufacturer)) yield {
       require(ports.nonEmpty, s"$name: a device JopTop wires must request its ports (DeviceType.ports)")
       name -> ports.map(_._1).zip(Request.make(ports.map(_._2)).ordered).map { case (own, (port, signal)) => (own, port, signal) }
@@ -673,10 +674,13 @@ case class JopTop(
     // 9. Board Clock Domain: Heartbeat, Hang Detector, LED, UART TX
     // ==================================================================
 
+    lazy val programLights: Bits = mainArea.cluster.devicePinOf[Bits](DeviceType.Leds, "lights")
+
     if (simulation) {
       io.ser_txd := mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
       io.led := 0
       io.led(0) := mainArea.cluster.io.wd(0)(0)
+      for ((BoardLights.OfProgram(i), bit) <- lights.zipWithIndex) io.led(bit) := programLights(i)
 
     } else if (!isDdr3 && manufacturer.explicitClockPort) {
       val boardClkFreqHz = config.inputClock.freq.toLong
@@ -694,7 +698,7 @@ case class JopTop(
       io.ser_txd := mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
 
       for ((l, i) <- lightByLight)
-        io.led(i) := shown(l, alteraMainHeartbeat.hb, c => mainArea.cluster.io.wd(c.core)(0))
+        io.led(i) := shown(l, alteraMainHeartbeat.hb, c => mainArea.cluster.io.wd(c.core)(0), programLights)
 
     } else if (isDdr3 || !manufacturer.explicitClockPort) {
       val boardClkFreqHz = config.inputClock.freq.toLong
@@ -708,6 +712,7 @@ case class JopTop(
       }
 
       val wdSync = (0 until sys.cpuCnt).map(i => BufferCC(mainArea.cluster.io.wd(i)(0), init = False))
+      lazy val lightsSync = BufferCC(programLights, init = B(0, widthOf(programLights) bits))
       val jopTxdSync = BufferCC(mainArea.cluster.devicePinOf[Bool](DeviceType.Uart, "txd"), init = True)
 
       if (!isBram) {
@@ -741,11 +746,11 @@ case class JopTop(
           io.led(ledCount - 1) := heartbeat
           io.led(0) := ~heartbeat
         }
-        for (i <- 1 until ledCount - 1) io.led(i) := shown(lights(i), heartbeat, c => wdSync(c.core))
+        for (i <- 1 until ledCount - 1) io.led(i) := shown(lights(i), heartbeat, c => wdSync(c.core), lightsSync)
       } else {
         io.ser_txd := jopTxdSync
 
-        for ((l, i) <- lightByLight) io.led(i) := shown(l, heartbeat, c => wdSync(c.core))
+        for ((l, i) <- lightByLight) io.led(i) := shown(l, heartbeat, c => wdSync(c.core), lightsSync)
       }
     }
 

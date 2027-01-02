@@ -18,7 +18,7 @@ class DeviceRegistryTest extends AnyFunSuite {
 
   test("the built-in types, by key") {
     assert(DeviceRegistry.builtin.keys ==
-      Seq("uart", "ethernet", "sdnative", "sdspi", "vgadma", "vgatext", "cfgflash", "gpio", "xadc"))
+      Seq("uart", "ethernet", "sdnative", "sdspi", "vgadma", "vgatext", "cfgflash", "gpio", "xadc", "leds", "buttons"))
     assert(DeviceRegistry.builtin("ethernet") == DeviceType.Ethernet)
   }
 
@@ -40,7 +40,7 @@ class DeviceRegistryTest extends AnyFunSuite {
 
   test("every built-in type that JopTop wires requests its ports") {
     for (t <- DeviceRegistry.builtin.types; m <- Seq(Manufacturer.Altera, Manufacturer.Xilinx))
-      assert(!t.topWiring.exists(_.hasPorts) || t.ports(Map.empty, m).nonEmpty, s"${t.key} on $m")
+      assert(!t.topWiring.exists(_.hasPorts(Map.empty)) || t.ports(Map.empty, m).nonEmpty, s"${t.key} on $m")
   }
 
   test("each parameter a type declares is named once") {

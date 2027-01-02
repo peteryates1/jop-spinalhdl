@@ -87,6 +87,10 @@ $(CONST_JAVA): \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/RegIfMap.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Gpio.scala \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Xadc.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Leds.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/io/Buttons.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/BoardLights.scala \
+               $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/config/LedsButtons.scala \
                $(wildcard $(PROJECT_ROOT)/hardware/src/main/scala/hw/periph/*.scala) \
                $(PROJECT_ROOT)/spinalhdl/src/main/scala/jop/generate/JavaDriver.scala \
                $(wildcard $(PROJECT_ROOT)/presets/*/*.toml $(JOP_COMPONENTS)/*/presets/*/*.toml $(JOP_DESIGN)) \

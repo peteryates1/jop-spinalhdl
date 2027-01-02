@@ -80,12 +80,14 @@ object ConstGenerator {
     * design has. The first device has the type's name and any other its own
     * (DeviceTypes.allOf; step 3.8). A type the build lacks is described with its
     * default parameters, so an application that uses its driver compiles for
-    * every build. */
+    * every build: but not where another device has its name (`yieldsName`), as
+    * ep4cgx150TwoGpio's Gpio `leds` has that of the type Leds. */
   private def regIfDevices(config: JopConfig): Seq[(RegIfDeviceType, Seq[InJava])] = {
     val placed = config.systems.flatMap(_.effectiveDevices).toMap
     val types = (DeviceRegistry.builtin.types ++ config.systems.flatMap(_.effectiveDevices.values).map(_.deviceType)).distinct
       .collect { case t: RegIfDeviceType => t }
-    types.map(t => t -> (DeviceTypes.allOf(placed, t) match {
+    val names = placed.keySet.map(_.toUpperCase)
+    types.filterNot(t => t.yieldsName && DeviceTypes.allOf(placed, t).isEmpty && names(t.device.toUpperCase)).map(t => t -> (DeviceTypes.allOf(placed, t) match {
       case Seq() => Seq(InJava(t.registerMap(Map.empty), None))
       case first +: others =>
         InJava(t.registerMap(placed(first).params), Some(first)) +:

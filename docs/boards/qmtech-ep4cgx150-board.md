@@ -448,7 +448,7 @@ The FPGA no longer has to be reprogrammed before each download. Two triggers:
   followed by `'R'`; a break cannot be forged by data, so an application
   reading from the host can never be reset by what it receives.
 - **Button SW1** (PIN_AD24), active low, 10 ms debounce — the escape hatch for
-  when the serial link itself is wedged. `sw0` (PIN_AD23) stays free.
+  when the serial link itself is wedged. `sw0` (PIN_AD23) is a program's, with the switch `buttons`.
 
 Note `pyserial.send_break()` does NOT work through this board's CP2102N: the
 ioctl is accepted and nothing reaches the wire. `download.py` therefore makes

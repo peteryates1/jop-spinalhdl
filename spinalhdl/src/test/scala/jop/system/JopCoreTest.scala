@@ -138,6 +138,8 @@ case class JopCoreTestHarness(
   DeviceTypes.allOf(config.effectiveDevices, DeviceType.Xadc).foreach { xadc =>
     jop.io.Xadc.nominal(jopCore.devicePin[hw.periph.XadcReadings](xadc, "readings"))
   }
+  // And its buttons, which nobody presses.
+  DeviceTypes.nameOf(config.effectiveDevices, DeviceType.Buttons).foreach(b => jopCore.devicePin[Bits](b, "pressed").clearAll())
   // Each GPIO's pads with nothing outside them: a driven pin reads what it drives,
   // an undriven one 0. JopSim's GpioSim is the same (status item 220).
   DeviceTypes.allOf(config.effectiveDevices, DeviceType.Gpio).foreach { gpio =>

@@ -38,7 +38,11 @@ led = ["R26", "P26", "N26"]
 part = "SWITCH"
 [devices.pins]
 reset = "U26"
-sw2 = "V26"
+
+[[devices]]
+part = "BUTTONS"   # SW2
+[devices.pins]
+button = ["V26"]
 
 # The board has no serial port the FPGA can reach. This lab's console is a Pico
 # on PMOD header J11 (setup/units.toml), its second UART on pins 1 and 2 as on

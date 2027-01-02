@@ -73,9 +73,9 @@ trait DeviceTopWiring {
   // then this trait listed them here, in `topPins`, a second table. One
   // wiring may serve several types: VgaTopWiring is both VGAs'.
 
-  /** Whether the device has top-level ports. Not one wired to something inside
-    * the FPGA, as the chip's sensor is. */
-  def hasPorts: Boolean = true
+  /** Whether a device with parameters `p` has top-level ports. Not one wired to something
+    * inside the FPGA, as the chip's sensor is. */
+  def hasPorts(p: Map[String, Any]): Boolean = true
 
   /**
    * Create clock domains needed before mainArea.
@@ -429,8 +429,41 @@ object GpioTopWiring extends DeviceTopWiring {
   }
 }
 
+/** The lights on pins of their own. Those on `led` are wired with the design's, by BoardLights. */
+object LedsTopWiring extends DeviceTopWiring {
+  override def hasPorts(p: Map[String, Any]): Boolean = DeviceType.Leds.int(p, "ownPins") > 0
+
+  def wireDevice(
+    instanceName: String,
+    cluster: JopCluster,
+    ioPins: Map[String, Data],
+    clockDomains: DeviceClockDomains,
+    ctx: TopWiringContext
+  ): Unit = for (pins <- ioPins.get("leds").map(_.asInstanceOf[Bits])) {
+    val own = cluster.devicePin[Bits](instanceName, "lights").takeHigh(widthOf(pins))
+    // In a simulation a 1 is lit, whatever the board is.
+    val litBy0 = ctx.config.assembly.otherLeds.take(widthOf(pins)).zipWithIndex.collect { case ((_, false), i) => BigInt(1) << i }.sum
+    val inverted = if (ctx.simulation) BigInt(0) else litBy0
+    pins := (if (inverted == 0) own else if (inverted.bitCount == widthOf(pins)) ~own else own ^ B(inverted, widthOf(pins) bits))
+  }
+}
+
+object ButtonsTopWiring extends DeviceTopWiring {
+  def wireDevice(
+    instanceName: String,
+    cluster: JopCluster,
+    ioPins: Map[String, Data],
+    clockDomains: DeviceClockDomains,
+    ctx: TopWiringContext
+  ): Unit = {
+    val pins = ioPins("buttons").asInstanceOf[Bits]
+    // In a simulation a 1 is pressed, so that one which drives nothing presses nothing.
+    cluster.devicePin[Bits](instanceName, "pressed") := (if (ctx.simulation) pins else ~pins)
+  }
+}
+
 object XadcTopWiring extends DeviceTopWiring {
-  override def hasPorts: Boolean = false
+  override def hasPorts(p: Map[String, Any]): Boolean = false
 
   def wireDevice(
     instanceName: String,

@@ -147,6 +147,14 @@ object JopPorts {
   def gpio(params: Map[String, Any]): Seq[PortRequest] =
     (0 until DeviceType.Gpio.int(params, "width")).map(i => PortRequest.bool(s"IO$i", s"gpio_$i", PortDir.InOut))
 
+  /** The lights of the Leds device that are not on the design's `led`, and the buttons: a
+    * bus each. A button pulls its pin to ground; where the board has no resistor against
+    * that, the pull does. */
+  def programLeds(count: Int): PortRequest =
+    PortRequest.bus("leds", PortDir.Out, (0 until count).map(i => s"light$i")).copy(drive = Some(4), defaultPull = Some(PortPull.Off))
+  def buttons(count: Int): PortRequest =
+    PortRequest.bus("buttons", PortDir.In, (0 until count).map(i => s"button$i")).copy(defaultPull = Some(PortPull.Up))
+
   /** The configuration flash. On Altera, the EPCS's DCLK, nCS, ASDO and
     * DATA0. On Xilinx, only MISO is a user pin (STARTUPE2 drives the clock),
     * and no Xilinx board declares its flash yet, so binding one is refused

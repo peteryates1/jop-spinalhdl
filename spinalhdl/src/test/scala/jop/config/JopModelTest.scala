@@ -15,11 +15,13 @@ import jop.generate.JopModel
  * Every preset with a console can be made a program of (`make -C java model`, status item
  * 231): nothing in it is a vendor's, which Verilator has not. The Altera presets' were: a
  * microcode ROM and a stack RAM of Quartus's own. PROVED RED 2026-12-30 by those fourteen.
+ * With the switches `leds` and `buttons` too, whose pins the model ties. PROVED RED 2027-01-02
+ * without that: no driver on buttons_io_pressed.
  */
 class JopModelTest extends AnyFunSuite {
   test("no preset's model has a black box in it") {
     val to = Files.createTempDirectory("jop-model").toFile
-    val wrong = TestPresets.all.flatMap { case (name, config) =>
+    val wrong = (TestPresets.all :+ ("with lights and buttons" -> Presets("ep4cgx150Serial", "leds", "buttons"))).flatMap { case (name, config) =>
       try {
         val made = SpinalConfig(targetDirectory = to.getPath, defaultClockDomainFrequency = FixedFrequency(config.resolvedSystems.head.clkFreq),
           verbose = false).generateVerilog(JopModel(config, BootMode.Simulation))

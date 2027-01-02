@@ -91,6 +91,12 @@ part = "LED_GPIO"
 [devices.pins]
 IO = ["J2:40", "J2:39", "J2:38", "J2:37", "J2:36"]
 
+# SW1-SW5, 0 when pressed: docs/boards/qmtech-db-fpga-v4.md, from the schematic.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["J3:7", "J2:44", "J2:43", "J2:42", "J2:41"]
+
 # PMOD J10 connector — routed through J2 (conflicts with ETH TX path)
 [[devices]]
 part = "PMOD_J10"

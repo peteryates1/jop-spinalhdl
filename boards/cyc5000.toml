@@ -42,3 +42,9 @@ RXD = "PIN_E18"
 part = "LED"
 [devices.pins]
 led = ["PIN_P4", "PIN_M4", "PIN_M3", "PIN_N3", "PIN_V2", "PIN_T2", "PIN_L1", "PIN_K1"]
+
+# USER_BTN, 0 when pressed: CYC5000 User Guide, 3.3.7. The other button makes the FPGA load itself again.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["PIN_L17"]

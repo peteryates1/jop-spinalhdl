@@ -392,6 +392,19 @@ case class SystemAssembly(
   /** Width of the `led` port. */
   def ledCount: Int = ledSourceBoard.ledCount
 
+  /** The LEDs that are not on the `led` port: those of the other boards, each with whether
+    * a 1 lights it, board by board and by number. None where `ledBoard` names one: what a
+    * module's LED pin meets on the board that the module is in, only that board knows. */
+  def otherLeds: Seq[(String, Boolean)] =
+    if (ledBoard.isDefined) Nil
+    else for (b <- boards if b ne ledSourceBoard; d <- b.devices if d.part == "LED";
+              (_, ref) <- d.mapping.toSeq.sortBy(_._1.dropWhile(!_.isDigit).toInt)) yield ref -> b.ledActiveHigh
+
+  /** The buttons a program can have, `button0` up on each board's BUTTONS, board by board.
+    * Each is 0 when pressed; the reset is a SWITCH, and not among them. */
+  def buttons: Seq[String] =
+    for (b <- boards; d <- b.devices if d.part == "BUTTONS"; i <- 0 until d.mapping.size) yield d.mapping(s"button$i")
+
   /** Reset-switch polarity, from the board that CARRIES the switch -- on a
     * module + base board that is the base board, not the FPGA's. Falls back to
     * the FPGA board, which is where every older assembly has its switch. */

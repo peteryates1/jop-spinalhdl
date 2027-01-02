@@ -102,8 +102,11 @@ object Presets {
       .map(a => StackOverride(withStackCache, a.substring(6)))
       .getOrElse(withStackCache)
     val withXadc = if (args.exists(_.equalsIgnoreCase("xadc"))) XadcOverride(withStack) else withStack
-    args.find(a => a.equalsIgnoreCase("debug") || a.toLowerCase.startsWith("debug="))
+    val withDebug = args.find(a => a.equalsIgnoreCase("debug") || a.toLowerCase.startsWith("debug="))
       .map(a => DebugOverride(withXadc, a.drop(6)))
       .getOrElse(withXadc)
+    // Last: they take what the rest has left.
+    val withLeds = if (args.exists(_.equalsIgnoreCase("leds"))) LedsOverride(withDebug) else withDebug
+    if (args.exists(_.equalsIgnoreCase("buttons"))) ButtonsOverride(withLeds) else withLeds
   }
 }

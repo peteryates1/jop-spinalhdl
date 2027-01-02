@@ -40,6 +40,7 @@ reserve-nceo-as-io = true   # mem_addr[10] is on nCEO (K22)
 [port-io-standards]
 clk_in = "LVCMOS18"
 reset = "LVCMOS18"
+buttons = "LVCMOS18"   # N22, in the bank of the reset's N21
 # The jumpered banks, at 2.5 V (J1, J2). These read "1.8 V" and
 # "3.3-V LVTTL" until 2026-10-12: neither matched the jumpers, and
 # bank 8 holds no DDR2 pin, so nothing forced 1.8 V there.
@@ -73,6 +74,12 @@ CLK100M = { mhz = 100, pin = "PIN_A11" }
 part = "SWITCH"
 [devices.pins]
 reset = "PIN_N21"
+
+# KEY2, 0 when pressed: docs/boards/ep4ce115-ddr2-board.md.
+[[devices]]
+part = "BUTTONS"
+[devices.pins]
+button = ["PIN_N22"]
 
 [[devices]]
 part = "HYS64T128021"

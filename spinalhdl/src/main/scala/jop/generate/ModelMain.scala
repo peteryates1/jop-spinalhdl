@@ -10,6 +10,7 @@ import spinal.core.sim._
 import spinal.lib.bus.bmb._
 import jop.config._
 import jop.debug.DebugConfig
+import jop.io.DeviceTypes
 import jop.system.JopCluster
 import jop.utils.JopFileLoader
 
@@ -21,7 +22,8 @@ import jop.utils.JopFileLoader
  * WHAT IS NOT THE BOARD'S: the main memory, which is block RAM of `memBytes`
  * and answers in a cycle, so there is no memory controller, no L2, and the
  * cycles are not a board's; and every device but the system's own and the
- * console's UART, whose line runs at a tenth of the clock.
+ * console's UART, whose line runs at a tenth of the clock, and the lights and buttons of the
+ * switches `leds` and `buttons`.
  *
  * Its microcode is that of `boot`: Simulation, which finds the program in the
  * memory, or Serial, a board's, whose boot loader takes it over the console
@@ -57,6 +59,8 @@ case class JopModel(core: JopCoreConfig, cpuCnt: Int, memBytes: Int, boot: BootM
   io.txValid := transport.txByte.valid
   cluster.devicePinOf[Bool](DeviceType.Uart, "rxd") := io.rxd
   io.txd := cluster.devicePinOf[Bool](DeviceType.Uart, "txd")
+  // Nobody presses a button here yet, and the lights are to be read back only.
+  DeviceTypes.nameOf(core.effectiveDevices, DeviceType.Buttons).foreach(n => cluster.devicePin[Bits](n, "pressed").clearAll())
   io.halted := cluster.io.halted.asBits.andR
   io.started := cluster.cores(0).io.dbg.started.pull()
   io.asked := cluster.cores(0).io.dbg.halt.pull()
@@ -90,7 +94,8 @@ object JopModel {
     val uart = s.effectiveDevices.find(_._2.deviceType == DeviceType.Uart).getOrElse(
       throw new IllegalArgumentException(s"${config.designName} has no UART, and so no console"))
     val fast = uart._2.copy(params = uart._2.params + ("baudRate" -> (s.clkFreq.toBigDecimal / CyclesPerBit).toInt))
-    built.copy(cpuCnt = s.cpuCnt, clkFreq = s.clkFreq, devices = Map(uart._1 -> fast), supersetJumpTable = s.copy(bootMode = boot).baseJumpTable,
+    built.copy(cpuCnt = s.cpuCnt, clkFreq = s.clkFreq, devices = Map(uart._1 -> fast) ++
+        s.effectiveDevices.filter(d => Set[DeviceType](DeviceType.Leds, DeviceType.Buttons)(d._2.deviceType)), supersetJumpTable = s.copy(bootMode = boot).baseJumpTable,
       debug = Some(DebugConfig(console = false, microcode = true)),
       memoryStyle = Some(MemoryStyle.Generic),  // Altera's own ROM and RAM are nothing Verilator has
       memConfig = built.memConfig.copy(mainMemSize = memBytes(config), burstLen = 0, stackBurstLen = None, registerCmdReady = false, hasBackendFill = false))

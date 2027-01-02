@@ -6,8 +6,8 @@
 package jop.config
 
 import spinal.core._
-import hw.{FpgaFamily, Manufacturer, PllRole}
-import hw.binding.PortRequest
+import hw.{FpgaFamily, Manufacturer, PllRole, SystemAssembly}
+import hw.binding.{PortRequest, Resource}
 import jop.io._
 
 /**
@@ -52,6 +52,8 @@ trait DeviceType {
     * them and PinResolver binds them (status item 216). None for a type with
     * no pins. */
   def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = Seq.empty
+  /** What they are requested of: the board's `part`. */
+  def resource(assembly: SystemAssembly, part: String): Resource = Resource.device(assembly, part)
   /** How JopTop wires those ports to the device. None for a type with no
     * pins, and for the UART, whose ports JopTop wires itself (its hang
     * detector and clock crossing). */
@@ -119,9 +121,13 @@ trait RegIfDeviceType extends DeviceType {
   def device: String
   /** The device, which needs only its parameters. */
   def component(p: Map[String, Any]): Component with RegIfDevice
-  final def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext): Component with HasBusIo = component(p)
+  /** As `component` makes it, unless it is to know its core's clock. */
+  def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext): Component with HasBusIo = component(p)
   override def wide: Boolean = true
   override def several: Boolean = true
+  /** Whether a design without one may call another device by its name, and its programs then
+    * have that one under it. So for a type whose name designs had used before it came. */
+  def yieldsName: Boolean = false
 
   private val maps = scala.collection.concurrent.TrieMap[Map[String, Any], RegIfMap]()
 
@@ -325,6 +331,50 @@ object DeviceType {
     override def topWiring: Option[DeviceTopWiring] = Some(GpioTopWiring)
     def component(p: Map[String, Any]) = jop.io.Gpio(width = int(p, "width"))
     override def simModel(p: Map[String, Any]) = Some(s"new GpioSim(${int(p, "width")})")
+  }
+
+  /** The board's lights that the design leaves to its programs; the switch `leds`
+    * (LedsOverride) counts them. The first are bits of the design's own `led`, as
+    * BoardLights has them, and the last `ownPins` are other boards' LEDs. */
+  case object Leds extends RegIfDeviceType {
+    val key = "leds"
+    val device = "Leds"
+    override def yieldsName: Boolean = true
+    val addrBits: Int = jop.io.Leds.ADDR_BITS
+    val interruptCount = 0
+    override def several: Boolean = false
+    override val parameters = Seq(
+      Number("count", Between(1, 32), Some(8), "the number of lights"),
+      Number("ownPins", Between(0, 32), Some(0), "how many of them, the last, are not on the design's `led`"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] =
+      Some(int(p, "ownPins")).filter(_ > 0).map(JopPorts.programLeds).toSeq
+    override def resource(assembly: SystemAssembly, part: String): Resource =
+      Resource("the other boards' LEDs", assembly.otherLeds.zipWithIndex.map { case ((ref, _), i) => s"light$i" -> ref }.toMap)
+    override def topWiring: Option[DeviceTopWiring] = Some(LedsTopWiring)
+    def component(p: Map[String, Any]) = jop.io.Leds(int(p, "count"))
+    override def simModel(p: Map[String, Any]) = Some(s"new LedsSim(${int(p, "count")})")
+  }
+
+  /** The board's buttons but the reset; the switch `buttons` (ButtonsOverride) counts them. */
+  case object Buttons extends RegIfDeviceType {
+    val key = "buttons"
+    val device = "Buttons"
+    override def yieldsName: Boolean = true
+    val addrBits: Int = jop.io.Buttons.ADDR_BITS
+    val interruptCount = 1
+    override def several: Boolean = false
+    override val parameters = Seq(
+      Number("count", Between(1, 32), Some(8), "the number of buttons"),
+      Number("settleMicros", Between(1, 100000), Some(10000), "how often they are looked at, in microseconds: longer than they bounce"))
+    override def ports(p: Map[String, Any], manufacturer: Manufacturer): Seq[PortRequest] = Seq(JopPorts.buttons(int(p, "count")))
+    override def resource(assembly: SystemAssembly, part: String): Resource =
+      Resource("the boards' BUTTONS", assembly.buttons.zipWithIndex.map { case (ref, i) => s"button$i" -> ref }.toMap)
+    override def topWiring: Option[DeviceTopWiring] = Some(ButtonsTopWiring)
+    /** For its registers, which no clock changes. */
+    def component(p: Map[String, Any]) = jop.io.Buttons(int(p, "count"), sampleCycles = 2)
+    override def create(cfg: JopCoreConfig, p: Map[String, Any], ctx: DeviceContext) =
+      jop.io.Buttons(int(p, "count"), jop.io.Buttons.cycles(cfg.clkFreq, int(p, "settleMicros")))
+    override def simModel(p: Map[String, Any]) = Some(s"new ButtonsSim(${int(p, "count")})")
   }
 
   /** The FPGA's temperature and supply voltages (status item 238). It has no
