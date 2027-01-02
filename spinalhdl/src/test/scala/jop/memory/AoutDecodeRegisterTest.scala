@@ -31,7 +31,14 @@ import jop.system.JopCluster
  * compare on addrReg that decides whether the handle read issues: with the
  * A decodes registered it was the next family, all 44 failing endpoints of
  * the Explore placement (-0.103 ns), addrReg[27] through five LUT levels to
- * the L2's request register. It is registered too, from addrReg's next value.
+ * the L2's request register. It is registered too.
+ *
+ * AND THE REGISTER DOES NOT WAIT FOR A CACHE'S HIT (item 250). Made from
+ * addrReg's next value it did: the hit decides whether addrReg is loaded, so
+ * the compare came after the array cache's tags, the state's selection and
+ * the address -- ten levels, and the one path by which `cyc5000Serial` missed
+ * 80 MHz (-0.570 ns) from 2026-12-20 on. It tests the handle as it comes off
+ * the stack, hit or not; BmbMemoryControllerFormal holds it to addrReg.
  *
  * Structural: the combinational fan-in of each core's `bmb.cmd.valid`,
  * through values and the when/switch conditions they sit under, does not
@@ -71,5 +78,18 @@ class AoutDecodeRegisterTest extends AnyFunSuite {
         s"core $i's memCtrl.io.bmb.cmd.valid is combinational on a full-width compare of addrReg " +
           s"(${wideCompares.size}: the null check in front of the arbiter)")
     }
+  }
+
+  test("the handle's null check is not made behind a cache's hit") {
+    var dut: JopCluster = null
+    val cfg = JopCoreConfig(memConfig = JopMemoryConfig(mainMemSize = 64 * 1024))
+    SpinalConfig(targetDirectory = java.nio.file.Files.createTempDirectory("nullcheck").toString)
+      .generateVerilog { dut = JopCluster(cpuCnt = 1, baseConfig = cfg); dut }
+    val mem = dut.cores(0).memCtrl
+    val hits = Set[BaseType](mem.arrayCache.get.io.hit, mem.objectCache.get.io.hit)
+    assert(jop.FanIn.loading(mem.addrReg).exists(hits), "addrReg waits for no hit -- the walk is broken")
+    val found = jop.FanIn.loading(mem.handleIsNull)
+    assert(found(dut.cores(0).pipeline.stack.a) && found(dut.cores(0).pipeline.stack.b), "it tests no handle off the stack")
+    assert(!found.exists(hits), s"handleIsNull waits for ${found.filter(hits).mkString(", ")}")
   }
 }

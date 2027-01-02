@@ -461,13 +461,18 @@ case class BmbMemoryController(
   val aoutIsIo = aoutDecoded.ioAddress
   val rdfNullRef = io.memIn.rdf && aoutDecoded.wordOne
   val addrIsIo = JopAddressSpace.isIoAddress(addrReg, config.addressWidth)
-  // addrReg == 0, REGISTERED from addrReg's next value, so it always describes
-  // addrReg (status item 41). It is HANDLE_READ's null check, which decides
-  // whether the handle read issues: as a full-width compare there it was the
-  // family left once the A decodes were registered -- addrReg[27] through five
-  // LUT levels into the arbiter and the L2's request register, all 44 failing
-  // endpoints of `wukongDdr3Smp 8`'s Explore placement. AoutDecodeRegisterTest.
-  val addrRegIsZero = RegNext(addrReg.getAheadValue() === 0) init(True)
+  // HANDLE_READ's null check, a register (status item 41): it decides whether
+  // the handle read issues, and as a full-width compare of addrReg there it was
+  // the family left once the A decodes were registered -- five LUT levels into
+  // the arbiter and the L2's request register, all 44 failing endpoints of
+  // `wukongDdr3Smp 8`'s Explore placement. AoutDecodeRegisterTest.
+  // It describes addrReg from a handle's arrival there (PF_WAIT, HANDLE_READ),
+  // and nothing before. It is made of the handle as it comes off the stack, in
+  // IDLE whether a cache hits or not: made from addrReg's next value it waited
+  // for the hit, and `cyc5000Serial` missed 80 MHz by that path alone (item 250).
+  val handleIsNull = Reg(Bool()) init(True)
+  val aoutIsNull = aoutAddr === 0
+  val boutIsNull = io.bout(config.addressWidth - 1 downto 0).asUInt === 0
 
   // Memory read request (any variant)
   val memReadRequested = io.memIn.rd || io.memIn.rdc || io.memIn.rdf
@@ -648,6 +653,9 @@ case class BmbMemoryController(
     // IDLE - Accept new operations (Layer 1: Combinational)
     // ========================================================================
     is(State.IDLE) {
+
+      // A handle is the top of the stack for getfield, and the next for the others.
+      handleIsNull := Mux(io.memIn.getfield && !io.memIn.iaload, aoutIsNull, boutIsNull)
 
       // --- Always-accepted operations (no state transition) ---
 
@@ -993,6 +1001,7 @@ case class BmbMemoryController(
 
     is(State.IAST_WAIT) {
       addrReg := io.bout(config.addressWidth - 1 downto 0).asUInt  // NOS = arrayref
+      handleIsNull := boutIsNull
       handleIndex := aoutAddr                                        // TOS = index
       handleWriteData := valueReg                                    // stored value
 
@@ -1181,7 +1190,7 @@ case class BmbMemoryController(
       // - Negative array index: MSB of index is set
       // Sys's exception register, JopIoSpace.SYS_EXC -- the microcode's
       // io_excpt and Const.IO_EXCPT are generated from the same map (item 192).
-      when(addrRegIsZero) {
+      when(handleIsNull) {
         io.ioAddr := JopIoSpace.corePageAddress(JopIoSpace.SYS_EXC, ioAddrBits)
         io.ioWr := True
         io.ioWrData := B(ExcCode.NP, 32 bits)

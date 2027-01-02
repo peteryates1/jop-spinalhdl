@@ -51,6 +51,28 @@ object FanIn {
     out.toSet
   }
 
+  /** Every signal that decides, in a cycle, what register `reg` holds in the
+    * next one: what it is assigned, and when. `signals` stops at a register. */
+  def loading(reg: BaseType): Set[BaseType] = {
+    assert(reg.isReg, s"$reg is not a register")
+    val roots = mutable.HashSet[Expression]()
+    reg.foreachStatements { s =>
+      s.foreachDrivingExpression(roots += _)
+      var scope = s.parentScope
+      while (scope != null && scope.parentStatement != null) {
+        scope.parentStatement.foreachDrivingExpression(roots += _)
+        scope = scope.parentStatement.parentScope
+      }
+    }
+    val seen = mutable.HashSet[BaseType]()
+    def walk(e: Expression): Unit = e match {
+      case bt: BaseType => seen ++= signals(bt)
+      case other => other.foreachDrivingExpression(walk)
+    }
+    roots.foreach(walk)
+    seen.toSet
+  }
+
   /** Whether `c` is `root` or inside it. */
   def within(c: Component, root: Component): Boolean =
     c == root || (c.parent != null && within(c.parent, root))

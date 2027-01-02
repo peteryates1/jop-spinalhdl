@@ -79,12 +79,10 @@ nothing depends on ranks below a measurement that could mislead someone.
 23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
 24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-26. **[#244](#item-244)** — A program for JOP cannot have unit tests: JUnit needs reflection, which JOP does not have
-27. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
-28. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
-29. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
-30. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
-31. **[#250](#item-250)** — The CYC5000's design misses its timing since some change after 2026-12-10
+26. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
+27. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
+28. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
+29. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ## 2. All items — summary
 
@@ -149,12 +147,10 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[231](#item-231)** — jop-eclipse, the plugin, cut down to what stock Eclipse cannot do
 - **[237](#item-237)** — The QMTECH XC7K325T development board: twelve full cores run; a real program and the method cache to be measured
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
-- **[244](#item-244)** — Unit tests of a program for JOP, with JUnit, from Eclipse
 - **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 - **[248](#item-248)** — Nothing says that a project's copy of the repository is behind
 - **[249](#item-249)** — A program does not say which design it is for, nor see that it is on another
-- **[250](#item-250)** — The CYC5000's design misses its timing
 
 ### Closed
 
@@ -359,6 +355,8 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-242"></a>**[242](status/item-242.md)** — ~~The debugger shares the console's serial port, also where a board has two~~ — CLOSED 2026-12-30: `debug=<part>` gives it the second one, `--debug-port` in `jop debug` and `jop eclipse`; all of `check-debug.py` passes so on four boards
 - <a id="item-243"></a>**[243](status/item-243.md)** — ~~Debugging microcode: the boot code, and what a bytecode does~~ — CLOSED 2026-12-31: on the simulated design, whose clock stands still between two microinstructions; from reset on, the boot loader's too, and from a Java breakpoint into the microcode of the bytecode and back; `jop microcode`, and Eclipse. Guard: `check-microcode-map.py`, `check-microcode-steps.py`, `check-java-microcode.py`, `check-project.py`
 - <a id="item-245"></a>**[245](status/item-245.md)** — ~~A project is offered drivers for devices its design does not have~~ — CLOSED 2026-12-31: a platform's library has the drivers of its design's devices and no others, and `jop` says which device is missing; `com.jopdesign.hw.Led` switches a light; the second `SysDevice`, `SerialPort` and `HardwareObject`, in `com.jopdesign.io`, are gone. Guard: `PlatformLibraryTest`, `check-project.py`
+- <a id="item-244"></a>**[244](status/item-244.md)** — ~~A program for JOP cannot have unit tests~~ — CLOSED 2027-01-02: JUnit 5's tests in a project's folder `test`, by `jop test` or from Eclipse's *Run As*, in the simulator, in hardware simulation and on a board, with the results in Eclipse's JUnit view. Guard: `check-tests.py`; in jop-eclipse `JopProjectTest`
+- <a id="item-250"></a>**[250](status/item-250.md)** — ~~The CYC5000's design misses its timing~~ — CLOSED 2027-01-02: the null check of a handle, a register since 2026-12-20 ([item 41](#item-41)), waited for the array cache's hit; it is made as the handle comes off the stack now. `cyc5000Serial` -0.570 -> +1.177 ns, `cyc5000Smp` +0.814 ns, both on the board. Guard: `AoutDecodeRegisterTest`, `BmbMemoryControllerFormal`
 
 ### Records
 
@@ -488,28 +486,6 @@ Pico with `pico-dirtyJtag`; not on a Pico 2 W, nor with `pico-usb-blaster`, for 
 probe with nothing on its JTAG pins, and none is left. The Wukong's Pico 2 W comes free with
 [item 241](#item-241) (owner).
 
-<a id="item-244"></a>
-
-### Item 244 — Unit tests of a program for JOP, with JUnit, from Eclipse
-
-**Opened 2026-12-31** (owner: "develop, test and run junits against our code too"). JUnit itself cannot run on JOP:
-it finds and calls the tests by reflection, which JOP does not have
-([Java on JOP](java-on-jop.md#the-library)).
-
-- **JUnit 5** (owner, 2026-12-31). A test is written as for JUnit, in the project's folder `test`, and the editor knows its names.
-  1. ~~`jop test`~~: 2026-12-31 ([the guide](programmers-guide.md#a-project-for-a-design-of-this-repository)). `Tests.java` finds
-     the tests on the computer, in the compiled classes, and writes the program that calls them; JOP's own
-     `org.junit.jupiter.api` (`java/junit`) is with every platform. A failure has its line: `JVM.f_athrow` notes who threw, if a
-     test run asks (`Trace`), and the linker's table for the debugger names the place. One that hangs, or ends JOP, is given up
-     and the others run without it.
-     **Held to the real JUnit:** 56 results of `fixtures/junit`, each with its message and line, are the same in the simulator, in
-     hardware simulation and on the Wukong as JUnit 5.14 says they are (`check-tests.py`; CI has it asked again).
-  2. ~~**Run As > JOP Unit Tests** in Eclipse~~: 2027-01-01, its results in Eclipse's JUnit view, by `jop test --xml`; a new project has the
-     folder. Seen from Eclipse in the simulator; hardware simulation and the board are in the menu, and not yet tried from there.
-- **Not there:** tests with parameters, extensions, `assertTimeout`, `assertLinesMatch`.
-- **Seen on the way:** the linker refused every annotation with an `int` in it (`T` for `I` in `AnnotationElementValue`).
-- **Done when** a test that fails and one that passes are told apart in all three places, from Eclipse.
-
 <a id="item-246"></a>
 
 ### Item 246 — Which serial port is the board's console, and which its debugger's, is asked, not found
@@ -556,8 +532,8 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   - **One recipe for each maker's tools,** `fpga/design/Makefile`: `make -C fpga/design CFG="<preset> <switch>..."`. What it has to know of a
     design is written from the design (`DesignFlow`, `build/<config>/design.mk`). For `xc7k325tDdr3` it gave, bit for bit, the bitstream
     of the board's own Makefile. Built by it, all in time: `wukongDdr3`, also with
-    `debug=PICO_UART0`, `colorlightDbI5Sdram`, `ep4cgx150Serial`, `ae115fbDdr2`. `cyc5000Serial` misses its timing by both recipes, by the same
-    0.570 ns ([item 250](#item-250)).
+    `debug=PICO_UART0`, `colorlightDbI5Sdram`, `ep4cgx150Serial`, `ae115fbDdr2`. `cyc5000Serial` missed its timing by both recipes, by the same
+    0.570 ns; it is in time since 2027-01-02 ([item 250](#item-250)).
     `DesignFlowTest` holds every preset to having all of it, `check-design-flow.sh` the steps for each kind of design.
   - **The design's fingerprint** (`fpga/scripts/fingerprint.py`) decides whether anything is to be built, and is in the bitstream as
     the chip's user code: JTAG reads it back while the design runs, on all three makers' FPGAs.
@@ -565,6 +541,8 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
     for its chip (`Programmer.java`), the console by the board's coming up. `check-load.py`.
   - **In Eclipse,** *Run on the Board* offers to build what is not built; the project's menu has *Build* and *Load*.
   - On the bench, from projects of a preset and a program, `jop run` alone: XC7K325T, Colorlight i5, EP4CGX150.
+  - **From Eclipse, 2027-01-02:** the Colorlight i5 with a design nobody had built (`debug`, and `debug=STAMP_CDC1`): *Run As* asks,
+    builds it in three minutes, loads it, and the program runs, its unit tests too, and is debugged (`JopProjectTest` with `JOP_BOARD`).
 - **Made 2027-01-01, 5.:** [the page of presets](architecture/system-configuration.md#the-presets) has the program that last passed on
   each one's board, in a build that met its timing, and when, from the verdicts of `hw_verify`; 44 of 60 have one. `jop presets --about`
   prints it, and Eclipse shows it where a preset is chosen. `check-docs-facts.py` holds the page to the presets, `check-project.py` the command to the page.
@@ -609,18 +587,6 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
 - **To be seen:** what the texts cost in the smallest images, a character being four bytes; which scripts
   read the start's lines; and what the number is made of, so that a change that does not matter is not one.
 - **Done when** a program loaded into the wrong design says which two do not fit.
-
-<a id="item-250"></a>
-
-### Item 250 — The CYC5000's design misses its timing
-
-**Found 2026-12-31** ([item 247](#item-247)): `cyc5000Serial`, 80 MHz, builds with a setup slack of -0.570 ns, by the board's own recipe
-and by the common one alike. The build of 2026-12-10 that was still there had +0.137 ns, and nobody has built it since.
-
-- **To be found:** which change did it. `cyc5000Smp`, at 2 cores, was not looked at. The README's table says +0.697 ns, of
-  2026-12-10 as well.
-- `jop run` does not load it: a design that misses its timing is refused.
-- **Done when** it is in time, or its clock is one that it keeps.
 
 <a id="item-241"></a>
 

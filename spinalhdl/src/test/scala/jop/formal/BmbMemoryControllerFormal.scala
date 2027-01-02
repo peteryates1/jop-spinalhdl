@@ -26,6 +26,7 @@ import jop.memory.{BmbMemoryController, JopMemoryConfig}
  * - Exception states always return to IDLE
  * - Initial state is IDLE with busy=0
  * - State machine never reaches undefined states
+ * - The registered null check says what addrReg is, whenever it is asked (item 250)
  */
 class BmbMemoryControllerFormal extends SpinalFormalFunSuite {
 
@@ -266,5 +267,25 @@ class BmbMemoryControllerFormal extends SpinalFormalFunSuite {
           }
         }
       })
+  }
+
+  // The check is made from the stack, beside addrReg and not from it. PROVED RED (2027-01-02): without IAST_WAIT's
+  // line, and with getfield's handle taken from B.
+  for ((what, config) <- Seq("no object cache" -> memConfig, "both caches" -> JopMemoryConfig(burstLen = 0))) {
+    test(s"the handle's null check is addrReg's, $what") {
+      formalConfig
+        .withBMC(8)
+        .doVerify(new Component {
+          val dut = FormalDut(BmbMemoryController(config))
+          assumeInitial(ClockDomain.current.isResetActive)
+          setupAnyseq(dut, rspAlwaysValid = false)
+
+          when(pastValidAfterReset()) {
+            when(dut.state === dut.State.HANDLE_READ || dut.state === dut.State.PF_WAIT) {
+              assert(dut.handleIsNull === (dut.addrReg === 0))
+            }
+          }
+        })
+    }
   }
 }

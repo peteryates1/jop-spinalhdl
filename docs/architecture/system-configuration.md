@@ -96,8 +96,8 @@ prints this table, and Eclipse shows it.
 
 | Preset | Memory | MHz | Cores | On its board | What it is |
 |---|---|---|---|---|---|
-| `cyc5000Serial` | sdr | 80 | 1 | DoAll, 2026-12-10 | The Trenz CYC5000. **It misses its timing by 0.57 ns** as of 2026-12-31 ([item 250](../current-status.md#item-250)) |
-| `cyc5000Smp` | sdr | 80 | 2 | DoAll, 2026-12-10 | Two cores: the first with every cache, the others without the object and array caches, to fit |
+| `cyc5000Serial` | sdr | 80 | 1 | DoAll, 2027-01-02 | The Trenz CYC5000 |
+| `cyc5000Smp` | sdr | 80 | 2 | SmpGcTest, 2027-01-02 | Two cores: the first with every cache, the others without the object and array caches, to fit |
 
 #### Arrow MAX1000
 
