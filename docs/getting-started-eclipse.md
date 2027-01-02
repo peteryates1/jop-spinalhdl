@@ -58,8 +58,8 @@ class SumTest {
 }
 ```
 
-**Right-click the folder, or one test > Run As > JOP Unit Tests.** They run on JOP itself, in any of the three places below, and
-Eclipse's JUnit view has the results. A double click there goes to the test. Tests with parameters and extensions of
+**Right-click the folder, or one test > Run As > JOP Unit Tests in the Simulator,** or in another of the three places below. They
+run on JOP itself, and Eclipse's JUnit view has the results. A double click there goes to the test. Tests with parameters and extensions of
 JUnit are not there.
 
 ## The three places it can run

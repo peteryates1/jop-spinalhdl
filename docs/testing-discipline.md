@@ -103,8 +103,8 @@ not, and six months on nobody can tell which guards were ever seen failing.
 
 ## The current state
 
-All six guards in `make check-build` have been proved red by injecting the
-defect each exists to catch (2026-09-04):
+On 2026-09-04 the six guards that `make check-build` had then were proved red by
+injecting the defect each exists to catch. Each guard since says at its head how it was:
 
 | guard | injected defect |
 |---|---|

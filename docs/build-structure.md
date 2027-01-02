@@ -21,6 +21,12 @@ Three rules the whole thing rests on:
    mhz=36` are different builds and get different directories.
 3. **The flow is written once per toolchain**, not once per board.
 
+**For a preset of your own choice and board,** `make -C fpga/design CFG="<preset> <switch>..."`
+builds the bitstream, by one recipe for each maker's tools and with nothing of `setup/`;
+[`jop bitstream`](programmers-guide.md#a-project-for-a-design-of-this-repository) in a project
+runs it. The boards' own Makefiles below are for work on JOP itself: they also program and
+download, for the boards that `setup/` describes.
+
 ## Where things land
 
 ```
@@ -201,17 +207,13 @@ happens to work on this die at this temperature, not a build that works.
 | `qmtech-xc7k325t` | QMTECH XC7K325T development board | Vivado 2026.2 | ✅ |
 | `alchitry-au` | Alchitry Au V2 (XC7A35T) | Vivado | ✅ |
 | `alchitry-au-ddr3-test` | **same board**, DDR3 exerciser project | Vivado | shared Tcl ✅ |
-| `colorlight-i5` | Colorlight i5 (ECP5) | yosys/nextpnr | n/a — sole ECP5 |
+| `design` | any preset | its maker's | the one recipe |
+| `colorlight-i5` | Colorlight i5 (ECP5) on its ext board | yosys/nextpnr | `ecp5.mk` |
+| `colorlight-db-i5` | the same on the fpga-db-colorlight-i5 base board | yosys/nextpnr | `ecp5.mk` |
 | `colorlight-db-i9plus` | Colorlight i9+ (XC7A50T) on the fpga-db-colorlight-i5 base board | Vivado | ✅ |
 | `max1000` | Arrow MAX1000 (10M08) | Quartus | ✅ — but no config fits the part yet (item 84) |
 
-Every board now includes `../quartus.mk` or `../vivado.mk`. This table said
-otherwise until 2026-08-31: it was written in `a22705c`, and `3a4e588` ("the
-last in-tree board") and `b4b2e30` both landed after it without updating it.
-The MAX1000 row additionally said the conversion "needs a `BoardDesign`" —
-stale, since `max1000Sdram` is a `JopConfig` preset and `JopConfig` IS a
-`BoardDesign`. What is genuinely open there is that no configuration fits the
-10M08: single-core overflows it by a third.
+No configuration fits the MAX1000's 10M08 yet.
 
 `alchitry-au-ddr3-test` is a second *project* on the Alchitry Au, not a second
 board; it even shares that directory's IP. Directory count is not board count.

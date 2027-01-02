@@ -11,6 +11,7 @@ program of your own on JOP, in a simulator or on a board.
 | Page | What it tells you |
 |------|-------------------|
 | [Getting started](getting-started.md) | Build the platform, run a program, debug it |
+| [A project, with `jop`](programmers-guide.md#a-project-for-a-design-of-this-repository) | Your own program for any preset: build, simulate, test, debug, load, run |
 | [Getting started in Eclipse](getting-started-eclipse.md) | The same with the plugin, and a design of your own |
 | [Java on JOP](java-on-jop.md) | What of Java 8 is there, and what behaves differently |
 | [Programmer's guide](programmers-guide.md) | The devices, from Java |
@@ -72,7 +73,7 @@ program of your own on JOP, in a simulator or on a board.
 | Page | What it is |
 |------|------------|
 | [Current status](current-status.md) | **The status file**: what is open, what is done; closed items are in `status/` |
-| [The platform's plan](architecture/platform-roles-and-generic-layer.md) | Where the project is going |
+| [The platform's plan](architecture/platform-roles-and-generic-layer.md) | How the repository got its layers; carried out by 2026-12-28 |
 | [Bugs and issues](bugs-and-issues.md) | Faults found and fixed |
 | [Testing discipline](testing-discipline.md) | What a check has to prove |
 | [Formal verification](formal-verification.md) | What is proved, and how to run it |

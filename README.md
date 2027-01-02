@@ -27,6 +27,9 @@ clock is 36 to 100 MHz, depending on the board and the number of cores.
   ([networking](docs/peripherals/networking.md)), SD card with FAT32, and VGA.
 - **Debugging**: `jdb` or Eclipse on a program in the simulator or on a board
   ([getting started](docs/getting-started.md)).
+- **One command, `jop`,** for a project of your own: it builds, simulates, tests and debugs a
+  program, and builds and loads its FPGA design
+  ([how](docs/programmers-guide.md#a-project-for-a-design-of-this-repository)).
 
 Not working: starting from flash ([item 82](docs/current-status.md#item-82)).
 
@@ -110,9 +113,11 @@ jop/
 │   ├── system/                # System-level simulations (BRAM, SDRAM, serial boot)
 │   ├── memory/                # Memory controller tests
 │   └── pipeline/              # Pipeline stage tests
+├── jop                         # The command for a project with a jop.toml
+├── presets/                    # The designs, as data: one file each
 ├── boards/                     # The boards, and the assemblies of them, as data (boards/README.md)
 ├── components/                 # Devices from other repositories, plugged in (components/README.md)
-├── examples/component/         # A complete one, to copy
+├── examples/                   # hello: a first program; component: a complete one, to copy
 ├── hardware/src/main/scala/hw/ # The hardware layer, its own sbt project: boards and
 │                              # assemblies, FPGA devices and families, PLL builders
 │                              # (Board, Parts, PllSpec, PllVendor, MigProfile).
@@ -124,7 +129,8 @@ jop/
 │                              # output goes to build/microcode/<boot mode>/
 ├── fpga/
 │   ├── scripts/               # download.py, monitor.py, make_flash_image.py, flash_program.py
-│   ├── ip/                    # Third-party IP (Altera SDRAM controller)
+│   ├── design/                # any preset, built by one recipe: what `jop bitstream` runs
+│   ├── ip/                    # VHDL wrappers of Altera's LPM memories
 │   ├── quartus.mk, vivado.mk, console.mk  # the flow, once per toolchain
 │   ├── unit.mk, scala.mk      # the unit a build runs on; the Scala sources it is built from
 │   ├── app.mk                 # the preset's .jop; an RTL input only if the bitstream holds it
@@ -134,6 +140,8 @@ jop/
 │   ├── a-e115fb-ddr2/         # 1 GB DDR2 (Quartus 18.1, Cyclone IV E)
 │   ├── bringup/               # hand-written jigs that prove a board or cable is alive
 │   ├── colorlight-db-i9plus/  # Colorlight i9+ (XC7A50T) on its base board (Vivado)
+│   ├── cluster-carrier-mesh/  # A carrier for four i9+: plan and link test
+│   ├── colorlight-db-i5/      # The same i5 on that base board (yosys/nextpnr)
 │   ├── colorlight-i5/         # ECP5 SDRAM (yosys/nextpnr, no vendor tools)
 │   ├── cyc5000-sdram/         # Trenz CYC5000 SDRAM (Quartus, Cyclone V)
 │   ├── max1000/               # Arrow MAX1000 fit check (Quartus, 10M08)
@@ -145,8 +153,10 @@ jop/
 │   ├── qmtech-xc7a100t-wukong/     # Wukong DDR3/SDR/dual (Vivado)
 │   └── qmtech-xc7k325t/            # Kintex-7 DDR3 (Vivado 2026.2)
 ├── java/
-│   ├── tools/src/             # JOPizer, PreLinker, Jopa, common framework
+│   ├── platform/              # The `jop` command, and what a platform is packed from
+│   ├── tools/src/             # JOPizer, PreLinker, Jopa, JopSim, common framework
 │   ├── runtime/src/           # JOP runtime + the Java 8 library (OpenJDK)
+│   ├── net/, fat32/, junit/   # Network stack, FAT32, JUnit 5's tests
 │   └── apps/                  # Java application builds
 ├── build/<config>/             # EVERYTHING generated — see docs/build-structure.md
 ├── docs/                        # Architecture and reference docs
@@ -161,7 +171,7 @@ working on JOP itself.
 
 ### Prerequisites
 
-- **Java 11+** and **sbt** (Scala Build Tool). The same JDK compiles the JOP
+- **A JDK, 17 or later,** and **sbt** (Scala Build Tool). The same JDK compiles the JOP
   runtime and applications, at `-source 8 -target 8` with an empty boot class
   path (`java/config.mk`), so JOP's runtime is the only Java library they see.
   JDK 17 and 21 build identical images. No separate JDK 8 is needed since
@@ -253,6 +263,24 @@ sbt "Test / runMain jop.system.JopSmpBramSim"
 
 ### Build for FPGA
 
+**For a board of your own, use the `jop` command**
+([a project](docs/programmers-guide.md#a-project-for-a-design-of-this-repository)). It finds
+the tools, the programmer and the serial port by itself:
+
+```bash
+cd <a folder with your program>
+<repository>/jop init ep4cgx150Serial    # any preset; `jop presets --about` lists them
+<repository>/jop bitstream               # ten to thirty minutes, once
+<repository>/jop run                     # loads the design if need be, and runs the program
+```
+
+Without a project, `make -C fpga/design CFG="<preset> <switch>..."` builds the bitstream.
+
+The rest of this section is for working on JOP itself. The boards' own Makefiles take the
+programmer, the serial port and the tools from `setup/`, which describes one lab, and refuse to
+program or download for a board that is not in it
+([your own](docs/architecture/board-instances.md)).
+
 **Everything generated goes under `build/<config>/`** — RTL, constraints, the
 Quartus/Vivado project, the Java image and the bitstream — keyed by the
 invocation, so `ep4cgx150Smp cores=4` and `ep4cgx150Smp cores=12 mhz=36` never overwrite
@@ -274,21 +302,13 @@ and the console, the whole toolchain is open source (`yosys`, `nextpnr-ecp5`,
 separate JTAG blaster to select — which is the step most likely to bite you on
 the multi-board setups below.
 
-```bash
-cd fpga/colorlight-i5
-make bitstream program download
-```
-
-Expect, in order: a `nextpnr` timing line, the bitstream loading, then the
-board talking:
+[Getting started](docs/getting-started.md#on-a-colorlight-i5) has the steps. The build
+prints a `nextpnr` timing line, and the board then talks:
 
 ```
 Info: Max frequency for clock '$glbnet$i5Pll_clkout0': 49.40 MHz (PASS at 40.00 MHz)
-Loading: [==================================================] 100.00%
-Done
 ...
-Hello World!
-Hello World!
+Hello from JOP, 1 to 100 is 5050
 ```
 
 **`nextpnr` prints `Max frequency` TWICE** — a post-place estimate first, then
@@ -309,8 +329,7 @@ make console-info              # which tty, which baud, which image
 ```
 
 `download` sends `build/<config>/java/apps/Smallest/HelloWorld.jop` and then
-watches the console, so success looks the same as the i5 above — a boot banner
-followed by `Hello World!` repeating. `program` runs a read-only JTAG chain
+watches the console: a boot banner, then `Hello World!` repeating. `program` runs a read-only JTAG chain
 scan first and refuses if the board on the cable is not the one this
 configuration expects; `quartus_pgm` reports success on a chain it never read,
 so that check is the only thing standing between you and a silent no-op.
@@ -329,9 +348,7 @@ make mc-fallback               # microcode fallback coverage build
 # the board's create-ip target first". The clock wizard is each design's own,
 # created in its build from the design's PLL definition.
 #
-# This builds wukongDdr3 — single core, integer only. It became the default as
-# the configuration that passed DoAll on hardware (66/66, when the suite had 66
-# tests); wukongFull has passed too since 2026-08-31. For the compute units and
+# This builds wukongDdr3 — single core, integer only. For the compute units and
 # Ethernet see DDR3_CFG below.
 cd fpga/qmtech-xc7a100t-wukong
 make ddr3-create-ip                          # once per checkout, ~6 min
@@ -342,17 +359,7 @@ make dual-build                # two independent clusters, DDR3 + SDR
 
 # The compute-unit build, and the Wukong's Ethernet build (GMII at 1 Gb/s; steps
 # in docs/peripherals/networking.md): all four hardware compute units,
-# `"*" -> "hw"`. PASSES DoAll on hardware since 2026-08-31 (66/66 then, timing
-# MET, WNS +0.349 ns) — the first time this preset ever had — and 68/68 on
-# 2026-10-12, with ping, UDP/TCP echo, DHCP and DNS. It used to die at FloatTest, and the
-# cause was NOT that frem was forced to hardware: frem is absent from the
-# bytecode registry, so the wildcard could never reach it. frem is implemented
-# only in Java (JVM.f_frem -> SoftFloat32.float_rem), and that library is
-# compiled in only when SUPPORT_FLOAT is set — which was derived from whether
-# any REGISTERED float bytecode still resolved to Java. Giving the FCU all of
-# them dropped the library, including the one float operation with no hardware
-# form. Fixed by registering frem/drem as JavaOnly. See status items 69 and 109.
-# Note this preset runs the console at 1 Mbaud, not 2.
+# `"*" -> "hw"`. Note this preset runs the console at 1 Mbaud, not 2.
 make ddr3-build DDR3_CFG=wukongFull
 
 # Alchitry Au V2 (Artix-7 + DDR3)
@@ -472,13 +479,13 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 | [QMTECH EP4CGX150 + DB_FPGA](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | W9825G6JH6 SDR SDRAM | Quartus Prime | 80 MHz — Ethernet MII at 100 Mb/s ([details](docs/peripherals/db-fpga-ethernet.md); 1 Gb/s loses received frames on this core board, [item 166](docs/current-status.md#item-166)), VGA text 80x30 ([details](docs/peripherals/db-fpga-vga-text.md)), SD card native 4-bit ([details](docs/peripherals/db-fpga-sd-card.md)) |
 | [QMTECH EP4CGX150](https://github.com/ChinaQMTECH/EP4CGX150DF27_CORE_BOARD) | Altera Cyclone IV GX | BRAM (on-chip) | Quartus Prime | Working at 50-60 MHz (`ep4cgx150Bram` 50, `ep4cgx150BramSerial` and `ep4cgx150BramGc` 60). JTAG bank is **2.5 V**, so a bare 3.3 V Pico overdrives it: use a USB-Blaster or a level-shifted probe ([why](docs/pico-dirtyjtag-setup.md)) |
 | [Trenz CYC5000](https://www.trenz-electronic.de/en/CYC5000-with-Altera-Cyclone-V-E-5CEBA2-C8-8-MByte-SDRAM/TEI0050-01-AAH13A) | Altera Cyclone V E (5CEBA2U15C8N) | W9864G6JT SDR SDRAM (8 MB) | Quartus Prime | 80 MHz — DoAll 75/75 (2027-01-02). Its FT2232H "Arrow USB Blaster" is invisible to Quartus; program with `openFPGALoader -b cyc5000` (needs `.rbf`, not `.sof`) |
-| [A-E115FB](docs/boards/ep4ce115-ddr2-board.md) | Altera Cyclone IV E (EP4CE115F23I7) | 1 GB DDR2 SODIMM (also BRAM) | Quartus Prime 18.1 | 75 MHz — largest heap; DoAll 68/68, the GC suite on ~1.07 GB, and Ethernet at 1 Gb/s on the bottom board's 88E1111 (GMII, [details](docs/peripherals/networking.md#a-e115fb-gmii-at-1-gbs)), all on hardware 2026-10-12 ([bring-up](docs/boards/ae115fb-ddr2-bringup.md)). On the **Terasic USB-Blaster** since 2026-10-12. Its JTAG pins run from bank 1, which jumper J2 sets — 2.5 V here; the header's VTREF reads 3.25 V because it is tied to 3.3 V, not to the bank. Any 3.3 V blaster is within the JTAG inputs' 4.1 V rating, so a bare Pico needs no shifter ([board doc](docs/boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)). The board's 1.8 V banks are the DDR2's |
-| [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), GC working; all 256 MB used by a bitstream built since 2026-12-29 ([item 236](docs/current-status.md#item-236)), not run here since ([details](docs/gc/ddr3-gc-hang.md)) |
-| [QMTECH Wukong V3](docs/boards/qmtech-wukong-board.md) | Xilinx Artix-7 (XC7A100T) | MT41K128M16JT DDR3 (256MB) + W9825G6KH SDR SDRAM (32MB) | Vivado | 100 MHz — full featured (all 4 CUs + DSP imul), DoAll 68/68 on hardware; Ethernet GMII at 1 Gb/s with TCP/IP (2026-10-12, [details](docs/peripherals/networking.md#qmtech-wukong-v3-gmii-at-1-gbs)); SMP GC at 4, 6 and 8 cores |
+| [A-E115FB](docs/boards/ep4ce115-ddr2-board.md) | Altera Cyclone IV E (EP4CE115F23I7) | 1 GB DDR2 SODIMM (also BRAM) | Quartus Prime 18.1 | 75 MHz — largest heap; DoAll 75/75 (2026-12-30); the GC suite on ~1.07 GB, and Ethernet at 1 Gb/s on the bottom board's 88E1111 (GMII, [details](docs/peripherals/networking.md#a-e115fb-gmii-at-1-gbs)), on hardware 2026-10-12 ([bring-up](docs/boards/ae115fb-ddr2-bringup.md)). On the **Terasic USB-Blaster** since 2026-10-12. Its JTAG pins run from bank 1, which jumper J2 sets — 2.5 V here; the header's VTREF reads 3.25 V because it is tied to 3.3 V, not to the bank. Any 3.3 V blaster is within the JTAG inputs' 4.1 V rating, so a bare Pico needs no shifter ([board doc](docs/boards/ep4ce115-ddr2-board.md#io-bank-voltages-jumpers-j1-j2)). The board's 1.8 V banks are the DDR2's |
+| [Alchitry Au V2](https://shop.alchitry.com/products/alchitry-au) | Xilinx Artix-7 (XC7A35T) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — single-core + SMP (2-core), GC working; DoAll 75/75 and the whole memory written and read back (2026-12-30, [item 239](docs/current-status.md#item-239)). It needs a heat sink |
+| [QMTECH Wukong V3](docs/boards/qmtech-wukong-board.md) | Xilinx Artix-7 (XC7A100T) | MT41K128M16JT DDR3 (256MB) + W9825G6KH SDR SDRAM (32MB) | Vivado | 100 MHz — full featured (all 4 CUs + DSP imul); DoAll 75/75 (`wukongDdr3`, 2026-12-30); Ethernet GMII at 1 Gb/s with TCP/IP (2026-10-12, [details](docs/peripherals/networking.md#qmtech-wukong-v3-gmii-at-1-gbs)); SMP GC at 4, 6 and 8 cores |
 | [QMTECH XC7A100T + DB_FPGA V5](docs/boards/qmtech-xc7a100t-board.md) | Xilinx Artix-7 (XC7A100T-FGG676) | MT41K128M16JT DDR3 (256MB) | Vivado | 100 MHz — end-to-end on hardware, DoAll 75/75 and the whole memory written and read back (2026-12-29), GC verified. UART and DirtyJTAG both via the on-board RP2040 |
 | [QMTECH XC7K325T development board](docs/boards/qmtech-xc7k325t-board.md) | Xilinx Kintex-7 (XC7K325T-1FFG676C) | MT41K128M16JT DDR3 (256MB) | Vivado 2026.2 | 100 MHz, one core, DoAll 75/75 on hardware (2026-12-29); the whole memory written and read back |
-| [Colorlight i5 v7.0](docs/boards/colorlight-i5-bringup.md) | Lattice ECP5 (LFE5U-25F) | 8 MB SDR SDRAM (32-bit) | **yosys / nextpnr-ecp5 / ecppack** | 40 MHz — DoAll 68/68 (2026-09-11). The only board needing **no vendor tools**; UART and JTAG both over the ext board's DAPLink |
-| Colorlight i9+ v6.1 on the fpga-db-colorlight-i5 base board ([networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs)) | Xilinx Artix-7 (XC7A50T) | 8 MB SDR SDRAM (M12L64322A) | Vivado | 50-80 MHz — DoAll 68/68 at 80 MHz; Ethernet RGMII at 100 Mb/s (`colorlightDbI9PlusEth`) and 1000 Mb/s (`colorlightDbI9PlusEth1000`, 2026-11-10) with TCP/IP at 50 MHz. Programming (dirtyJtag) and console (USB CDC) both through the base board's RP2040-STAMP. A v6.0 module passes DoAll and TCP/IP at both speeds (2026-11-10); at 1000 Mb/s TCP echo runs at 63 kB/s, and a hardware UDP echo in the MAC carries the link at line rate, 989.9 Mb/s with no FCS error ([networking](docs/peripherals/networking.md#hardware-udp-echo)) |
+| [Colorlight i5 v7.0](docs/boards/colorlight-i5-bringup.md) | Lattice ECP5 (LFE5U-25F) | 8 MB SDR SDRAM (32-bit) | **yosys / nextpnr-ecp5 / ecppack** | 40 MHz — DoAll 75/75 on another base board (`colorlightDbI5Sdram`, 2026-12-30); on the ext board last 2026-09-14. The only board needing **no vendor tools**; UART and JTAG both over the ext board's DAPLink |
+| Colorlight i9+ v6.1 on the fpga-db-colorlight-i5 base board ([networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs)) | Xilinx Artix-7 (XC7A50T) | 8 MB SDR SDRAM (M12L64322A) | Vivado | 50-80 MHz — DoAll 75/75 at 50 MHz (2026-12-30), 68/68 at 80 MHz before that; Ethernet RGMII at 100 Mb/s (`colorlightDbI9PlusEth`) and 1000 Mb/s (`colorlightDbI9PlusEth1000`, 2026-11-10) with TCP/IP at 50 MHz. Programming (dirtyJtag) and console (USB CDC) both through the base board's RP2040-STAMP. A v6.0 module passes DoAll and TCP/IP at both speeds (2026-11-10); at 1000 Mb/s TCP echo runs at 63 kB/s, and a hardware UDP echo in the MAC carries the link at line rate, 989.9 Mb/s with no FCS error ([networking](docs/peripherals/networking.md#hardware-udp-echo)) |
 | [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | **Fit check only.** 8k LEs against the EP4CGX150's 149k, so it catches area regressions early. No 1- or 2-core configuration is known to fit yet (status item 84) |
 
 ### Resource Usage
@@ -516,12 +523,12 @@ and the [estimates for Artix-7](docs/analysis/artix7-core-estimates.md).
 - **Stack buffer**: 512-word on-chip RAM (64 words for the core's variables and constants; `stack=` sets another size) with spill/fill, ALU, shifter, 33-bit comparator. Optional 3-bank rotating stack cache with DMA spill/fill extends the stack to external memory (16-bit virtual SP, 192 entries per bank, per-core stack regions) — on hardware since 2026-10-02: DoAll, `DeepAll` and `ThreadAll` on the Wukong's DDR3 and SDR ([item 133](docs/current-status.md#item-133); design: [stack cache](docs/architecture/stack-cache.md)). See [system configuration](docs/architecture/system-configuration.md).
 - **Jump table**: Bytecode-to-microcode translation (generated from `jvm.asm` by Jopa)
 - **Compute units**: Four pipeline-integrated hardware compute units via `ComputeUnitTop` — **IntegerComputeUnit** (imul radix-4 ~18 cycles or DSP 1-cycle, idiv/irem binary restoring ~36 cycles), **FloatComputeUnit** (IEEE 754 single-precision: fadd/fsub/fmul/fdiv/i2f/f2i/fcmpl/fcmpg, fneg via microcode), **LongComputeUnit** (64-bit: ladd/lsub/lneg/lcmp ALU, lshl/lshr/lushr barrel shifter, lmul DSP cascade), **DoubleComputeUnit** (IEEE 754 double-precision: dadd/dsub/dmul/ddiv/dcmpl/dcmpg + i2d/d2i/l2d/d2l/f2d/d2f conversions). All use unified `stop`/`sthw`/`ldop` microcode pattern. Per-bytecode `Implementation` selection (Java/Microcode/Hardware) in `JopCoreConfig`. Conditional instantiation — only CUs needed by the config are generated.
-- **I/O subsystem**: `Sys` (cycle/microsecond counters, timer interrupt, watchdog, CPU ID), `Uart` (TX/RX with 16-entry FIFOs, RX/TX interrupt outputs), `Eth` (Ethernet MAC on SpinalHDL's `MacEth`: GMII at 1 Gb/s with a 125 MHz TX clock from the board's PLL, MII at 100 Mb/s, or RGMII at 100 Mb/s through `Rgmii100`; the PHY's own clock for RX; dual-clock FIFOs for the PHY clock domain crossing; an optional receive-stream capture, `rxCapture`, for diagnosing the PHY interface), `Mdio` (MDIO PHY management with registered outputs and PHY reset control), `SdNative` (SD card native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO, verified on hardware at 10 MHz — [details](docs/peripherals/db-fpga-sd-card.md)), `SdSpi` (SD card SPI mode, byte-at-a-time transfer with hardware clock generation), `VgaText` (80x30 text-mode VGA, 640x480@60Hz, 8x16 font, CGA palette, RGB565 output, 25 MHz pixel clock from PLL c3), and `VgaBmbDma` (640x480@60Hz RGB565 framebuffer from SDRAM via DMA, StreamFifoCC for CDC, frame-based DMA restart at vsync) as reusable `jop.io` components. Timer interrupts verified end-to-end in simulation (`JopInterruptSim`). VGA text verified on hardware ([details](docs/peripherals/db-fpga-vga-text.md))
+- **I/O subsystem**: `Sys` (cycle/microsecond counters, timer interrupt, watchdog, CPU ID), `Uart` (TX FIFO of 16 bytes, RX FIFO of 512, RX/TX interrupt outputs), `Eth` (Ethernet MAC on SpinalHDL's `MacEth`: GMII at 1 Gb/s with a 125 MHz TX clock from the board's PLL, MII at 100 Mb/s, or RGMII at 100 Mb/s through `Rgmii100`; the PHY's own clock for RX; dual-clock FIFOs for the PHY clock domain crossing; an optional receive-stream capture, `rxCapture`, for diagnosing the PHY interface), `Mdio` (MDIO PHY management with registered outputs and PHY reset control), `SdNative` (SD card native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO, verified on hardware at 10 MHz — [details](docs/peripherals/db-fpga-sd-card.md)), `SdSpi` (SD card SPI mode, byte-at-a-time transfer with hardware clock generation), `VgaText` (80x30 text-mode VGA, 640x480@60Hz, 8x16 font, CGA palette, RGB565 output, 25 MHz pixel clock from PLL c3), and `VgaBmbDma` (640x480@60Hz RGB565 framebuffer from SDRAM via DMA, StreamFifoCC for CDC, frame-based DMA restart at vsync) as reusable `jop.io` components. Timer interrupts verified end-to-end in simulation (`JopInterruptSim`). VGA text verified on hardware ([details](docs/peripherals/db-fpga-vga-text.md))
 - **Unified top-level**: `JopTop(config)` — single config-driven Component replaces all board-specific top files. Supports BRAM, SDR SDRAM, and DDR3 across Altera (Cyclone IV/V) and Xilinx (Artix-7) FPGAs. `simulation` flag enables Verilator-compatible mode (bypasses PLL/reset/MIG BlackBoxes). Verilog generation via `JopTopVerilog` with named presets.
 - **SDRAM system (primary)**: Serial boot over UART into SDR SDRAM using Altera `altera_sdram_tri_controller` (QMTECH EP4CGX150 at 80 MHz + Trenz CYC5000 at 80 MHz). Single-core and SMP via `JopConfig` presets.
 - **SMP (2-core)**: 2-core SMP with round-robin BMB arbiter, hardware locks for `monitorenter`/`monitorexit` (`Ihlu`, one for each object, or `CmpSync`, one for all), per-core `Sys` with unique CPU ID, boot synchronization via `IO_SIGNAL`, and GC stop-the-world halt via `IO_GC_HALT`. Verified on QMTECH EP4CGX150, CYC5000, and Alchitry Au V2 hardware (both cores running independently with per-core LED watchdog)
 - **BRAM system**: Complete system with on-chip memory (QMTECH EP4CGX150, Altera Cyclone IV, 50-60 MHz; Wukong XC7A100T, Xilinx Artix-7, 100 MHz)
-- **DDR3 system**: Serial boot over UART through 32KB 4-way write-back cache into DDR3 at 100 MHz (Alchitry Au V2, Wukong, XC7A100T, XC7K325T). Single-core and 2-core SMP verified with GC (67K+ rounds single-core at 8MB, 1870+ rounds at 256MB). Until 2026-12-29 the upper 128 MB were the lower ones again: a DDR3 bitstream older than that must be rebuilt before a program keeps more than about 128 MB alive ([item 236](docs/current-status.md#item-236)). Standalone `Ddr3ExerciserTop` memory test and `Ddr3TraceReplayerTop` BMB trace verification also available.
+- **DDR3 system**: Serial boot over UART through 32KB 4-way write-back cache into DDR3 at 100 MHz (Alchitry Au V2, Wukong, XC7A100T, XC7K325T). Single-core and 2-core SMP verified with GC (67K+ rounds single-core at 8MB, 1870+ rounds at 256MB). Until 2026-12-29 the upper 128 MB were the lower ones again: a DDR3 bitstream older than that must be rebuilt before a program keeps more than about 128 MB alive ([item 236](docs/current-status.md#item-236)). Standalone `Ddr3ExerciserTop` memory test also available.
 - **Microcode tooling**: Jopa assembler generates VHDL and Scala outputs from `jvm.asm`
 - **GC support**: Generational collector by default, over a mark-compact base. Major collection evacuates instead of sliding-compacting, which removed the address sort and made it 2.6-3.2x faster (859 ms at 36k live objects on the EP4CGX150, from 2.2 s; [item 6](docs/current-status.md#item-6), [details](docs/gc/major-gc-evacuation.md)). New objects allocate in a nursery carved off the top of the heap; a hardware card table (`CardTable`, per-core, sized from `cardTableBudgetBytes`) records tenure→nursery pointers so minor collections need not scan the tenured set. Minor pause is bounded by a young-object cap derived from measured per-handle sweep cost, and the dirty-card scan is limited to the two used tenure regions rather than the whole span. Hardware `memCopy` for object relocation, hardware zero-fill DMA for free space, `MAX_HANDLES` cap (65536). **Generational mode is unsound without the card table**, so `GC.init` detects its absence (`IO_CARD_SHIFT == 0`) and falls back to classic mark-compact, naming the active collector at boot. SMP GC uses `IO_GC_HALT` to freeze other cores during collection. Design notes: [stage 1 card table](docs/gc/stage1-card-table-design.md), [stage 2 generational](docs/gc/stage2-generational-design.md), [stage 3 follow-ups](docs/gc/stage3-followups.md)
 - **Hardware exception detection**: Null pointer and array bounds checks fully enabled — NPE fires on handle address 0, ABE fires on negative index (MSB) or index >= array length. Wired through Sys `exc` pulse to `sys_exc` microcode handler. Div-by-zero handled via Java `throw JVMHelp.ArithExc` in f_idiv/f_irem/f_ldiv/f_lrem.
@@ -563,7 +570,7 @@ Lower-priority or longer-term items:
 - **Object cache**: Fully associative field value cache (16 entries, 16 fields each). Getfield hits return data in 0 busy cycles (combinational tag match, registered data output). Putfield does write-through on tag hit. FIFO replacement, invalidated on array stores and explicit `cinval`.
 - **Array cache**: Fully associative element value cache (16 entries, 4 elements per line). iaload hits return in 0 busy cycles; misses fill the entire 4-element aligned line (burst read on SDRAM to prevent interleaving). iastore does write-through on tag hit. Tags include handle address and upper index bits so different array regions map to different lines. SMP-safe via cross-core snoop invalidation (`CacheSnoopBus` — each core's iastore broadcasts on snoop bus, other cores selectively invalidate matching lines). Note: raw memory writes (`Native.wrMem`) bypass A$ — `System.arraycopy` calls `Native.invalidate()` after copy loops to ensure coherency.
 - **Handle format**: `H[0]` = data pointer, `H[1]` = array length. Array elements start at `data_ptr[0]`.
-- **I/O subsystem**: Reusable `Sys` and `Uart` components in `jop.io` package. System slave provides clock cycle counter, prescaled microsecond counter, timer interrupt, watchdog register, and CPU ID. UART slave provides buffered TX/RX with 16-entry FIFOs and per-source interrupt outputs (RX data available, TX FIFO empty). UART interrupts are wired to Sys interrupt sources (index 0 = timer, 1 = UART RX, 2 = UART TX). Ethernet subsystem (`Eth` = `Mac` + `Mdio`) supports MII (100 Mb/s, 4-bit), GMII (1 Gb/s, 8-bit) and RGMII at 100 Mb/s, chosen per preset by the Ethernet device's `gmii` and `rgmii` parameters, with a 125 MHz clock from the board's PLL for GMII TX and the PHY's source-synchronous clock for RX. SD card controllers: `SdNative` (native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO) and `SdSpi` (SPI mode, byte-at-a-time), mutually exclusive (share card slot pins). Native mode verified on FPGA hardware at 10 MHz ([details](docs/peripherals/db-fpga-sd-card.md)). VGA text controller (`VgaText`) provides 80x30 character display at 640x480@60Hz with CGA palette, cursor-based and direct-write modes, hardware clear/scroll, and RGB565 output via 25 MHz pixel clock from PLL c3.
+- **I/O subsystem**: Reusable `Sys` and `Uart` components in `jop.io` package. System slave provides clock cycle counter, prescaled microsecond counter, timer interrupt, watchdog register, and CPU ID. UART slave provides a TX FIFO of 16 bytes and an RX FIFO of 512, and per-source interrupt outputs (RX data available, TX FIFO empty). UART interrupts are wired to Sys interrupt sources (index 0 = timer, 1 = UART RX, 2 = UART TX). Ethernet subsystem (`Eth` = `Mac` + `Mdio`) supports MII (100 Mb/s, 4-bit), GMII (1 Gb/s, 8-bit) and RGMII at 100 Mb/s, chosen per preset by the Ethernet device's `gmii` and `rgmii` parameters, with a 125 MHz clock from the board's PLL for GMII TX and the PHY's source-synchronous clock for RX. SD card controllers: `SdNative` (native 4-bit mode, hardware CRC7/CRC16, 512-byte block FIFO) and `SdSpi` (SPI mode, byte-at-a-time), mutually exclusive (share card slot pins). Native mode verified on FPGA hardware at 10 MHz ([details](docs/peripherals/db-fpga-sd-card.md)). VGA text controller (`VgaText`) provides 80x30 character display at 640x480@60Hz with CGA palette, cursor-based and direct-write modes, hardware clear/scroll, and RGB565 output via 25 MHz pixel clock from PLL c3.
 - **SMP**: `JopTop(config)` with `cpuCnt >= 2` in the `JopSystem` instantiates N `JopCore`s with a round-robin BMB arbiter for shared memory access. `Ihlu` gives each object its own lock for `monitorenter`/`monitorexit` (32-slot CAM, FIFO wait queues, reentrant); the switch `cmpsync` puts one lock for all in its place. There is also a GC halt signal (`IO_GC_HALT`) that freezes all other cores during garbage collection. Each core has its own `Sys` (unique CPU ID, independent watchdog). Core 0 initializes the system; other cores wait for a boot signal via `IO_SIGNAL`.
 - **Debugger's hardware** (`jop.debug`, the switch `debug`): it shares the console's UART, stops a core between two bytecodes as the collector does, has up to eight breakpoints a core on addresses in memory, and reads the stack through the stack stage. [How it works](docs/architecture/serial-remote-debug.md)
 - **Serial boot**: Microcode polls UART for incoming bytes, assembles 4 bytes into 32-bit words, writes to external memory. Download script (`download.py`) sends `.jop` files with word-level echo verification.

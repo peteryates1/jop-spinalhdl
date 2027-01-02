@@ -173,6 +173,10 @@ them, and you name yours once, as in `--port /dev/ttyACM0`; `./jop ports` shows 
 
 ## Where to go next
 
+- **A project of your own:** with the repository at hand, a folder with your program and one
+  command, `jop init <preset>`, take the place of steps 3 to 8. `jop sim`, `jop test`,
+  `jop bitstream` and `jop run` make what they need by themselves, for any board here
+  ([how](programmers-guide.md#a-project-for-a-design-of-this-repository)).
 - **The library and the hardware from Java:** [the programmer's guide](programmers-guide.md).
 - **Another board:** the README's [table of boards](../README.md#supported-fpga-boards).
   The QMTECH, Alchitry and CYC5000 boards need Intel's or AMD's tools.
