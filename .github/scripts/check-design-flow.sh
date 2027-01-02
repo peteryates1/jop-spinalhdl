@@ -68,6 +68,6 @@ colorlightDbI5Sdram --25k CABGA381 file:nextpnr/JopSdramI5Top.lpf file:ip/pll_jo
 ep4cgx150Smp setup_proj.tcl design.sof design.rbf file:quartus/design.sdc file:quartus/setup_proj.tcl
 ae115fbDdr2 18.1 design.rbf
 cyc5000Serial design.rbf
-max1000Sdram design.rbf
+max1000Sdram design.svf max10_sram_svf.py
 DESIGNS
 echo "check-design-flow: OK -- the steps for $n designs have all their files"

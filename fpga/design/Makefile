@@ -145,8 +145,9 @@ else ifeq ($(FLOW),quartus)
 # ---- Quartus ----
 BUILD    = $(CFG_DIR)/quartus
 REV     := design
-# What openFPGALoader takes. The .sof is beside it, for quartus_pgm.
-BIT      = $(BUILD)/output_files/$(REV).rbf
+# What openFPGALoader takes. The .sof is beside it, for quartus_pgm. Of a MAX 10 there is no .rbf,
+# and Quartus's own .svf writes its flash too: max10_sram_svf.py takes that part out.
+BIT      = $(BUILD)/output_files/$(REV).$(if $(filter 10M%,$(PART)),svf,rbf)
 QUARTUS  = quartus=$$(dirname "$$($(SCRIPTS)/find_tool.py quartus $(if $(TOOL_VERSION),--exactly $(TOOL_VERSION)))") && test -x "$$quartus/quartus_sh" && cd $(BUILD) &&
 
 CONSTRAINTS = $(BUILD)/$(REV).sdc $(BUILD)/setup_proj.tcl
@@ -170,14 +171,14 @@ $(BUILD)/output_files/$(REV).sof: $(BUILD)/$(REV).qsf
 	$(QUARTUS) for step in map fit asm sta; do "$$quartus/quartus_$$step" $(REV) || exit 1; done
 
 $(BIT): $(BUILD)/output_files/$(REV).sof
-	$(QUARTUS) "$$quartus/quartus_cpf" -c $(BUILD)/output_files/$(REV).sof $@
+	$(QUARTUS) $(if $(filter %.svf,$@),$(SCRIPTS)/max10_sram_svf.py "$$quartus/quartus_cpf","$$quartus/quartus_cpf" -c) $(BUILD)/output_files/$(REV).sof $@
 	$(SCRIPTS)/design_summary.py quartus $(BUILD)/output_files/$(REV).sta.summary $(SUMMARY)
 
 endif
 
 bitstream: $(BIT)
 	@test -n "$(FLOW)" || { echo "fpga/design: what $(CFG) is built by is not known" >&2; exit 1; }
-	@sed -n 's/^ *Timing: *MET *(\(.*\))/=== $(CFG): built, and it meets its timing (\1)/p;s/^ *Timing: *VIOLATED *(\(.*\))/=== $(CFG): built, but it MISSES ITS TIMING (\1)/p' $(SUMMARY)
+	@sed -n 's|^ *Timing: *MET *(\(.*\))|=== $(CFG): built, and it meets its timing (\1)|p;s|^ *Timing: *VIOLATED *(\(.*\))|=== $(CFG): built, but it MISSES ITS TIMING (\1)|p' $(SUMMARY)
 	@# For jop: Project.java reads it.
 	@printf 'file=%s\nfingerprint=%s\ntiming=%s\nslack=%s\n' "$(BIT)" "$(USER_CODE)" "$$(grep -q 'Timing: *MET' $(SUMMARY) && echo met || echo missed)" \
 	  "$$(sed -n 's/^ *Timing: *[A-Z]* *(\(.*\))/\1/p' $(SUMMARY))" > $(CFG_DIR)/bitstream.properties

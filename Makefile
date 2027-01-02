@@ -152,6 +152,7 @@ check-build:
 	@python3 fpga/scripts/test_download.py
 	@python3 fpga/scripts/test_jop_setup.py
 	@python3 fpga/scripts/test_usb_health.py
+	@python3 fpga/scripts/test_max10_sram_svf.py
 
 help:
 	@echo "make check-build  assert the build graph's guards hold (seconds)"

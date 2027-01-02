@@ -203,6 +203,17 @@ def test_a_current_bitstream_is_accepted():
             "a current bitstream was called stale"
 
 
+def test_a_max10s_svf_is_what_openfpgaloader_is_given():
+    """A MAX 10 has no .rbf (status item 84). Beside its .svf there are a .sof, which
+    openFPGALoader does not read, and a .pof, which would go into the chip's flash."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for n in ("design.sof", "design.pof", "design.svf"):
+            open(os.path.join(d, n), "w").write("x")
+        assert hw_verify.find_bitstream(d, "openfpgaloader").endswith("design.svf")
+        assert hw_verify.find_bitstream(d, "quartus").endswith("design.sof")
+
+
 def test_midstream_corruption_is_not_a_leak():
     """A UART capture can be corrupted in the MIDDLE, not only at the end.
 

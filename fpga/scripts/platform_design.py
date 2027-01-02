@@ -6,8 +6,8 @@
   platform_design.py find <config's build directory>
       its bitstream's path, or nothing if it has not been built
   platform_design.py add <config's build directory> <platform folder>
-      copies it in as fpga/design.rbf or .bit, which openFPGALoader reads on every
-      family, and says in platform.toml what it is and how it met timing
+      copies it in as fpga/design.rbf, .svf (a MAX 10's) or .bit, which openFPGALoader
+      reads, and says in platform.toml what it is and how it met timing
 
 A bitstream that misses timing, or is older than its RTL, is refused by the rules
 hw_verify refuses to test one by. That its RTL is the design's, as it would be made
@@ -48,14 +48,19 @@ def add(cfg_dir, platform):
     if bits.endswith(".sof"):
         # openFPGALoader reads no .sof. Converted here each time: an .rbf in the
         # build directory can be an earlier build's.
-        out = os.path.join(platform, "fpga", "design.rbf")
+        with open(os.path.join(cfg_dir, "quartus", "setup_proj.tcl")) as f:
+            max10 = '-name FAMILY "MAX 10"' in f.read()
+        out = os.path.join(platform, "fpga", "design.svf" if max10 else "design.rbf")
         try:
             cpf = os.path.join(jop_setup.host("quartus", "25.1"), "bin", "quartus_cpf")
         except jop_setup.SetupError as e:
             sys.exit(f"platform_design: {e}")
-        r = subprocess.run([cpf, "-c", bits, out], capture_output=True, text=True)
+        # A MAX 10 has no .rbf, and Quartus's own .svf writes its flash too.
+        here = os.path.dirname(os.path.abspath(__file__))
+        convert = [os.path.join(here, "max10_sram_svf.py"), cpf] if max10 else [cpf, "-c"]
+        r = subprocess.run([*convert, bits, out], capture_output=True, text=True)
         if r.returncode != 0 or not os.path.isfile(out):
-            sys.exit(f"platform_design: quartus_cpf made no {out}:\n{r.stdout[-800:]}")
+            sys.exit(f"platform_design: quartus_cpf made no {out}:\n{r.stdout[-800:]}{r.stderr[-800:]}")
     else:
         out = os.path.join(platform, "fpga", "design.bit")
         shutil.copyfile(bits, out)

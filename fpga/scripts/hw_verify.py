@@ -153,7 +153,8 @@ def find_bitstream(cfg_dir, tool=None):
     "Failed to claim FPGA device: Error: wrong file", which reads like a probe
     problem and is a file-format one.
     """
-    exts = (".rbf", ".sof", ".bit") if tool == "openfpgaloader" else (".sof", ".bit")
+    # A MAX 10 has no .rbf; its .svf is max10_sram_svf.py's, for the SRAM alone.
+    exts = (".rbf", ".svf", ".sof", ".bit") if tool == "openfpgaloader" else (".sof", ".bit")
     hits = []
     for dirpath, _, files in os.walk(cfg_dir):
         for f in files:
