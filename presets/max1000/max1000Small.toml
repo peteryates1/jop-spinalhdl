@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2027 Peter Yates
+
+# max1000Small -- the core that fits the Arrow MAX1000 (status item 84):
+#
+# max1000Sdram, every option at its default, needs 133 % of the 10M08's logic. What
+# makes this one fit: no object and no array cache (1,350 logic elements each), and a
+# method cache of 32 blocks in place of 64, 8 KB as before (1,440). That leaves room
+# for the divider and for the card table, the generational collector's.
+#
+# docs/status/max1000-fit.md has what each step costs.
+
+assembly = "max1000"
+
+[[systems]]
+name = "main"
+memory = "sdr"
+bootMode = "Serial"
+clkFreq = "70 MHz"
+
+[systems.coreConfig]
+jpcWidth = 13
+blockBits = 5
+bytecodes = { idiv = "hw", irem = "hw" }
+
+[systems.coreConfig.memConfig]
+useOcache = false
+useAcache = false
+hasCardTable = true
+cardTableBudgetBytes = 4096
+
+[systems.devices.uart]
+type = "uart"
+part = "FT2232H"
+
+[[systems.plls]]
+reference = "CLK12M"
+outputs = [
+  { role = "System", mhz = 70 },
+  { role = "Sdram", mhz = 70, phasePs = -3000 },
+]
+module = "max1000_pll"
+instance = "pll"

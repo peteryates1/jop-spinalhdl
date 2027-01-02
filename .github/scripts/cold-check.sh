@@ -203,9 +203,9 @@ flow_cyc5000_sdram_smp() {
 }
 
 flow_max1000() {
-  quartus_flow max1000 max1000Sdram jop_max1000
-  preset max1000Sdram
-  need "build/max1000Sdram/ip/*pll*.v"
+  quartus_flow max1000 max1000Small jop_max1000
+  preset max1000Small
+  need "build/max1000Small/ip/*pll*.v"
 }
 
 # Quartus 18.1 (ALTMEMPHY). The DDR2 controller's .qip is deferred, as above;

@@ -211,9 +211,9 @@ happens to work on this die at this temperature, not a build that works.
 | `colorlight-i5` | Colorlight i5 (ECP5) on its ext board | yosys/nextpnr | `ecp5.mk` |
 | `colorlight-db-i5` | the same on the fpga-db-colorlight-i5 base board | yosys/nextpnr | `ecp5.mk` |
 | `colorlight-db-i9plus` | Colorlight i9+ (XC7A50T) on the fpga-db-colorlight-i5 base board | Vivado | ✅ |
-| `max1000` | Arrow MAX1000 (10M08) | Quartus | ✅ — but no config fits the part yet (item 84) |
+| `max1000` | Arrow MAX1000 (10M08) | Quartus | ✅ — `max1000Small` fits, `max1000Sdram` does not (item 84) |
 
-No configuration fits the MAX1000's 10M08 yet.
+`max1000Sdram` overflows the MAX1000's 10M08 by a third; `max1000Small` fits it (item 84).
 
 `alchitry-au-ddr3-test` is a second *project* on the Alchitry Au, not a second
 board; it even shares that directory's IP. Directory count is not board count.

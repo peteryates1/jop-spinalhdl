@@ -152,10 +152,11 @@ not a floor. `ep4ce6Sdram` targeted a 6,272 LE part with the note
 "6K LEs too small for O$/A$", which is the shape a MAX1000 build would take
 (that preset and its placeholder board were removed 2026-12-24, status item 216).
 
-So on this part, decide the FEATURE set first (CUs, O$/A$) and the geometry
-second — the cache is a small term next to a compute unit. `max1000Sdram` is that core:
-no compute units, no object or array cache. Whether it fits is
-[item 84](../current-status.md#item-84).
+Measured on this part on 2027-01-02, which corrects what stood here: **the method cache was
+the largest single thing in the core**, 2,742 LUTs at 64 blocks, 1,293 at 32 and 605 at 16,
+more than the object and the array cache put together cost in LUTs. Its bytes cost block RAM only, and of
+that there was plenty: `12/5` is no smaller than `13/5`. `max1000Small` is the core that fits
+([item 84](../status/max1000-fit.md)).
 
 **Rule of thumb**: hold the block size at 512 B; raise `blockBits` as far as
 timing allows; cut `jpcWidth` only when BRAM is the binding constraint. Do not

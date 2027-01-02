@@ -42,6 +42,11 @@ preset = "ep4cgx150NoCache"
 what = "div, with neither object nor array cache"
 
 [[core]]
+name = "div-no-caches-small"
+preset = "max1000Small"
+what = "div-no-caches, with a method cache of 32 blocks"
+
+[[core]]
 name = "div-fcmp"
 preset = "colorlightI5Sdram"
 what = "div, and float compares in microcode"

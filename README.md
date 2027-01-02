@@ -144,7 +144,7 @@ jop/
 │   ├── colorlight-db-i5/      # The same i5 on that base board (yosys/nextpnr)
 │   ├── colorlight-i5/         # ECP5 SDRAM (yosys/nextpnr, no vendor tools)
 │   ├── cyc5000-sdram/         # Trenz CYC5000 SDRAM (Quartus, Cyclone V)
-│   ├── max1000/               # Arrow MAX1000 fit check (Quartus, 10M08)
+│   ├── max1000/               # Arrow MAX1000 (Quartus, 10M08)
 │   ├── qmtech-ep4cgx150-bram/      # BRAM, embedded image (Quartus)
 │   ├── qmtech-ep4cgx150-bram-serial/ # BRAM, serial boot (Quartus)
 │   ├── qmtech-ep4cgx150-sdram/     # primary SDRAM board (Quartus)
@@ -415,7 +415,7 @@ sbt "runMain jop.system.JopTopVerilog ae115fbDdr2"       # A-E115FB 1 GB DDR2
 sbt "runMain jop.system.JopTopVerilog ae115fbDdr2Eth"    # A-E115FB + Ethernet (GMII, 1 Gb/s)
 sbt "runMain jop.system.JopTopVerilog colorlightDbI9PlusSdram" # Colorlight i9+ (XC7A50T) SDRAM
 sbt "runMain jop.system.JopTopVerilog colorlightDbI9PlusEth"   # i9+ + Ethernet (RGMII, 100 Mb/s)
-sbt "runMain jop.system.JopTopVerilog max1000Sdram"      # MAX1000 (fit check only)
+sbt "runMain jop.system.JopTopVerilog max1000Small"      # MAX1000
 sbt "runMain jop.system.JopTopVerilog minimum"           # Minimum resources
 ```
 
@@ -486,7 +486,7 @@ sbt "Test / runMain jop.system.JopIhluGcBramSim"
 | [QMTECH XC7K325T development board](docs/boards/qmtech-xc7k325t-board.md) | Xilinx Kintex-7 (XC7K325T-1FFG676C) | MT41K128M16JT DDR3 (256MB) | Vivado 2026.2 | 100 MHz, one core, DoAll 75/75 on hardware (2026-12-29); the whole memory written and read back |
 | [Colorlight i5 v7.0](docs/boards/colorlight-i5-bringup.md) | Lattice ECP5 (LFE5U-25F) | 8 MB SDR SDRAM (32-bit) | **yosys / nextpnr-ecp5 / ecppack** | 40 MHz — DoAll 75/75 on another base board (`colorlightDbI5Sdram`, 2026-12-30); on the ext board last 2026-09-14. The only board needing **no vendor tools**; UART and JTAG both over the ext board's DAPLink |
 | Colorlight i9+ v6.1 on the fpga-db-colorlight-i5 base board ([networking](docs/peripherals/networking.md#colorlight-i9-rgmii-at-100-mbs)) | Xilinx Artix-7 (XC7A50T) | 8 MB SDR SDRAM (M12L64322A) | Vivado | 50-80 MHz — DoAll 75/75 at 50 MHz (2026-12-30), 68/68 at 80 MHz before that; Ethernet RGMII at 100 Mb/s (`colorlightDbI9PlusEth`) and 1000 Mb/s (`colorlightDbI9PlusEth1000`, 2026-11-10) with TCP/IP at 50 MHz. Programming (dirtyJtag) and console (USB CDC) both through the base board's RP2040-STAMP. A v6.0 module passes DoAll and TCP/IP at both speeds (2026-11-10); at 1000 Mb/s TCP echo runs at 63 kB/s, and a hardware UDP echo in the MAC carries the link at line rate, 989.9 Mb/s with no FCS error ([networking](docs/peripherals/networking.md#hardware-udp-echo)) |
-| [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | **Fit check only.** 8k LEs against the EP4CGX150's 149k, so it catches area regressions early. No 1- or 2-core configuration is known to fit yet (status item 84) |
+| [Arrow MAX1000](https://www.arrow.com/en/products/max1000/arrow-development-tools) | Altera MAX 10 (10M08) | 8 MB SDR SDRAM | Quartus Prime | 70 MHz — `max1000Small`: DoAll 75/75 and the collector's tests (2027-01-02), 83 % of the 8k LEs. Without object and array caches ([what fits](docs/status/max1000-fit.md)). Loaded into SRAM; its flash is not written |
 
 ### Resource Usage
 

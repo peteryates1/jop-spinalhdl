@@ -46,6 +46,7 @@ class GeneratedConstraintsTest extends AnyFunSuite {
     "ae115fbDdr2"         -> "a-e115fb-ddr2",
     "ae115fbDdr2Eth"      -> "a-e115fb-ddr2",
     "max1000Sdram"        -> "max1000",
+    "max1000Small"        -> "max1000",
     "wukongDdr3"          -> "qmtech-xc7a100t-wukong",
     "wukongSdram"         -> "qmtech-xc7a100t-wukong",
     "wukongBram"          -> "qmtech-xc7a100t-wukong",

@@ -433,7 +433,7 @@ object ConstraintDriftTest {
           "(boards/qmtech-fpga-db-v5.toml); qmtech-ep4cgx150-db.qsf is the V4's, and C21/B22 are its switch[2]/SD pins"),
         "ser_rxd" -> "as ser_txd")) ++
     same(Seq("cyc5000Serial", "cyc5000Smp"), Seq(cyc5000)) ++
-    same(Seq("max1000Sdram"), Seq(max1000)) ++
+    same(Seq("max1000Sdram", "max1000Small"), Seq(max1000)) ++
     same(Seq("ae115fbDdr2", "ae115fbDdr2Smp", "ae115fbDdr2SmpMshr", "ae115fbDdr2Eth"),
       Seq(ae115fbProject, ae115fbDoc, ae115fbUartLoopback), knownGaps = ae115fbJumperGaps) ++
     same(Seq("colorlightI5Bram"), Seq(i5Bram)) ++
