@@ -759,8 +759,8 @@ repository has changed, and not otherwise. `jop make` does only that. The board 
 design: that is built and loaded as before.
 
 **What can be changed in it:** `jop settings` lists the switches, what each is at, what it can be in
-this design, or why it cannot be set. Take a switch out of `jop.toml` again, and the design's own
-value is back.
+this design, or why it cannot be set. One that is only on or off is its name alone, `"debug"`; `"debug=yes"`
+is the same. Take a switch out of `jop.toml` again, and the design's own value is back.
 
 **A design of its own:** `jop design` copies the preset's file into the project as `design.toml`,
 and `jop.toml` then says `design = "design.toml"` in place of `preset`. What can be in it is what

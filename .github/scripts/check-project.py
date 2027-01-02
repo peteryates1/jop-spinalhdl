@@ -9,6 +9,8 @@
 # settings' and the microcode's were red before there were any.
 # And 2027-01-01 a breakpoint set while the design runs: the variables asked for after it
 # were the answer to the question before, and jop microcode ended.
+# And 2027-01-02 debug=yes, as jop settings shows it, and debug=no: refused as serial lines
+# of those names.
 """A project's jop.toml and the repository's `jop` (status item 231).
 
     check-project.py [--port <console> [--debug-port <its debugger's>]]
@@ -268,6 +270,8 @@ says(base, 'switches = ["nosuch=1"]')
 refused("unknown argument nosuch=1", "sim")
 says(base, 'switches = ["cores=99"]')
 refused("cpuCnt = 99 exceeds 16", "sim")
+says(base, 'switches = ["debug=no"]')
+refused("debug=no: take debug out of the switches", "sim")
 says(base)
 os.environ["JOP_DEV"] = work  # no port, and not those of this computer
 refused("no serial port was found", "run")
@@ -297,6 +301,10 @@ if verilator:
         fail("once Verilator is there, the platform is not made again with it")
     if runs("model"):
         fail("it is made again and again")
+    # As jop settings shows it.
+    says('preset = "xc7k325tDdr3"', 'main = "src/Hello.java"', 'switches = ["debug=yes"]')
+    if runs("sim"):
+        fail("debug=yes is another design than debug")
     print("  without Verilator, and once it is installed")
 
 # Another design: its clock is what the program can see of it.

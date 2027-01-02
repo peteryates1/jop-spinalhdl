@@ -351,7 +351,17 @@ final class Project {
 
 	/** Its preset, or its own file's name, and its switches. */
 	private String called(Path given) {
-		return ((given == null ? one("preset") : given.getFileName().toString().replace(".toml", "")) + " " + String.join(" ", says.getOrDefault("switches", List.of()))).trim();
+		return ((given == null ? one("preset") : given.getFileName().toString().replace(".toml", "")) + " " + String.join(" ", switches())).trim();
+	}
+
+	/** One that is only set is its name alone. Written as jop settings shows it, debug=yes, it is the same design. */
+	private List<String> switches() {
+		List<String> all = new ArrayList<>();
+		for (String s : says.getOrDefault("switches", List.of())) {
+			if (s.endsWith("=no")) throw new Refused(FILE + ": " + s + ": take " + s.substring(0, s.length() - 3) + " out of the switches, and it is at the design's own");
+			all.add(s.endsWith("=yes") ? s.substring(0, s.length() - 4) : s);
+		}
+		return all;
 	}
 
 	/** Built by the FPGA maker's tools: half an hour, where the rest takes a minute. */
