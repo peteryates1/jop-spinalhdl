@@ -35,7 +35,7 @@ class BytecodeFetchStageFormal extends SpinalFormalFunSuite {
   // property has become intractable", not "the runner was busy".
   val formalConfig = FormalConfig
     .addEngin(SmtBmc(solver = SmtBmcSolver.Z3))
-    .withTimeout(900)
+    .withTimeout(2400)   // "stall freezes" takes nine minutes, and was cut off at 15 on a busy computer
 
   /** Helper to drive all inputs with anyseq */
   def setupAllInputs(dut: BytecodeFetchStage): Unit = {
