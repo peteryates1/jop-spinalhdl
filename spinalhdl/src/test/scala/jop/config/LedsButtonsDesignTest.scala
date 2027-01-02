@@ -188,6 +188,11 @@ class LedsButtonsDesignTest extends AnyFunSuite {
     assert(gpio.now == SwitchSettings.Off && gpio.choices.isEmpty && gpio.why.contains("already"), gpio)
   }
 
+  /** From what came with each: the schematic of the Au (its LEDs go to ground), the guides of the other two. */
+  test("the lights of the Au V2, the MAX1000 and the CYC5000 are lit by a 1") {
+    for (a <- Seq("alchitry-au-v2", "max1000", "cyc5000")) assert(SystemAssembly.named(a).ledActiveHigh, a)
+  }
+
   test("a board's buttons are declared from 0 on, and none of them is the reset") {
     for (a <- SystemAssembly.all) {
       assert(a.buttons.distinct == a.buttons && a.buttons.forall(a.resolvePin(_).isDefined), a.name)

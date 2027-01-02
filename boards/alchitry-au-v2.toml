@@ -14,6 +14,7 @@
 # -2: what its flows build and the two docs with build results say (ddr3-gc-hang.md,
 # artix7-core-estimates.md). There is no board doc, and the chip marking is unread.
 fpga = "XC7A35T-2FTG256C"
+led-active-high = true   # the schematic: 330 ohm, the LED, ground
 config-voltage = 3.3
 ddr3-has-cs = true
 

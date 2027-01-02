@@ -28,6 +28,7 @@
 # EQFP, whose pin names are entirely different.
 
 fpga = "10M08SAU169C8G"   # the default (slowest) grade
+led-active-high = true   # MAX1000 User Guide, 3.3.1
 
 [clocks]
 CLK12M = { mhz = 12, pin = "PIN_H6" }

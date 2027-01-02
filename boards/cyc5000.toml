@@ -7,6 +7,7 @@
 # Pin mappings verified against jop_cyc5000.qsf (working FPGA build).
 
 fpga = "5CEBA2U15C8"   # the default (slowest) grade
+led-active-high = true   # CYC5000 User Guide, 3.3.6
 
 [clocks]
 CLK12M = { mhz = 12, pin = "PIN_F14" }
