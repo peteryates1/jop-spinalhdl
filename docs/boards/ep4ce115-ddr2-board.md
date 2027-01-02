@@ -478,11 +478,7 @@ Bottom board (`/srv/git/cycloneEthernet/A-E115FB_bottom_2019/.../E115_core_test/
 - Can instantiate pre-generated DDR2 controller RTL (Verilog from 18.1)
 - All other IP (PLLs, on-chip RAM, ALTDDIO, etc.) works normally
 
-**Recommended workflow for JOP on EP4CE115:**
-1. Generate DDR2 controller IP once in Quartus 18.1 (or reuse from test projects)
-2. Wrap the generated Verilog as a SpinalHDL `BlackBox`
-3. Build and compile the full design in either Quartus version
-4. Program via pico-usb-blaster (`program_fpga.c`) or `quartus_pgm`
+JOP's design for this board is built with 18.1 throughout (`fpga/a-e115fb-ddr2`, or `jop bitstream`).
 
 ## Architectural Considerations
 
@@ -517,10 +513,10 @@ protocol between L1s — similar to existing A$/O$ snoops but for the general ca
 
 ### SMP Synchronization at 12 Cores
 
-CmpSync's global lock becomes a severe bottleneck with 12 cores — only one core can
-be in any `synchronized` block at a time. Options:
+Each object has its own lock (`Ihlu`); one lock for all (the switch `cmpsync`) would be a
+severe bottleneck. Options beyond that:
 
-- **Larger IHLU** — current 32-slot CAM may not be enough for 12 cores with many
+- **Larger IHLU** — the 32-slot CAM may not be enough for 12 cores with many
   contested objects. 64 or 128 slots are feasible on EP4CE115 (extra CAM area is
   small relative to the FPGA's 114K LEs).
 - **Partitioned heaps** — each core owns a heap region with per-core GC. Cross-core
@@ -543,15 +539,3 @@ but is unused because it causes timing violations at 100 MHz. If pipelined:
 
 This is what makes 1 GB actually useful for real-time: predictable sub-millisecond
 GC pauses regardless of heap size.
-
-### System Clock
-
-The DDR2 PLL reference is CLK25M (25 MHz, AB11). The `phy_clk` output from the DDR2 controller
-runs at half the DDR2 rate. JOP would need a separate PLL for its system clock
-(80-100 MHz), with a clock-domain crossing between the JOP domain and the DDR2
-`phy_clk` domain — similar to the Artix-7 DDR3 path where JOP runs on the MIG
-`ui_clk` (100 MHz derived from the DDR3 controller).
-
-Alternatively, JOP could run directly on `phy_clk` if its frequency is suitable
-(~166 MHz for DDR667 half-rate — faster than needed, but EP4CE115 speed grade 7
-may not meet timing at 166 MHz for JOP logic).

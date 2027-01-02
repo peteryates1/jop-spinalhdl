@@ -113,6 +113,10 @@ make program         # load into SRAM over DAPLink
 make download        # send HelloWorld.jop over the DAPLink serial port (1 Mbaud)
 ```
 
+`make download` needs the board in `setup/units.toml`, and the one lab described there has no
+i5 on this base board, so it refuses. [`jop load` and `jop run`](../getting-started.md#on-a-colorlight-i5)
+find the board by themselves.
+
 To load another program without programming the FPGA again, `download.py -r <app>` resets
 the core over the serial line first; `-R` only resets it.
 
@@ -146,7 +150,7 @@ endpoint openFPGALoader uses. See `fpga/scripts/usb_serial_map`.
 ## Expected output
 
 ```
-Small boot
+JOP colorlightI5Bram on colorlight-i5, 1 core, 40 MHz
 GC init...
 GC: classic (no card table - generational disabled)
 GC done
@@ -179,7 +183,8 @@ constraint.
 
 ### The 32-bit-wide SDRAM
 
-The EM638325BK-6H is **32 bits wide**, unlike every other SDR part in this project.
+The EM638325BK-6H is **32 bits wide**, as is the i9+'s M12L64322A, and unlike the other
+boards' SDR parts.
 `BmbSdramCtrl32` is a 32-bit-BMB-to-**16**-bit-SDRAM bridge that issues two SDRAM
 operations per BMB beat, splitting and reassembling halves — the wrong shape here.
 
@@ -202,7 +207,7 @@ none reach the FPGA. Two consequences:
 1. `SdramCtrlNoCke` is used, as on the other boards, and CKE goes nowhere.
 2. **No byte masking exists.** Every write writes all four bytes. This is safe
    only because JOP issues full-word writes exclusively —
-   `BmbMemoryController:317`, `StackCacheDma` and `DebugController` all drive
+   `BmbMemoryController`, `StackCacheDma` and `DebugController` all drive
    `mask := B"1111"` unconditionally. It is a property of *JOP*, not of the
    bridge, and cannot be checked at elaboration because the mask is a runtime
    value. If a narrower write path is ever added to JOP, this is the board that
@@ -267,7 +272,7 @@ JOP's microcode fallbacks on real hardware:
 The `fcmpl`/`fcmpg` choice is deliberate and load-bearing for testing, not just
 for speed: a build left on the default Java path never executes
 `fcmpl_sw`/`fcmpg_sw` at all, so it could pass DoAll while saying nothing about
-them. This is the only configuration in the project that runs them.
+them. The i5's presets run them on a board; `ep4cgx150McFallback` has them too.
 
 ## Not done
 

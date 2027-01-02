@@ -1,7 +1,8 @@
 # FPGA Programming with pico-dirtyJtag
 
 Program JOP FPGA bitstreams using a Raspberry Pi Pico as a USB JTAG adapter
-via [pico-dirtyJtag](https://github.com/phdussud/pico-dirtyJtag) and
+via [pico-dirtyJtag](https://github.com/peteryates1/pico-dirtyJtag), a fork of
+[phdussud's](https://github.com/phdussud/pico-dirtyJtag), and
 [openFPGALoader](https://github.com/trabucayre/openFPGALoader).
 
 This is an alternative to the Altera USB-Blaster or Quartus Programmer.
@@ -57,6 +58,9 @@ python3 probe.py <serial> bootloader   # new firmware without the button
 ```
 
 ## Programming FPGAs
+
+In a project, [`jop load` and `jop run`](programmers-guide.md#a-project-for-a-design-of-this-repository)
+find the probe and load the design. By hand:
 
 ### Detect
 

@@ -28,8 +28,7 @@ Schematic: [QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf](https://github
 ## Clock
 
 - **Oscillator**: 50 MHz (PIN U22, LVCMOS33)
-- DDR3 MIG generates internal clocks from 50 MHz reference (333 MHz DDR3 clock)
-- JOP system clock: separate PLL from 50 MHz input (target 100 MHz)
+- DDR3: the memory runs at 400 MHz, and JOP at a quarter of that, 100 MHz, the MIG's `ui_clk`
 
 ## DDR3 SDRAM
 
@@ -377,13 +376,15 @@ VS = `J3_IO43`, RED MSB = `J3_IO57`, etc.
 ## JOP Configuration
 
 This board uses the same MT41K128M16 DDR3 chip as the Alchitry Au V2 and
-Wukong V3. The unified `JopTop` supports this board via three presets:
+Wukong V3. The presets for it are listed in the
+[configuration reference](../architecture/system-configuration.md#qmtech-xc7a100t-with-the-db_fpga-v5).
+Three of them:
 
 ```bash
 # Serial boot, DDR3, single-core
 sbt "runMain jop.system.JopTopVerilog xc7a100tDbSerial"
 
-# Full I/O (Ethernet + VGA + SD + DSP imul), single-core
+# Every compute unit, Ethernet, VGA and SD, single-core
 sbt "runMain jop.system.JopTopVerilog xc7a100tDbFull"
 
 # SMP with N cores
@@ -422,7 +423,7 @@ The serial loader has **no per-byte handshake** — the host free-streams
 and the FPGA counts words until `heap == size`, so a single dropped byte
 hangs the FPGA forever (no checksum, then a host-side timeout). Reliable
 full-speed transfer therefore depends on a lossless USB↔UART bridge; see
-the DirtyJTAG firmware note below.
+the DirtyJTAG firmware note above.
 
 ### Address Flow
 

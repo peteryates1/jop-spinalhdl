@@ -16,7 +16,7 @@ See [DB_FPGA overview](qmtech-db-fpga.md) for version comparison.
 ## RP2040 (DirtyJTAG + UART bridge)
 
 The RP2040 runs `pico-dirtyJtag` firmware (`BOARD_PICO`, `CDC_UART_INTF_COUNT=2`).
-Source: `/home/peter/workspaces/pico-dirtyJtag/`
+Source: [pico-dirtyJtag](https://github.com/peteryates1/pico-dirtyJtag)
 
 **USB ID**: `1209:c0ca` (DirtyJTAG)
 
@@ -30,8 +30,8 @@ stops forwarding when DTR is deasserted.
 
 **Programming**: `sudo openFPGALoader -c dirtyJtag design.bit`
 
-**Reflash firmware** (if needed): hold SW1 (`RP2040_QCS`) + tap SW3 (`RP2040_RUN`) → mount RPI-RP2
-→ `cp /home/peter/workspaces/pico-dirtyJtag/build/dirtyJtag.uf2 /media/peter/RPI-RP2/`
+**Reflash firmware** (if needed): hold SW1 (`RP2040_QCS`) + tap SW3 (`RP2040_RUN`) → copy
+`build/dirtyJtag.uf2` to the drive RPI-RP2 that appears
 
 **Or by a debug probe on JP4,** the RP2040's debug pins: pin 1 SWCLK, **pin 2 SWDIO, pin 3 GND**.
 Ground is at the end, not in the middle as on a Pico, so a Pico's cable does not fit as it is.

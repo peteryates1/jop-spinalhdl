@@ -27,8 +27,9 @@ Schematic: [QMTECH-XC7A100T_200T-Wukong-Board-V03-20240121.pdf](https://github.c
 ## Clock
 
 - **Oscillator**: 50 MHz, SG-8002JC (PIN M21, LVCMOS33)
-- DDR3 MIG generates 333 MHz DDR3 clock from 50 MHz reference
-- JOP system clock: separate PLL from 50 MHz input
+- DDR3: the memory runs at 400 MHz, and JOP at a quarter of that, the MIG's `ui_clk`
+  ([below](#the-system-clock-is-the-mig-user-clock--read-this-before-changing-core-count))
+- SDR SDRAM: JOP's clock is made by a PLL from the 50 MHz
 
 ## Peripherals
 
@@ -51,8 +52,8 @@ All peripherals are built into the main board:
 **Component**: Micron MT41K128M16JT-125 — DDR3L, 2 Gbit (256 MB), 16-bit.
 
 **Rebuild a bitstream older than 2026-12-29 before using more than 128 MB of it**
-([item 236](../current-status.md#item-236)): its upper half was the lower half again. The
-Wukong was off the bench that day, so the mended adapter has not run on it yet.
+([item 236](../current-status.md#item-236)): its upper half was the lower half again.
+Since then all of it has been written and read back here, without a wrong bit (`MemSoak`, 2026-12-30).
 
 Same DDR3 chip as the Alchitry Au V2 and the QMTECH XC7A100T Core Board.
 
@@ -528,8 +529,8 @@ no vendor IP besides ClkWiz).
 ### JopDdr3WukongTop — DDR3 Basic (wukongDdr3)
 
 JOP on DDR3 without compute units or extra peripherals. Same DDR3 subsystem as
-Alchitry Au V2 (LruCacheCore + CacheToMigAdapter) with `WukongMigBlackBox`
-(no `ddr3_cs_n` pin — Wukong MIG disables CS).
+Alchitry Au V2 (LruCacheCore + CacheToMigAdapter) with `MigBlackBox`, here
+without a `ddr3_cs_n` pin, which this board does not wire.
 
 - **Preset**: `wukongDdr3`
 - **Generate**: `sbt "runMain jop.system.JopTopVerilog wukongDdr3"`
@@ -719,15 +720,14 @@ make ddr3-reset                           # reset only
 The DDR3 UART runs at exactly **2 Mbaud** (`DDR3_UART_BAUD`). It used to be
 2037000, because ui_clk is 91.6758 MHz and an integer divisor could not express
 2 M; `jop.io.UartBaudTick` removed that. Bitstreams built before 2026-08-18
-still need 2037000. The UART is the CH340 (`/dev/ttyUSB4` at
-time of writing — map it by serial, never by path).
+still need 2037000. The UART is the CH340.
 
 **This is a CORE-ONLY reset.** `sys_rst` stays tied to PLL lock, so the MIG
 keeps its calibration; what resets is the core, L2 cache and
 `CacheToMigAdapter`. Holding the reset long enough matters — the MIG keeps
 answering reads issued before it, and this path matches responses by position,
 so a short hold would drop a stale beat into a fresh FIFO. See
-`ResetGenerator.Ddr3ResetCycles` and `CacheMigResetSim`.
+`ResetGenerator.DramResetCycles` and `CacheMigResetSim`.
 
 The board's existing **reset button** (`resetn` into the clock wizard) is
 unchanged and remains the full reset, recalibration included — the two are

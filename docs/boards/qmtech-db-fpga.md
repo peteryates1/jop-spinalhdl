@@ -14,7 +14,7 @@ GitHub: <https://github.com/ChinaQMTECH/DB_FPGA>
 | JTAG | External programmer | RP2040 DirtyJTAG on-board |
 | 7-segment display | 3-digit (2352B) on J2 | Removed |
 | LEDs | 5× on J2 | Removed (RP2040 LED only) |
-| Buttons | SW1 (J3) + SW2-SW5 (J2), FPGA-accessible | SW1=BOOTSEL, SW2=RUN — RP2040 only, not FPGA-accessible |
+| Buttons | SW1 (J3) + SW2-SW5 (J2), FPGA-accessible | SW1=BOOTSEL, SW2, SW3=RUN — RP2040 only, not FPGA-accessible |
 | Ethernet | RTL8211EG GMII on J3 | Same |
 | VGA | RGB 5-6-5 on J3 | Same |
 | SD card | microSD on J3 | Same |
