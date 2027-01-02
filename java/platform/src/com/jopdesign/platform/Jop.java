@@ -796,6 +796,9 @@ public final class Jop {
 		}
 	}
 
+	/** The programmer has an FPGA of this kind, and there is nothing to compare it with. */
+	static final String NOT_BUILT = "this design is not built";
+
 	/** What Eclipse asks before a run on the board: `built`, and `board`, whether it has that; each with yes, no, or unknown and why. */
 	private int fpga(List<String> args) throws Exception {
 		String fingerprint = option(args, "--fingerprint").orElse(null), timing = option(args, "--timing").orElse("");
@@ -804,7 +807,7 @@ public final class Jop {
 		String has;
 		try {
 			Programmer p = Programmer.of(Long.parseLong(fact("fpga-idcode"), 16), fact("board"), null);
-			has = fingerprint == null ? "unknown\tthis design is not built" : p.holds(fingerprint, fact("fpga")) ? "yes" : "no";
+			has = fingerprint == null ? "unknown\t" + NOT_BUILT : p.holds(fingerprint, fact("fpga")) ? "yes" : "no";
 		} catch (Programmer.Trouble e) {
 			has = "unknown\t" + e.getMessage().replace("\n", "\\n");
 		}

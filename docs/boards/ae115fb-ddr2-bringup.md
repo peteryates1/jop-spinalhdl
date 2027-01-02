@@ -532,7 +532,10 @@ Getting `qmegawiz` to regenerate headlessly took three attempts, worth recording
   the XML. `local_if_drate` is set there; the wizard recomputes the derived
   values (`local_if_dwidth_label` 128 -> 256, `local_if_clk_mhz_label` 166 -> 83).
 - `qmegawiz` generates against the project's family/device, so it needs a
-  minimal `.qpf`/`.qsf` in the working directory. The Makefile writes them.
+  minimal `.qpf`/`.qsf` in the working directory. `ip-src/make_ip.sh` writes them.
+- It opens a window even with `-silent`. Without a screen it prints a `HeadlessException`, leaves the PHY
+  out, and ends with 0. `make_ip.sh` gives it a screen of its own (`xvfb`), or `$DISPLAY`'s if that is not
+  installed, and looks at what came out.
 
 ## Work items
 

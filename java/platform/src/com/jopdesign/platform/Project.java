@@ -53,8 +53,8 @@ final class Project {
 		"       jop bitstream                     builds its design for the FPGA, with the maker's tools",
 		"       jop load [--programmer <number>]  loads that into the board's FPGA, until the power goes",
 		"       jop fpga                          whether it is built, and whether the board has it",
-		"       jop run ...                       on the board; loads its design if the board has another one,",
-		"                                         which --as-it-is does not",
+		"       jop run ...                       on the board; builds its design if nobody has, and loads it if the",
+		"                                         board has another one; with --as-it-is it does neither",
 		"       jop debug --board                 the same, for a debugger",
 		"       jop <any other command>           as the platform's own jop has it: jop platform help",
 		"",
@@ -161,6 +161,17 @@ final class Project {
 		}
 		if (board && !asItIs && !project.onPseudoTerminal(completed)) {
 			Properties built = project.built(platform);
+			if (built == null) {
+				String no = project.noBoard(platform);
+				if (no == null) {
+					System.err.println("jop: this design has not been built for the FPGA yet, which is done now. To run on what the board has: --as-it-is");
+					project.bitstream();
+					project.toLoad(platform, false);
+					built = project.built(platform);
+				} else {
+					System.err.println("jop: this design has not been built for the FPGA yet, and is not loaded: " + no);
+				}
+			}
 			List<String> check = new ArrayList<>(List.of(platform.resolve("jop").toString(), "load", "--if-needed"));
 			if (built != null && "met".equals(built.getProperty("timing"))) {
 				if (project.isOlder(platform)) System.err.println("jop: " + OLDER);
@@ -374,10 +385,24 @@ final class Project {
 		return all;
 	}
 
+	/** What the scripts of fpga/ say of a program that is not there. */
+	private static final Pattern MISSING = Pattern.compile("(?:find_tool|on_a_screen|make_ip): (.*)");
+
 	/** Built by the FPGA maker's tools: half an hour, where the rest takes a minute. */
 	private int bitstream() throws Exception {
 		System.err.println("jop: building the FPGA design of " + called(one("design") == null ? null : given(folder.resolve(".jop"))) + "; ten to thirty minutes, if there is something new");
-		return recipe("bitstream").inheritIO().start().waitFor() == 0 ? 0 : 1;
+		Process make = recipe("bitstream").inheritIO().redirectError(ProcessBuilder.Redirect.PIPE).start();
+		// What is missing on this computer is said in one line by what looked for it, and make has more to say after that.
+		String missing = null;
+		try (var said = make.errorReader()) {
+			for (String line; (line = said.readLine()) != null;) {
+				System.err.println(line);
+				Matcher m = MISSING.matcher(line);
+				if (m.matches()) missing = m.group(1);
+			}
+		}
+		if (make.waitFor() == 0) return 0;
+		throw new Refused(missing != null ? missing : "the design is not built; what the tools say is above");
 	}
 
 	/** A simulated board, which has its design for good. */
@@ -431,6 +456,15 @@ final class Project {
 		Properties p = new Properties();
 		try (var in = Files.newBufferedReader(is)) { p.load(in); }
 		return Files.isRegularFile(Path.of(p.getProperty("file", "none"))) ? p : null;
+	}
+
+	/** Why no board can be loaded with this design, or null if one can: then it is worth half an hour to build it. */
+	private String noBoard(Path platform) throws Exception {
+		Process p = new ProcessBuilder(platform.resolve("jop").toString(), "fpga").redirectError(ProcessBuilder.Redirect.INHERIT).start();
+		String said = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		p.waitFor();
+		Matcher m = Pattern.compile("(?m)^board\tunknown\t(.*?)(\\\\n.*)?$").matcher(said);
+		return !m.find() ? "its board cannot be asked" : m.group(1).equals(Jop.NOT_BUILT) ? null : m.group(1);
 	}
 
 	/** For jop load, and for a run on a board that has another design. */

@@ -61,15 +61,11 @@ IP_SRC := ip-src/ddr2_64bit.params.tsv
 
 ip: ip/ddr2_64bit/ddr2_64bit.qip
 
+# It needs no screen of yours if xvfb is installed (fpga/scripts/on_a_screen, status item 247).
 ip/ddr2_64bit/ddr2_64bit.qip: $(IP_SRC) ip-src/make_variation.py
 	@echo "=== regenerating DDR2 IP (half rate) from $(IP_SRC) ==="
 	rm -rf ip/ddr2_64bit
-	mkdir -p ip/ddr2_64bit
-	python3 ip-src/make_variation.py $(IP_SRC) ip/ddr2_64bit/ddr2_64bit.v
-	@# qmegawiz generates against the project's family/device, so it needs one.
-	printf 'QUARTUS_VERSION = "18.1"\nPROJECT_REVISION = "gen"\n' > ip/ddr2_64bit/gen.qpf
-	printf 'set_global_assignment -name FAMILY "Cyclone IV E"\nset_global_assignment -name DEVICE EP4CE115F23I7\nset_global_assignment -name TOP_LEVEL_ENTITY ddr2_64bit\n' > ip/ddr2_64bit/gen.qsf
-	cd ip/ddr2_64bit && $(QUARTUS_BIN)/qmegawiz -silent ddr2_64bit.v
+	ip-src/make_ip.sh $(QUARTUS_BIN) ip/ddr2_64bit
 	@grep -E "local_if_drate|local_if_dwidth" ip/ddr2_64bit/ddr2_64bit_phy_ddr_timing.sdc | head -2
 
 # THE FIT READS THE IP -- the board lists its .qip (Board.extraIpFiles) -- so

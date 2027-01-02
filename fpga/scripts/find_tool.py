@@ -60,6 +60,7 @@ def find(tool, part=None, exactly=None, having=None):
     found = [p for p in [shutil.which(program)] if p] + sorted((p for g in places for p in glob.glob(g) if os.access(p, os.X_OK)), key=version, reverse=True)
     found = list(dict.fromkeys(found))
     if not found:
+        program += f" {exactly}" if exactly else ""
         return None, f"{program} is not installed, or not where it was looked for (${variable} can say where): it is {get}"
     if exactly or having:
         # quartus_sh is in <quartus>/bin, and what it brings along in <quartus>/../ip.

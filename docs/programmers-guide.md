@@ -772,7 +772,7 @@ jop model                   # on the design itself, simulated; needs Verilator
 jop debug --model           # the same, for jdb or an IDE to attach to on port 8000
 jop test                    # its tests, in the simulator; --model or --board elsewhere
 jop bitstream               # builds its design for the FPGA: ten to thirty minutes, once
-jop run                     # on the board; loads the design, if the board has another one
+jop run                     # on the board; builds the design if nobody has, and loads it if the board has another one
 jop debug --board           # on the board, with a debugger
 ```
 
@@ -810,12 +810,16 @@ JUnit: `.github/scripts/check-tests.py`.
 **The FPGA's design:** `jop bitstream` builds it, with whatever tools its maker has: one recipe for each, `fpga/design`, takes any preset with
 any switches. It is built again only if it is another design. `jop load` puts it into the board, through the programmer that has
 an FPGA of this kind; of several, the one that you name once with `--programmer` is remembered. `jop run` and `jop debug --board` ask the
-chip which design it has, by a fingerprint in the bitstream, and load this one if it is another; with `--as-it-is` they do not.
+chip which design it has, by a fingerprint in the bitstream, and load this one if it is another; one that has not been built yet they build
+first, if a board for it is connected. With `--as-it-is` they run on what the board has.
 One that misses its timing is not loaded, except by `jop load --anyway`. `jop fpga` says how things are.
 
 If the repository has changed since the design was built, `jop run`, `jop load` and `jop fpga` say so, and go on with what is built. Whether
 it would be another design now is for `jop bitstream` to find out. That takes a minute or two if it is the same one; the FPGA's tools do not
 run, and nothing is said any more.
+
+A tool that is missing is named, with where to get it. Quartus can be any version but for the A-E115FB: its DDR2 controller is made by 18.1's wizard,
+which also needs a screen, or the package `xvfb` in place of one.
 
 **The board's serial port** need not be named. `jop run` takes the one that this kind of board was on the
 last time, or the one where a JOP waits for a program; a debugger's own line is looked for beside the

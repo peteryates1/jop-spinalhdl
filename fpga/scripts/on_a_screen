@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Peter Yates
+#
+# on_a_screen <what it is for> <program> [<argument>...]
+#
+# Runs a tool that opens a window though it has nothing to show, as Altera's old wizards do: without
+# a screen it ends half done, and says that it has succeeded (status item 247). On one of its own,
+# which nobody sees, if Xvfb is installed; else on the user's. With neither it is not started.
+what=$1
+shift
+command -v xvfb-run > /dev/null 2>&1 && exec xvfb-run -a "$@"
+[ -n "${DISPLAY:-}" ] && exec "$@"
+echo "on_a_screen: $what needs a screen, and there is none: install xvfb (Debian, Ubuntu: apt install xvfb), or run this where \$DISPLAY is set" >&2
+exit 1

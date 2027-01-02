@@ -64,7 +64,7 @@
 #   colorlight-i5                 yosys, then nextpnr-ecp5 (pnr)
 #
 # THE A-E115FB's DDR2 IP IS NOT REGENERATED. `make ip` runs qmegawiz from
-# Quartus 18.1, which also needs an X display (DISPLAY=:10 here): a vendor-tool
+# Quartus 18.1, which also needs a screen (xvfb's will do): a vendor-tool
 # step like the fit, and like the Xilinx MIG on the other boards. cold-check
 # needs neither tool, so it can run on any machine with a JDK and sbt. The
 # stub accepts the generated project naming ip/ddr2_64bit/ddr2_64bit.qip; that

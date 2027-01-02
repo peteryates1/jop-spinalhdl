@@ -3,7 +3,10 @@
 # Copyright (C) 2026 Peter Yates
 #
 # DISCIPLINE: docs/testing-discipline.md -- "assert on content, never an exit status".
-# PROVED RED 2027-01-02: before there was any notice; and with one that is never given.
+# PROVED RED 2027-01-02, each alone: no notice, or one that is never given; one that only jop fpga gives; the time at
+# which a build ended in place of that at which it began; the tools run though the design is the same; the project's own
+# design file not looked at; the notice taken back by a build that fails; a missing tool named only in
+# the middle; a design that nobody has built not built by jop run; and built though there is no board for it.
 """`jop bitstream` builds a design when it is another one, and `jop` says when a built one is older
 than the repository (status item 247).
 
@@ -84,13 +87,47 @@ said = fpga()
 if said.get("built") != ["no"] or "repository" in said:
     fail(f"of a design that is not built, jop fpga says {said}")
 
+# ---- a tool that is missing ----
+def lacks(what, **without):
+    r = subprocess.run([JOP, "bitstream"], cwd=work, env={**env, **without}, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=1200)
+    last = r.stderr.strip().split("\n")[-1]
+    if r.returncode == 0 or not last.startswith("jop: ") or what not in last:
+        fail(f"its last line should say '{what}':\n{r.stderr[-2000:]}")
+
+
+lacks("$VIVADO_BIN is /nowhere, and there is no vivado", VIVADO_BIN="/nowhere")
+print("  a tool that is missing is named in the last line")
+
+# ---- jop run builds what nobody has, if there is a board for it ----
+if "not been built for the FPGA yet, and is not loaded: openFPGALoader" not in (said := jop("run")) or "no serial port" not in said or count():
+    fail(f"with no board to load, jop run is to go on without building:\n{said}")
+loads, nobody = os.path.join(work, "loads"), env["OPENFPGALOADER"]
+env["OPENFPGALOADER"] = os.path.join(work, "openFPGALoader")
+with open(env["OPENFPGALOADER"], "w") as f:
+    f.write(f"""#!/bin/sh
+case "$*" in
+  --scan-usb) echo "Bus device vid:pid       probe_type  manufacturer serial           product"
+              echo "001 029    0x1209:0xc0ca dirtyJtag   Jean THOMAS  AAAAAAAAAAAAAAAA Pico Dirty JTAG" ;;
+  *--detect)  echo "        idcode 0x3631093" ;;
+  *.svf)      echo "TDO value FFFFFFFF isn't the one expected"; exit 1 ;;
+  *)          for last; do :; done; echo "$last" >> {loads} ;;
+esac
+""")
+os.chmod(env["OPENFPGALOADER"], 0o755)
+if "not been built" in (said := jop("run", "--as-it-is")) or count():
+    fail(f"jop run --as-it-is is to run on what the board has:\n{said}")
+said = jop("run")
+if "not been built for the FPGA yet, which is done now" not in said or count() != 1 or not os.path.exists(loads) or not open(loads).read().endswith("/vivado/build/JopSdramWukongTop.bit\n"):
+    fail(f"jop run is to build the design, and load it; Vivado has run {count()} times:\n{said[-3000:]}")
+env["OPENFPGALOADER"] = nobody
+print("  jop run builds a design that nobody has built, and loads it")
+
 # ---- built ----
-jop("bitstream", ok=True)
 name = re.search(r"^platform=jop-(design_[0-9a-f]{8})$", open(os.path.join(work, ".jop/made.properties")).read(), re.M)[1]
 there = os.path.join(ROOT, "build", name)
 record = os.path.join(there, "bitstream.properties")
 if count() != 1 or not os.path.exists(record):
-    fail(f"jop bitstream runs Vivado {count()} times")
+    fail(f"to build it takes {count()} runs of Vivado")
 said = fpga()
 if said.get("built") != ["yes"] or said.get("board", [""])[0] != "unknown" or said.get("repository") != ["unchanged"]:
     fail(f"of a design that has just been built, jop fpga says {said}")

@@ -273,9 +273,10 @@ refused("cpuCnt = 99 exceeds 16", "sim")
 says(base, 'switches = ["debug=no"]')
 refused("debug=no: take debug out of the switches", "sim")
 says(base)
-os.environ["JOP_DEV"] = work  # no port, and not those of this computer
+os.environ["JOP_DEV"] = work  # no port, and no board: not those of this computer
+os.environ["OPENFPGALOADER"] = os.path.join(work, "none")
 refused("no serial port was found", "run")
-del os.environ["JOP_DEV"]
+del os.environ["JOP_DEV"], os.environ["OPENFPGALOADER"]
 says('preset = "xc7k325tDdr3"')
 refused("which program?", "sim")
 says(base)
@@ -360,7 +361,7 @@ print("  a design of its own, begun from a preset")
 if "--port" in sys.argv:
     port = sys.argv[sys.argv.index("--port") + 1]
     says(base, f'port = "{port}"')
-    runs("run")
+    runs("run", "--as-it-is")
     print("  on the board")
 shutil.rmtree(work)
 shutil.rmtree(os.path.join(ROOT, "build", built))

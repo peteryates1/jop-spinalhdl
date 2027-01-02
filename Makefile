@@ -144,6 +144,7 @@ check-build:
 	@.github/scripts/check-probe-selection.sh
 	@.github/scripts/check-setup-layer.sh
 	@.github/scripts/check-app-clean.sh
+	@.github/scripts/check-ddr2-ip.sh
 	@.github/scripts/check-layout-query-race.sh
 	@.github/scripts/check-console-session.sh
 	@.github/scripts/check-test-packages.sh
