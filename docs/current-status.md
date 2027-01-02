@@ -546,8 +546,14 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
 - **Made 2027-01-01, 5.:** [the page of presets](architecture/system-configuration.md#the-presets) has the program that last passed on
   each one's board, in a build that met its timing, and when, from the verdicts of `hw_verify`; 44 of 60 have one. `jop presets --about`
   prints it, and Eclipse shows it where a preset is chosen. `check-docs-facts.py` holds the page to the presets, `check-project.py` the command to the page.
-- **To do:** the A-E115FB on the board by `jop run`; the designs with two systems, each of which has a console of
-  its own; the DDR2 controller, which Quartus makes with a screen; that a bitstream older than the repository is said to be so.
+- **Made 2027-01-02:**
+  - **A design older than the repository** is said to be so by `jop run`, `jop load` and `jop fpga`; `jop bitstream` finds out whether it is another one,
+    without the FPGA's tools if not. A board's hand-written constraints, which no rule of `fpga/design` had, are noticed now. `check-bitstream.py`.
+  - **Two systems on one FPGA:** `system = "sdr"` in `jop.toml` says which one a program is for. It gets that one's constants, simulators and
+    console; the port is asked for once. `check-two-systems.py`, simulated.
+  - **`jop run` builds a design that nobody has,** if a board for it is connected; `--as-it-is` does not.
+  - **The A-E115FB by `jop run`,** from a folder with a preset and a program and no screen: its DDR2 controller made on `xvfb`'s, built, loaded, run. `check-ddr2-ip.sh`.
+- **To do:** a dual design built by Vivado and tried on the Wukong by `jop`.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
 
