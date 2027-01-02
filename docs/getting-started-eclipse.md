@@ -158,7 +158,8 @@ design has no network: **Properties > JOP > Settings** may offer one.
 
 A project's own copy of `jop-spinalhdl` is asked once a day what is new. If it is behind, a small window says so, with **Update it**;
 **Update jop-spinalhdl** in the project's menu does the same at any time, and **Properties > JOP > Repository** shows how far behind it is. A copy in which
-you have changed something that is in the way is left as it is. **Window > Preferences > JOP** turns the daily question off.
+you have changed something that is in the way is left as it is. With Eclipse's Git plugin the copy is in its
+**Git Repositories** view too: **Pull** there brings the same, and the next build makes what is new. **Window > Preferences > JOP** turns the daily question off.
 
 ## If it does not work
 

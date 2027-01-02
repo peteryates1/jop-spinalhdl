@@ -81,8 +81,7 @@ nothing depends on ranks below a measurement that could mislead someone.
 25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
 26. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 27. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
-28. **[#248](#item-248)** — Nothing says that a project's copy of the repository is behind
-29. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+28. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ## 2. All items — summary
 
@@ -149,7 +148,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[241](#item-241)** — One Pico for the Kintex and the Wukong: firmware for the board `fpga-stack`
 - **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
-- **[248](#item-248)** — Nothing says that a project's copy of the repository is behind
 - **[249](#item-249)** — A program does not say which design it is for, nor see that it is on another
 
 ### Closed
@@ -355,6 +353,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-242"></a>**[242](status/item-242.md)** — ~~The debugger shares the console's serial port, also where a board has two~~ — CLOSED 2026-12-30: `debug=<part>` gives it the second one, `--debug-port` in `jop debug` and `jop eclipse`; all of `check-debug.py` passes so on four boards
 - <a id="item-243"></a>**[243](status/item-243.md)** — ~~Debugging microcode: the boot code, and what a bytecode does~~ — CLOSED 2026-12-31: on the simulated design, whose clock stands still between two microinstructions; from reset on, the boot loader's too, and from a Java breakpoint into the microcode of the bytecode and back; `jop microcode`, and Eclipse. Guard: `check-microcode-map.py`, `check-microcode-steps.py`, `check-java-microcode.py`, `check-project.py`
 - <a id="item-245"></a>**[245](status/item-245.md)** — ~~A project is offered drivers for devices its design does not have~~ — CLOSED 2026-12-31: a platform's library has the drivers of its design's devices and no others, and `jop` says which device is missing; `com.jopdesign.hw.Led` switches a light; the second `SysDevice`, `SerialPort` and `HardwareObject`, in `com.jopdesign.io`, are gone. Guard: `PlatformLibraryTest`, `check-project.py`
+- <a id="item-248"></a>**[248](status/item-248.md)** — ~~Nothing says that a project's copy of the repository is behind~~ — CLOSED 2027-01-02: Eclipse asks once a day and offers *Update it*; the project's menu and properties have it at any time, and the copy is in the Git plugin's view, to pull from there. Guard: in jop-eclipse `UpdatesTest`, `JopCopyTest`
 - <a id="item-244"></a>**[244](status/item-244.md)** — ~~A program for JOP cannot have unit tests~~ — CLOSED 2027-01-02: JUnit 5's tests in a project's folder `test`, by `jop test` or from Eclipse's *Run As*, in the simulator, in hardware simulation and on a board, with the results in Eclipse's JUnit view. Guard: `check-tests.py`; in jop-eclipse `JopProjectTest`
 - <a id="item-250"></a>**[250](status/item-250.md)** — ~~The CYC5000's design misses its timing~~ — CLOSED 2027-01-02: the null check of a handle, a register since 2026-12-20 ([item 41](#item-41)), waited for the array cache's hit; it is made as the handle comes off the stack now. `cyc5000Serial` -0.570 -> +1.177 ns, `cyc5000Smp` +0.814 ns, both on the board. Guard: `AoutDecodeRegisterTest`, `BmbMemoryControllerFormal`
 
@@ -550,26 +549,6 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
   its own; the DDR2 controller, which Quartus makes with a screen; that a bitstream older than the repository is said to be so.
 - **`setup/` stays** for the lab's own scripts; nothing of a project's needs it.
 - **Done when** a project's design is built, loaded and run on a board from Eclipse, on a computer with no `setup/`.
-
-<a id="item-248"></a>
-
-### Item 248 — Nothing says that a project's copy of the repository is behind
-
-**Opened 2026-12-31** (owner: "integrate or reuse the git plugin to indicate the jop repo needs a pull"). The wizard clones
-`jop-spinalhdl` into a project; what comes later is not there, and nobody says so.
-
-- **Eclipse's Git plugin alone is not enough:** it counts commits behind only after a fetch, and does not know a folder
-  that Eclipse is told not to look through.
-- **Meant:** the plugin fetches in the background when Eclipse starts, at most once a day, which a preference turns off;
-  a project that is behind says by how many commits, with a button to update it. `git pull --ff-only`: a copy
-  with changes in the way is left as it is, and that is said. The next build makes what is new.
-- **With the Git plugin installed** the copy is in its *Git Repositories* view (`RepositoryUtil.addConfiguredRepository`),
-  as an option of ours and not a requirement.
-- **Made 2027-01-01,** in the plugin (`JopCopy`, `Updates`; `JopCopyTest` and `UpdatesTest`, on repositories made there): a popup
-  with *Update it*, *Update jop-spinalhdl* in the project's menu, a page *Repository* in its properties, and the preference with its *Default*. Only
-  for a project's own copy: the one in the preferences is for its owner to look after.
-- **To do:** the entry in the Git plugin's view, if it is still wanted.
-- **Done when** a copy that is behind is seen to be, and is updated, in a test with a repository of its own.
 
 <a id="item-249"></a>
 
