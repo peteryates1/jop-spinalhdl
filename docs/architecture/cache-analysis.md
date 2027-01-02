@@ -124,7 +124,7 @@ Both caches can be disabled via `JopMemoryConfig(useOcache = false, useAcache = 
 The presets `max1000Small`, `ep4cgx150NoCache` and the second core of `cyc5000Smp` do.
 
 **Resource savings:** on the MAX1000 on 2027-01-02, 1,372 LEs for the O$ and 1,343 for the
-A$, each added alone to a core without ([item 84](../status/max1000-fit.md)). In March 2026 it was ~1,900 LEs (O$ ~850 + A$ ~1,050 including tags, FIFO, and
+A$, each added alone to a core without ([item 84](../status/item-84.md)). In March 2026 it was ~1,900 LEs (O$ ~850 + A$ ~1,050 including tags, FIFO, and
 BmbMemoryController state logic).
 
 **Performance impact:** Every getfield/putfield/iaload/iastore goes through the full

@@ -156,7 +156,7 @@ Measured on this part on 2027-01-02, which corrects what stood here: **the metho
 the largest single thing in the core**, 2,742 LUTs at 64 blocks, 1,293 at 32 and 605 at 16,
 more than the object and the array cache put together cost in LUTs. Its bytes cost block RAM only, and of
 that there was plenty: `12/5` is no smaller than `13/5`. `max1000Small` is the core that fits
-([item 84](../status/max1000-fit.md)).
+([item 84](../status/item-84.md)).
 
 **Rule of thumb**: hold the block size at 512 B; raise `blockBits` as far as
 timing allows; cut `jpcWidth` only when BRAM is the binding constraint. Do not

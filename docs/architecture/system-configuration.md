@@ -103,7 +103,7 @@ prints this table, and Eclipse shows it.
 
 | Preset | Memory | MHz | Cores | On its board | What it is |
 |---|---|---|---|---|---|
-| `max1000Small` | sdr | 70 | 1 | DoAll, 2027-01-02 | The one that fits: no object or array cache, 32 blocks of method cache ([what each step saves](../status/max1000-fit.md)) |
+| `max1000Small` | sdr | 70 | 1 | DoAll, 2027-01-02 | The one that fits: no object or array cache, 32 blocks of method cache ([what each step saves](../status/item-84.md)) |
 | `max1000Sdram` | sdr | 80 | 1 | does not fit | The same with every option at its default: 133 % of the part |
 
 #### QMTECH EP4CGX150 with the DB_FPGA V4 (the primary board)

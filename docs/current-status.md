@@ -75,13 +75,13 @@ nothing depends on ranks below a measurement that could mislead someone.
 19. **[#56](#item-56)** — WBNI: derive the hardware config from the application. **JOPizer static profile DONE**; the remaining bulk is a measurement FRAMEWORK (preferably Java) across the hardware set
 20. **[#178](#item-178)** — The JOP cluster carrier (four i9+ on one board, linked by a mesh) is not made yet: one bitstream serves all four sockets, taking its straps and its UART pins from the PCB's tables, and builds clean in Vivado; the PCB netlist matches pin plan v2, and in the layout each link's lines match in length to 1.1 mm. XDC fixes go back to its designer, and bank 16's VCCO, the speed grade, the ETH1 LED pins, the Ethernet pairs' impedance and what the modules' flash holds stay open. Ranked here because the plan has to settle before the board is made **Deferred 2026-12-12 (owner): the board has to be built first.**
 21. **[#82](#item-82)** — Flash boot has been unbuildable since 2026-03-13; a hardware-verified capability deleted as collateral **Deferred 2026-12-12 (owner): it is known to have worked; it matters once there is a system to deploy.**
-22. **[#84](#item-84)** — No MAX1000 configuration fits the 10M08 — single-core overflows it by a third **Deferred 2026-12-12 (owner): waits for a MAX1000 on the bench; not an important item.**
-23. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
-24. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
-25. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
-26. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
-27. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
-28. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+22. **[#221](#item-221)** — A device that writes memory by itself is unsafe: the collector moves arrays, and the core's caches do not see the write. No device does this today; it blocks the first that would
+23. **[#222](#item-222)** — SpinalHDL is 1.12.2 and 1.15.0 is out: an upgrade re-proves every design. Item 220, which it waited for, is closed
+24. **[#231](#item-231)** — jop-eclipse, the plugin: a project wizard, a platform page and the microcode editor, on top of what `jop eclipse` does without it
+25. **[#246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
+26. **[#247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
+27. **[#249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+28. **[#251](#item-251)** — A board's other lights and its buttons are a design's to have since 2027-01-02, by the switches `leds` and `buttons`; no board has run it yet
 
 ## 2. All items — summary
 
@@ -137,7 +137,6 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[55](#item-55)** — The core stalls on writes whose result it never uses — about 3.5-5 % of cycles, not the `idle/direct` share first blamed on it
 - **[56](#item-56)** — WBNI: derive the hardware config from the application. JOPizer static profile done; the measurement framework is the bulk
 - **[82](#item-82)** — **Flash boot has been unbuildable on BOTH boards since 2026-03-13** — a working, hardware-verified capability removed as collateral by a refactor (OPEN)
-- **[84](#item-84)** — No MAX1000 configuration is known to fit — a 1- or 2-core 10M08 setup is wanted (OPEN)
 - **[178](#item-178)** — The JOP cluster carrier's mesh builds clean as one bitstream for all four sockets, and its PCB netlist matches the plan; questions stay open before it is made
 - **[179](#item-179)** — A method call and its return cost ~130 cycles, about half of Kfl's; `idle/direct` is mostly their memory reads
 - **[221](#item-221)** — A device that writes memory by itself is unsafe: arrays move, and the caches do not see the write. None does today
@@ -149,6 +148,7 @@ Exactly the items in [§1](#1-outstanding-now--in-priority-order), sorted by ID.
 - **[246](#item-246)** — Which serial port is the board's console, and which its debugger's, is asked, not found
 - **[247](#item-247)** — The FPGA's design is built and loaded by hand, with one lab's setup
 - **[249](#item-249)** — A program does not say which design it is for, nor see that it is on another
+- **[251](#item-251)** — A board's other lights and its buttons, for programs: to be tried on boards
 
 ### Closed
 
@@ -354,6 +354,7 @@ Marked closed in the heading or here, sorted by ID.
 - <a id="item-243"></a>**[243](status/item-243.md)** — ~~Debugging microcode: the boot code, and what a bytecode does~~ — CLOSED 2026-12-31: on the simulated design, whose clock stands still between two microinstructions; from reset on, the boot loader's too, and from a Java breakpoint into the microcode of the bytecode and back; `jop microcode`, and Eclipse. Guard: `check-microcode-map.py`, `check-microcode-steps.py`, `check-java-microcode.py`, `check-project.py`
 - <a id="item-245"></a>**[245](status/item-245.md)** — ~~A project is offered drivers for devices its design does not have~~ — CLOSED 2026-12-31: a platform's library has the drivers of its design's devices and no others, and `jop` says which device is missing; `com.jopdesign.hw.Led` switches a light; the second `SysDevice`, `SerialPort` and `HardwareObject`, in `com.jopdesign.io`, are gone. Guard: `PlatformLibraryTest`, `check-project.py`
 - <a id="item-248"></a>**[248](status/item-248.md)** — ~~Nothing says that a project's copy of the repository is behind~~ — CLOSED 2027-01-02: Eclipse asks once a day and offers *Update it*; the project's menu and properties have it at any time, and the copy is in the Git plugin's view, to pull from there. Guard: in jop-eclipse `UpdatesTest`, `JopCopyTest`
+- <a id="item-84"></a>**[84](status/item-84.md)** — ~~No MAX1000 configuration fits the 10M08~~ — CLOSED 2027-01-02: `max1000Small`, one core at 70 MHz without object and array caches and with 32 blocks of method cache, in 83 % of the logic; DoAll 75 of 75 three times, GcStressTest, GcTenureDrift and MemSoak on the board. A MAX 10 is loaded into its SRAM only, by an `.svf` without the part that writes its flash. Guard: the nightly build of its design; `test_max10_sram_svf.py`
 - <a id="item-244"></a>**[244](status/item-244.md)** — ~~A program for JOP cannot have unit tests~~ — CLOSED 2027-01-02: JUnit 5's tests in a project's folder `test`, by `jop test` or from Eclipse's *Run As*, in the simulator, in hardware simulation and on a board, with the results in Eclipse's JUnit view. Guard: `check-tests.py`; in jop-eclipse `JopProjectTest`
 - <a id="item-250"></a>**[250](status/item-250.md)** — ~~The CYC5000's design misses its timing~~ — CLOSED 2027-01-02: the null check of a handle, a register since 2026-12-20 ([item 41](#item-41)), waited for the array cache's hit; it is made as the handle comes off the stack now. `cyc5000Serial` -0.570 -> +1.177 ns, `cyc5000Smp` +0.814 ns, both on the board. Guard: `AoutDecodeRegisterTest`, `BmbMemoryControllerFormal`
 
@@ -566,6 +567,22 @@ the switches, and `setup/`: where the tools are (`host.toml`), and which program
 - **To be seen:** what the texts cost in the smallest images, a character being four bytes; which scripts
   read the start's lines; and what the number is made of, so that a change that does not matter is not one.
 - **Done when** a program loaded into the wrong design says which two do not fit.
+
+<a id="item-251"></a>
+
+### Item 251 — A board's other lights and its buttons, for programs
+
+**Opened 2027-01-02** (owner's list: the boards' other LEDs and buttons "as a device to choose").
+
+- **Made 2027-01-02:** the switches `leds` and `buttons`, in `jop settings` and on Eclipse's page where the board has some whose pins are free.
+  `com.jopdesign.hw.Leds` and `Buttons`: 1 is lit and pressed on any board, a press is one press however it bounces, is kept until it is cleared, and can
+  interrupt ([the guide](programmers-guide.md)). Lights that the design uses itself stay its own (`BoardLights`).
+- **Found on the way:** the Alchitry Au V2, the MAX1000 and the CYC5000 light on a 1, and were driven as if on a 0, so `Led.set(true)` put
+  the light out. Corrected, from the boards' own documents.
+- **Held by** `LedsButtonsDesignTest` over all presets, `LedsButtonsTest`, and `JopTopLedsButtonsSim`, the whole top with a program.
+- **To do:** on boards, with somebody there: `LedsButtonsTest` (java/apps/Small) on the EP4CGX150 with the DB V4, which has five lights and six
+  buttons; then the CYC5000, for the polarity. Showing and setting them in the simulated design.
+- **Done when** it has run on two boards of different polarity.
 
 <a id="item-241"></a>
 
@@ -1483,38 +1500,6 @@ REGRESSED banner so the next reader is not misled the way this audit nearly was.
 
 **Not started:** the presets themselves. Neither board has been re-verified.
 
-
-<a id="item-84"></a>
-
-### Item 84 — No MAX1000 configuration is known to fit (OPEN)
-
-The Arrow MAX1000 (10M08 + SDRAM) was this project's original target and is
-wanted again: a **1- or 2-core configuration that fits**. Nothing currently
-establishes that one does.
-
-`max1000Sdram` exists -- single-core, 80 MHz, assembly `max1000` -- and
-`fpga/max1000/` carries a hand-written `jop_max1000.qsf`, `.sdc` and PLL. There
-is **no recorded fit result** for it, and the board has not been connected to
-this host, so the flow has never been run end to end here.
-
-The part is the constraint: a 10M08 has **8k logic elements** against the
-EP4CGX150's 149k, so this is roughly 5 % of the area the validated
-configurations assume. Two things already measured say where the pressure will
-be. The method cache costs **850-869 LUTs per core** (item 53), and it is
-FRAGMENTATION rather than capacity that matters -- block count beats block size
-(2 KB -> 4 KB/32 blocks gave +34.4 % Kfl). And a 32 KB L2 in front of DRAM buys
-only 3-5 %, so it is the first thing to drop. `ep4cgx150McFallback` shows the
-compute units can go entirely (`bytecodes = "mc"`) with DoAll still passing,
-just slower -- on a part this size that trade is likely mandatory rather than
-optional.
-
-Two cores on 8k LEs is the ambitious end; one core is the thing to establish
-first, since a single-core fit result is also the number that tells us whether
-two is arithmetically possible at all.
-
-**Next action:** run `make -C fpga/max1000 all` for the fit figure. It needs no
-hardware -- that is exactly what this flow is good for while the board is
-elsewhere -- and it converts an open question into a number.
 
 
 ## 4. Two workstreams, both largely done

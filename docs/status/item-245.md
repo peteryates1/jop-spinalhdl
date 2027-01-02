@@ -28,7 +28,6 @@ were always there. A program that used one compiled, and found nothing on the bo
   `com.jopdesign.io`, the original JOP's, and in `com.jopdesign.hw`. Only the runtime used those in `io`, by
   `IOFactory`; it uses `hw` now, and they are gone. The console's streams are still in `io`.
 
-## Not made
+## What came of it
 
-The boards' other lights and their buttons, as a device to choose in the settings. `Gpio` can be one
-([the guide](../programmers-guide.md)); no preset connects it to them but `ep4cgx150TwoGpio`.
+The boards' other lights and their buttons, as a device to choose in the settings: [item 251](../current-status.md#item-251).

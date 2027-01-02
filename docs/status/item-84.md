@@ -1,6 +1,8 @@
-# Item 84 — a JOP that fits the Arrow MAX1000
+# Item 84 — ~~No MAX1000 configuration fits the 10M08~~ — CLOSED 2027-01-02: `max1000Small` fits and works
 
-Of status [item 84](../current-status.md#item-84).
+Its entry in the index is [item 84](../current-status.md#item-84).
+
+> **Guard:** the nightly build of its design, whose fitter fails if it outgrows the part; `test_max10_sram_svf.py`
 
 **2027-01-02: `max1000Small` fits and works.** One core at 70 MHz in 6,678 of the 10M08's 8,064
 logic elements (83 %), 26 of 42 M9K, timing met by +0.978 ns (setup) and +0.099 ns (hold).
@@ -117,3 +119,33 @@ but a build with Quartus.
 - Starting from the chip's own flash.
 - Two cores. By estimate, not by a build: the smallest here is 4,783 logic elements, some 3,800 of them the
   core with its UART, so two with the one SDRAM controller and the lock unit come to more than the part has.
+
+## As it was opened
+
+The Arrow MAX1000 (10M08 + SDRAM) was this project's original target and is
+wanted again: a **1- or 2-core configuration that fits**. Nothing currently
+establishes that one does.
+
+`max1000Sdram` exists -- single-core, 80 MHz, assembly `max1000` -- and
+`fpga/max1000/` carries a hand-written `jop_max1000.qsf`, `.sdc` and PLL. There
+is **no recorded fit result** for it, and the board has not been connected to
+this host, so the flow has never been run end to end here.
+
+The part is the constraint: a 10M08 has **8k logic elements** against the
+EP4CGX150's 149k, so this is roughly 5 % of the area the validated
+configurations assume. Two things already measured say where the pressure will
+be. The method cache costs **850-869 LUTs per core** (item 53), and it is
+FRAGMENTATION rather than capacity that matters -- block count beats block size
+(2 KB -> 4 KB/32 blocks gave +34.4 % Kfl). And a 32 KB L2 in front of DRAM buys
+only 3-5 %, so it is the first thing to drop. `ep4cgx150McFallback` shows the
+compute units can go entirely (`bytecodes = "mc"`) with DoAll still passing,
+just slower -- on a part this size that trade is likely mandatory rather than
+optional.
+
+Two cores on 8k LEs is the ambitious end; one core is the thing to establish
+first, since a single-core fit result is also the number that tells us whether
+two is arithmetically possible at all.
+
+**Next action:** run `make -C fpga/max1000 all` for the fit figure. It needs no
+hardware -- that is exactly what this flow is good for while the board is
+elsewhere -- and it converts an open question into a number.
