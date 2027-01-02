@@ -144,7 +144,10 @@ final class Project {
 			Properties built = project.built(platform);
 			line.addAll(args);
 			if (built != null) line.addAll(List.of("--fingerprint", built.getProperty("fingerprint"), "--timing", built.getProperty("timing")));
-			return new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
+			int rc = new ProcessBuilder(line).directory(here.toFile()).inheritIO().start().waitFor();
+			// A line of its own, which a plugin that does not know it passes over.
+			if (rc == 0 && built != null) System.out.println("repository\t" + (project.isOlder(platform) ? "changed\t" + OLDER : "unchanged"));
+			return rc;
 		}
 		List<String> completed = command.equals("platform") ? args.subList(1, args.size()) : project.completed(args);
 		// On a board: with this design in it. --as-it-is runs on whatever it has.
@@ -154,6 +157,7 @@ final class Project {
 			Properties built = project.built(platform);
 			List<String> check = new ArrayList<>(List.of(platform.resolve("jop").toString(), "load", "--if-needed"));
 			if (built != null && "met".equals(built.getProperty("timing"))) {
+				if (project.isOlder(platform)) System.err.println("jop: " + OLDER);
 				check.addAll(List.of("--design", built.getProperty("file"), "--fingerprint", built.getProperty("fingerprint")));
 				int rc = new ProcessBuilder(check).directory(here.toFile()).inheritIO().start().waitFor();
 				if (rc != 0) return rc;
@@ -378,10 +382,45 @@ final class Project {
 		return Files.exists(p) && p.toRealPath().startsWith("/dev/pts");
 	}
 
+	/** build/<config>, where fpga/design builds this design. */
+	private Path builtIn(Path platform) {
+		// The platform's folder has the design's name, as build/ has.
+		return repository.resolve("build").resolve(platform.getFileName().toString().replaceFirst("^jop-", ""));
+	}
+
+	private static final String OLDER = "the repository has changed since this design was built; jop bitstream builds it again, if it is another design";
+
+	/** What a design for the FPGA is made from, with what is written by hand for its board (design.mk). Not its Java, which
+	 *  a platform is made of as well: that is in a bitstream only if its memory is block RAM. */
+	private static final List<String> DESIGN = List.of("spinalhdl/src/main", "hardware/src/main", "boards", "presets", "components", "asm",
+		"java/tools/src/com/jopdesign/tools/Jopa.java", "fpga/design", "fpga/closure.mk", "fpga/scripts/fingerprint.py");
+	private static final List<String> EMBEDDED = List.of("java/runtime", "java/tools/src", "java/apps");
+
+	/**
+	 * Whether something that a design is made from is newer than what was built of it. That it would be another design now
+	 * is not known by this, and is asked of sbt by jop bitstream: in half a minute, which is too long for every run.
+	 * What is built has the time at which building it began (fpga/design/Makefile).
+	 */
+	private boolean isOlder(Path platform) throws IOException {
+		Path at = builtIn(platform);
+		List<String> parts = new ArrayList<>(DESIGN);
+		for (String f : named(at.resolve("design.mk"), "BY_HAND")) parts.add(f.replace("$(REPO_ROOT)/", ""));
+		if (!named(at.resolve("rtl/embedded-image.mk"), "JOP_EMBEDDED_IMAGE").isEmpty()) parts.addAll(EMBEDDED);
+		long newest = newest(parts);
+		if (one("design") != null) newest = Math.max(newest, changed(given(folder.resolve(".jop"))));
+		return newest > changed(at.resolve("bitstream.properties"));
+	}
+
+	/** The words that a makefile's line gives this name. */
+	private static List<String> named(Path makefile, String name) throws IOException {
+		if (!Files.isRegularFile(makefile)) return List.of();
+		Matcher m = Pattern.compile("(?m)^" + name + "\\s*:?=[ \\t]*(\\S.*)$").matcher(Files.readString(makefile));
+		return m.find() ? List.of(m.group(1).trim().split("\\s+")) : List.of();
+	}
+
 	/** What fpga/design has built of this design, bitstream.properties, or null: its file, fingerprint and timing. */
 	private Properties built(Path platform) throws IOException {
-		// The platform's folder has the design's name, as build/ has.
-		Path is = repository.resolve("build").resolve(platform.getFileName().toString().replaceFirst("^jop-", "")).resolve("bitstream.properties");
+		Path is = builtIn(platform).resolve("bitstream.properties");
 		if (!Files.isRegularFile(is)) return null;
 		Properties p = new Properties();
 		try (var in = Files.newBufferedReader(is)) { p.load(in); }
@@ -397,6 +436,7 @@ final class Project {
 			if (!anyway) throw new Refused(why + ". jop load --anyway loads it all the same");
 			System.err.println("jop: " + why);
 		}
+		if (isOlder(platform)) System.err.println("jop: " + OLDER);
 		return List.of("--design", p.getProperty("file"), "--fingerprint", p.getProperty("fingerprint"));
 	}
 
@@ -406,9 +446,10 @@ final class Project {
 	private static final List<String> PARTS = List.of("spinalhdl/src/main", "hardware/src/main", "boards", "presets", "components", "asm/src",
 		"java/runtime", "java/fat32", "java/net", "java/junit", "java/tools/src", "java/platform", "java/Makefile", "java/config.mk", "java/platform.mk", "java/model.mk", "fpga/scripts/platform_library.py", "fpga/scripts/platform_design.py", "build.sbt");
 
-	private long newest() throws IOException {
+	/** When the newest file in these was changed. */
+	private long newest(List<String> parts) throws IOException {
 		long newest = 0;
-		for (String part : PARTS) {
+		for (String part : parts) {
 			Path p = repository.resolve(part);
 			if (!Files.exists(p)) continue;
 			try (Stream<Path> files = Files.find(p, 99, (f, a) -> a.isRegularFile() && !f.toString().contains(File.separator + "target" + File.separator))) {
@@ -437,7 +478,7 @@ final class Project {
 		Properties made = new Properties();
 		if (Files.exists(record)) try (var in = Files.newBufferedReader(record)) { made.load(in); }
 		// Before it is made: what changes meanwhile is seen the next time.
-		long newest = Math.max(newest(), given == null ? 0 : changed(given));
+		long newest = Math.max(newest(PARTS), given == null ? 0 : changed(given));
 		Path platform = own.resolve(made.getProperty("platform", "none"));
 		if (design.equals(made.getProperty("design")) && Files.isRegularFile(platform.resolve("jop"))
 			&& Long.parseLong(made.getProperty("newest", "0")) >= newest

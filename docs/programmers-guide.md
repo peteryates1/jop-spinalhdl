@@ -812,6 +812,10 @@ an FPGA of this kind; of several, the one that you name once with `--programmer`
 chip which design it has, by a fingerprint in the bitstream, and load this one if it is another; with `--as-it-is` they do not.
 One that misses its timing is not loaded, except by `jop load --anyway`. `jop fpga` says how things are.
 
+If the repository has changed since the design was built, `jop run`, `jop load` and `jop fpga` say so, and go on with what is built. Whether
+it would be another design now is for `jop bitstream` to find out. That takes a minute or two if it is the same one; the FPGA's tools do not
+run, and nothing is said any more.
+
 **The board's serial port** need not be named. `jop run` takes the one that this kind of board was on the
 last time, or the one where a JOP waits for a program; a debugger's own line is looked for beside the
 console, on the same adapter. If that does not settle it, `jop` lists what there is, and the one that you name with

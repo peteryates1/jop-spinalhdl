@@ -11,6 +11,8 @@
 # PROVED RED 2026-12-31 with the constraints named before make knows them ("XDC := $(GEN_XDC)"):
 # that build failed in earnest after ten minutes, at its last step. And 2027-01-01 on a recipe that
 # goes on when a design cannot be described ("goes on without ecppll"), as GitHub's run found it.
+# And 2027-01-02, each alone: design.mk without the board's hand-written files behind it, and those
+# of the A-E115FB not in the fingerprint.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d)
@@ -70,4 +72,18 @@ ae115fbDdr2 18.1 design.rbf
 cyc5000Serial design.rbf
 max1000Sdram design.svf max10_sram_svf.py
 DESIGNS
+# What is written by hand for a board, and is in its constraints or is read by name: the design is described again
+# when it changes, and so its fingerprint taken. Until 2027-01-02 another pin in it was built into nothing.
+while read -r design files; do
+  make -pn -C fpga/design CFG="$design" > "$out/rules" 2>/dev/null || true
+  grep "^$PWD/build/$design/design.mk:" "$out/rules" > "$out/edges" || fail "$design: make has no rule for its design.mk"
+  for f in $files; do grep -qF -- "$PWD/$f" "$out/edges" || fail "$design: a change of $f is not noticed"; done
+done <<'FILES'
+xc7k325tSmp fpga/qmtech-xc7k325t/constraints/board.xdc fpga/qmtech-xc7k325t/vivado/ip/mig.prj
+wukongDualIndependent fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_dual.xdc fpga/qmtech-xc7a100t-wukong/vivado/constraints/wukong_dual_post_synth.tcl
+ae115fbDdr2 fpga/a-e115fb-ddr2/ddr2_pins.qsf fpga/a-e115fb-ddr2/ip-src/ddr2_64bit.params.tsv
+FILES
+# And those that Quartus is told only by name are in the fingerprint themselves.
+make -n -W "$PWD/build/ae115fbDdr2/rtl/.generated" -C fpga/design CFG=ae115fbDdr2 2>&1 | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' | grep 'fingerprint.py' | grep -F ddr2_pins.qsf | grep -qF ddr2_64bit.params.tsv ||
+  fail "ae115fbDdr2: its pins and its DDR2 controller's parameters are not in its fingerprint"
 echo "check-design-flow: OK -- the steps for $n designs have all their files"

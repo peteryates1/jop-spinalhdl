@@ -31,7 +31,9 @@ case class DesignFlow(
   /** The setting of the DDR3 controller, if there is one. */
   mig: Option[MigProfile] = None,
   /** The one version of the tools that will do. */
-  version: Option[String] = None
+  version: Option[String] = None,
+  /** All that is written by hand for the board, from the repository's root: a design is another one when it changes. */
+  byHand: Seq[String] = Nil
 )
 
 object DesignFlow {
@@ -70,10 +72,15 @@ object DesignFlow {
       // Its overheating protection, and a DDR3 without termination resistors.
       else if (board == "qmtech-xc7k325t") (Seq(GENERATED, s"$byHand/constraints/board.xdc"), None)
       else (Seq(GENERATED), None)
+    val mig = if (ddr3) Some(config.migProfile.getOrElse(MigProfile.Ddr3_400)) else None
+    val written = constraints.filterNot(_ == GENERATED) ++ postSynth ++ mig.map(_ => s"$byHand/vivado/ip/mig.prj") ++
+      (if (tool == "quartus") config.assembly.boards.flatMap(_.constraintFiles).distinct else Nil) ++
+      // The DDR2 controller is made from its parameters.
+      (if (board == "a-e115fb") Seq(s"$byHand/ip-src/ddr2_64bit.params.tsv") else Nil)
     DesignFlow(tool, config.entityName, if (tool == "vivado") config.fpga.vivadoPart.get else config.fpga.name, folder,
-      constraints, postSynth, if (ddr3) Some(config.migProfile.getOrElse(MigProfile.Ddr3_400)) else None,
+      constraints, postSynth, mig,
       // The DDR2 controller is made by it, and later ones have it no more.
-      if (board == "a-e115fb") Some("18.1") else None)
+      if (board == "a-e115fb") Some("18.1") else None, written)
   }
 
   /** For make, which includes it. */
@@ -83,6 +90,7 @@ object DesignFlow {
       "XDC" -> f.constraints.map(x => if (x == GENERATED) x else "$(REPO_ROOT)/" + x).mkString(" "),
       "POST_SYNTH" -> f.postSynth.map("$(REPO_ROOT)/" + _).getOrElse(""),
       "TOOL_VERSION" -> f.version.getOrElse(""),
+      "BY_HAND" -> f.byHand.map("$(REPO_ROOT)/" + _).mkString(" "),
       "MIG_DIR" -> folder.map("$(REPO_ROOT)/" + _).getOrElse(""))
       // "=", for what they name is known to make only after it has read this.
       .map { case (k, v) => s"$k = $v".stripTrailing }

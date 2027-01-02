@@ -1181,6 +1181,12 @@ jobs:
       - name: A project has its design made for it
         run: .github/scripts/check-project.py
 
+      # A stand-in for Vivado: what is built again, and that an old one is said to be so (item 247).
+      - name: A design is built if it is another one
+        run: |
+          .github/scripts/check-bitstream.py | tee bitstream.txt
+          command grep -qx PASS bitstream.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: platform

@@ -39,13 +39,23 @@ endif
 CFG_DIR   := $(REPO_ROOT)/build/$(CFG_NAME)
 DESIGN_MK := $(CFG_DIR)/design.mk
 
+# WHEN THIS BEGAN, before a source is looked at; what is built gets this time at the end. So jop sees
+# what was changed while the tools ran as newer than the design, which it is. make begins anew when it
+# has made design.mk, and that is no later beginning.
+BEGAN     := $(CFG_DIR)/.began
+ifeq ($(MAKE_RESTARTS)$(findstring n,$(firstword -$(MAKEFLAGS))),)
+  ifneq ($(filter bitstream,$(or $(MAKECMDGOALS),bitstream)),)
+    $(shell mkdir -p $(CFG_DIR) && touch $(BEGAN))
+  endif
+endif
+
 JOP_FPGA_DIR := ../
 include ../scala.mk
 UCODE     := $(wildcard $(REPO_ROOT)/build/microcode/serial/mem_*.dat)
 
 # make reads this file again once it has been made, and goes no further if it cannot be.
 include $(DESIGN_MK)
-$(DESIGN_MK): $(SCALA_SRC) $(UCODE_SCALA)
+$(DESIGN_MK): $(SCALA_SRC) $(UCODE_SCALA) $(BY_HAND)
 	$(SCRIPTS)/one_sbt "runMain jop.generate.DesignFlowMain $(CFG)"
 	@touch $@
 
@@ -67,9 +77,9 @@ SUMMARY = $(BUILD)/fit_summary.txt
 RECIPE       := 1
 FINGERPRINT   = $(CFG_DIR)/fingerprint
 USER_CODE     = $$(cat $(FINGERPRINT))
-$(FINGERPRINT): $(GEN_STAMP) $(DESIGN_MK) $(SCRIPTS)/fingerprint.py
+$(FINGERPRINT): $(GEN_STAMP) $(DESIGN_MK) $(SCRIPTS)/fingerprint.py Makefile ../closure.mk
 	@$(SCRIPTS)/fingerprint.py $@ "$(FLOW)" "$(PART)" "$(RECIPE)" "$(CLOSURE_DIRECTIVES)" "$(SEED)" -- \
-	  $$(ls $(CFG_DIR)/rtl/$(TOP).v $(CFG_DIR)/rtl/$(TOP).v_*.bin $(CFG_DIR)/ip/*.tcl $(CFG_DIR)/ip/*.v $(if $(MIG_DIR),$(MIG_DIR)/mig.prj) $(CONSTRAINTS) 2>/dev/null)
+	  $$(ls $(CFG_DIR)/rtl/$(TOP).v $(CFG_DIR)/rtl/$(TOP).v_*.bin $(CFG_DIR)/ip/*.tcl $(CFG_DIR)/ip/*.v $(if $(MIG_DIR),$(MIG_DIR)/mig.prj) $(CONSTRAINTS) $(TOLD_BY_NAME) 2>/dev/null)
 
 .PHONY: bitstream where flow
 # What is built, for a program to read.
@@ -151,6 +161,8 @@ BIT      = $(BUILD)/output_files/$(REV).$(if $(filter 10M%,$(PART)),svf,rbf)
 QUARTUS  = quartus=$$(dirname "$$($(SCRIPTS)/find_tool.py quartus $(if $(TOOL_VERSION),--exactly $(TOOL_VERSION)))") && test -x "$$quartus/quartus_sh" && cd $(BUILD) &&
 
 CONSTRAINTS = $(BUILD)/$(REV).sdc $(BUILD)/setup_proj.tcl
+# What setup_proj.tcl only names: the DDR2 controller's pins and its parameters.
+TOLD_BY_NAME = $(BY_HAND)
 
 $(BUILD)/$(REV).qsf: $(FINGERPRINT)
 	$(QUARTUS) rm -f $(REV).qsf $(REV).qpf && "$$quartus/quartus_sh" -t setup_proj.tcl && \
@@ -182,4 +194,5 @@ bitstream: $(BIT)
 	@# For jop: Project.java reads it.
 	@printf 'file=%s\nfingerprint=%s\ntiming=%s\nslack=%s\n' "$(BIT)" "$(USER_CODE)" "$$(grep -q 'Timing: *MET' $(SUMMARY) && echo met || echo missed)" \
 	  "$$(sed -n 's/^ *Timing: *[A-Z]* *(\(.*\))/\1/p' $(SUMMARY))" > $(CFG_DIR)/bitstream.properties
+	@touch -r $(BEGAN) $(CFG_DIR)/bitstream.properties
 	@echo "=== $(BIT)"
