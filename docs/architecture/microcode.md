@@ -9,6 +9,7 @@ Reference originally extracted from [JOP Reference Handbook](https://www.jopdesi
 | bnz | Branch if value is not zero | `0111nnnnnn` | `if A != 0 then pc + sign_ext(nnnnnn) + 1 -> pc`<br>`B->A`<br>`stack[sp] -> B`<br>`sp - 1 -> sp` | -- | If the top value from the operand stack is not zero a microcode branch is taken. The value is popped from the operand stack. Due to a pipeline delay the zero flag is delayed one cycle i.e. the value from the last but one instruction is taken. The branch is followed by two branch delay slots. The branch offset is the signed 6-bit immediate. |
 | bz | Branch if value is zero | `0110nnnnnn` | `if A = 0 then pc + sign_ext(nnnnnn) + 1 -> pc`<br>`B->A`<br>`stack[sp] -> B`<br>`sp - 1 -> sp` | -- | If the top value from the operand stack is zero a microcode branch is taken. The value is popped from the operand stack. Due to a pipeline delay the zero flag is delayed one cycle i.e. the value from the last but one instruction is taken. The branch is followed by two branch delay slots. The branch offset is the signed 6-bit immediate. |
 | cinval | Invalidate data cache | `0100010001` | `-` | -- | invalidate data cache |
+| dspmul | Multiply in DSP blocks | `0100000011` | `A*B to dspResult` | -- | The signed 64-bit product of the two top elements goes to a register, which `lddsp` and `lddsph` read. Only with `useDspMul`. |
 | dup | Duplicate the top operand stack value | `0011111000` | `A to B`<br>`B to stack[sp+1]`<br>`Sp+1 to sp` | dup | Duplicate the top value on the operand stack and push it onto the operand stack. |
 | jbr | Conditional bytecode branch and goto | `0100000010` | `-` | ifnull, Ifnonnull, Ifeq, Ifne, Iflt, Ifge, Ifgt, Ifle, if_acmpeq, if_acmpne, if_icmpeq, if_icmpne, if_icmplt, if_icmpge, if_icmpgt, if_icmple, goto | Execute a bytecode branch or goto. The branch condition and offset are calculated in the bytecode fetch unit. Arguments must be removed with ```pop``` instructions in the following microcode instructions. |
 | jmp | Unconditional jump | `1nnnnnnnnn` | `pc + sign_ext(nnnnnnnnn) + 1 -> pc` | -- | Microcode branch. The branch offset is the signed 9-bit immediate. |
@@ -19,6 +20,8 @@ Reference originally extracted from [JOP Reference Handbook](https://www.jopdesi
 | ld_opd_8s | Load 8-bit bytecode operand signed | `0011110101` | `opd to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`Sp+1 to sp` | (bipush) | A single byte from the bytecode stream is sign-extended to an ```int``` and pushed onto the operand stack. |
 | ld_opd_8u | Load 8-bit bytecode operand unsigned | `0011110100` | `opd to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`Sp+1 to sp` | -- | A single byte from the bytecode stream is pushed as ```int``` onto the operand stack. |
 | ldbcstart | Load method start | `0011100010` | `bcstart to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`sp+1 to sp` | -- | The method start address in the method cache is pushed onto the operand stack. |
+| lddsp | Load the product's low word | `0000001000` | `dspResult[31:0] to A`<br>`stack[sp] to B`<br>`sp-1 to sp` | -- | After `dspmul`, `lddsp` ends an `imul`. |
+| lddsph | Load the product's high word | `0000001001` | `dspResult[63:32] to A`<br>`stack[sp] to B`<br>`sp-1 to sp` | -- | As `lddsp`, for the high word. |
 | ldi | Load from local memory | `00110nnnnn` | `stack[n+32] to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`sp+1 to sp` | -- | The value from the local memory (stack) at position $n+32$ is pushed onto the operand stack. These 32 memory destinations represent microcode constants. |
 | ldjpc | Load Java program counter | `0011110010` | `jpc to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`Sp+1 to sp` | -- | The Java program counter is pushed onto the operand stack. |
 | ldm | Load from local memory | `00101nnnnn` | `stack[n] to A`<br>`A to B`<br>`B to stack[sp+1]`<br>`Sp+1 to sp` | -- | The value from the local memory (stack) at position $n$ is pushed onto the operand stack. These 32 memory destinations represent microcode local variables. |
@@ -74,6 +77,7 @@ The 6-bit operand encodes both unit selection and operation: bits [5:4] select t
 | 0 | CU_IMUL | 2 | 1 | imul | 32x32->32 multiply |
 | 1 | CU_IDIV | 2 | 1 | idiv | signed divide |
 | 2 | CU_IREM | 2 | 1 | irem | signed remainder |
+| 3 | CU_IMUL_WIDE | 2 | 2 | (lmul) | 32x32->64 multiply |
 
 ### FCU — Float Compute Unit (01_xxxx)
 
@@ -95,8 +99,8 @@ The 6-bit operand encodes both unit selection and operation: bits [5:4] select t
 | 32 | CU_LADD | 4 | 2 | ladd | long add |
 | 33 | CU_LSUB | 4 | 2 | lsub | long subtract |
 | 34 | CU_LMUL | 4 | 2 | lmul | long multiply |
-| 35 | CU_LDIV | 4 | 2 | ldiv | long signed divide |
-| 36 | CU_LREM | 4 | 2 | lrem | long signed remainder |
+| 35 | CU_LDIV | 4 | 2 | -- | long signed divide; in no design, `ldiv` is done in Java |
+| 36 | CU_LREM | 4 | 2 | -- | long signed remainder; the same |
 | 37 | CU_LCMP | 4 | 1 | lcmp | long compare |
 | 38 | CU_LSHL | 3 | 2 | lshl | long shift left |
 | 39 | CU_LSHR | 3 | 2 | lshr | long arithmetic shift right |

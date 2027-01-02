@@ -203,7 +203,7 @@ was the old form, and is now `ep4cgx150Smp cores=8 mhz=50`.
 |---|---|
 | `cores=<n>` | The number of cores, 1 to 16 |
 | `mhz=<n>` | The clock, with its PLL. Not for a DDR2 or DDR3 system, whose memory sets the clock |
-| `mig=<profile>` | DDR3 on Xilinx: the memory's clock, and the system's from it |
+| `mig=<profile>` | DDR3 on Xilinx: the memory's clock, and the system's from it. Only a preset that names a `migProfile` takes it: `wukongDdr3Smp`, `wukongDdr3SmpMshr` and the two dual ones |
 | `mshrs=<n>` | L2 misses in flight, a power of two (`l2MshrCount`). Refused by a design with no DRAM L2 |
 | `mem=<bytes>` | The size of main memory (`mainMemSize`) |
 | `cmpsync` | One lock for all objects in place of one for each (`useCmpSync`) |
@@ -337,7 +337,7 @@ core has follow from this map: one for each group with something in hardware.
 
 | Bytecode | Group | Default | It can be | |
 |---|---|---|---|---|
-| `imul` | int | microcode | microcode, hardware | Multiply. Microcode takes about 35 cycles, hardware about 22, or 2 in DSP blocks (`useDspMul`) |
+| `imul` | int | microcode | microcode, hardware | Multiply. Microcode takes about 775 cycles, hardware about 24, or 2 in DSP blocks (`useDspMul`) |
 | `idiv` | int | java | java, hardware | Divide. Java takes about 1,300 cycles, hardware about 36 |
 | `irem` | int | java | java, hardware | Remainder. As `idiv` |
 | `fadd` | float | java | java, hardware | Add |
@@ -457,7 +457,7 @@ one to copy, and `examples/component/` one from another repository
 
 | Device Type | BMB Component | Description |
 |-------------|--------------|-------------|
-| `uart` | Uart | TX/RX with 16-entry FIFOs |
+| `uart` | Uart | FIFOs of 16 bytes for TX and 512 for RX |
 | `ethernet` | Eth + Mdio | Ethernet MAC: MII, GMII (`gmii`) or RGMII (`rgmii`, `gigabit`) |
 | `sdspi` | SdSpi | SD card via SPI mode |
 | `sdnative` | SdNative | SD card native 4-bit mode |

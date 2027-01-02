@@ -76,7 +76,7 @@ hardware-verified or build-verified against their known-good figures.
 |---|---|---|---|
 | `wukongSdram` | 5,979 | +0.414 | DoAll 66/66 |
 | `wukongDdr3` | 12,448 | +0.642 | **DoAll 66/66** |
-| `wukongFull` | 20,514 | +0.349 | blocked by [item 69](#item-69) |
+| `wukongFull` | 20,514 | +0.349 | blocked by [item 69](../current-status.md#item-69) |
 | `wukongSmp 4` | 43,414 | +0.176 | **`cores 4, publishers 3` → SMPGC OK** |
 | `wukongSdrSmp 2` | 14,331 | **−2.465** | not run — see below |
 | `wukongDualIndependent` | 18,806 | **−0.364** | not run — see below |

@@ -28,7 +28,7 @@ Jopa is the microcode assembler for the Java Optimized Processor (JOP). It trans
          |
          v
 +------------------+
-| generated/       |  Preprocessed assembly
+| build/microcode/ |  Preprocessed assembly
 |   jvm.asm        |  (expanded, ready for assembly)
 +--------+---------+
          |
@@ -41,17 +41,15 @@ Jopa is the microcode assembler for the Java Optimized Processor (JOP). It trans
 |                  |  - Generates multiple formats
 +--------+---------+
          |
-         +-----------------------------------------------+
-         |                                               |
-         v                                               v
-+------------------+                        +------------------+
-|  VHDL Outputs    |                        |  Data Outputs    |
-+------------------+                        +------------------+
-| jtbl.vhd         |  Jump table (VHDL)     | mem_rom.dat      |  ROM data
-| JumpTableData    |  Jump table (Scala)    | mem_ram.dat      |  RAM data
-|   .scala         |                        | rom.mif          |  Altera ROM
-| rom.vhd          |  Microcode ROM         | ram.mif          |  Altera RAM
-+------------------+                        +------------------+
+         v
++------------------+
+| JumpTableData    |  Jump table (Scala)
+|   .scala         |
+| mem_rom.dat      |  ROM data
+| mem_ram.dat      |  RAM data
+| rom.mif, ram.mif |  The same, for Altera
+| jvm.map          |  Addresses, for the debugger
++------------------+
 ```
 
 ## Input Files
@@ -108,30 +106,15 @@ build-tree port; `asm/Makefile` sets `OUT ?= ../build/microcode`.
 - Lines 32-63: Constants
 - Lines 64+: Stack (SP starts at 64)
 
-### 4. jtbl.vhd / rom.vhd - VHDL Formats
-
-**Purpose**: VHDL equivalents for original JOP synthesis and cocotb tests
-
-### 5. rom.mif / ram.mif - Altera MIF Format
+### 4. rom.mif / ram.mif - Altera MIF Format
 
 **Purpose**: Altera Memory Initialization File. The designs for Altera FPGAs whose memories
 are LPM blocks read these; the others hold the `.dat` data in their Verilog
 
-### 6. jvmgen.asm - Annotated Assembly
+### 5. jvm.map - Addresses
 
-**Purpose**: Assembly with address annotations for debugging
-
-**Example**:
-```asm
-0218: nop          ; NOP implementation
-0219:   nop
-021A:   fetch
-
-021A: iconst_0    ; ICONST_0 implementation
-021B:   ldi 0
-021C:   nop
-021D:   fetch
-```
+**Purpose**: Each microcode address with its label and source line. `jop microcode` shows the
+source by it.
 
 ## Running Jopa
 
@@ -148,7 +131,7 @@ cd asm && make simulation
 cd java && make all
 ```
 
-The FPGA Makefiles (`fpga/*/Makefile`) include a `microcode` target that runs `make serial` automatically.
+The FPGA flows make the microcode themselves when it is not there or out of date.
 
 ### Jopa Source
 
@@ -157,7 +140,7 @@ The FPGA Makefiles (`fpga/*/Makefile`) include a `microcode` target that runs `m
 java/tools/src/com/jopdesign/tools/Jopa.java
 
 # Jopa build
-cd java/tools && make dist/jopa.jar
+cd java/tools && make jopa      # build/java/tools/jopa.jar
 ```
 
 ## Microcode Instruction Format

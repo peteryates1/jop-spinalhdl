@@ -11,7 +11,7 @@ use in the buffer.
 
 ```
 +-------------------------------------+
-|  Address 0-31:  Variables (32)      |  Local variables storage
+|  Address 0-31:  Variables (32)      |  The microcode's own variables
 +-------------------------------------+
 |  Address 32-63: Constants (32)      |  Constant values
 +-------------------------------------+
@@ -58,7 +58,7 @@ Stack Buffer[64] = 0x1111
 
 ### PUSH Operation
 ```
-1. NOS -> Stack[SP]      (spill NOS to buffer)
+1. NOS -> Stack[SP+1]    (spill NOS to buffer)
 2. TOS -> NOS            (shift TOS to NOS)
 3. new_value -> TOS      (new value to TOS)
 4. SP++                 (increment SP)
@@ -73,7 +73,7 @@ Stack Buffer[64] = 0x1111
 
 ### DUP (Duplicate TOS)
 ```
-1. NOS -> Stack[SP]      (spill NOS)
+1. NOS -> Stack[SP+1]    (spill NOS)
 2. TOS -> NOS            (copy TOS to NOS)
 3. TOS remains          (TOS stays same)
 4. SP++
@@ -89,11 +89,10 @@ NOS = temp
 
 ## Variables (Address 0-31)
 
-**Purpose**: Local variable storage
+**Purpose**: The microcode's own variables. A Java method's local variables are on the stack,
+from the variable pointer (VP) on
 
-**Access**:
-- ILOAD n - Load variable n onto stack
-- ISTORE n - Store TOS to variable n
+**Access**: `ldm` and `stm`, in microcode
 
 ## Constants (Address 32-63)
 
@@ -101,7 +100,7 @@ NOS = temp
 
 **Initialization**: From `build/microcode/<variant>/mem_ram.dat`
 
-**Access**: Similar to variables but read-only in practice
+**Access**: `ldi`, in microcode
 
 ## Stack Buffer Initialization
 

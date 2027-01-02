@@ -10,7 +10,7 @@ The original JOP VHDL has **five categories** of caching:
 | Object Cache (O$) | `cache/ocache.vhd` | Inside `mem_sc` | **Yes** — 16-entry fully-associative, FIFO, 16 fields |
 | Array Cache (A$) | `cache/acache.vhd` | Inside `mem_sc` | **Yes** — 16-entry fully-associative, FIFO, 4 elements/line |
 | Data Cache | `cache/datacache.vhd` | Between `mem_sc` and SimpCon | **No** — not implemented |
-| Stack Cache | Stack RAM (256 entries) | `StackStage` | **Yes** — stack buffer |
+| Stack Cache | Stack RAM (256 entries) | `StackStage` | **Yes** — stack buffer, 512 words by default; or a [cache of a larger stack in memory](stack-cache.md) |
 
 The method cache, object cache, array cache, and stack cache are fully implemented. The data cache is not implemented.
 
@@ -51,7 +51,7 @@ Our `BmbSdramCtrl32` splits each 32-bit access into two 16-bit SDRAM operations.
 
 **Source:** `spinalhdl/src/main/scala/jop/memory/MethodCache.scala`
 
-The method cache uses 16-block tag-only lookup with FIFO replacement, matching the VHDL `mcache` entity. On `bcRd`, the memory controller enters `BC_CACHE_CHECK` to check tags. On hit, bytecode fetch resumes immediately from the cached JBC RAM region. On miss, a pipelined fill loads bytecodes from memory with configurable burst length (BL=4 for SDR SDRAM, BL=8 for DDR3).
+The method cache looks up tags only, in 64 blocks by default (16 in the VHDL `mcache` entity), with FIFO replacement. On `bcRd`, the memory controller enters `BC_CACHE_CHECK` to check tags. On hit, bytecode fetch resumes immediately from the cached JBC RAM region. On miss, a pipelined fill loads bytecodes from memory with a configurable burst length (`burstLen`, [below](#5-burst-transfers----implemented)).
 
 ### Measured Impact (HelloWorld, SDRAM, 200k cycles)
 
@@ -63,7 +63,7 @@ The method cache uses 16-block tag-only lookup with FIFO replacement, matching t
 | Average fill duration | 64 cycles |
 | **BC fill as % of all stalls** | **47%** |
 
-With the method cache, 89 of 94 fills are hits, saving ~5,700 cycles.
+With the method cache (16 blocks then), 89 of 94 fills are hits, saving ~5,700 cycles.
 
 ---
 
@@ -121,8 +121,7 @@ Two bugs in the original VHDL `acache.vhd` were fixed in the SpinalHDL port:
 ### Disabling O$ and A$ for Small FPGAs
 
 Both caches can be disabled via `JopMemoryConfig(useOcache = false, useAcache = false)`.
-The `max1000Sdram` preset uses this `smallFpgaMemConfig` (and `ep4ce6Sdram` did, until
-it was removed on 2026-12-24 with its placeholder board).
+The `max1000Sdram` preset does so.
 
 **Resource savings:** ~1,900 LEs (O$ ~850 + A$ ~1,050 including tags, FIFO, and
 BmbMemoryController state logic).
@@ -153,9 +152,10 @@ A general-purpose SimpCon-level cache that sits between the memory controller an
 **Source:** `BmbMemoryController.scala` (BC fill states), `BmbSdramCtrl32.scala`
 
 Burst transfers are implemented via `JopMemoryConfig(burstLen=N)`:
-- **burstLen=0**: Single-word reads (BRAM)
-- **burstLen=4**: SDR SDRAM (4-word burst)
-- **burstLen=8**: DDR3 (8-word burst)
+- **burstLen=0**: Single-word reads, in every build but the next
+- **burstLen=4**: SDR SDRAM with several cores (4-word burst)
+
+The build sets it (`JopConfig.builtCoreConfig`).
 
 The BC fill uses pipelined states: `BC_FILL_R1` issues burst cmd, `BC_FILL_LOOP` processes beats via `rsp.last`. `BmbSdramCtrl32` is burst-aware (2*N SDRAM cmds per burst).
 

@@ -103,7 +103,8 @@ both sides to it (status item 192).
 |      0 | imul      |    2     |    1    | 32×32→32 multiply        |
 |      1 | idiv      |    2     |    1    | signed divide            |
 |      2 | irem      |    2     |    1    | signed remainder         |
-|   3-15 | reserved  |          |         |                          |
+|      3 | imul_wide |    2     |    2    | 32×32→64 multiply, for `lmul` in microcode |
+|   4-15 | reserved  |          |         |                          |
 
 ### FCU — Float Compute Unit (sthw 16-31)
 
@@ -136,6 +137,9 @@ both sides to it (status item 192).
 
 Long shifts take 3 operands: shift amount (32-bit int), then value
 (64-bit long as two 32-bit words).
+
+`ldiv` and `lrem` are in the unit but no design has them (`withDiv = false` in
+`JopPipeline`): JOP divides a `long` in Java.
 
 ### DCU — Double Compute Unit (sthw 48-63)
 
@@ -349,8 +353,6 @@ d2l:
 
 ## Compute Unit Bundle
 
-### New Interface
-
 ```scala
 case class ComputeUnitBundle() extends Bundle {
   val din    = in UInt(32 bits)     // data in (wired to A register / TOS)
@@ -362,36 +364,6 @@ case class ComputeUnitBundle() extends Bundle {
   val busy   = out Bool()           // stall pipeline until operation complete
 }
 ```
-
-### Old Interface (replaced)
-
-The old interface sampled 4 registers simultaneously on `wr` and used the 8-bit JVM bytecode for operation selection. This has been fully replaced by the new decoupled interface above.
-
-```scala
-// REMOVED — replaced by ComputeUnitBundle (din/push/pop) + ComputeUnitCoreBundle (per-unit)
-case class OldComputeUnitBundle() extends Bundle {
-  val a        = in UInt (32 bits)   // TOS
-  val b        = in UInt (32 bits)   // NOS
-  val c        = in UInt (32 bits)   // TOS-2
-  val d        = in UInt (32 bits)   // TOS-3
-  val wr       = in Bool ()          // sthw asserted
-  val opcode   = in Bits (8 bits)    // JVM bytecode
-  val resultLo = out UInt (32 bits)
-  val resultHi = out UInt (32 bits)
-  val is64     = out Bool ()
-  val busy     = out Bool ()
-}
-```
-
-### Key Differences
-
-| Aspect             | Current (a/b/c/d)              | New (din/push/pop)              |
-|--------------------|--------------------------------|---------------------------------|
-| Operand delivery   | 4 registers sampled on `wr`    | Sequential via `stop` + internal stack |
-| Operation select   | 8-bit JVM bytecode             | 6-bit sthw operand (unit + op)  |
-| Result retrieval   | `resultLo`/`resultHi` + `is64` | Sequential `ldop` pops from result stack |
-| Unit routing       | `lastWasFloat` register mux    | `opcode[5:4]` hardware mux      |
-| Decoupling         | Tied to JVM bytecode           | Any microcode can invoke any CU op |
 
 ### Top-Level Dispatch
 
@@ -489,44 +461,27 @@ class ComputeUnitTop extends Component {
 
 ## Hardware Integration (JopPipeline)
 
-### Decode Changes
+### Decode
 
-Changes to `DecodeStage.scala`:
+In `DecodeStage.scala`:
 
-1. **`stop`** at `0x01F`: New POP instruction in the shift range. Add decode
-   case `is(B"10'b0000011111")`. Generates `cuPush` signal (1 bit). No ALU
+1. **`stop`** at `0x01F`: a POP instruction in the shift range. It generates `cuPush` signal (1 bit). No ALU
    or shifter operation — just pops TOS into the CU.
 
-2. **`sthw`** at `0x140-0x17F`: New NOP instruction with 6-bit operand.
-   Decoded by `ir(9 downto 6) === B"4'b0101"` (NOP class, currently unused).
+2. **`sthw`** at `0x140-0x17F`: a NOP instruction with a 6-bit operand.
+   Decoded by `ir(9 downto 6) === B"4'b0101"`.
    Generates `cuStart` signal (1 bit). The 6-bit operand `ir(5 downto 0)`
    is passed to the CU as the operation code. `enaA := False` (no A
    register update).
 
-3. **`ldop`** at `0x0E1`: Already decoded as `ldmul` with PUSH behavior.
-   The `din` mux selects `ir(1:0) == 1` for this slot. Change the mux
-   input from `cuResultLo` to `cu.io.dout`. Add `cuPop` signal (1 bit).
-
-4. **Remove `hwWr`**: The current `hwWr` signal (asserted for `sthw` at
-   `0x040`) is replaced by `cuStart` (for `sthw` at `0x140`). The `0x040`
-   MMU slot becomes available for reuse.
-
-5. **`ldmulh`** at `0x0E3`: Currently wires to `cuResultHi`. With the new
-   interface, multi-word results are retrieved by multiple `ldop` calls, so
-   this slot is freed. Can be repurposed or left as a duplicate `ldop`.
+3. **`ldop`** at `0x0E1`: PUSH. The `din` mux selects `ir(1:0) == 1` for it,
+   which is `cu.io.dout`. It generates the `cuPop` signal (1 bit).
 
 ### Pipeline Wiring (JopPipeline.scala)
 
 ```scala
-// Compute unit with all four cores (ICU, FCU, LCU, DCU)
-val cu = ComputeUnitTop(
-  icuConfig = IntegerComputeUnitConfig(withMul = true, withDiv = true, withRem = true),
-  fcuConfig = FloatComputeUnitConfig(withAdd = true, withMul = true, withDiv = true,
-    withI2F = true, withF2I = true, withFcmp = true),
-  lcuConfig = LongComputeUnitConfig(withMul = true, withDiv = true, withRem = true, withShift = true),
-  dcuConfig = DoubleComputeUnitConfig(withAdd = true, withMul = true, withDiv = true,
-    withI2D = true, withD2I = true, withL2D = true, withD2L = true, withF2D = true, withD2F = true, withDcmp = true)
-)
+// Each unit has only what the configuration's `bytecodes` ask for
+val cu = ComputeUnitTop(icuConfig = ..., fcuConfig = ..., lcuConfig = ..., dcuConfig = ...)
 
 // Operand feed: TOS (A register) → CU
 cu.io.din := stack.io.aout.asUInt
@@ -555,14 +510,6 @@ fetch.io.extStall := stackRotBusy
 decode.io.stall   := stackRotBusy
 bcfetch.io.stall  := stackRotBusy
 ```
-
-### What Gets Removed
-
-- **`lastWasFloat` register** and associated JVM bytecode comparison chain
-- **`bcfetch.io.jinstr_out`** connection to CU opcode
-- **`intCu`/`floatCu` separate instantiations** — replaced by single `ComputeUnitTop`
-- **`cuResultLo`/`cuResultHi` forward declarations** — replaced by `cu.io.dout`
-- **`config.needsFloatCompute` conditional** — `ComputeUnitTop` always contains all units
 
 ### Stall Strategy
 
@@ -772,13 +719,8 @@ compare on the raw bit patterns — sign test, NaN test against 0x7F800000, then
 a magnitude compare with the order reversed for two negatives. Neither needs
 the FCU.
 
-`fadd`/`fsub`/`fmul`/`fdiv` **appear** to have `_sw` handlers but do not: those
-drive the old I/O-based BmbFpu peripheral, which has been removed, so they
-write to addresses that no longer exist. They are dead code that a
-configuration can still select — see item 22 in `docs/current-status.md`.
-Genuine software float for those four would be SoftFloat32 via the Java trap.
-
-`i2f`/`f2i` have no microcode path at all — CU or Java trap only.
+`fadd`, `fsub`, `fmul`, `fdiv`, `i2f` and `f2i` have no microcode path: a compute unit or the
+Java trap (SoftFloat32).
 
 ### LCU — Long Compute Unit
 
@@ -840,7 +782,7 @@ All double operations are Java traps (SoftFloat64) when DCU is disabled —
 there are no microcode-only implementations. Java trap costs are extremely
 high because SoftFloat64 internally uses 64-bit long arithmetic (ladd, lsub,
 lmul, lshl, lshr, lushr, lcmp) at every step. Each long operation is itself
-either a microcode handler (26-37 cycles for add/sub, ~775 for lmul) or
+either a microcode handler (26-37 cycles for add/sub) or, for `lmul`,
 another Java trap if LCU is disabled. The estimates above assume LCU is
 enabled (microcode long ops); without LCU, costs roughly double.
 
@@ -860,9 +802,9 @@ enabled (microcode long ops); without LCU, costs roughly double.
 
 | Instruction | Encoding      | Type | Stack  | Signals                  |
 |-------------|---------------|------|--------|--------------------------|
-| `stop`      | `0x01F`       | POP  | −1     | `cuPush` (new)           |
-| `sthw`      | `0x140` +6bit | NOP  |  0     | `cuStart`, `cuOpcode[5:0]` (new) |
-| `ldop`      | `0x0E1`       | PUSH | +1     | `cuPop` (new)            |
+| `stop`      | `0x01F`       | POP  | −1     | `cuPush`                 |
+| `sthw`      | `0x140` +6bit | NOP  |  0     | `cuStart`, `cuOpcode[5:0]` |
+| `ldop`      | `0x0E1`       | PUSH | +1     | `cuPop`                  |
 
 Encoding map within the 10-bit instruction word:
 
@@ -875,105 +817,3 @@ ldop:  00_1110_0001  (0x0E1) — PUSH class (ir[9:6]=0011)
 The `sthw` operand is extracted as `ir(5 downto 0)` in the decode stage
 and passed directly to the CU. No constant RAM slots are used.
 
-## Assembler Changes
-
-In `Instruction.java`:
-
-```java
-// New/changed instructions:
-new Instruction("stop", 0x01F, 0, JmpType.NOP, StackType.POP),
-new Instruction("sthw", 0x140, 6, JmpType.NOP, StackType.NOP),
-new Instruction("ldop", 0x0E1, 0, JmpType.NOP, StackType.PUSH),
-
-// Removed (old interface):
-// new Instruction("sthw", 0x040 + 0, 0, JmpType.NOP, StackType.POP),
-// new Instruction("ldmul", 0x0e0 + 1, 0, JmpType.NOP, StackType.PUSH),
-// new Instruction("ldmulh", 0x0e0 + 3, 0, JmpType.NOP, StackType.PUSH),
-```
-
-Define named constants for readability in microcode:
-
-```asm
-// CU operation codes (sthw operand)
-// ICU (00_xxxx)
-CU_IMUL     = 0
-CU_IDIV     = 1
-CU_IREM     = 2
-// FCU (01_xxxx)
-CU_FADD     = 16
-CU_FSUB     = 17
-CU_FMUL     = 18
-CU_FDIV     = 19
-CU_FCMPL    = 20
-CU_FCMPG    = 21
-CU_I2F      = 22
-CU_F2I      = 23
-// LCU (10_xxxx)
-CU_LADD     = 32
-CU_LSUB     = 33
-CU_LMUL     = 34
-CU_LDIV     = 35
-CU_LREM     = 36
-CU_LCMP     = 37
-CU_LSHL     = 38
-CU_LSHR     = 39
-CU_LUSHR    = 40
-// DCU (11_xxxx)
-CU_DADD     = 48
-CU_DSUB     = 49
-CU_DMUL     = 50
-CU_DDIV     = 51
-CU_DCMPL    = 52
-CU_DCMPG    = 53
-CU_F2D      = 54
-CU_D2F      = 55
-CU_I2D      = 56
-CU_D2I      = 57
-CU_L2D      = 58
-CU_D2L      = 59
-```
-
-## Migration Path
-
-All phases are complete as of 2026-03-10.
-
-### Phase 1: New Interface Wrapper (ComputeUnitTop) — DONE
-
-- `ComputeUnitTop` wraps ICU/FCU/LCU/DCU with shared 4-deep operand stack
-- Unit selection via `opcode[5:4]` (00=ICU, 01=FCU, 10=LCU, 11=DCU)
-- Result sequencing: hi word pushed first, lo word second (matching JOP stack convention)
-- `io.start` included in busy signal for immediate stall on dispatch cycle
-
-### Phase 2: Decode + Pipeline Wiring — DONE
-
-- `stop` (0x01F) → `cuPush`, `sthw` (0x140-0x17F) → `cuStart`+`cuOpcode`, `ldop` (0x0E1) → `cuPop`
-- CU busy wired to `fetch.io.bsy` (wait-based stall, not extStall)
-- Old `lastWasFloat` mux and `bcfetch.io.jinstr_out` opcode path removed. The `hwWr` decode of
-  an `sthw` at `0x040` was listed here as removed but survived, with the disassembler's
-  `sthw`/`ldmul` names, until [item 191](../current-status.md#item-191) (2026-12-08)
-- `ldmulh` (0x0E3) freed — multi-word results use sequential `ldop` calls
-
-### Phase 3: Assembler + Microcode — DONE
-
-- `Instruction.java` updated: `stop`/`sthw`(6-bit)/`ldop` added, old `stmul`/`ldmul`/`ldmulh` removed
-- CU operation constants (CU_IMUL=0, CU_FADD=16, CU_LADD=32, CU_DADD=48, etc.) in microcode include
-- All HW handlers use `stop`/`sthw`/`wait`/`wait`/`ldop` pattern
-- Superset ROM: both `_hw` and `_sw` handlers coexist unconditionally
-- 13 `altEntries` in generated JumpTableData.scala for elaboration-time HW/SW selection
-
-### Phase 4: Verification — DONE
-
-- All CU unit tests updated for new `ComputeUnitCoreBundle` interface
-- 52/52 BRAM JVM tests pass (LongArithmetic, TypeConversion, FloatField, DoubleField, DoubleArith all fixed)
-- 568/570 unit tests pass (2 pre-existing JopFileLoaderSpec failures)
-
-### Phase 5: DSP Multiply — DONE (2026-03-10)
-
-- 1-cycle registered 32x32→64 signed DSP multiplier in StackStage (bypasses CU)
-- 3 new microcode instructions: `dspmul` (NOP), `lddsp` (POP), `lddsph` (POP)
-- `imul_dsp` handler: 2 cycles vs 24 cycles (CU) — 12x speedup
-- `useDspMul: Boolean` config flag, `dspAltEntries` jump table mechanism
-- Superset ROM: `_dsp` label suffix in Jopa assembler, parallel to `_sw`
-- 52/52 BRAM JVM tests pass with `useDspMul=true`
-- 15/15 ImulTest hardware tests pass on EP4CGX150 at 80 MHz
-- 33 embedded multiplier elements used (Cyclone IV)

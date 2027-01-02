@@ -1,9 +1,9 @@
 # Platform, roles and a generic board layer
 
-**Status: [the plan](#the-plan) is the plan of record since 2026-12-23; the
-rest is the reasoning behind it**, from the owner's and Claude's discussion of
+**Status: [the plan](#the-plan) was carried out: its five steps were closed by
+2026-12-28. The rest is the reasoning behind it**, from the owner's and Claude's discussion of
 JDK 8, Eclipse and the repository's structure (2026-12-22/23), with what was
-measured to support it. Each step becomes a status item when it starts; step 1
+measured to support it. Each step is a status item; step 1
 is [item 213](../current-status.md#item-213). They extend Phases 8 and 9 of
 [configuration-driven-design.md](configuration-driven-design.md) and the three
 layers of [board-instances.md](board-instances.md).
@@ -374,7 +374,7 @@ linker jars is enough.
 
 ## The plan
 
-Plan of record since 2026-12-23 (owner). One status item per step, opened when
+The plan from 2026-12-23 (owner). One status item per step, opened when
 the step starts, closed with its own guard; this section is the umbrella and
 each item links back here. Steps are detailed in their item when they start.
 

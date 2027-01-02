@@ -25,7 +25,7 @@
   - [Message Queue I/O Registers](#message-queue-io-registers)
   - [Work Offload Pattern](#work-offload-pattern)
   - [Boot Sequence](#boot-sequence)
-- [Implementation Plan](#implementation-plan)
+- [Implementation Status](#implementation-status)
 - [Future Extensions](#future-extensions)
 
 ## Overview
