@@ -224,6 +224,7 @@ public final class Jop {
 		String port = option(args, "--port").orElse(null);
 		boolean onBoard = args.remove("--board") || port != null;
 		if (onModel && onBoard) throw new Refused("--model or --board, not both: they run on the one or the other");
+		if (onBoard) decided();
 		int limit = number("--timeout", option(args, "--timeout").orElse(onModel ? "600" : "60"));
 		Path xml = option(args, "--xml").map(Paths::get).orElse(null);
 		String project = option(args, "--project").orElse(null);
@@ -289,7 +290,7 @@ public final class Jop {
 					if (board == null) board = new Board(port, Integer.parseInt(fact("console-baud")));
 					board.reset();
 					board.load(words);
-					Ports.keep(fact("board"), port, null);
+					Ports.keep(fact("board"), system(), port, null);
 					tests.waits();
 					board.listen(b -> tests.heard(b, said), () -> tests.done(limit));
 				} else {
@@ -640,6 +641,7 @@ public final class Jop {
 	 * their first bytecode; then the line is the boot loader's until it has the program.
 	 */
 	private int debugOnBoard(Path file, String named, String line2, int listen) throws Exception {
+		decided();
 		if (!Pattern.compile("(?m)^debug-breakpoints = ").matcher(Files.readString(home.resolve("platform.toml"))).find()) {
 			throw new Refused("this platform's design has no part for a debugger. Whoever makes it adds debug to the preset, "
 				+ "as in JOP_PRESET=\"" + fact("preset") + " debug\"; without, jop debug works in the simulator, with no --port");
@@ -673,7 +675,7 @@ public final class Jop {
 				throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + port + " its console?");
 			}
 			board.load(image);
-			Ports.keep(fact("board"), port, null);
+			Ports.keep(fact("board"), system(), port, null);
 			try (Board.Line line = board.debugger()) {
 				Target target = new Target(line, line.out, debugger);
 				target.awaitStart();
@@ -715,7 +717,7 @@ public final class Jop {
 					throw new Refused(e.getMessage() + ". Is the FPGA loaded with this platform's design, and is " + own + " its debugger's line?");
 				}
 				console.load(image);
-				Ports.keep(fact("board"), port, own);
+				Ports.keep(fact("board"), system(), port, own);
 				target.awaitStart();
 				Thread prints = new Thread(() -> {
 					try {
@@ -748,13 +750,37 @@ public final class Jop {
 		return Pattern.compile("(?m)^" + key + " = ").matcher(Files.readString(home.resolve("platform.toml"))).find();
 	}
 
+	/** The names of the systems that a platform's design has on its one FPGA. */
+	static List<String> systems(Path platform) throws IOException {
+		List<String> all = new ArrayList<>();
+		for (Matcher m = Pattern.compile("(?m)^\\[\\[systems\\]\\]\\nname = \"(.*)\"$").matcher(Files.readString(platform.resolve("platform.toml"))); m.find();) all.add(m.group(1));
+		return all;
+	}
+
+	/** The one of several that this platform is for; null if there is only one, or nobody has said. */
+	private String system() throws IOException {
+		return systems(home).size() > 1 && has("system") ? fact("system") : null;
+	}
+
+	/** A program runs on one of them, with that one's constants, and its console is that one's. */
+	private void decided() throws IOException {
+		List<String> all = systems(home);
+		if (all.size() > 1 && system() == null) {
+			throw new Refused("this design has " + all.size() + " systems, " + String.join(" and ", all) + ", and this platform is for none of them in particular. Whoever makes it adds JOP_SYSTEM="
+				+ all.get(0) + " to make platform; in a project, system = \"" + all.get(0) + "\" in jop.toml");
+		}
+	}
+
 	private Ports ports() throws IOException, InterruptedException {
+		List<String> others = new ArrayList<>(systems(home));
+		others.remove(system());
 		// The console's part is the first system's UART's.
 		Matcher m = Pattern.compile("(?m)^type = \"uart\"\\npart = \"(.*)\"$").matcher(Files.readString(home.resolve("platform.toml")));
-		return new Ports(Integer.parseInt(fact("console-baud")), fact("board"), m.find() ? m.group(1) : "");
+		return new Ports(Integer.parseInt(fact("console-baud")), fact("board"), m.find() ? m.group(1) : "", system(), others);
 	}
 
 	private int onBoard(Path file, String named, int seconds) throws Exception {
+		decided();
 		int[] image = Board.image(file);
 		String port = named == null ? ports().console() : named;
 		int baud = Integer.parseInt(fact("console-baud"));
@@ -762,7 +788,7 @@ public final class Jop {
 			board.reset();
 			long began = System.nanoTime();
 			board.load(image);
-			Ports.keep(fact("board"), port, null);
+			Ports.keep(fact("board"), system(), port, null);
 			System.err.printf("jop: %d KB in %.1f s%n", image.length / 256, (System.nanoTime() - began) / 1e9);
 			if (board.console(seconds)) return 0;
 			System.err.println("jop: stopped listening after " + seconds + " s");
@@ -808,16 +834,28 @@ public final class Jop {
 		List<String> before = ports().perhaps();
 		System.err.println("jop: loading " + design.getFileName() + " through " + p);
 		p.load(design, board);
+		int consoles = systems(home).size();
+		// The one can be ready before the other.
+		java.util.Set<String> heard = new java.util.TreeSet<>();
 		// A DDR3 memory takes some seconds to be ready.
 		for (long end = System.nanoTime() + 15_000_000_000L; System.nanoTime() < end;) {
 			Ports there = ports();
 			List<String> now = new ArrayList<>(there.waiting());
 			now.removeAll(before);
-			if (now.size() == 1) {
-				Ports.keep(board, now.get(0), null);
+			now.forEach(n -> heard.add(there.shown(n)));
+			if (consoles > 1 && heard.size() == consoles) {
+				System.err.println("jop: loaded. Its systems, " + String.join(" and ", systems(home)) + ", wait for a program each, on:" + heard.stream().map(h -> "\n  " + h).collect(Collectors.joining()));
+				return 0;
+			}
+			if (consoles == 1 && now.size() == 1) {
+				Ports.keep(board, null, now.get(0), null);
 				System.err.println("jop: the board waits for a program on " + there.shown(now.get(0)));
 				return 0;
 			}
+		}
+		if (consoles > 1 && !heard.isEmpty()) {
+			System.err.println("jop: loaded. Of its systems, " + String.join(" and ", systems(home)) + ", not each is heard; only on:" + heard.stream().map(h -> "\n  " + h).collect(Collectors.joining()));
+			return 0;
 		}
 		System.err.println("jop: loaded. The board is not heard on any port" + (before.isEmpty() ? "" : " on which none was before") + "; jop run says more");
 		return 0;

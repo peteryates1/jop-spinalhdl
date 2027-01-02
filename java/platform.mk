@@ -14,6 +14,9 @@
 # (jop.generate.PlatformMain). JOP_INSTANCE=<unit> makes one for that unit,
 # platform-<unit>.tar.gz.
 #
+# A design of two systems has programs for the one or the other: JOP_SYSTEM=<name> says for which,
+# and makes platform-<name>.tar.gz (status item 247).
+#
 # Assembled whole each time, about 20 s, in a new directory from mktemp: what is
 # handed over must not hold something left from an earlier build. That directory
 # stays in the system's temporary folder, some 12 MB, for the system to clear.
@@ -27,7 +30,7 @@
 # only for Linux on this kind of processor.
 
 PLATFORM_NAME := $(notdir $(JOP_CFG_DIR))
-PLATFORM_TAR  := $(abspath $(PROJECT_ROOT)/$(JOP_CFG_DIR)/platform$(if $(JOP_INSTANCE),-$(JOP_INSTANCE)).tar.gz)
+PLATFORM_TAR  := $(abspath $(PROJECT_ROOT)/$(JOP_CFG_DIR)/platform$(if $(JOP_INSTANCE),-$(JOP_INSTANCE))$(if $(JOP_SYSTEM),-$(JOP_SYSTEM)).tar.gz)
 # The oldest Java that can run the tools, whatever JDK built them.
 PLATFORM_JAVA := 17
 # The linker's flags as every build here has them, its settings where they land.
@@ -52,7 +55,7 @@ platform-in:
 	@test -n "$(PLATFORM_WORK)" && test -d "$(PLATFORM_WORK)" || { echo "make platform, not platform-in"; exit 1; }
 	mkdir -p $(PLATFORM_DIR)/lib $(PLATFORM_DIR)/tools/linker $(PLATFORM_WORK)/src $(addprefix $(PLATFORM_WORK)/classes/,runtime fat32 net junit linker sim jop)
 	cd $(PROJECT_ROOT) && fpga/scripts/one_sbt -error "runMain jop.generate.PlatformMain $(JOP_PRESET) --to $(PLATFORM_WORK) \
-	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
+	  --commit $$(git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)$(if $(JOP_INSTANCE), --instance $(JOP_INSTANCE))$(if $(JOP_SYSTEM), --system $(JOP_SYSTEM))$(if $(PLATFORM_BITS), --design $(JOP_CFG_DIR)/rtl)"
 	@test -s $(PLATFORM_WORK)/platform.toml || { echo "PlatformMain wrote no platform.toml"; exit 1; }
 # The runtime with this design's constants and drivers, then each library.
 	$(call PLATFORM_SRC,$(RUNTIME_SRCS) $(PLATFORM_WORK)/gen) > $(PLATFORM_WORK)/runtime.txt

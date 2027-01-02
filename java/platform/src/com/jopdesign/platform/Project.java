@@ -64,6 +64,7 @@ final class Project {
 		"  switches = [\"cores=2\"]             # what is changed in it",
 		"  main = \"src/Hello.java\"            # the program",
 		"  src = [\"../library/src\"]           # folders with more of its classes",
+		"  system = \"sdr\"                    # of a design with two, each with its own console: the program's",
 		"  test = \"test\"                      # the folder with its JUnit 5 tests; this one if nothing is said",
 		"  port = \"/dev/ttyACM0\"              # the board's console; without, jop finds it, or asks",
 		"  debug-port = \"/dev/ttyACM1\"        # its debugger's line, if it has one of its own");
@@ -77,7 +78,7 @@ final class Project {
 		}
 	}
 
-	private static final List<String> KEYS = List.of("preset", "design", "switches", "main", "src", "test", "port", "debug-port");
+	private static final List<String> KEYS = List.of("preset", "design", "switches", "main", "src", "system", "test", "port", "debug-port");
 	private static final List<String> LISTS = List.of("switches", "src");
 
 	private final Path repository;
@@ -153,6 +154,11 @@ final class Project {
 		// On a board: with this design in it. --as-it-is runs on whatever it has.
 		boolean board = command.equals("run") || List.of("debug", "test").contains(command) && completed.contains("--board") || completed.contains("--port");
 		boolean asItIs = completed.remove("--as-it-is");
+		if (board && project.one("system") == null) {
+			List<String> systems = Jop.systems(platform);
+			if (systems.size() > 1) throw new Refused("this design has " + systems.size() + " systems, " + String.join(" and ", systems) + ", each with a console of its own. Say in "
+				+ project.folder.resolve(FILE) + " which one the program is for: system = \"" + systems.get(0) + "\"");
+		}
 		if (board && !asItIs && !project.onPseudoTerminal(completed)) {
 			Properties built = project.built(platform);
 			List<String> check = new ArrayList<>(List.of(platform.resolve("jop").toString(), "load", "--if-needed"));
@@ -480,7 +486,8 @@ final class Project {
 		// Before it is made: what changes meanwhile is seen the next time.
 		long newest = Math.max(newest(PARTS), given == null ? 0 : changed(given));
 		Path platform = own.resolve(made.getProperty("platform", "none"));
-		if (design.equals(made.getProperty("design")) && Files.isRegularFile(platform.resolve("jop"))
+		String system = one("system") == null ? "" : one("system");
+		if (design.equals(made.getProperty("design")) && system.equals(made.getProperty("system", "")) && Files.isRegularFile(platform.resolve("jop"))
 			&& Long.parseLong(made.getProperty("newest", "0")) >= newest
 			// Verilator can have been installed since.
 			&& (simulates(platform) || !on("verilator"))) return platform;
@@ -491,7 +498,7 @@ final class Project {
 		boolean model = on("verilator");
 		if (!model) System.err.println("jop: without hardware simulation, for Verilator is not installed");
 		Path log = own.resolve("make.log");
-		ProcessBuilder make = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"));
+		ProcessBuilder make = new ProcessBuilder("make", "-C", repository.resolve("java").toString(), "platform", "JOP_PRESET=" + design, "DESIGN=no", "MODEL=" + (model ? "yes" : "no"), "JOP_SYSTEM=" + system);
 		if (given != null) make.environment().put("JOP_DESIGN", given.toString()); else make.environment().remove("JOP_DESIGN");
 		// The microcode first, which a fresh clone has not; nothing is done if it is there.
 		int rc = new ProcessBuilder("make", "-C", repository.resolve("asm").toString(), "all").redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
@@ -511,6 +518,7 @@ final class Project {
 		Files.move(fresh.resolve(tar.group(2)), at);
 		Files.delete(fresh);
 		made.setProperty("design", design);
+		made.setProperty("system", system);
 		made.setProperty("platform", tar.group(2));
 		made.setProperty("newest", Long.toString(newest));
 		try (var out = Files.newBufferedWriter(record)) { made.store(out, "what is made here, by jop"); }

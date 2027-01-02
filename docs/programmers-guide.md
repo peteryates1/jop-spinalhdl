@@ -781,6 +781,7 @@ preset = "xc7k325tDdr3"
 switches = ["debug=PICO_UART0"]     # what is changed in it
 main = "src/Hello.java"
 src = ["../library/src"]            # folders with more of its classes
+system = "sdr"                      # only for a design with two: the one that the program is for
 test = "test"                       # its tests; this folder if nothing is said
 port = "/dev/ttyACM0"               # the board's console; without this line jop finds it
 debug-port = "/dev/ttyACM1"         # its debugger's line, if it has one of its own
@@ -821,6 +822,12 @@ last time, or the one where a JOP waits for a program; a debugger's own line is 
 console, on the same adapter. If that does not settle it, `jop` lists what there is, and the one that you name with
 `--port` or `--debug-port` is remembered. To find it `jop` only listens: nothing is sent to your other
 devices. `jop ports` shows them all.
+
+**A design with two systems**, as `wukongDualIndependent` has on its one FPGA, each with its own memory and console: a program is for the one
+or the other, and `jop.toml` says which, `system = "sdr"`. It gets that one's constants, and the simulators simulate that one; a second
+project is for the other. Loading the FPGA starts both. Nothing tells their consoles apart, so `jop run` asks once which port is
+this one's, naming what it is connected to on the board; the other system's is then the one that is left. Without `system`, `jop sim` takes the first
+system, and `jop run` refuses.
 
 The first command makes the design's [platform](#writing-java-for-jop-without-this-repository)
 in `.jop`, in about a minute; it is made again when `jop.toml` asks for another design or the

@@ -667,6 +667,16 @@ case class JopConfig(
     cc.copy(memConfig = memConfig, useStackCache = effectiveUseStackCache(sys), ioBases = ioAddressMap)
   }
 
+  /** This design with its system `name` before the others, for a program that is to run on that
+    * one (status item 247): the constants a program has, and its simulation, are the first
+    * system's. It is not for the FPGA, where both are what they were; and the I/O
+    * addresses are the same, which are allocated over all of them. */
+  def forSystem(name: String): JopConfig = {
+    val (chosen, others) = systems.partition(_.name == name)
+    require(chosen.size == 1, s"the design has no system $name; it has ${systems.map(_.name).mkString(", ")}")
+    copy(systems = chosen ++ others)
+  }
+
   /** The build's one I/O allocation, over every system's devices: what every
     * built core places its devices by and Const.java is written from (status
     * item 122). */

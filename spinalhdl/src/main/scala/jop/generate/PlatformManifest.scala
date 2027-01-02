@@ -20,7 +20,8 @@ import jop.system.JopTopVerilog
 object PlatformManifest {
   private def quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-  def apply(preset: String, switches: Seq[String], config: JopConfig, commit: String): String = {
+  /** `system` is the one that it was made for, which is the first then; None if nobody has said. */
+  def apply(preset: String, switches: Seq[String], config: JopConfig, commit: String, system: Option[String] = None): String = {
     val sb = new StringBuilder
     def line(s: String = ""): Unit = sb.append(s).append('\n')
     def entry(k: String, v: String): Unit = line(s"$k = ${quote(v)}")
@@ -32,6 +33,7 @@ object PlatformManifest {
     line(s"boards = [${config.assembly.boards.map(b => quote(b.name)).mkString(", ")}]")
     entry("fpga", config.fpga.name)
     entry("fpga-idcode", f"${config.fpga.idcode}%08x")
+    system.foreach(entry("system", _))
     for (s <- config.resolvedSystems) {
       val devices = s.effectiveDevices
       line()
@@ -97,8 +99,10 @@ object PlatformManifest {
 
 /**
  * `runMain jop.generate.PlatformMain <preset> [switches] --to <dir> --commit <id>
- * [--instance <unit>] [--design <rtl dir>]`: the sources a platform's Java is compiled
+ * [--instance <unit>] [--design <rtl dir>] [--system <name>]`: the sources a platform's Java is compiled
  * from, its platform.toml, and the switches it could have (settings.tsv). java/platform.mk makes the folder from them.
+ *
+ * `--system` is the one of a design's two that its programs are for.
  *
  * `--design` is the Verilog the platform's bitstream was built from. It must be what
  * the design generates now, since the Java is generated now: with a bitstream from
@@ -113,29 +117,32 @@ object PlatformMain extends App {
     case -1 => None
     case i  => Some(args.lift(i + 1).getOrElse(sys.error(s"$name needs a value")))
   }
-  private val valued = Seq("--to", "--commit", "--instance", "--design")
+  private val valued = Seq("--to", "--commit", "--instance", "--design", "--system")
   private val rest = args.zipWithIndex.collect {
     case (a, i) if !valued.contains(a) && !(i > 0 && valued.contains(args(i - 1))) => a }
   private val preset = rest.headOption.getOrElse(sys.error("no preset given"))
   private val dir = option("--to").getOrElse(sys.error("--to <dir> says where to write"))
-  private val config = Presets.resolve(preset, rest)
+  /** As the FPGA has it. */
+  private val built = Presets.resolve(preset, rest)
+  private val system = option("--system")
+  private val config = system.fold(built)(built.forSystem)
   private val identity = option("--instance")
     .flatMap(n => jop.setup.Instances.select(Some(n), config.assembly, preset)).flatMap(_.netIdentity)
 
-  for (built <- option("--design")) {
-    require(!JopTopVerilog.embedsImage(config),
+  for (was <- option("--design")) {
+    require(!JopTopVerilog.embedsImage(built),
       s"$preset has its program in the bitstream, so jop run could not give it another")
-    JopTopVerilog.elaborate(config, None, s"$dir/rtl")
-    for (d <- PlatformManifest.difference(new File(s"$dir/rtl"), new File(built))) {
+    JopTopVerilog.elaborate(built, None, s"$dir/rtl")
+    for (d <- PlatformManifest.difference(new File(s"$dir/rtl"), new File(was))) {
       System.err.println(s"$preset: the bitstream is not of the design as it is now: $d. " +
         "Build it again, or leave it out with DESIGN=no.")
       sys.exit(1)
     }
   }
 
-  ConstGenerator.writeSources(config, preset, ConstGenerator.generate(config, identity.getOrElse(NetIdentity.shared), rest.toSeq), dir)
+  ConstGenerator.writeSources(config, preset, ConstGenerator.generate(config, identity.getOrElse(NetIdentity.shared), rest.toSeq, system.isDefined), dir)
   for ((name, text) <- Seq(
-         "platform.toml" -> PlatformManifest(preset, rest.drop(1).toSeq, config, option("--commit").getOrElse("unknown")),
+         "platform.toml" -> PlatformManifest(preset, rest.drop(1).toSeq, config, option("--commit").getOrElse("unknown"), system),
          "absent.tsv" -> PlatformLibrary.tsv(config),
          "settings.tsv" -> SwitchSettings.tsv(SwitchSettings(preset, rest.drop(1).toSeq)),
          "simulator.flags" -> PlatformManifest.simulatorFlags(config).map(_ + "\n").mkString)) {

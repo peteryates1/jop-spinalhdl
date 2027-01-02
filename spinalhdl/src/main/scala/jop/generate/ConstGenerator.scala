@@ -202,15 +202,16 @@ object ConstGenerator {
 
   /** What a program is made for, in a line that it prints at its start (status item 249): the preset with its
     * switches, in the order of its directory's name, the board, and each system's cores and clock. */
-  private def madeFor(config: JopConfig, design: Seq[String]): String = {
+  private def madeFor(config: JopConfig, design: Seq[String], ofFirst: Boolean): String = {
     val name = design.headOption.map(p => p +: design.tail.filterNot(_ == p).sortBy(jop.config.PresetSwitches.rank))
       .getOrElse(Seq(config.designName)).mkString(" ")
     val systems = config.resolvedSystems.map { s =>
       val mhz = (s.clkFreq.toBigDecimal / 1000000).setScale(3, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString
       s"${s.cpuCnt} core${if (s.cpuCnt == 1) "" else "s"}, $mhz MHz"
     }
-    // Of two systems on one FPGA each by its name: a program cannot know here which one it will be on.
+    // Of two systems on one FPGA each by its name, if nobody has said which one the program is for.
     val all = if (systems.size == 1) systems.head
+      else if (ofFirst) s"${config.systems.head.name} with ${systems.head}"
       else s"${systems.size} systems: ${config.resolvedSystems.zip(systems).map { case (s, what) => s"${s.name} with $what" }.mkString("; ")}"
     val text = s"$name on ${config.assembly.name}, $all"
     require(text.forall(c => c >= ' ' && c <= '~' && c != '"' && c != '\\'), s"not a text for Const.java: $text")
@@ -220,8 +221,9 @@ object ConstGenerator {
   /** Generate complete Const.java source */
   /** `design` is the preset's name and its switches, which `config` has not.
     * `identity` is the unit's MAC and hostname, from its board instance if one
-    * covers it; `NetIdentity.shared` otherwise (status item 174). */
-  def generate(config: JopConfig, identity: NetIdentity = NetIdentity.shared, design: Seq[String] = Nil): String = {
+    * covers it; `NetIdentity.shared` otherwise (status item 174).
+    * `ofFirst`: of several systems, the program is for the first (JopConfig.forSystem). */
+  def generate(config: JopConfig, identity: NetIdentity = NetIdentity.shared, design: Seq[String] = Nil, ofFirst: Boolean = false): String = {
     // Union of all cores' configs across all systems
     val allCores = config.systems.flatMap(_.coreConfigs)
 
@@ -766,7 +768,7 @@ ${ClassLayout.fields.map(f => s"         |\t/** ${f.doc} */\n         |\tpublic 
          |	// ====================================================================
          |
          |	/** The design this is made for: its name, board, cores and clock. The start prints it. */
-         |	public static final String MADE_FOR = "${madeFor(config, design)}";
+         |	public static final String MADE_FOR = "${madeFor(config, design, ofFirst)}";
          |	/** How many cores have a light on the board, from core 0 on: com.jopdesign.hw.Led */
          |	public static final int LEDS = ${jop.config.BoardLights.ofPrograms(config)};
          |	/** Board has Ethernet PHY */

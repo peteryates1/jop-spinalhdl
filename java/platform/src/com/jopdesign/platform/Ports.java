@@ -79,13 +79,19 @@ final class Ports {
 	private static final Map<String, String> CHIPS = Map.of("CH340", "1a86:7523", "CH340N", "1a86:7523", "CP2102N", "10c4:ea60", "FT2232H", "0403:6010");
 
 	private final int baud;
-	private final String board, chip;
+	private final String board, chip, part;
+	/** Of a design with several systems, the one whose console is meant, and the others; null, and none, for any other design. */
+	private final String system;
+	private final List<String> others;
 	private final List<Port> all = new ArrayList<>();
 
 	/** Listens to all that are free. `part` is what the design's console is connected to. */
-	Ports(int baud, String board, String part) throws InterruptedException {
+	Ports(int baud, String board, String part, String system, List<String> others) throws InterruptedException {
 		this.baud = baud;
 		this.board = board;
+		this.part = part;
+		this.system = system;
+		this.others = others;
 		this.chip = CHIPS.get(part);
 		all.addAll(connected());
 		List<Thread> ears = new ArrayList<>();
@@ -192,8 +198,9 @@ final class Ports {
 		if (all.isEmpty()) throw new Board.Trouble("no serial port was found: is the board connected, and does it have power?");
 		List<Port> ready = all.stream().filter(p -> p.ready).collect(Collectors.toList());
 		List<Port> free = all.stream().filter(p -> p.holder == null).collect(Collectors.toList());
-		String last = settings().getProperty(board + ".console", "");
-		for (Port p : free) if (p.name.toString().equals(last)) return found("the board", p);
+		String last = settings().getProperty(of(board, system) + ".console", "");
+		for (Port p : free) if (p.name.toString().equals(last)) return found(system == null ? "the board" : system, p);
+		if (system != null) return ofSeveral(ready, free);
 		if (ready.size() == 1) return found("the board", ready.get(0));
 		if (!ready.isEmpty()) throw new Board.Trouble("on several ports a JOP waits for a program. Say once which it is, with --port, and it is remembered:" + list(ready));
 		if (free.size() == 1) return found("the board", free.get(0));
@@ -201,6 +208,22 @@ final class Ports {
 		if (fit.size() == 1) return found("the board", fit.get(0));
 		throw new Board.Trouble("no board says that it waits for a program; one whose program has ended is silent. Say once which port is the board's, with --port or in the project's settings, and it is remembered. If it still does not answer, its FPGA does not have this design"
 			+ (fit.isEmpty() ? ":" + list(all) : ". These have the USB chip of this kind of board:" + list(fit)));
+	}
+
+	/** Both say that they wait, and neither which it is. So it is the one that is left when the others' are known, and is not guessed. */
+	private String ofSeveral(List<Port> ready, List<Port> free) throws Board.Trouble {
+		Properties kept = settings();
+		List<String> known = others.stream().map(o -> kept.getProperty(of(board, o) + ".console")).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+		ready.removeIf(p -> known.contains(p.name.toString()));
+		free.removeIf(p -> known.contains(p.name.toString()));
+		if (known.size() == others.size() && ready.size() == 1) return found(system, ready.get(0));
+		throw new Board.Trouble("which port is the console of " + system + "? This design has another for " + String.join(" and ", others) + ". It is where the board's " + part
+			+ " is connected. Say it once with --port, and it is remembered:" + list(ready.size() > others.size() - known.size() ? ready : free));
+	}
+
+	/** What the ports of this board are kept under, or of one of its systems. */
+	static String of(String board, String system) {
+		return system == null ? board : board + "." + system;
 	}
 
 	/** The one beside the console. */
@@ -274,13 +297,17 @@ final class Ports {
 	}
 
 	/** It has worked: the next time it is the first to be thought of. Not one that a program made, as jop model does. */
-	static void keep(String board, String console, String debugger) {
+	static void keep(String board, String system, String console, String debugger) {
 		Properties p = settings();
 		boolean changed = false;
 		for (Port c : connected()) {
 			String name = c.name.toString();
 			for (String[] is : new String[][] { { console, ".console" }, { debugger, ".debugger" } }) {
-				if (name.equals(is[0]) || c.device.toString().equals(is[0])) changed |= !name.equals(p.setProperty(board + is[1], name));
+				if (name.equals(is[0]) || c.device.toString().equals(is[0])) {
+					changed |= !name.equals(p.setProperty(of(board, system) + is[1], name));
+					// It was taken for the other system's.
+					if (system != null) changed |= p.entrySet().removeIf(e -> e.getValue().equals(name) && e.getKey().toString().startsWith(board + ".") && !e.getKey().equals(of(board, system) + is[1]));
+				}
 			}
 		}
 		if (changed) store(p);

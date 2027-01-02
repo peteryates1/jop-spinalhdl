@@ -174,14 +174,15 @@ object JopLook {
   }
 }
 
-/** `runMain jop.generate.ModelMain <preset> [switches] --to <dir>`: JopModel.v with the files it
+/** `runMain jop.generate.ModelMain <preset> [switches] --to <dir> [--system <name>]`: JopModel.v with the files it
   * reads in <dir>/simulation and in <dir>/serial. Two designs, for the addresses of the
   * microcode's handlers are in it. */
 object ModelMain extends App {
   private val at = args.indexOf("--to")
-  require(at > 0 && args.length == at + 2, "ModelMain <preset> [switches] --to <dir>")
+  require(at > 0 && (args.length == at + 2 || args.length == at + 4 && args(at + 2) == "--system"), "ModelMain <preset> [switches] --to <dir> [--system <name>]")
   private val named = args.take(at)
-  private val config = Presets.resolve(named.head, named)
+  private val whole = Presets.resolve(named.head, named)
+  private val config = args.lift(at + 3).fold(whole)(whole.forSystem)
   for (boot <- Seq(BootMode.Simulation, BootMode.Serial)) {
     val to = new java.io.File(args(at + 1), boot.dirName)
     to.mkdirs()

@@ -26,7 +26,7 @@ MODEL_MAIN = $(abspath $(PROJECT_ROOT)/spinalhdl/src/main/cpp/jop-model.cpp)
 .PHONY: model
 model:
 	mkdir -p $(MODEL_DIR)
-	cd $(PROJECT_ROOT) && fpga/scripts/one_sbt -error "runMain jop.generate.ModelMain $(JOP_PRESET) --to $(MODEL_DIR)"
+	cd $(PROJECT_ROOT) && fpga/scripts/one_sbt -error "runMain jop.generate.ModelMain $(JOP_PRESET) --to $(MODEL_DIR)$(if $(JOP_SYSTEM), --system $(JOP_SYSTEM))"
 	$(MAKE) --no-print-directory -j2 model-of-simulation model-of-serial
 	@printf '%s\n' '#!/bin/sh' '# The one with a boot loader if it is to be a board.' 'kind=simulation' \
 	  'for a in "$$@"; do [ "$$a" = --board ] && kind=serial; done' \
