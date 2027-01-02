@@ -30,7 +30,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | TCP | Working | Echo verified on port 7; large payload (10KB+) with backpressure; 50 to 134 kB/s each way on six boards, the CPU the limit ([receive buffer](#receive-buffer)) |
 | DHCP | Working | Client state machine, lease renewal, optional (NetConfig.useDhcp) |
 | DNS | Working | Blocking A record resolver, 4-entry cache, 5-min TTL cap |
-| java.net API | Written | Socket, ServerSocket, DatagramSocket stubs |
+| java.net API | Working | `Socket`, `ServerSocket`, `DatagramSocket`; they do not block. DhcpTest's TCP echo is written on them |
 
 ## Architecture Overview
 
@@ -65,7 +65,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 │    ├── Eth       (I/O device: Mac + Mdio)                       │
 │    ├── Mac       (registers around MacEth; optional RX capture) │
 │    ├── MacEth    (preamble → CRC → aligner → buffer CDC)        │
-│    ├── Rgmii100  (RGMII at 100 Mb/s, Colorlight i9+ only)       │
+│    ├── Rgmii100  (RGMII at 100 Mb/s, Colorlight i5 and i9+)     │
 │    └── Rgmii1000 (RGMII at 1000 Mb/s, Colorlight i9+)           │
 ├──────────────────────────────────────────────────────────────────┤
 │  FPGA Hardware                                                   │
@@ -116,7 +116,7 @@ Gigabit Ethernet PHY, and since 2026-10-11 on the Colorlight i9+ (RGMII at
 | `Eth.scala` | The Ethernet I/O device: `Mac` and `Mdio` behind one address range |
 | `Mac.scala` | The MAC registers around SpinalHDL's `MacEth` (TX/RX buffers, control, stats); optional receive-stream capture (`rxCapture`) or hardware UDP echo (`udpEcho`) |
 | `UdpEcho.scala` | The hardware UDP echo: one port's datagrams sent back at line rate without the CPU ([below](#hardware-udp-echo)) |
-| `Rgmii100.scala` | RGMII at 100 Mb/s in front of the MAC's 4-bit mode (Colorlight i9+) |
+| `Rgmii100.scala` | RGMII at 100 Mb/s in front of the MAC's 4-bit mode (Colorlight i5 and i9+) |
 | `Rgmii1000.scala` | RGMII at 1000 Mb/s in front of the MAC's 8-bit mode (Colorlight i9+) |
 | `Mdio.scala` | MDIO master for PHY register access |
 

@@ -262,7 +262,7 @@ digital RGB565 to analog VGA levels.
 
 ## Font
 
-Built-in 8x16 pixel font with 128 printable characters (space through tilde,
+Built-in 8x16 pixel font of ASCII's printable characters (space through tilde,
 0x20–0x7E). The font ROM is embedded in BRAM. Characters outside this range
 display as blank.
 

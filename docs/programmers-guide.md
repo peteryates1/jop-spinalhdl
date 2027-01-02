@@ -29,8 +29,8 @@ beside `Const.java`, in the build's `java/gen/com/jopdesign/hw/`
 
 | Class | Device | Java Constant | Preset device |
 |---|---|---|---|
-| `SysDevice` | System registers | `IO_BASE + 0x00` | always |
-| `SerialPort` | UART serial port | `IO_UART` | `DeviceType.Uart` |
+| `SysDevice` | System registers | `IO_SYS_DEVICE` | always |
+| none, [see UART](#uart) | UART serial port | `IO_STATUS`, `IO_UART` | `DeviceType.Uart` |
 | `EthMac` | Ethernet MAC | `IO_ETH` | `DeviceType.Ethernet` |
 | `Mdio` | MDIO PHY management | `IO_MDIO` | `DeviceType.Ethernet` |
 | `SdSpi` | SD card (SPI mode) | `IO_SD_SPI` | `DeviceType.SdSpi` |
@@ -68,16 +68,19 @@ SysDevice sys = SysDevice.getInstance();
 | `cntInt` | +0 | Clock cycle counter | Interrupt enable |
 | `uscntTimer` | +1 | Microsecond counter | Timer compare |
 | `intNr` | +2 | Interrupt source | SW interrupt trigger |
-| `wd` | +3 | -- | Watchdog |
+| `wd` | +3 | Cycles run in a collector's halt | Watchdog |
 | `exception` | +4 | Exception type | Exception trigger |
-| `lock_acquire` | +5 | Lock status (halted) | Lock acquire |
+| `lock_acquire` | +5 | bit 0 waiting for a lock, bit 1 no lock left | Lock acquire |
 | `cpuId` | +6 | CPU ID | Lock release |
 | `signal` | +7 | Boot signal | Boot signal set |
-| `intMask` | +8 | -- | Interrupt mask |
+| `intMask` | +8 | Every other core has stopped | Interrupt mask |
 | `clearInt` | +9 | -- | Clear all interrupts |
-| `deadLine` | +10 | -- | Deadline |
+| `deadLine` | +10 | -- | -- (this JOP has no deadline register) |
 | `nrCpu` | +11 | CPU count | -- |
-| `perfCounter` | +12 | -- | Performance counter reset |
+| `perfCounter` | +12 | The chosen stall counter | Choose one; negative clears all. Only with the switch `perf` |
+
+Three more, up to +15, have no field:
+[the register map](architecture/system-configuration.md#sys-io-register-map).
 
 ### Timing
 
@@ -100,35 +103,36 @@ A design with no light for programs, such as that of a bare Colorlight i5, has n
 
 ---
 
-## SerialPort -- UART
+## UART
 
-```java
-SerialPort uart = SerialPort.instance0;
-```
+`System.in` and `System.out` are the console. Its registers, for a program that must not
+wait:
 
-| Field | Register | Read | Write |
-|---|:---:|---|---|
-| `status` | +0 | Status (TDRE, RDRF) | -- |
-| `data` | +1 | RX byte (consumes from FIFO) | TX byte (pushes to FIFO) |
+| Constant | Read | Write |
+|---|---|---|
+| `Const.IO_STATUS` | bit 0 (`MSK_UA_TDRE`) TX has space, bit 1 (`MSK_UA_RDRF`) RX has data | Interrupt enable: bit 0 TX, bit 1 RX |
+| `Const.IO_UART` | RX byte (consumes from FIFO) | TX byte (pushes to FIFO) |
 
-**Status bits**: `MASK_TDRE = 1` (TX has space), `MASK_RDRF = 2` (RX has data).
+**Do not use the class `com.jopdesign.hw.SerialPort`:** it is one register off. Its `status`
+reads the data register, and its `data` is the cycle counter, and the interrupt enable when
+written (seen in JopSim, 2027-01-02).
 
-UART config: 8N1, 1 Mbaud, 16-entry TX and RX FIFOs.
+UART config: 8N1, 2 Mbaud if the preset does not say otherwise, 16 bytes of TX FIFO and 512 of RX.
 
 ### Send / Receive
 
 ```java
 // Blocking send
-while (!uart.txEmpty()) { }
-uart.write('A');
+while ((Native.rd(Const.IO_STATUS) & Const.MSK_UA_TDRE) == 0) { }
+Native.wr('A', Const.IO_UART);
 
 // Blocking receive
-while (!uart.rxFull()) { }
-int ch = uart.read();
+while ((Native.rd(Const.IO_STATUS) & Const.MSK_UA_RDRF) == 0) { }
+int ch = Native.rd(Const.IO_UART);
 
 // Non-blocking receive
-if (uart.rxFull()) {
-    int ch = uart.read();
+if ((Native.rd(Const.IO_STATUS) & Const.MSK_UA_RDRF) != 0) {
+    int c = Native.rd(Const.IO_UART);
 }
 ```
 
@@ -153,7 +157,7 @@ EthMac eth = EthMac.getInstance();
 | `rxStats` | +4 | Errors/drops (auto-clear) | -- |
 
 Registers +5 to +7 exist only in a build with the MAC's receive capture
-(`rxCapture`, a diagnostic; see `Mac.scala`).
+(`rxCapture`, a diagnostic) or its hardware echo (`udpEcho`); see `Mac.scala`.
 
 The register interface is the same whatever the PHY link: GMII at 1 Gb/s, MII at
 100 Mb/s, or RGMII at 100 Mb/s; the preset decides. Which board runs which, and
@@ -332,8 +336,7 @@ Hardware handles CRC7 (CMD) and CRC16 (DATA). 512-byte block FIFO.
 | `STATUS_DATA_BUSY` | 4 | Data transfer in progress |
 | `STATUS_DATA_CRC_ERR` | 5 | Data CRC error |
 | `STATUS_DATA_TIMEOUT` | 6 | Data timeout |
-| `STATUS_DATA_DONE` | 7 | Data transfer complete |
-| `STATUS_CARD_PRESENT` | 8 | Card detected |
+| `STATUS_CARD_PRESENT` | 7 | Card detected |
 | `STATUS_FIFO_FULL` | 9 | FIFO full |
 | `STATUS_FIFO_EMPTY` | 10 | FIFO empty |
 | `STATUS_FIFO_HAS_DATA` | 11 | FIFO has data |
@@ -504,7 +507,7 @@ second pixel. Default framebuffer size: 640x480x2 = 614,400 bytes.
 **Mutually exclusive** with VGA Text (same output pins). Present in the
 `ep4cgx150DbVgaDma` preset, which swaps `ep4cgx150DbFull`'s VGA text device for
 `DeviceType.VgaDma`. Build with `make -C fpga/qmtech-ep4cgx150-sdram dbfpga-vgadma`.
-That preset misses timing by 1.011 ns (status [item 73](current-status.md#item-73)).
+It meets timing since 2026-12-09 ([item 73](current-status.md#item-73)).
 
 ### Status Bits (read)
 
@@ -967,21 +970,9 @@ for hardware debugging or when a hardware object is not available.
 
 ### I/O Address Map
 
-Base address: `Const.IO_BASE` (`0xFFFFFF80`). The low 7 bits form an 8-bit
-`ioAddr` used for device routing by the memory controller.
-
-| ioAddr Range | Size | Java Base | Device |
-|---|---|---|---|
-| `0x80`--`0x8F` | 16 regs | `IO_BASE + 0x00` | Sys |
-| `0x90`--`0x93` | 4 regs | `IO_BASE + 0x10` | Uart |
-| `0x98`--`0x9F` | 8 regs | `IO_BASE + 0x18` | Eth |
-| `0xA0`--`0xA7` | 8 regs | `IO_BASE + 0x20` | Mdio |
-| `0xA8`--`0xAB` | 4 regs | `IO_BASE + 0x28` | SdSpi |
-| `0xB0`--`0xBF` | 16 regs | `IO_BASE + 0x30` | SdNative |
-| `0xAC`--`0xAF` | 4 regs | `IO_BASE + 0x2C` | VgaBmbDma |
-| `0xC0`--`0xCF` | 16 regs | `IO_BASE + 0x40` | VgaText |
-| `0xD0`--`0xD3` | 4 regs | `IO_BASE + 0x50` | ConfigFlash |
-| `0xF0`--`0xF3` | 4 regs | `IO_BASE + 0x70` | ~~BmbFpu~~ (removed -- replaced by FloatComputeUnit) |
+The system's registers are at fixed addresses (`Const.IO_SYS_DEVICE`, `IO_STATUS`, `IO_UART`).
+Every other device gets its address for each design, so use its constant and never a number:
+[the address map](architecture/system-configuration.md#io-address-map) says how they are given out.
 
 ### Low-Level Example
 
@@ -1000,8 +991,7 @@ Native.wr(('H' & 0xFF) | ((0x0F & 0xFF) << 8), Const.IO_VGA + 2);  // write 'H'
 
 The memory controller detects I/O addresses by bits [31:30] = `11`. I/O reads
 and writes are single-cycle (no wait states). `ioAddr` is the address's low 8
-bits, or its low 16 in a build with a device in the wide window
-([the address map](architecture/system-configuration.md#io-address-map)). It is
+bits, or its low 16 in a build with a device in the wide window. It is
 decoded by `JopIoSpace` predicates in `JopMemoryConfig.scala`.
 
 Source files: `JopMemoryConfig.scala` (`JopIoSpace`), `JopCore.scala`.

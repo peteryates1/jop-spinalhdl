@@ -51,7 +51,7 @@ RGB565 → RGB888 expansion:
 ### Keyboard Input
 
 The AWT window captures `KeyListener` events when focused. Keypresses
-are queued and available to SimCH376T via `pollKey()`.
+are queued and available to SimCH376T via `pollKeyPress()`.
 
 ### VGA Timing Constants (640x480@60Hz)
 
@@ -113,7 +113,7 @@ and SD card protocols internally. JOP sends high-level commands.
 ### USB Keyboard (HID)
 
 When `SET_USB_MODE(0x06)` activates USB host mode:
-- SimCH376T polls `SimDisplay.pollKey()` for AWT keyboard events
+- SimCH376T polls `SimDisplay.pollKeyPress()` for AWT keyboard events
 - When a key is available, INT# asserts with status `USB_INT_EP1_IN` (0x1D)
 - `RD_USB_DATA0` returns an 8-byte HID keyboard report:
   - Byte 0: modifier keys (shift, ctrl, alt)
@@ -133,7 +133,7 @@ When `SET_USB_MODE(0x03)` activates SD host mode:
 
 Backing file: raw disk image, passed as constructor parameter:
 ```scala
-val ch376 = new SimCH376T(sdImagePath = "test.img")
+val ch376 = new SimCH376T(sdImagePath = Some("test.img"))
 ```
 
 ## Atari 800 Integration
@@ -187,5 +187,5 @@ simulation drives itself. A device with a PHY has its clocks there too.
 
 ## Dependencies
 
-None beyond the JDK. Java AWT/Swing is included in Java 21. No SDL2,
+None beyond the JDK, which has Java AWT/Swing. No SDL2,
 JNI, or JNA required.

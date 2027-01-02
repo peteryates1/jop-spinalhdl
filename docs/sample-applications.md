@@ -82,7 +82,7 @@ Some apps require specific FPGA builds due to mutually exclusive peripherals:
 | Preset | Build Target | Peripherals |
 |--------|-------------|-------------|
 | `ep4cgx150DbFull` | `make dbfpga` | VGA text, SD, Ethernet (MII) |
-| `ep4cgx150DbVgaDma` | `make dbfpga-vgadma` | VGA DMA, SD, Ethernet (MII); misses timing by 1.011 ns (status [item 73](current-status.md#item-73)) |
+| `ep4cgx150DbVgaDma` | `make dbfpga-vgadma` | VGA DMA, SD, Ethernet (MII) |
 | `ep4cgx150Smp cores=8` | `make smp CORES=8` | UART only (8 cores) |
 
 VGA text and VGA DMA share the same pins and cannot be used simultaneously.
@@ -164,8 +164,7 @@ positioning, character writing, scrolling, attributes. Requires DB_FPGA build.
 
 VGA DMA framebuffer test — 640x480@60Hz RGB565 from SDRAM. Draws test patterns
 using `Native.wrMem()` direct memory writes. Requires the VGA DMA FPGA build
-(`make dbfpga-vgadma`, preset `ep4cgx150DbVgaDma`, which misses timing by
-1.011 ns: status [item 73](current-status.md#item-73)).
+(`make dbfpga-vgadma`, preset `ep4cgx150DbVgaDma`).
 
 ### SmpUartTest
 
