@@ -32,13 +32,10 @@ public final class SerialPort extends HardwareObject {
 	// Some constants for the status port
 	public static final int MASK_TDRE = 1;
 	public static final int MASK_RDRF = 2;
-	public static final int MASK_PARITY_ERR = 4;
-
-	public static final int PARITY_ODD = 1;
-	public static final int PARITY_EVEN = 3;
 	
-	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_UART, Native.rdIntMem(Const.RAM_CP));
+	public static final SerialPort instance0 = (SerialPort) HardwareObject.make(new SerialPort(), Const.IO_STATUS, Native.rdIntMem(Const.RAM_CP));
 	
+	/** Read: the two bits above. Written: which of them interrupt. */
 	public volatile int status;
 	public volatile int data;
 	
@@ -60,10 +57,6 @@ public final class SerialPort extends HardwareObject {
 		data = ch;
 	}
 	
-	final public void setParityMode(int parity_mode) {
-		status = parity_mode;
-	}
-	
 	/**
 	 * A character is available in the input buffer.
 	 * @return
@@ -79,9 +72,4 @@ public final class SerialPort extends HardwareObject {
 	final public boolean txEmpty() {
 		return (status & MASK_TDRE) != 0;
 	}
-
-	public boolean parityError() {
-		return (status & MASK_PARITY_ERR) != 0;
-	}
-	
 }

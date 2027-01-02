@@ -30,7 +30,7 @@ beside `Const.java`, in the build's `java/gen/com/jopdesign/hw/`
 | Class | Device | Java Constant | Preset device |
 |---|---|---|---|
 | `SysDevice` | System registers | `IO_SYS_DEVICE` | always |
-| none, [see UART](#uart) | UART serial port | `IO_STATUS`, `IO_UART` | `DeviceType.Uart` |
+| `SerialPort` | UART serial port, [see UART](#uart) | `IO_STATUS` | `DeviceType.Uart` |
 | `EthMac` | Ethernet MAC | `IO_ETH` | `DeviceType.Ethernet` |
 | `Mdio` | MDIO PHY management | `IO_MDIO` | `DeviceType.Ethernet` |
 | `SdSpi` | SD card (SPI mode) | `IO_SD_SPI` | `DeviceType.SdSpi` |
@@ -113,9 +113,8 @@ wait:
 | `Const.IO_STATUS` | bit 0 (`MSK_UA_TDRE`) TX has space, bit 1 (`MSK_UA_RDRF`) RX has data | Interrupt enable: bit 0 TX, bit 1 RX |
 | `Const.IO_UART` | RX byte (consumes from FIFO) | TX byte (pushes to FIFO) |
 
-**Do not use the class `com.jopdesign.hw.SerialPort`:** it is one register off. Its `status`
-reads the data register, and its `data` is the cycle counter, and the interrupt enable when
-written (seen in JopSim, 2027-01-02).
+`com.jopdesign.hw.SerialPort.instance0` has the same two as `status` and `data`, with `read()`, `write()`,
+`rxFull()` and `txEmpty()`.
 
 UART config: 8N1, 2 Mbaud if the preset does not say otherwise, 16 bytes of TX FIFO and 512 of RX.
 

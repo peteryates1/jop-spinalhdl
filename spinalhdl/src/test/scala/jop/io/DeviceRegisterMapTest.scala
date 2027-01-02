@@ -116,4 +116,14 @@ class DeviceRegisterMapTest extends AnyFunSuite {
       assert(literal.isEmpty, s"$f decodes by number: ${literal.mkString(", ")}")
     }
   }
+
+  // It was made at IO_UART, the second of the two: `status` read the data
+  // register, and `data` was the next device's (found 2027-01-02).
+  test("SerialPort is at the console's first register, and has its two in order") {
+    val c = code(src(hw + "SerialPort.java"))
+    val at = """make\(new SerialPort\(\),\s*Const\.(\w+)""".r.findFirstMatchIn(c).map(_.group(1))
+    val fields = """public\s+volatile\s+int\s+(\w+)\s*;""".r.findAllMatchIn(c).map(_.group(1)).toList
+    assert(at.contains("IO_STATUS") && fields == List("status", "data"), s"made at $at, with $fields")
+    assert(jop.memory.JopIoSpace.UART_DATA == jop.memory.JopIoSpace.UART_STATUS + 1)
+  }
 }
